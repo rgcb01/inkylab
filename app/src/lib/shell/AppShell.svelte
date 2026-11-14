@@ -194,8 +194,14 @@
     min-width: 0;
     background: var(--surface-document-workspace);
     display: flex;
-    align-items: center;
-    justify-content: center;
+    /* "safe center": con `center` a secas, una página más alta que el
+       viewport (ver M05, pageFormat.ts) queda centrada "de más" y su parte
+       superior se vuelve inalcanzable incluso haciendo scroll — una trampa
+       conocida de flexbox+overflow. "safe" cae a alineación de inicio en
+       cuanto el contenido no cabe, así todo sigue siendo alcanzable con
+       scroll real. */
+    align-items: safe center;
+    justify-content: safe center;
     padding: var(--space-6);
     overflow: auto;
   }

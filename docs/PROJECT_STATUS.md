@@ -18,9 +18,12 @@ avance a M03.
 **M04 — Motor de documentos**: en progreso (primera porción real
 implementada) — ver sección abajo.
 **M06 — Persistencia local**: primera porción real implementada e integrada
-(guardar/guardar como/abrir un archivo `.engnb` de verdad en disco), fuera de
-orden respecto al roadmap (M05/paginación aún no empieza) — ver sección
-abajo para la justificación y el detalle.
+(guardar/guardar como/abrir un archivo `.engnb` de verdad en disco) — ver
+sección abajo para el detalle.
+**M05 — Layout de página profesional**: primera porción real implementada
+(tamaño de página A4/Carta y márgenes Estrecho/Normal/Ancho reales, por
+documento, persistidos) — ver sección abajo. Paginación real (partir
+contenido entre páginas) todavía no existe.
 
 ### M02B — hardening (esta sesión)
 
@@ -211,14 +214,69 @@ nodos propios en M07+).
   Verificado con build de release correcto
   (`npm run tauri build -- --no-bundle`) y evidencia nativa.
 
+### M05 — layout de página profesional, primera porción real (esta sesión)
+
+Reemplaza el "lienzo" de ancho arbitrario (720px, igual para todos los
+documentos) por un formato de página real, configurable por documento, y
+persistido — ver `app/src/lib/shell/pageFormat.ts`.
+
+- **Tamaño de página real**: A4 (210×297mm) o Carta/Letter (215.9×279.4mm),
+  renderizado en CSS con las medidas físicas reales (`210mm`, no un px
+  adivinado) — una página A4 ocupa en pantalla el ancho real de una A4 a 96
+  CSS-px/pulgada, igual que al imprimir.
+- **Márgenes reales**: Estrecho (12.7mm) / Normal (25.4mm) / Ancho (38.1mm),
+  aplicados como padding real del área de escritura.
+- **Por documento, no global**: cada documento abierto conserva su propio
+  formato independientemente de los demás (probado explícitamente).
+- **Controles reales en el inspector de propiedades** (`PropertiesInspector`,
+  sección "Página"): dos `Select` que cambian el formato en vivo.
+- **Persistido de verdad**: `pageSize`/`margins` viajan en el archivo
+  `.engnb` (ver `docs/FILE_FORMAT.md`) — subieron `FILE_SCHEMA_VERSION` de 0
+  a 1 en `crates/engineering-core`, con una **migración real** (no solo
+  documentada) para archivos de la versión 0 que no traen estos campos.
+- **4 pruebas nuevas** (`app/tests/e2e/page-format.spec.ts`).
+- **Dos bugs reales encontrados y corregidos**, ninguno por inspección
+  visual sino porque las pruebas automatizadas dejaron de poder interactuar
+  con el editor:
+  1. El `click()` de Playwright sobre el editor empezó a fallar
+     (`intercepts pointer events`) porque `.app-shell-workspace` centraba el
+     contenido con `align-items/justify-content: center` — con una página
+     más alta que el viewport, esto deja la parte superior de la página
+     inalcanzable incluso haciendo scroll (trampa conocida de
+     flexbox+overflow). Corregido con `safe center`.
+  2. Comparar el tamaño de una página A4 vs. Carta mostraba el mismo ancho
+     visual en pantalla: `.editor-slot.active` no tenía `flex-shrink: 0`,
+     así que el flex item se encogía para caber en el contenedor en vez de
+     mantener su tamaño físico real. Corregido.
+- **Verificación nativa real**: build de release, archivo real con formato
+  distinto al default guardado y reabierto (Carta/Ancho se restauraron
+  correctamente), y un archivo de la versión 0 creado a mano (sin
+  `pageSize`/`margins`) abierto con éxito mostrando los valores por defecto
+  — la migración real funciona contra el binario empaquetado, no solo en
+  teoría.
+- 57/57 Playwright, `cargo fmt/clippy/test` (incluyendo el test de esquema
+  renombrado), ESLint y Prettier limpios.
+
+### Pendiente / fuera de alcance de M05 (esta porción)
+
+- Paginación real (partir el contenido en páginas cuando excede una) no
+  existe todavía — el contenido que no cabe simplemente crece más allá del
+  alto nominal de la página, sin cortes.
+- Sin control de zoom — la página se renderiza a su tamaño físico real
+  (96 CSS-px/pulgada), con scroll horizontal/vertical si no cabe en el
+  viewport.
+- Sin reglas, encabezados/pies de página, ni numeración — eso es el resto
+  de M05 según `docs/ROADMAP.md`.
+
 ### M06 — persistencia local, primera porción real (esta sesión)
 
-**Justificación del reordenamiento**: se implementó antes que M05
+**Justificación del reordenamiento original**: se implementó antes que M05
 (paginación) porque "sin pérdida de datos" es un principio no negociable de
-`CLAUDE.md`/`docs/PRODUCT_VISION.md` y, hasta este punto, todo el contenido
+`CLAUDE.md`/`docs/PRODUCT_VISION.md` y, hasta ese punto, todo el contenido
 editado solo vivía en memoria — cerrar la app perdía el documento. El
 `docs/ROADMAP.md` permite reordenar milestones cuando la evidencia técnica lo
-justifica, documentando el porqué; éste es ese caso.
+justifica, documentando el porqué; éste fue ese caso (M05 ya tiene ahora su
+propia primera porción real, ver arriba).
 
 - **Comandos reales** `file.save` (Ctrl+S), `file.saveAs` (Ctrl+Shift+S),
   `file.open` (Ctrl+O) en el registro de M03, con `disabledReason` visible
@@ -432,10 +490,11 @@ visual — son deferrals documentados a propósito:
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M00–M03 cerrados. M04 (edición de texto enriquecido) y M06 (persistencia
-   local) tienen cada uno una primera porción real implementada y
-   verificada, con M06 adelantado deliberadamente sobre M05 (paginación,
-   todavía sin empezar) — ver la sección M06 arriba para la justificación.
-   Confirmar con el usuario antes de seguir expandiendo M04 (tablas;
-   modelo de bloques científicos), M06 (autosave, recientes, migraciones
-   reales) o de pasar a otro milestone.
+4. M00–M03 cerrados. M04 (edición de texto enriquecido), M05 (formato de
+   página) y M06 (persistencia local) tienen cada uno una primera porción
+   real implementada y verificada — M06 se adelantó deliberadamente sobre
+   M05 en su momento, y M05 ya tiene ahora su propia porción real también
+   (ver ambas secciones arriba). Confirmar con el usuario antes de seguir
+   expandiendo M04 (tablas; modelo de bloques científicos), M05 (paginación
+   real, zoom, encabezados/pies), M06 (autosave, recientes, más
+   migraciones) o de pasar a otro milestone.

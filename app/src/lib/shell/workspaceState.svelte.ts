@@ -8,6 +8,13 @@
  * verdad, no un placeholder.
  */
 
+import {
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_MARGINS,
+  type PageSize,
+  type MarginsPreset,
+} from "./pageFormat";
+
 export type OpenDocument = {
   id: string;
   title: string;
@@ -17,6 +24,12 @@ export type OpenDocument = {
       (ver persistence.ts, M06). `undefined` para un documento nuevo que
       nunca se guardó — "Guardar" debe comportarse como "Guardar como". */
   filePath?: string;
+  /** Formato de página real (M05): tamaño físico y margen, ver
+      pageFormat.ts. Documentos nuevos usan los valores por defecto; los
+      abiertos desde disco usan los del archivo (o el default si el
+      archivo es de un esquema anterior sin estos campos). */
+  pageSize: PageSize;
+  margins: MarginsPreset;
 };
 
 const EMPTY_DOCUMENT_CONTENT = "<p></p>";
@@ -35,13 +48,21 @@ function createWorkspaceState() {
       title: `Sin título ${nextUntitledNumber++}`,
       dirty: false,
       content: EMPTY_DOCUMENT_CONTENT,
+      pageSize: DEFAULT_PAGE_SIZE,
+      margins: DEFAULT_MARGINS,
     };
     documents.push(doc);
     activeId = doc.id;
     return doc;
   }
 
-  function openFromFile(data: { title: string; content: string; filePath: string }): OpenDocument {
+  function openFromFile(data: {
+    title: string;
+    content: string;
+    filePath: string;
+    pageSize: PageSize;
+    margins: MarginsPreset;
+  }): OpenDocument {
     const existing = documents.find((d) => d.filePath === data.filePath);
     if (existing) {
       activeId = existing.id;
@@ -53,6 +74,8 @@ function createWorkspaceState() {
       dirty: false,
       content: data.content,
       filePath: data.filePath,
+      pageSize: data.pageSize,
+      margins: data.margins,
     };
     documents.push(doc);
     activeId = doc.id;

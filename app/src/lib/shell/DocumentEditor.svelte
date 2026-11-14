@@ -1,6 +1,7 @@
 <script lang="ts">
   import { workspace } from "./workspaceState.svelte";
   import EditorInstance from "./EditorInstance.svelte";
+  import { PAGE_SIZES, MARGIN_PRESETS } from "./pageFormat";
 </script>
 
 <!--
@@ -9,9 +10,23 @@
   desmontados) — así cada documento conserva su propio historial de
   deshacer/rehacer real de ProseMirror mientras esté abierto, en vez de
   reiniciarse cada vez que se cambia de pestaña (ver docs/DOCUMENT_MODEL.md).
+
+  Tamaño de página real (M05): cada "página" se renderiza con las medidas
+  físicas reales en mm del formato elegido para ESE documento (ver
+  pageFormat.ts) — no un ancho arbitrario en px igual para todos. El
+  contenido que excede una página todavía no se parte en páginas reales
+  (paginación real queda fuera de esta porción, ver docs/PROJECT_STATUS.md);
+  por ahora la página simplemente crece verticalmente más allá de su alto
+  nominal si el contenido no cabe.
 -->
 {#each workspace.documents as doc (doc.id)}
-  <div class="editor-slot" class:active={doc.id === workspace.activeId}>
+  {@const size = PAGE_SIZES[doc.pageSize]}
+  {@const margin = MARGIN_PRESETS[doc.margins]}
+  <div
+    class="editor-slot"
+    class:active={doc.id === workspace.activeId}
+    style="width: {size.widthMm}mm; min-height: {size.heightMm}mm; --page-margin: {margin.mm}mm;"
+  >
     <EditorInstance {doc} />
   </div>
 {/each}
@@ -22,18 +37,23 @@
   }
   .editor-slot.active {
     display: block;
-    width: min(100%, 720px);
-    min-height: 480px;
+    /* Sin esto, el flex item se encoge para caber en el contenedor
+       (flex-shrink:1 es el default) y la página deja de tener su tamaño
+       físico real — dos formatos de página distintos terminaban
+       renderizando el mismo ancho visual, recortado al del contenedor. */
+    flex-shrink: 0;
     background: var(--surface-document-page);
     border: 1px solid var(--border-default);
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
   }
 
   /* El contenido editable es la "página" de papel: tipografía de
-     documento, independiente de la UI de la app (ver tokens.css). */
+     documento, independiente de la UI de la app (ver tokens.css). El
+     margen real del formato de página elegido (pageFormat.ts) se aplica
+     como padding de verdad, no un espaciado de UI genérico. */
   .editor-slot :global(.tiptap) {
     min-height: 100%;
-    padding: var(--space-6);
+    padding: var(--page-margin, var(--space-6));
     outline: none;
     font-size: 15px;
     line-height: 1.6;

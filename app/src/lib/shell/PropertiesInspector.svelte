@@ -1,7 +1,18 @@
 <script lang="ts">
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
+  import Select from "$lib/ui/Select.svelte";
   import { workspace } from "./workspaceState.svelte";
+  import { PAGE_SIZES, MARGIN_PRESETS, isPageSize, isMarginsPreset } from "./pageFormat";
+
+  const pageSizeOptions = Object.entries(PAGE_SIZES).map(([value, def]) => ({
+    value,
+    label: def.label,
+  }));
+  const marginsOptions = Object.entries(MARGIN_PRESETS).map(([value, def]) => ({
+    value,
+    label: def.label,
+  }));
 </script>
 
 <aside class="inspector" aria-label="Propiedades del documento">
@@ -16,6 +27,25 @@
     <PropertyField label="Estado">
       <span>{doc.dirty ? "Cambios sin guardar" : "Sin cambios"}</span>
     </PropertyField>
+    <h3 class="inspector-section">Página</h3>
+    <Select
+      label="Tamaño de página"
+      options={pageSizeOptions}
+      value={doc.pageSize}
+      onchange={(e: Event) => {
+        const v = (e.target as HTMLSelectElement).value;
+        if (isPageSize(v)) doc.pageSize = v;
+      }}
+    />
+    <Select
+      label="Márgenes"
+      options={marginsOptions}
+      value={doc.margins}
+      onchange={(e: Event) => {
+        const v = (e.target as HTMLSelectElement).value;
+        if (isMarginsPreset(v)) doc.margins = v;
+      }}
+    />
     <p class="inspector-note">
       El inspector de propiedades de objetos del documento (fórmulas, diagramas, etc.) llega en M04
       en adelante — hoy solo muestra metadatos del documento como tal.

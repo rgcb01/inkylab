@@ -3,7 +3,7 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M04 y M06 en curso (M00–M03 cerrados)
+## [Unreleased] — M04, M05 y M06 en curso (M00–M03 cerrados)
 
 ### Added
 
@@ -99,6 +99,22 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   cambiar de pestaña y volver, verificado con una prueba dedicada. 8
   pruebas nuevas/actualizadas en `editor.spec.ts` (50 en total), Rust y
   frontend limpios.
+- **M05 (layout de página, primera porción)**: tamaño de página real (A4/
+  Carta) y márgenes reales (Estrecho/Normal/Ancho) por documento, renderizados
+  en CSS con medidas físicas reales (`app/src/lib/shell/pageFormat.ts`),
+  configurables desde el inspector de propiedades y persistidos en el
+  archivo `.engnb` (`FILE_SCHEMA_VERSION` subió de 0 a 1, con migración real
+  para archivos de la versión anterior). 4 pruebas nuevas
+  (`page-format.spec.ts`). 2 bugs reales corregidos: el centrado por
+  flexbox (`align-items/justify-content: center`) dejaba inalcanzable la
+  parte superior de una página más alta que el viewport incluso con scroll
+  (trampa conocida de flexbox+overflow, corregido con `safe center`); y la
+  página se encogía para caber en el contenedor en vez de mantener su
+  tamaño físico real (faltaba `flex-shrink: 0`), por lo que A4 y Carta se
+  veían idénticos en pantalla. Verificado con build de release real:
+  guardado/reapertura con formato no-default, y apertura exitosa de un
+  archivo real de la versión 0 (sin estos campos) con migración a los
+  valores por defecto.
 - **M06 (persistencia local, primera porción, adelantada sobre M05)**:
   guardar/guardar como/abrir un archivo `.engnb` real en disco, con
   escritura atómica (temp + rename) vía `tauri-plugin-fs`/`plugin-dialog`

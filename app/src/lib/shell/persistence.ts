@@ -2,6 +2,7 @@ import { save, open } from "@tauri-apps/plugin-dialog";
 import { writeTextFile, readTextFile, rename } from "@tauri-apps/plugin-fs";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
+import { DEFAULT_PAGE_SIZE, DEFAULT_MARGINS, isPageSize, isMarginsPreset } from "./pageFormat";
 
 /**
  * Persistencia local real (M06, ver ADR-0002 y docs/FILE_FORMAT.md):
@@ -25,6 +26,10 @@ type DocumentFilePayload = {
   id: string;
   title: string;
   content: string;
+  /** Añadidos en el esquema versión 1 (M05). Ausentes en archivos de la
+      versión 0 — ver la migración en `openDocumentFromDisk`. */
+  pageSize?: string;
+  margins?: string;
 };
 
 export function isPersistenceAvailable(): boolean {
@@ -42,6 +47,8 @@ async function writeDocumentAtomically(path: string, doc: OpenDocument): Promise
     id: doc.id,
     title: doc.title,
     content: doc.content,
+    pageSize: doc.pageSize,
+    margins: doc.margins,
   };
   const tmpPath = `${path}.tmp`;
   await writeTextFile(tmpPath, JSON.stringify(payload, null, 2));
@@ -83,11 +90,19 @@ export async function openDocumentFromDisk(): Promise<OpenDocument | undefined> 
   if (!picked || Array.isArray(picked)) return undefined;
   const raw = await readTextFile(picked);
   const parsed = JSON.parse(raw) as DocumentFilePayload;
-  // Migraciones de esquema futuras irían aquí (ver docs/FILE_FORMAT.md);
-  // por ahora solo existe la versión 0.
+  // Migración real de esquema (M05, versión 0 -> 1): los archivos de la
+  // versión 0 no tienen pageSize/margins — se rellenan con los valores por
+  // defecto en vez de fallar o dejarlos undefined. Ver
+  // docs/FILE_FORMAT.md y la prueba dedicada en persistence.spec.ts.
+  const pageSize =
+    parsed.pageSize && isPageSize(parsed.pageSize) ? parsed.pageSize : DEFAULT_PAGE_SIZE;
+  const margins =
+    parsed.margins && isMarginsPreset(parsed.margins) ? parsed.margins : DEFAULT_MARGINS;
   return workspace.openFromFile({
     title: parsed.title,
     content: parsed.content,
     filePath: picked,
+    pageSize,
+    margins,
   });
 }

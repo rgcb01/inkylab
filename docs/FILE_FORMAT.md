@@ -17,7 +17,22 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 0)
+### Esquema actual (versión 1, desde M05)
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "<uuid del documento>",
+  "title": "<nombre, sin extensión>",
+  "content": "<HTML de Tiptap>",
+  "pageSize": "a4 | letter",
+  "margins": "narrow | normal | wide"
+}
+```
+
+`pageSize`/`margins` se agregaron en M05 (formato de página real, ver
+`app/src/lib/shell/pageFormat.ts`) — subieron `FILE_SCHEMA_VERSION` de 0 a 1
+en `crates/engineering-core/src/lib.rs`. Antes de esto, el esquema era:
 
 ```json
 {
@@ -27,6 +42,17 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
   "content": "<HTML de Tiptap>"
 }
 ```
+
+### Migración real versión 0 → 1
+
+`openDocumentFromDisk` (`persistence.ts`) rellena `pageSize`/`margins` con
+sus valores por defecto (`a4`/`normal`) cuando el archivo no los trae (JSON
+sin esos campos, o con un valor no reconocido) — no falla ni los deja
+`undefined`. Verificado abriendo un archivo real de la versión 0 (creado a
+mano, sin `pageSize`/`margins`) contra el binario nativo: abrió sin error y
+el inspector mostró los valores por defecto correctos. Esta es la primera
+migración de esquema real del proyecto (antes solo existía un comentario
+marcando dónde iría).
 
 `schemaVersion` se obtiene en tiempo real del propio core de Rust (comando
 `file_schema_version`, existente desde M01) — nunca se hardcodea en el

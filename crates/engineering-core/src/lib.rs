@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 0;
+pub const FILE_SCHEMA_VERSION: u32 = 1;
 
 /// Identidad estable de un bloque del documento (ver docs/DOCUMENT_MODEL.md).
 ///
@@ -29,8 +29,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_starts_at_zero() {
-        assert_eq!(FILE_SCHEMA_VERSION, 0);
+    fn file_schema_version_is_1_since_page_format_m05() {
+        // Subió de 0 a 1 en M05: los documentos ahora guardan tamaño de
+        // página y márgenes (ver docs/FILE_FORMAT.md). Los archivos de la
+        // versión 0 siguen abriendo bien vía migración en
+        // `persistence.ts::openDocumentFromDisk` (rellenan valores por
+        // defecto), probado en `app/tests/e2e/persistence.spec.ts`.
+        assert_eq!(FILE_SCHEMA_VERSION, 1);
     }
 
     #[test]

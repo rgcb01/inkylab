@@ -1,0 +1,36 @@
+/**
+ * Formato de página real (M05, primera porción — ver docs/ROADMAP.md).
+ *
+ * Tamaños y márgenes como medidas físicas reales (mm), no px arbitrarios:
+ * el lienzo del documento (ver DocumentEditor.svelte) se renderiza con estas
+ * medidas directamente en CSS (`210mm`, etc.), así que una página A4 ocupa
+ * en pantalla el ancho real de una A4 a 96 CSS-px/pulgada — igual que un
+ * navegador imprimiendo. No hay todavía control de zoom (fuera de alcance
+ * de esta porción) ni partición real en páginas cuando el contenido excede
+ * una página (eso es paginación real, también fuera de esta porción).
+ */
+
+export type PageSize = "a4" | "letter";
+export type MarginsPreset = "normal" | "narrow" | "wide";
+
+export const DEFAULT_PAGE_SIZE: PageSize = "a4";
+export const DEFAULT_MARGINS: MarginsPreset = "normal";
+
+export const PAGE_SIZES: Record<PageSize, { label: string; widthMm: number; heightMm: number }> = {
+  a4: { label: "A4", widthMm: 210, heightMm: 297 },
+  letter: { label: "Carta (Letter)", widthMm: 215.9, heightMm: 279.4 },
+};
+
+export const MARGIN_PRESETS: Record<MarginsPreset, { label: string; mm: number }> = {
+  narrow: { label: "Estrecho (12.7 mm)", mm: 12.7 },
+  normal: { label: "Normal (25.4 mm)", mm: 25.4 },
+  wide: { label: "Ancho (38.1 mm)", mm: 38.1 },
+};
+
+export function isPageSize(value: string): value is PageSize {
+  return value === "a4" || value === "letter";
+}
+
+export function isMarginsPreset(value: string): value is MarginsPreset {
+  return value === "normal" || value === "narrow" || value === "wide";
+}
