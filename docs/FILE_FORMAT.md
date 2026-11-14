@@ -66,6 +66,15 @@ destino final (plugin `tauri-plugin-fs`/`@tauri-apps/plugin-fs`), nunca
 sobrescribe el archivo original in-situ — confirmado con un archivo real en
 disco durante la verificación nativa de M06, no solo por lectura del código.
 
+### Autoguardado
+
+Desde M06 (continuación), `app/src/lib/shell/autosave.ts` reguarda
+automáticamente cada 15s los documentos que ya se guardaron al menos una vez
+(`doc.filePath` existe) y tienen cambios sin guardar, reutilizando la misma
+`writeDocumentAtomically`. Un documento que nunca se guardó a mano no se
+autoguarda (no se le inventa una ruta) — eso es una limitación conocida, ver
+`docs/PROJECT_STATUS.md`.
+
 ### Defectos reales encontrados y corregidos durante la verificación nativa
 
 La verificación contra el binario empaquetado (no solo Playwright contra

@@ -15,9 +15,13 @@
   import { dispatchShortcut } from "../commands/shortcutDispatcher";
   import { registerAppCommands } from "./appCommands";
   import { toRibbonCommand, toPaletteCommands } from "./commandAdapters";
+  import { startAutosave, stopAutosave } from "./autosave";
   import type { RibbonGroupDef } from "$lib/ribbon/ribbonTypes";
+  import { onDestroy } from "svelte";
 
   registerAppCommands();
+  startAutosave();
+  onDestroy(stopAutosave);
 
   let ribbonTab = $state("home");
   let paletteOpen = $state(false);

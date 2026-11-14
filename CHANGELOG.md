@@ -137,3 +137,11 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios tras el
   fix. Ver `docs/FILE_FORMAT.md` para el detalle y la limitación conocida
   (el diálogo nativo del SO no es automatizable por Playwright/CDP).
+- **M06 (continuación): autoguardado real** (`app/src/lib/shell/autosave.ts`):
+  reguarda cada 15s, sin intervención del usuario, los documentos que ya se
+  guardaron al menos una vez y tienen cambios sin guardar — nunca inventa
+  una ruta para uno que nunca se guardó a mano. 1 prueba nueva con el reloj
+  simulado de Playwright (`autosave.spec.ts`). Verificado contra el binario
+  nativo real: se editó un documento ya guardado sin volver a guardarlo a
+  mano, y tras 17s reales el archivo en disco cambió solo, con la UI
+  reflejando "Sin cambios" correctamente.

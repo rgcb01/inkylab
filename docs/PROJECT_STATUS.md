@@ -325,13 +325,37 @@ propia primera porción real, ver arriba).
   durante la edición activa y siempre tienen atajo de teclado) para que el
   grupo "Archivo" sea el que cede espacio primero, no "Fuente".
 
+### M06 — continuación: autoguardado real (esta sesión)
+
+Reguarda en su propio archivo, sin intervención del usuario, los documentos
+que ya se guardaron al menos una vez y tienen cambios sin guardar — ver
+`app/src/lib/shell/autosave.ts`.
+
+- **Temporizador real** (`setInterval`, cada 15s): recorre los documentos
+  abiertos y reguarda (vía la misma `saveDocument` de M06) los que están
+  sucios y ya tienen `filePath`. Nunca abre un diálogo ni inventa una ruta
+  nueva para un documento que nunca se guardó a mano — ese caso (recuperación
+  tras cierre inesperado de un documento sin guardar) queda fuera de esta
+  porción, ver "Pendiente" abajo.
+- **1 prueba nueva** (`app/tests/e2e/autosave.spec.ts`) con el reloj
+  simulado de Playwright (`page.clock`): adelanta el reloj mucho más que
+  varios ciclos de autoguardado y confirma que un documento nunca guardado
+  sigue "sin guardar" (no se inventa una ruta) y que nada se rompe.
+- **Verificación nativa real**: build de release, documento guardado una
+  vez a mano, editado sin volver a guardar, y tras esperar 17s reales (más
+  que el intervalo de 15s) el archivo en disco cambió solo — contenido
+  actualizado, y la UI (inspector + barra de estado) reflejó "Sin cambios"
+  sin que el usuario tocara "Guardar".
+
 ### Pendiente / fuera de alcance de M06 (esta porción)
 
-- No hay migraciones de esquema reales todavía (solo existe la versión 0);
-  el código de migración en `openDocumentFromDisk` es un comentario que
-  marca dónde iría, no lógica real.
-- Sin autosave ni recuperación tras cierre inesperado (crash recovery) —
-  guardar sigue siendo una acción explícita del usuario.
+- Sin recuperación tras cierre inesperado (crash recovery) para documentos
+  que **nunca** se guardaron a mano — el autoguardado de esta porción solo
+  protege documentos que ya tienen `filePath`; uno recién creado y nunca
+  guardado se sigue perdiendo si la app se cierra inesperadamente.
+- Sin indicador visual dedicado de "autoguardando…" — se apoya en el
+  indicador de "sucio"/"sin cambios" ya existente, que ya es información
+  real, no decorativa.
 - Sin lista de "archivos recientes".
 - `isPersistenceAvailable()`/los diálogos nativos no son automatizables por
   Playwright contra `vite preview` — ver limitación documentada en
