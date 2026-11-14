@@ -1,6 +1,7 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import DropdownMenu, { type MenuItem } from "../ui/DropdownMenu.svelte";
+  import DropdownMenu from "../ui/DropdownMenu.svelte";
+  import type { MenuItem } from "../ui/menu/menuTypes";
   import type { Snippet } from "svelte";
 
   let {

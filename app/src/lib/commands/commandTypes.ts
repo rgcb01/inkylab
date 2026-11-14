@@ -1,0 +1,61 @@
+import type { Component } from "svelte";
+
+/**
+ * Contrato del futuro registro de comandos — ver docs/ARCHITECTURE.md
+ * (M02B, sección "Command system foundation") y docs/PROJECT_STATUS.md.
+ *
+ * Esto es SOLO el contrato de tipos. Deliberadamente NO se implementa un
+ * registro central ni se conecta a ribbon/menús/paleta/atajos todavía: no
+ * existen comandos reales de la aplicación hasta M03 (workspace) en
+ * adelante, y conectar la infraestructura antes de tener qué conectar sería
+ * acoplamiento prematuro — exactamente lo que docs/SECURITY.md y la skill
+ * milestone-workflow piden evitar. Cuando M03 cree los primeros comandos
+ * reales (nuevo documento, guardar, deshacer, etc.), ese es el momento de
+ * implementar el registro siguiendo este contrato y conectar:
+ *   - Ribbon (RibbonCommand, ver ../ribbon/ribbonTypes.ts) debería poder
+ *     construirse a partir de un Command + overrides de presentación
+ *     (tamaño large/small).
+ *   - Menús (MenuItem, ver ../ui/menu/menuTypes.ts) debería poder
+ *     construirse a partir de un Command sin duplicar su lógica.
+ *   - CommandPalette debería listar comandos del registro filtrados por
+ *     disponibilidad contextual, no una lista hardcodeada como hoy en la
+ *     galería.
+ *   - Atajos de teclado globales deberían resolver a `command.id` y llamar
+ *     `command.execute()`, no a handlers sueltos por componente.
+ */
+export type CommandId = string;
+
+export type Command = {
+  id: CommandId;
+  label: string;
+  icon?: Component<{ size?: number }>;
+  /** Combinación de teclado mostrada en UI, p. ej. "Ctrl+S". No registra el
+      listener global por sí sola — eso es responsabilidad del futuro
+      despachador de atajos, no de este tipo. */
+  shortcut?: string;
+  /** Si el comando es un toggle, su estado actual (checkbox/pressed). */
+  checked?: boolean;
+  /** Evaluado en el momento de mostrar el comando (ribbon/menú/paleta) para
+      decidir si está habilitado; nunca acoplado a una feature científica
+      específica — recibe solo el contexto genérico que el host le pase. */
+  isEnabled?: () => boolean;
+  /** Por qué está deshabilitado, para mostrarlo al usuario (ver
+      RibbonButton.disabledReason). */
+  disabledReason?: () => string | undefined;
+  /** Disponibilidad contextual: por ejemplo, un comando de "insertar fila"
+      solo aplica con una tabla seleccionada. Se evalúa igual que
+      isEnabled, con el mismo contexto genérico. */
+  isAvailable?: () => boolean;
+  execute: () => void;
+};
+
+/**
+ * Forma mínima de un registro, para cuando se implemente en M03. No se
+ * instancia nada de esto todavía.
+ */
+export type CommandRegistry = {
+  register: (command: Command) => void;
+  unregister: (id: CommandId) => void;
+  get: (id: CommandId) => Command | undefined;
+  list: () => Command[];
+};

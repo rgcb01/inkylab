@@ -92,17 +92,48 @@ Implementado y verificado (ver `app/src/lib/styles/tokens.css`,
   desarrollo; la ruta `/` sigue siendo el placeholder de M01.
 - **Iconos**: `@lucide/svelte` (MIT, lineales, consistentes), nunca emoji.
 
-### Limitaciones conocidas de M02
+### M02B — hardening (overflow real, menús unificados, memoria, nativo)
 
-- El overflow del ribbon en ventanas angostas se resuelve con scroll
-  horizontal del grupo de comandos, no con un menú de "más comandos"
-  dedicado — simplificación deliberada para no sobre-construir antes de
-  tener comandos reales.
-- `ContextMenu`/`DropdownMenu`/`ComboBox` duplican una porción de su lógica
-  de menú en vez de compartir un primitivo interno común; candidato a
-  refactor cuando haya un tercer caso de uso real que lo justifique.
-- No se implementó un panel de "overflow" para RibbonGroup en pantallas muy
-  angostas (<1024px aprox.); los grupos simplemente se comprimen por scroll.
+Reemplaza las limitaciones de M02 original. Ver `docs/PROJECT_STATUS.md`
+para el detalle completo con evidencia.
+
+- **Overflow del ribbon real**, no scroll: cada `RibbonGroupDef` (ver
+  `app/src/lib/ribbon/ribbonTypes.ts`) declara una `priority`; según el
+  ancho disponible del contenedor (medido con `bind:clientWidth`, sin
+  adivinar anchos con constantes — cada grupo se mide en sus 3 modos reales
+  en una capa oculta), los grupos de menor prioridad pasan de `full` a
+  `compact` y luego a `collapsed` (botón único con menú) antes que los de
+  mayor prioridad. Ningún comando desaparece: el que no cabe vive dentro del
+  menú del grupo colapsado. Un comando `dropdown` dentro de un grupo
+  colapsado se vuelve un **submenú anidado real**, no se pierde su
+  funcionalidad.
+- **Infraestructura de menú unificada** en `app/src/lib/ui/menu/`
+  (`MenuList.svelte`, `menuPosition.ts`, `menuTypes.ts`): posicionamiento
+  con detección de colisión de viewport, navegación por teclado completa
+  (flechas, Home/End, Enter/Espacio, Escape, ArrowRight/Left para
+  submenús), submenús anidados recursivos, items deshabilitados, estado
+  `checked`, restauración de foco al disparador al cerrar. La usan
+  `DropdownMenu`, `ContextMenu`, `SplitButton` (vía `DropdownMenu`),
+  `RibbonDropdown` (vía `DropdownMenu`) y los grupos de ribbon colapsados.
+  `ComboBox` y `CommandPalette` **no** la usan a propósito — su patrón de
+  filtrado por texto es suficientemente distinto como para que forzarlos
+  aquí fuera sobre-abstracción, no simplificación.
+- **Contrato de comandos** documentado (no implementado) en
+  `app/src/lib/commands/commandTypes.ts`: se evaluó e implementar un
+  registro central ahora sería acoplar infraestructura a comandos que
+  todavía no existen (la app no tiene features reales hasta M03). El
+  contrato queda listo para cuando sí los haya.
+- Dos bugs reales encontrados y corregidos por los propios tests de
+  regresión (no hipotéticos): un `ArrowLeft` que cerraba el submenú Y el
+  menú padre en el mismo evento (faltaba `stopPropagation`), y la pérdida
+  de foco al cerrar un submenú (el navegador lo mandaba a `<body>` en vez
+  de devolverlo al menú padre).
+- Revisión de consistencia: se quitó un `outline: none` sin reemplazo en
+  `CommandPalette` (rompía el foco visible al tabular) y se corrigió un
+  `ResizeHandle` que colapsaba a `height: 0` fuera de un contenedor flex
+  con `align-items: stretch` (ahora documentado como requisito del
+  componente). No se encontraron colores o radios hardcodeados fuera de
+  `tokens.css`.
 
 ## Workspace de documento (M05)
 

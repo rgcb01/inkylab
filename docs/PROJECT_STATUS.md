@@ -8,11 +8,71 @@
 
 **M00 — Definición del proyecto**: completo. Commiteado (`6de22de`).
 **M01 — Fundación del repositorio**: completo y commiteado junto con M00.
-**M02 — Sistema de diseño profesional**: **no se marca como "completo"**
-deliberadamente — ver "Pendiente / fuera de alcance de esta sesión" abajo.
-Lo implementado está verificado con evidencia real (tests, axe, capturas),
-pero el alcance total de M02 (p. ej. overflow real del ribbon, unificar la
-lógica de menús duplicada) queda para una sesión futura.
+**M02 — Sistema de diseño profesional**: implementado y endurecido en dos
+pasadas (M02 + M02B). Ningún defecto crítico de interacción, accesibilidad
+o visual conocido permanece abierto. No se declara "M03 iniciado": el
+usuario pidió explícitamente no avanzar automáticamente, así que M02 queda
+cerrable a criterio del usuario, no decidido unilateralmente aquí.
+
+### M02B — hardening (esta sesión)
+
+Motivado por huecos reales señalados explícitamente: overflow del ribbon
+simplificado, menús duplicados, memoria sobre presupuesto sin investigar,
+sin verificación visual nativa. Resultado:
+
+- **Overflow del ribbon real** (no scroll): grupos con prioridad, medidos
+  en sus 3 modos reales (`full`/`compact`/`collapsed`) vía `bind:clientWidth`
+  en una capa oculta — nunca con anchos adivinados. Verificado en vivo en
+  el navegador de desarrollo (arrastrando el control de ancho de la
+  galería) y con 7 pruebas automatizadas en
+  `app/tests/e2e/ribbon-overflow.spec.ts`.
+- **Infraestructura de menú unificada**
+  (`app/src/lib/ui/menu/{MenuList,menuPosition,menuTypes}`): usada por
+  `DropdownMenu`, `ContextMenu`, `SplitButton` y `RibbonDropdown`/grupos de
+  ribbon colapsados. Submenús anidados reales (un comando `dropdown`
+  dentro de un grupo colapsado se vuelve un submenú, no se pierde).
+  `ComboBox`/`CommandPalette` quedan fuera a propósito (documentado en
+  `docs/DESIGN_SYSTEM.md`).
+- **Contrato de comandos** (`app/src/lib/commands/commandTypes.ts`):
+  solo tipos, sin implementación — se evaluó y se decidió explícitamente
+  diferir la implementación a M03, cuando existan comandos reales que
+  conectar (ribbon, menús, paleta, atajos).
+- **Cuatro bugs reales encontrados y corregidos**, los primeros dos por los
+  propios tests automatizados, no por inspección manual:
+  1. `ArrowLeft` sobre un submenú cerraba el submenú **y** el menú padre en
+     el mismo evento (faltaba `event.stopPropagation()` en
+     `MenuList.onKeydown`).
+  2. Al cerrar un submenú, el foco se perdía (el navegador lo mandaba a
+     `<body>` en vez de devolverlo al menú padre) — `MenuList` ahora se
+     re-enfoca a sí mismo explícitamente en `closeSubmenu()`.
+  3. El `ResizeHandle` del demo de ribbon en la galería colapsaba a
+     `height: 0` por no estar dentro de un contenedor flex con
+     `align-items: stretch` — encontrado inspeccionando el DOM en vivo,
+     corregido en el markup y documentado como requisito del componente.
+  4. `CommandPalette` tenía `outline: none` sin reemplazo en su input de
+     búsqueda, rompiendo el foco visible por teclado — quitado para que
+     aplique el `:focus-visible` global.
+- **Hallazgo crítico de medición**: el "build de release" medido en M02 original
+  (`cargo build --release` directo) no cargaba el frontend embebido — mostraba
+  una página de error de Chromium (`localhost:1420` rechazó la conexión) en
+  vez de la app real, porque Tauri decide devUrl-vs-frontendDist según el
+  contexto de `tauri build`, no solo el perfil de Cargo. Las cifras de
+  memoria/arranque de M02 eran inválidas. Corregido usando
+  `npm run tauri build` (ver `CONTRIBUTING.md`) y re-medido con evidencia
+  real — ver `docs/PERFORMANCE_BUDGET.md` para el desglose completo
+  (~375 MB totales, ~93% overhead de procesos de WebView2 no atribuible al
+  código de la app).
+- **Verificación visual nativa real** (no solo navegador): capturas de la
+  ventana nativa de Tauri vía GDI (`GetWindowRect` + `CopyFromScreen`) en
+  claro y oscuro, con chrome de ventana incluido — confirma tipografía,
+  renderizado y temas correctos en la ventana real. JS heap y contenido
+  verificados conectando Playwright por CDP (`connectOverCDP`) al WebView2
+  real (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=N`),
+  no a una pestaña de navegador aparte. Redimensionado nativo de ventana vía
+  Win32 (`SetWindowPos`) no se probó — queda como límite documentado, no
+  oculto.
+- Se corrigió además el título de la ventana nativa (`tauri.conf.json`
+  tenía el `"app"` genérico del scaffold).
 
 ## Completado y verificado con evidencia real (no solo "compila")
 
@@ -46,11 +106,11 @@ lógica de menús duplicada) queda para una sesión futura.
   webview cargó `@tauri-apps/api/core` (la llamada IPC ocurrió). El watcher
   de archivos de Tauri recompiló y relanzó la app automáticamente al editar
   `Cargo.toml` (0.70s).
-  - Limitación honesta: no se confirmó visualmente el contenido pintado en
-    la ventana (no hay herramienta de control de escritorio/screenshot nativo
-    disponible en esta sesión); la verificación visual real de UI queda para
-    cuando haya contenido de UI que valga inspeccionar (M02/M03) y se pueda
-    hacer con Playwright o control de escritorio.
+  - Actualización M02B: sí se confirmó visualmente el contenido pintado en
+    la ventana nativa real (capturas vía GDI, ver sección M02B arriba) — la
+    limitación original quedó resuelta, no hacía falta una herramienta
+    dedicada de Claude Code, bastó PowerShell + .NET (`user32.dll`
+    P/Invoke) más Playwright conectado por CDP a WebView2.
 - `cargo fmt --all -- --check`, `cargo clippy --workspace -- -D warnings` y
   `cargo test --workspace` (2 tests en `engineering-core`) pasan limpios para
   todo el workspace, incluyendo `app/src-tauri`.
@@ -89,32 +149,37 @@ lógica de menús duplicada) queda para una sesión futura.
   (contraste ≈4.7:1); (2) axe detectó un `<button>` como hijo directo de un
   `role="tablist"` (estructura ARIA inválida) en `CollapsibleRibbon` — se
   movió el botón de contraer/expandir fuera del tablist.
-- **Línea base de performance** (release, ver `docs/PERFORMANCE_BUDGET.md`
-  para el detalle completo): arranque en frío 375ms (objetivo &lt;3s, ✅);
-  CPU en reposo ~0% (✅); bundle frontend ~51KB gzip (✅); binario release
-  4.2MB vs. 13MB en debug (✅ distinción dev/release documentada en
-  `CONTRIBUTING.md`); **memoria en reposo ~325MB, excede el objetivo de
-  &lt;200MB** (❌ — mayormente overhead de procesos de WebView2, no código
-  propio; queda pendiente de decisión, ver abajo).
+- **Línea base de performance** (bundle frontend ~51KB gzip ✅; binario
+  release 4.2MB vs. 13MB en debug ✅). Las cifras de arranque/memoria de
+  esta medición original **quedaron invalidadas** — ver "M02B" arriba: el
+  build usado no cargaba el frontend real. Cifras corregidas en
+  `docs/PERFORMANCE_BUDGET.md`.
 - `cargo fmt/clippy/test` siguen limpios tras todos estos cambios.
 
-## Pendiente / fuera de alcance de esta sesión (M02 no se declara "completo")
+## Pendiente / fuera de alcance (tras M02B)
 
-- Overflow real del ribbon en ventanas angostas: hoy es scroll horizontal
-  simple, no un menú de "más comandos" (ver limitación en
-  `docs/DESIGN_SYSTEM.md`).
-- `DropdownMenu`/`ContextMenu`/`ComboBox` duplican lógica de menú similar en
-  vez de compartir un primitivo interno — refactor candidato, no urgente.
-- No se verificó la ventana nativa de Tauri visualmente (ver limitación de
-  herramientas abajo); solo el frontend en navegador vía Playwright.
-- Medición de performance hecha en la máquina de desarrollo, no en la
-  "máquina base" de gama baja (4GB/dual-core) descrita en
+Ninguno de estos es un defecto crítico de interacción, accesibilidad o
+visual — son deferrals documentados a propósito:
+
+- `ComboBox`/`CommandPalette` siguen sin compartir la infraestructura de
+  menú unificada (decisión deliberada, ver `docs/DESIGN_SYSTEM.md`).
+- Registro de comandos: solo el contrato de tipos existe
+  (`app/src/lib/commands/commandTypes.ts`); la implementación y el cableado
+  a ribbon/menús/paleta/atajos se difiere a M03 a propósito.
+- Redimensionado de la ventana nativa (vía Win32 `SetWindowPos`) no se
+  probó; sí se probó el comportamiento responsivo en navegador a
+  1024×600/1280×720/1366×768/1920×1080.
+- Medición de memoria hecha en la máquina de desarrollo, no en la "máquina
+  base" de gama baja (4GB/dual-core) de `docs/PERFORMANCE_BUDGET.md`.
+- El presupuesto de &lt;200MB en reposo quedó revisado (no cumplido, con el
+  porqué documentado) en vez de perseguido a cualquier costo — ver
   `docs/PERFORMANCE_BUDGET.md`.
-- Decisión pendiente sobre el hallazgo de memoria en reposo (~325MB): ajustar
-  el presupuesto para reflejar overhead real de WebView2, o investigar cómo
-  reducir el número de procesos hijos.
 - No se creó remoto en GitHub todavía, así que `.github/workflows/ci.yml`
   no se ha ejecutado de verdad (requiere autorización explícita del usuario).
+- Las capturas nativas (`docs/evidence-native-window-*.png`) y las de
+  Playwright son evidencia puntual de esta sesión, no un mecanismo de
+  regresión automática sobre la ventana nativa — para eso seguiría
+  haciendo falta `tauri-driver`/WebDriver o repetir el proceso manual.
 
 ## Bloqueos conocidos
 
@@ -124,11 +189,6 @@ lógica de menús duplicada) queda para una sesión futura.
   comando porque no se modificó `~/.bashrc` (bloqueado por la política de la
   sesión al intentarlo). Una terminal nueva del usuario debería heredar el
   PATH actualizado sin necesidad de ese export.
-- No hay herramienta de control de escritorio/screenshot nativo disponible en
-  esta sesión de Claude Code — la verificación visual de UI (sección 25 del
-  master prompt) se hizo contra el frontend servido en navegador
-  (`vite preview` + Playwright), no contra la ventana nativa de Tauri. Esto
-  verifica apariencia/interacción del frontend, no la integración nativa.
 
 ## Decisiones pendientes de validar con evidencia (no bloquean M01)
 
@@ -144,7 +204,8 @@ lógica de menús duplicada) queda para una sesión futura.
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. Continuar con la sección "Pendiente / fuera de alcance de esta sesión"
-   de M02, o decidir con el usuario si se cierra M02 como está y se pasa a
-   M03 (workspace de la aplicación) — no asumir el avance a M03 sin esa
-   decisión explícita.
+4. M02 está sustancialmente endurecido (M02 + M02B) y sin defectos críticos
+   conocidos. Preguntar al usuario si cierra M02 formalmente y pasa a M03
+   (workspace de la aplicación), o si quiere atender algo de "Pendiente /
+   fuera de alcance" primero — no asumir el avance a M03 sin esa decisión
+   explícita, tal como pidió el usuario.

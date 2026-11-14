@@ -151,7 +151,8 @@
     background: transparent;
     color: var(--text-primary);
     font-size: var(--font-size-lg);
-    outline: none;
+    /* Sin `outline: none`: se deja el foco accesible global de
+       tokens.css (:focus-visible) — ver revisión de consistencia M02B. */
   }
   .palette-list {
     list-style: none;

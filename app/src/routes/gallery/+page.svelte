@@ -25,13 +25,9 @@
   import PropertyField from "$lib/ui/PropertyField.svelte";
 
   import CollapsibleRibbon from "$lib/ribbon/CollapsibleRibbon.svelte";
-  import RibbonGroup from "$lib/ribbon/RibbonGroup.svelte";
-  import RibbonButton from "$lib/ribbon/RibbonButton.svelte";
-  import RibbonToggle from "$lib/ribbon/RibbonToggle.svelte";
-  import RibbonDropdown from "$lib/ribbon/RibbonDropdown.svelte";
-  import RibbonSeparator from "$lib/ribbon/RibbonSeparator.svelte";
   import ContextualRibbonTab from "$lib/ribbon/ContextualRibbonTab.svelte";
   import RibbonTab from "$lib/ribbon/RibbonTab.svelte";
+  import type { RibbonGroupDef } from "$lib/ribbon/ribbonTypes";
 
   import Bold from "@lucide/svelte/icons/bold";
   import Italic from "@lucide/svelte/icons/italic";
@@ -87,6 +83,108 @@
     { id: "toggle-theme", label: "Alternar tema claro/oscuro", run: onToggleTheme },
   ];
 
+  // Datos del ribbon como descriptores (ver $lib/ribbon/ribbonTypes.ts) en
+  // vez de markup hardcodeado: así CollapsibleRibbon puede medir y decidir
+  // el overflow real por prioridad (M02B).
+  const ribbonGroupsHome: RibbonGroupDef[] = $state([
+    {
+      id: "clipboard",
+      label: "Portapapeles",
+      priority: 10,
+      commands: [
+        {
+          id: "paste",
+          kind: "button",
+          label: "Pegar",
+          size: "large",
+          icon: Clipboard,
+          onSelect: () => {},
+        },
+        {
+          id: "copy",
+          kind: "button",
+          label: "Copiar",
+          size: "small",
+          icon: Copy,
+          onSelect: () => {},
+        },
+      ],
+    },
+    {
+      id: "font",
+      label: "Fuente",
+      priority: 5,
+      commands: [
+        { id: "bold", kind: "toggle", label: "Negrita", icon: Bold, pressed: false },
+        { id: "italic", kind: "toggle", label: "Cursiva", icon: Italic, pressed: false },
+        { id: "underline", kind: "toggle", label: "Subrayado", icon: Underline, pressed: false },
+      ],
+    },
+    {
+      id: "document",
+      label: "Documento",
+      priority: 1,
+      commands: [
+        {
+          id: "save-as",
+          kind: "dropdown",
+          label: "Guardar como",
+          icon: Save,
+          items: [
+            { id: "engnb", label: "Engineering Notebook (.engnb)", onSelect: () => {} },
+            { id: "pdf", label: "PDF", disabled: true },
+          ],
+        },
+      ],
+    },
+  ]);
+
+  const ribbonGroupsInsert: RibbonGroupDef[] = $state([
+    {
+      id: "tables",
+      label: "Tablas",
+      priority: 1,
+      commands: [
+        {
+          id: "table",
+          kind: "button",
+          label: "Tabla",
+          size: "large",
+          icon: Table,
+          onSelect: () => (showTableTab = true),
+        },
+      ],
+    },
+  ]);
+
+  const ribbonGroupsMath: RibbonGroupDef[] = $state([
+    {
+      id: "upcoming",
+      label: "Próximamente",
+      priority: 1,
+      commands: [
+        {
+          id: "equation",
+          kind: "button",
+          label: "Ecuación",
+          size: "large",
+          icon: Bold,
+          disabled: true,
+          disabledReason: "El editor de ecuaciones llega en M07",
+          onSelect: () => {},
+        },
+      ],
+    },
+  ]);
+
+  const ribbonGroupsByTab: Record<string, RibbonGroupDef[]> = {
+    home: ribbonGroupsHome,
+    insert: ribbonGroupsInsert,
+    math: ribbonGroupsMath,
+  };
+
+  let ribbonDemoWidth = $state(640);
+
   const fileMenuItems = [
     { id: "open", label: "Abrir…", onSelect: () => alert("Abrir (demo)") },
     { id: "save", label: "Guardar", onSelect: () => alert("Guardar (demo)") },
@@ -116,73 +214,30 @@
 
   <section>
     <h2>Ribbon</h2>
-    <CollapsibleRibbon
-      tabs={[
-        { id: "home", label: "Inicio" },
-        { id: "insert", label: "Insertar" },
-        { id: "math", label: "Matemáticas" },
-      ]}
-      bind:active={ribbonTab}
-    >
-      {#snippet children(active: string)}
-        {#if active === "home"}
-          <RibbonGroup label="Portapapeles">
-            <RibbonButton label="Pegar" size="large">
-              {#snippet icon()}<Clipboard size={24} />{/snippet}
-            </RibbonButton>
-            <RibbonButton label="Copiar" size="small">
-              {#snippet icon()}<Copy size={16} />{/snippet}
-            </RibbonButton>
-          </RibbonGroup>
-          <RibbonSeparator />
-          <RibbonGroup label="Fuente">
-            <RibbonToggle label="Negrita">
-              {#snippet icon()}<Bold size={16} />{/snippet}
-            </RibbonToggle>
-            <RibbonToggle label="Cursiva">
-              {#snippet icon()}<Italic size={16} />{/snippet}
-            </RibbonToggle>
-            <RibbonToggle label="Subrayado">
-              {#snippet icon()}<Underline size={16} />{/snippet}
-            </RibbonToggle>
-          </RibbonGroup>
-          <RibbonSeparator />
-          <RibbonGroup label="Documento">
-            <RibbonDropdown
-              label="Guardar como"
-              items={[
-                { id: "engnb", label: "Engineering Notebook (.engnb)", onSelect: () => {} },
-                { id: "pdf", label: "PDF", disabled: true, onSelect: () => {} },
-              ]}
-            >
-              {#snippet icon()}<Save size={16} />{/snippet}
-            </RibbonDropdown>
-          </RibbonGroup>
-        {:else if active === "insert"}
-          <RibbonGroup label="Tablas">
-            <RibbonButton label="Tabla" size="large" onclick={() => (showTableTab = true)}>
-              {#snippet icon()}<Table size={24} />{/snippet}
-            </RibbonButton>
-          </RibbonGroup>
-        {:else}
-          <RibbonGroup label="Próximamente">
-            <RibbonButton
-              label="Ecuación"
-              size="large"
-              disabled
-              disabledReason="El editor de ecuaciones llega en M07"
-            >
-              {#snippet icon()}<Bold size={24} />{/snippet}
-            </RibbonButton>
-          </RibbonGroup>
+    <p class="hint">
+      Arrastra para angostar y ver el overflow real (prioridad: Documento colapsa primero, luego
+      Fuente, Portapapeles al final). Probar también a 1024px, 1280px, 1366px y 1920px de ventana
+      completa.
+    </p>
+    <div class="ribbon-demo-row">
+      <div class="ribbon-demo-wrapper" style:width="{ribbonDemoWidth}px">
+        <CollapsibleRibbon
+          tabs={[
+            { id: "home", label: "Inicio" },
+            { id: "insert", label: "Insertar" },
+            { id: "math", label: "Matemáticas" },
+          ]}
+          groupsByTab={ribbonGroupsByTab}
+          bind:active={ribbonTab}
+        />
+        {#if showTableTab}
+          <ContextualRibbonTab groupLabel="Herramientas de tabla">
+            <RibbonTab label="Diseño" active onclick={() => {}} />
+          </ContextualRibbonTab>
         {/if}
-      {/snippet}
-    </CollapsibleRibbon>
-    {#if showTableTab}
-      <ContextualRibbonTab groupLabel="Herramientas de tabla">
-        <RibbonTab label="Diseño" active onclick={() => {}} />
-      </ContextualRibbonTab>
-    {/if}
+      </div>
+      <ResizeHandle bind:size={ribbonDemoWidth} min={320} max={1000} />
+    </div>
   </section>
 
   <section>
@@ -363,6 +418,21 @@
     gap: var(--space-3);
     flex-wrap: wrap;
     margin-bottom: var(--space-3);
+  }
+  .hint {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    margin: 0 0 var(--space-3) 0;
+  }
+  .ribbon-demo-row {
+    display: flex;
+    align-items: stretch;
+    max-width: 100%;
+  }
+  .ribbon-demo-wrapper {
+    max-width: 100%;
+    border: 1px solid var(--border-default);
+    overflow: hidden;
   }
   .context-target {
     border: 1px dashed var(--border-default);

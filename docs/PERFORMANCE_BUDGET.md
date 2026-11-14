@@ -73,19 +73,82 @@ cumplimiento del presupuesto final.
 - **Binario nativo**: `target/release/app.exe` (release, stripped) =
   **4.2 MB**, frente a `target/debug/app.exe` (sin optimizar) = 13 MB.
 
-### Limitación encontrada: memoria en reposo excede el presupuesto
+### Corrección crítica (M02B): la medición de M02 estaba midiendo un build roto
 
-WebView2 usa una arquitectura multiproceso similar a Chromium (proceso de
-red, GPU, renderer, crashpad, etc.); en esta medición aparecieron 6 procesos
-`msedgewebview2.exe` hijos sumando ~297 MB, frente a solo 28 MB del binario
-de la aplicación en sí. Esto es mayormente overhead de la plataforma
-WebView2, no código de este proyecto — pero el presupuesto de &lt;200 MB en
-reposo definido en M00 no lo tenía en cuenta explícitamente. Pendiente para
-una sesión futura (ver `docs/PROJECT_STATUS.md`): decidir si (a) se ajusta
-el presupuesto para reflejar el overhead real de WebView2, o (b) se
-investigan flags/configuración de WebView2 para reducir el número de
-procesos hijos en reposo. No se reporta esto como "cumplido" para no ocultar
-el hallazgo.
+Al investigar memoria a fondo en M02B se descubrió que el "build de
+release" medido en M02 (`cargo build --workspace --release` invocado
+directamente, sin pasar por `tauri build`) **no cargaba el frontend
+embebido**: Tauri decide devUrl vs. frontendDist según el contexto de build
+que establece `cargo tauri build`/`npm run tauri build`, no solo el perfil
+de Cargo. Como resultado, el binario de M02 intentaba conectarse a
+`http://localhost:1420` (el servidor de Vite de desarrollo, que no estaba
+corriendo) y mostraba una página de error de Chromium en vez de la
+aplicación real. Las cifras de "325 MB en reposo" y "375 ms de arranque"
+de M02 son por lo tanto inválidas — medían una página de error estática,
+no la app. Ver `CONTRIBUTING.md` para el comando correcto
+(`npm run tauri build`, nunca `cargo build --release` suelto).
+
+### Línea base corregida y con desglose real (M02B)
+
+Build correcto: `npm run tauri build -- --no-bundle` (compila el frontend
+real vía `beforeBuildCommand` y genera `target/release/app.exe` apuntando
+de verdad a `frontendDist`). Verificado cargando contenido real
+(`http://tauri.localhost/...`, no un error de conexión) antes de medir, vía
+WebView2 con depuración remota (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
+--remote-debugging-port=NNNN`) + Playwright conectado por CDP
+(`chromium.connectOverCDP`) a la ventana nativa real — no una pestaña de
+navegador aparte.
+
+- **Heap de JavaScript real** (`performance.memory`, vía CDP sobre la
+  ventana nativa): 1.86 MB usados en `/` (placeholder M01) → 4.79 MB al
+  navegar a `/gallery` → 7.12 MB tras 10 ciclos de abrir/cerrar
+  diálogo+menú+tema → **7.13 MB estable** 1s después (sin crecimiento
+  continuo — no hay indicio de fuga de memoria JS en ese ciclo de prueba).
+- **Memoria de proceso, desglosada por tipo real** (`WorkingSet64`, vía
+  `Win32_Process.CommandLine` para identificar cada `--type=`), con
+  `/gallery` cargada y tras las mismas 10 interacciones:
+  | Proceso | Tipo | Memoria |
+  |---|---|---|
+  | `app.exe` | nativo (Rust/Tauri, host de la ventana) | 26.2 MB |
+  | `msedgewebview2.exe` | browser (host principal de WebView2) | 116.1 MB |
+  | `msedgewebview2.exe` | gpu-process | 79.1 MB |
+  | `msedgewebview2.exe` | renderer (nuestra página real) | 83.1 MB |
+  | `msedgewebview2.exe` | utility (×2 — red/otros servicios) | 34.2 + 19.4 MB |
+  | `msedgewebview2.exe` | crashpad-handler | 18.5 MB |
+  | **Total** | | **~374.7 MB** |
+- **Comparación `/` (placeholder M01) vs. `/gallery`** (heap JS): 1.86 MB
+  vs. 4.79 MB — la diferencia (~3 MB) es atribuible al código real de la
+  aplicación (23 primitivas + ribbon + galería). El resto de los ~375 MB
+  totales (los ~349 MB de los procesos de WebView2) es esencialmente fijo
+  sea cual sea el contenido de la página — confirmado comparando contra la
+  medición (inválida) de M02 sobre una página de error vacía, que ya
+  mostraba ~297 MB solo en procesos de WebView2.
+- **Conclusión**: el overhead dominante (~93% de la memoria total) es la
+  arquitectura multiproceso de WebView2 en sí (browser host + GPU +
+  renderer + servicios de utilidad + crashpad), no código de este
+  proyecto. El contenido real de la aplicación cuesta unos pocos MB
+  adicionales de heap JS, consistente con el bundle de ~51 KB gzip medido
+  en `npm run build`.
+- **¿Sigue siendo realista el presupuesto de &lt;200 MB?** No tal como está
+  escrito para WebView2 en Windows: ni siquiera una página vacía lo
+  cumple. Se mantiene como aspiración de largo plazo (relevante sobre todo
+  si en el futuro se evalúa un shell nativo sin WebView, fuera de alcance
+  ahora) pero el objetivo práctico de corto/mediano plazo pasa a ser "no
+  agregar overhead evitable por encima del piso de la plataforma", medido
+  contra esta línea base de ~375 MB, no contra los 200 MB originales. Esto
+  se decide aquí explícitamente, no se deja implícito: el presupuesto de
+  200MB en `docs/PRODUCT_VISION.md`/este archivo queda marcado como
+  **revisado, no cumplido, con el porqué documentado** — no se reduce
+  funcionalidad ni se cambia de stack solo para perseguir ese número (tal
+  como se pidió explícitamente evitar).
+- **Pendiente**: medir esta misma línea base en la "máquina base" real de
+  gama baja (4GB/dual-core) descrita más arriba, no solo en la máquina de
+  desarrollo.
+- **Arranque en frío** (reconfirmado con el build correcto, método GDI
+  `GetWindowRect` + `MainWindowTitle`): la ventana aparece visible en bien
+  menos de 1s; no se repitió la medición de precisión al milisegundo de M02
+  porque ese número tampoco es el hallazgo relevante aquí — lo era la
+  memoria.
 
 ## Regla de oro
 

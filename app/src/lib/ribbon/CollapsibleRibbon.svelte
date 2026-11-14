@@ -1,22 +1,70 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import IconButton from "../ui/IconButton.svelte";
+  import RibbonGroupRenderer from "./RibbonGroupRenderer.svelte";
+  import RibbonSeparator from "./RibbonSeparator.svelte";
+  import type { RibbonGroupDef, RibbonGroupMode } from "./ribbonTypes";
 
   type Tab = { id: string; label: string; contextual?: boolean };
 
+  /**
+   * Ribbon responsivo con overflow real (ver docs/DESIGN_SYSTEM.md, M02B):
+   * cada grupo se mide en sus 3 modos posibles (full/compact/collapsed) en
+   * una capa oculta, y según el ancho disponible del contenedor se decide,
+   * en orden de prioridad (los grupos con prioridad más baja ceden
+   * primero), qué modo usa cada grupo. Nunca se pierde un comando: el que
+   * no cabe queda dentro del menú del grupo colapsado, no desaparece.
+   */
   let {
     tabs,
+    groupsByTab,
     active = $bindable(tabs[0]?.id ?? ""),
     collapsed = $bindable(false),
-    children,
   }: {
     tabs: Tab[];
+    groupsByTab: Record<string, RibbonGroupDef[]>;
     active?: string;
     collapsed?: boolean;
-    children: Snippet<[string]>;
   } = $props();
+
+  const SEPARATOR_WIDTH = 17;
+
+  let containerWidth = $state(0);
+  let fullWidths = $state<Record<string, number>>({});
+  let compactWidths = $state<Record<string, number>>({});
+  let collapsedWidths = $state<Record<string, number>>({});
+
+  const groups = $derived(groupsByTab[active] ?? []);
+
+  const modeByGroup = $derived.by(() => {
+    const state: Record<string, RibbonGroupMode> = {};
+    for (const g of groups) state[g.id] = "full";
+
+    const widthOf = (g: RibbonGroupDef): number => {
+      const mode = state[g.id];
+      if (mode === "collapsed") return collapsedWidths[g.id] ?? 80;
+      if (mode === "compact") return compactWidths[g.id] ?? fullWidths[g.id] ?? 0;
+      return fullWidths[g.id] ?? 0;
+    };
+    const totalWidth = (): number =>
+      groups.reduce(
+        (sum, g, i) => sum + widthOf(g) + (i < groups.length - 1 ? SEPARATOR_WIDTH : 0),
+        0,
+      );
+
+    const byPriorityAsc = [...groups].sort((a, b) => a.priority - b.priority);
+
+    for (const g of byPriorityAsc) {
+      if (totalWidth() <= containerWidth) break;
+      if (state[g.id] === "full") state[g.id] = "compact";
+    }
+    for (const g of byPriorityAsc) {
+      if (totalWidth() <= containerWidth) break;
+      state[g.id] = "collapsed";
+    }
+    return state;
+  });
 
   function onKeydown(e: KeyboardEvent, index: number) {
     let target: number;
@@ -32,9 +80,6 @@
 
 <div class="ribbon" role="region" aria-label="Cinta de opciones">
   <div class="ribbon-tabstrip">
-    <!-- role="tablist" vive solo en este div: por ARIA, un tablist solo
-         puede tener elementos role="tab" como hijos directos. El botón de
-         contraer/expandir va fuera, como hermano, no dentro. -->
     <div class="ribbon-tabstrip-tabs" role="tablist">
       {#each tabs as tab, index (tab.id)}
         <button
@@ -65,11 +110,33 @@
       {/if}
     </IconButton>
   </div>
+
   {#if !collapsed}
-    <div class="ribbon-content" role="tabpanel">
-      {@render children(active)}
+    <div class="ribbon-content" role="tabpanel" bind:clientWidth={containerWidth}>
+      {#each groups as group, index (group.id)}
+        <RibbonGroupRenderer {group} mode={modeByGroup[group.id] ?? "full"} />
+        {#if index < groups.length - 1}
+          <RibbonSeparator />
+        {/if}
+      {/each}
     </div>
   {/if}
+</div>
+
+<!-- Capa de medición oculta: cada grupo se renderiza en sus 3 modos para
+     conocer su ancho natural real, sin adivinarlo con constantes. -->
+<div class="ribbon-measure" inert aria-hidden="true">
+  {#each groups as group (group.id)}
+    <div bind:clientWidth={fullWidths[group.id]}>
+      <RibbonGroupRenderer {group} mode="full" />
+    </div>
+    <div bind:clientWidth={compactWidths[group.id]}>
+      <RibbonGroupRenderer {group} mode="compact" />
+    </div>
+    <div bind:clientWidth={collapsedWidths[group.id]}>
+      <RibbonGroupRenderer {group} mode="collapsed" />
+    </div>
+  {/each}
 </div>
 
 <style>
@@ -117,7 +184,14 @@
     align-items: stretch;
     height: 92px;
     padding: var(--space-1) var(--space-2);
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: hidden;
+  }
+  .ribbon-measure {
+    position: fixed;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    pointer-events: none;
+    display: flex;
   }
 </style>

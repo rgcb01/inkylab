@@ -1,4 +1,9 @@
 <script lang="ts">
+  // Requiere un contenedor padre con `display: flex; align-items: stretch`
+  // (vertical) o `align-items: stretch` en una columna (horizontal): el
+  // propio handle no define alto/ancho propio más allá del grosor de 5px,
+  // y colapsa a 0 si el padre no le da tamaño en el eje cruzado. Ver el
+  // bug real encontrado y corregido en la galería (M02B, `.ribbon-demo-row`).
   let {
     size = $bindable(240),
     min = 120,

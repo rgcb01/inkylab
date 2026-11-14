@@ -3,7 +3,7 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M02 en curso (M00/M01 cerrados)
+## [Unreleased] — M02 endurecido vía M02B (M00/M01 cerrados)
 
 ### Added
 
@@ -41,3 +41,22 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   en frío 375ms, binario release 4.2MB, bundle frontend ~51KB gzip, CPU en
   reposo ~0%; memoria en reposo ~325MB (no cumple el objetivo de &lt;200MB,
   ver docs/PERFORMANCE_BUDGET.md).
+- **M02B (hardening)**: overflow real del ribbon por prioridad
+  (full/compact/collapsed, sin perder comandos, con submenús anidados
+  reales para comandos dropdown dentro de grupos colapsados — ver
+  `app/src/lib/ribbon/{ribbonTypes.ts,RibbonGroupRenderer.svelte}` y
+  `CollapsibleRibbon.svelte`); infraestructura de menú unificada
+  (`app/src/lib/ui/menu/`) compartida por DropdownMenu/ContextMenu/
+  SplitButton/ribbon colapsado; contrato de comandos documentado y diferido
+  a M03 (`app/src/lib/commands/commandTypes.ts`); 4 bugs reales
+  encontrados y corregidos (doble cierre de menú por propagación de
+  ArrowLeft, pérdida de foco al cerrar un submenú, ResizeHandle colapsado a
+  height:0, outline:none sin reemplazo en CommandPalette); corrección
+  crítica de medición (el "release" de M02 no cargaba el frontend real —
+  medía una página de error) y nueva línea base de memoria con desglose
+  real por tipo de proceso de WebView2 (~375MB totales, ~93% overhead de
+  plataforma); verificación visual nativa real (capturas de la ventana de
+  Tauri vía GDI, claro/oscuro) y JS heap real vía Playwright conectado por
+  CDP al WebView2 de la app empaquetada. 11 pruebas nuevas de regresión
+  (`app/tests/e2e/ribbon-overflow.spec.ts`); 26/26 pruebas de Playwright y
+  `cargo fmt/clippy/test` pasan limpios.
