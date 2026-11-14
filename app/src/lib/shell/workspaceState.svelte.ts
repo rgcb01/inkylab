@@ -13,6 +13,10 @@ export type OpenDocument = {
   title: string;
   dirty: boolean;
   content: string;
+  /** Ruta real en disco si el documento ya se guardó/abrió alguna vez
+      (ver persistence.ts, M06). `undefined` para un documento nuevo que
+      nunca se guardó — "Guardar" debe comportarse como "Guardar como". */
+  filePath?: string;
 };
 
 const EMPTY_DOCUMENT_CONTENT = "<p></p>";
@@ -31,6 +35,24 @@ function createWorkspaceState() {
       title: `Sin título ${nextUntitledNumber++}`,
       dirty: false,
       content: EMPTY_DOCUMENT_CONTENT,
+    };
+    documents.push(doc);
+    activeId = doc.id;
+    return doc;
+  }
+
+  function openFromFile(data: { title: string; content: string; filePath: string }): OpenDocument {
+    const existing = documents.find((d) => d.filePath === data.filePath);
+    if (existing) {
+      activeId = existing.id;
+      return existing;
+    }
+    const doc: OpenDocument = {
+      id: crypto.randomUUID(),
+      title: data.title,
+      dirty: false,
+      content: data.content,
+      filePath: data.filePath,
     };
     documents.push(doc);
     activeId = doc.id;
@@ -66,6 +88,7 @@ function createWorkspaceState() {
       return active;
     },
     newDocument,
+    openFromFile,
     closeDocument,
     setActive,
     markDirty,

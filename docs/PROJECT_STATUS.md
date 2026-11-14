@@ -17,6 +17,10 @@ avance a M03.
 **M03 — Workspace de la aplicación**: completo.
 **M04 — Motor de documentos**: en progreso (primera porción real
 implementada) — ver sección abajo.
+**M06 — Persistencia local**: primera porción real implementada e integrada
+(guardar/guardar como/abrir un archivo `.engnb` de verdad en disco), fuera de
+orden respecto al roadmap (M05/paginación aún no empieza) — ver sección
+abajo para la justificación y el detalle.
 
 ### M02B — hardening (esta sesión)
 
@@ -207,6 +211,74 @@ nodos propios en M07+).
   Verificado con build de release correcto
   (`npm run tauri build -- --no-bundle`) y evidencia nativa.
 
+### M06 — persistencia local, primera porción real (esta sesión)
+
+**Justificación del reordenamiento**: se implementó antes que M05
+(paginación) porque "sin pérdida de datos" es un principio no negociable de
+`CLAUDE.md`/`docs/PRODUCT_VISION.md` y, hasta este punto, todo el contenido
+editado solo vivía en memoria — cerrar la app perdía el documento. El
+`docs/ROADMAP.md` permite reordenar milestones cuando la evidencia técnica lo
+justifica, documentando el porqué; éste es ese caso.
+
+- **Comandos reales** `file.save` (Ctrl+S), `file.saveAs` (Ctrl+Shift+S),
+  `file.open` (Ctrl+O) en el registro de M03, con `disabledReason` visible
+  ("Solo disponible en la aplicación de escritorio") cuando se corre fuera
+  del WebView de Tauri (navegador de pruebas) o sin documento activo.
+- **Escritura atómica real** (`writeDocumentAtomically` en
+  `app/src/lib/shell/persistence.ts`): temp file + `rename()`, usando los
+  plugins reales `tauri-plugin-fs`/`@tauri-apps/plugin-fs` y
+  `tauri-plugin-dialog`/`@tauri-apps/plugin-dialog`, con permisos explícitos
+  en `app/src-tauri/capabilities/default.json` (`fs:scope` limitado a
+  `$HOME/**`, `$DOCUMENT/**`, `$DESKTOP/**`, `$DOWNLOAD/**` — nunca acceso
+  irrestricto al filesystem).
+- **3 pruebas nuevas** (`app/tests/e2e/persistence.spec.ts`) cubren el
+  comportamiento de fallback fuera de Tauri (deshabilitado + motivo visible).
+  El diálogo nativo real no es automatizable por Playwright/CDP (ventana de
+  SO, no DOM) — ver `docs/FILE_FORMAT.md`.
+- **Verificación nativa real del round-trip completo**: build de release
+  correcto (`npm run tauri build -- --no-bundle`), WebView2 real conectado
+  por CDP, con los diálogos nativos de guardar/abrir manejados con
+  automatización real de ventanas de Windows (no simulada). Se guardó un
+  documento real en disco, se confirmó su contenido JSON exacto, se cerró, y
+  se reabrió desde el archivo real — contenido y título se restauraron
+  correctamente.
+- **Dos bugs reales encontrados exclusivamente por esta verificación
+  nativa** (ninguno lo detectó `npm run check`, ESLint, ni la suite de
+  Playwright en navegador plano, porque solo se manifiestan dentro del
+  WebView real de Tauri) — detalle completo en `docs/FILE_FORMAT.md`:
+  1. `isPersistenceAvailable()` llamaba a `window.isTauri` como función
+     (`window.isTauri?.()`); en Tauri 2 real es un booleano plano leído por
+     la función `isTauri()` de `@tauri-apps/api/core`. Lanzaba una excepción
+     dentro de la app real cada vez que se evaluaba (constantemente, es un
+     `isEnabled` reactivo). Corregido importando la función real del SDK.
+  2. `saveDocumentAs` escribía el archivo con el título viejo y renombraba
+     `doc.title` después — el campo `title` persistido no coincidía con el
+     nombre de archivo real, así que reabrir el archivo mostraba un título
+     distinto al de su propio nombre. Corregido invirtiendo el orden.
+  Ambos corregidos, re-verificados con un segundo ciclo completo de
+  guardar→reabrir real, y cubiertos por la re-ejecución de
+  `cargo fmt/clippy/test` + `npm run check` + ESLint/Prettier + las 53
+  pruebas de Playwright (todas limpias tras el fix).
+- **Ribbon**: se agregó el grupo "Archivo" (Guardar/Guardar como) junto al
+  grupo "Documento" (Nuevo/Abrir/Cerrar) ya existente. Esto redujo el ancho
+  disponible para "Fuente"/"Párrafo" a 1280×720 y los hacía colapsar
+  primero — se ajustaron las prioridades de overflow (edición/fuente/párrafo
+  ahora priorizados sobre guardar/abrir, que se usan con menos frecuencia
+  durante la edición activa y siempre tienen atajo de teclado) para que el
+  grupo "Archivo" sea el que cede espacio primero, no "Fuente".
+
+### Pendiente / fuera de alcance de M06 (esta porción)
+
+- No hay migraciones de esquema reales todavía (solo existe la versión 0);
+  el código de migración en `openDocumentFromDisk` es un comentario que
+  marca dónde iría, no lógica real.
+- Sin autosave ni recuperación tras cierre inesperado (crash recovery) —
+  guardar sigue siendo una acción explícita del usuario.
+- Sin lista de "archivos recientes".
+- `isPersistenceAvailable()`/los diálogos nativos no son automatizables por
+  Playwright contra `vite preview` — ver limitación documentada en
+  `docs/FILE_FORMAT.md`.
+
 ## Completado y verificado con evidencia real (no solo "compila")
 
 - Repositorio git inicializado localmente (sin remoto todavía).
@@ -360,8 +432,10 @@ visual — son deferrals documentados a propósito:
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M00–M03 cerrados. M04 tiene una primera porción real (edición de texto
-   enriquecido) implementada y verificada. Confirmar con el usuario antes
-   de seguir expandiendo M04 (listas/encabezados ya vienen con StarterKit
-   pero no están expuestos en el ribbon; tablas; o saltar a estructurar el
-   modelo de bloques científicos) o de pasar a otro milestone.
+4. M00–M03 cerrados. M04 (edición de texto enriquecido) y M06 (persistencia
+   local) tienen cada uno una primera porción real implementada y
+   verificada, con M06 adelantado deliberadamente sobre M05 (paginación,
+   todavía sin empezar) — ver la sección M06 arriba para la justificación.
+   Confirmar con el usuario antes de seguir expandiendo M04 (tablas;
+   modelo de bloques científicos), M06 (autosave, recientes, migraciones
+   reales) o de pasar a otro milestone.

@@ -9,6 +9,74 @@ Baseline inicial definido en M00/M01; el esquema completo se formaliza en M04
 (modelo de documento) y M06 (persistencia). Este documento se actualiza en
 cada cambio de esquema.
 
+Desde M06, guardar/abrir un archivo `.engnb` real en disco funciona de verdad
+dentro de la app empaquetada de Tauri (ver `app/src/lib/shell/persistence.ts`
+y `app/src-tauri/capabilities/default.json`), verificado contra el binario
+nativo (`npm run tauri build -- --no-bundle`), no solo en el navegador de
+pruebas. El contenido serializado sigue siendo el HTML de Tiptap
+(`editor.getHTML()`), no todavía el modelo de bloques de
+[DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
+
+### Esquema actual (versión 0)
+
+```json
+{
+  "schemaVersion": 0,
+  "id": "<uuid del documento>",
+  "title": "<nombre, sin extensión>",
+  "content": "<HTML de Tiptap>"
+}
+```
+
+`schemaVersion` se obtiene en tiempo real del propio core de Rust (comando
+`file_schema_version`, existente desde M01) — nunca se hardcodea en el
+frontend. El `title` se escribe ya renombrado al nombre real de archivo
+(ver "Defectos reales encontrados" más abajo).
+
+### Escritura atómica real
+
+`writeDocumentAtomically` escribe a `<ruta>.tmp` y luego hace `rename()` al
+destino final (plugin `tauri-plugin-fs`/`@tauri-apps/plugin-fs`), nunca
+sobrescribe el archivo original in-situ — confirmado con un archivo real en
+disco durante la verificación nativa de M06, no solo por lectura del código.
+
+### Defectos reales encontrados y corregidos durante la verificación nativa
+
+La verificación contra el binario empaquetado (no solo Playwright contra
+`vite preview`) encontró dos defectos reales que ningún chequeo estático,
+lint, o prueba en navegador plano detectó, porque solo se manifiestan dentro
+del WebView real de Tauri:
+
+1. **`isPersistenceAvailable()` lanzaba una excepción dentro de la app real.**
+   El código trataba `window.isTauri` como una función (`window.isTauri?.()`),
+   pero en Tauri 2 es un booleano plano que lee la función real `isTauri()` de
+   `@tauri-apps/api/core`. Fuera de Tauri (`undefined?.()`) no fallaba, por
+   eso las pruebas en navegador plano nunca lo detectaron — solo se rompía
+   dentro del WebView real, exactamente donde debía funcionar. Corregido
+   importando `isTauri` real del SDK en vez de reimplementarlo.
+2. **El título guardado en el archivo no coincidía con el nombre de archivo
+   real.** `saveDocumentAs` escribía el archivo con el título viejo del
+   documento y solo renombraba `doc.title` después, así que el campo `title`
+   persistido en el JSON quedaba desincronizado del nombre real en disco. Al
+   reabrir el archivo, el documento mostraba un título distinto al de su
+   propio nombre de archivo. Corregido renombrando antes de escribir.
+
+Ambos se encontraron guardando y reabriendo un archivo real en disco con el
+binario de release real, controlado por CDP (Playwright `connectOverCDP`) +
+automatización de los diálogos nativos del SO — no se habrían detectado sin
+esa verificación nativa real.
+
+### Limitación de prueba conocida
+
+El diálogo nativo de guardar/abrir (`rfd`, ventana real del sistema
+operativo) no es controlable desde Playwright/CDP vía DOM — es una ventana de
+SO, no una página web. La suite de Playwright (`tests/e2e/persistence.spec.ts`)
+verifica el comportamiento de fallback fuera de Tauri (comandos deshabilitados
+con motivo visible); el round-trip real de guardar/reabrir en disco se
+verifica aparte, a mano, contra la app nativa empaquetada, usando
+automatización de ventanas de Windows (UI real, no simulada) para manejar el
+diálogo del SO.
+
 ## Principios
 
 - Formato propio, abierto, versionado (campo de esquema explícito) y

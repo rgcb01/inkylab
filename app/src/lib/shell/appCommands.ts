@@ -15,11 +15,20 @@ import List from "@lucide/svelte/icons/list";
 import ListOrdered from "@lucide/svelte/icons/list-ordered";
 import Quote from "@lucide/svelte/icons/quote";
 import Pilcrow from "@lucide/svelte/icons/pilcrow";
+import Save from "@lucide/svelte/icons/save";
+import SaveAll from "@lucide/svelte/icons/save-all";
+import FolderOpen from "@lucide/svelte/icons/folder-open";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
 import { activeEditorState } from "./activeEditorState.svelte";
 import { toggleTheme } from "../theme";
+import {
+  isPersistenceAvailable,
+  saveDocument,
+  saveDocumentAs,
+  openDocumentFromDisk,
+} from "./persistence";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -45,6 +54,49 @@ export function registerAppCommands() {
     execute: () => {
       if (workspace.active) workspace.closeDocument(workspace.active.id);
     },
+  });
+
+  commandRegistry.register({
+    id: "file.save",
+    label: "Guardar",
+    icon: Save,
+    shortcut: "Ctrl+S",
+    isEnabled: () => !!workspace.active && isPersistenceAvailable(),
+    disabledReason: () => {
+      if (!workspace.active) return "No hay ningún documento abierto";
+      if (!isPersistenceAvailable()) return "Solo disponible en la aplicación de escritorio";
+      return undefined;
+    },
+    execute: () => {
+      if (workspace.active) void saveDocument(workspace.active);
+    },
+  });
+
+  commandRegistry.register({
+    id: "file.saveAs",
+    label: "Guardar como",
+    icon: SaveAll,
+    shortcut: "Ctrl+Shift+S",
+    isEnabled: () => !!workspace.active && isPersistenceAvailable(),
+    disabledReason: () => {
+      if (!workspace.active) return "No hay ningún documento abierto";
+      if (!isPersistenceAvailable()) return "Solo disponible en la aplicación de escritorio";
+      return undefined;
+    },
+    execute: () => {
+      if (workspace.active) void saveDocumentAs(workspace.active);
+    },
+  });
+
+  commandRegistry.register({
+    id: "file.open",
+    label: "Abrir",
+    icon: FolderOpen,
+    shortcut: "Ctrl+O",
+    isEnabled: () => isPersistenceAvailable(),
+    disabledReason: () =>
+      isPersistenceAvailable() ? undefined : "Solo disponible en la aplicación de escritorio",
+    execute: () => void openDocumentFromDisk(),
   });
 
   commandRegistry.register({

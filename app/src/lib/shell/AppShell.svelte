@@ -37,19 +37,29 @@
           priority: 10,
           commands: [
             toRibbonCommand(doc("doc.new")!, { size: "large" }),
+            toRibbonCommand(doc("file.open")!, { size: "large" }),
             toRibbonCommand(doc("doc.close")!, { size: "small" }),
+          ],
+        },
+        {
+          id: "file",
+          label: "Archivo",
+          priority: 5,
+          commands: [
+            toRibbonCommand(doc("file.save")!, { size: "large" }),
+            toRibbonCommand(doc("file.saveAs")!, { size: "small" }),
           ],
         },
         {
           id: "edit",
           label: "Edición",
-          priority: 8,
+          priority: 9,
           commands: [toRibbonCommand(doc("edit.undo")!), toRibbonCommand(doc("edit.redo")!)],
         },
         {
           id: "font",
           label: "Fuente",
-          priority: 5,
+          priority: 8,
           commands: [
             toRibbonCommand(doc("format.bold")!),
             toRibbonCommand(doc("format.italic")!),
@@ -59,7 +69,7 @@
         {
           id: "paragraph",
           label: "Párrafo",
-          priority: 6,
+          priority: 7,
           commands: [
             toRibbonCommand(doc("format.paragraph")!),
             toRibbonCommand(doc("format.heading1")!),
@@ -97,13 +107,19 @@
       paletteOpen = true;
       return;
     }
-    // Mientras el editor Tiptap tiene el foco, ProseMirror ya maneja sus
-    // propios atajos de formato/deshacer (Ctrl+B/I/U/Z) a través de su
-    // propio keymap; despachar también aquí ejecutaría el comando dos
-    // veces para el mismo evento (p. ej. negrita se activa y se desactiva
-    // en el mismo Ctrl+B). Fuera del editor, el despachador global sigue
-    // resolviendo todo lo demás (atajos de shell como los de vista).
-    if (activeEditorState.editor?.isFocused) return;
+    // Mientras el editor Tiptap tiene el foco, ProseMirror ya maneja estos
+    // atajos puntuales de formato/deshacer por su propio keymap interno;
+    // despacharlos también aquí ejecutaría el comando dos veces para el
+    // mismo evento (p. ej. negrita se activa y se desactiva en el mismo
+    // Ctrl+B). Todo lo demás (Ctrl+S, Ctrl+O, Ctrl+K, atajos de vista...)
+    // sí debe seguir funcionando mientras se escribe, así que esto NO
+    // bloquea el despacho completo con el editor enfocado, solo estas
+    // combinaciones específicas.
+    const editorOwnsKey =
+      activeEditorState.editor?.isFocused &&
+      (e.ctrlKey || e.metaKey) &&
+      ["b", "i", "u", "z"].includes(e.key.toLowerCase());
+    if (editorOwnsKey) return;
     dispatchShortcut(e);
   }
 </script>

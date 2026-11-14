@@ -3,7 +3,7 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M04 en curso (M00–M03 cerrados)
+## [Unreleased] — M04 y M06 en curso (M00–M03 cerrados)
 
 ### Added
 
@@ -99,3 +99,25 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   cambiar de pestaña y volver, verificado con una prueba dedicada. 8
   pruebas nuevas/actualizadas en `editor.spec.ts` (50 en total), Rust y
   frontend limpios.
+- **M06 (persistencia local, primera porción, adelantada sobre M05)**:
+  guardar/guardar como/abrir un archivo `.engnb` real en disco, con
+  escritura atómica (temp + rename) vía `tauri-plugin-fs`/`plugin-dialog`
+  (`app/src/lib/shell/persistence.ts`), permisos explícitos acotados en
+  `capabilities/default.json`. 3 comandos nuevos (`file.save`,
+  `file.saveAs`, `file.open`) con `disabledReason` visible fuera de Tauri. 3
+  pruebas nuevas (`persistence.spec.ts`) para el comportamiento de
+  fallback. Prioridades de overflow del ribbon reajustadas (Edición/Fuente/
+  Párrafo priorizados sobre Archivo) tras el nuevo grupo "Archivo". **Dos
+  bugs reales encontrados exclusivamente por verificación nativa contra el
+  binario de release real** (ninguna prueba en navegador los detectó):
+  `isPersistenceAvailable()` llamaba a `window.isTauri` como función cuando
+  en Tauri 2 real es un booleano leído por la función `isTauri()` del SDK
+  (lanzaba excepción dentro de la app empaquetada); y `saveDocumentAs`
+  persistía el título viejo del documento en vez del nombre de archivo real
+  (reabrir mostraba un título distinto al de su propio archivo). Ambos
+  corregidos y re-verificados con un segundo round-trip real de
+  guardar→cerrar→reabrir contra el binario nativo (build + CDP +
+  automatización real de los diálogos de Windows). 53/53 pruebas de
+  Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios tras el
+  fix. Ver `docs/FILE_FORMAT.md` para el detalle y la limitación conocida
+  (el diálogo nativo del SO no es automatizable por Playwright/CDP).
