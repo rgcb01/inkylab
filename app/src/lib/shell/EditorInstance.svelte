@@ -1,0 +1,61 @@
+<script lang="ts">
+  import { onDestroy } from "svelte";
+  import { Editor } from "@tiptap/core";
+  import { StarterKit } from "@tiptap/starter-kit";
+  import { workspace, type OpenDocument } from "./workspaceState.svelte";
+  import { activeEditorState } from "./activeEditorState.svelte";
+
+  /**
+   * Una instancia de Tiptap por documento, que vive mientras el documento
+   * esté abierto (no mientras esté visible) — ver DocumentEditor.svelte.
+   * Esto resuelve la limitación documentada en docs/DOCUMENT_MODEL.md: el
+   * historial de deshacer de cada documento ya no se reinicia al cambiar
+   * de pestaña y volver, porque el `Editor` nunca se destruye hasta que el
+   * documento se cierra de verdad.
+   */
+  let { doc }: { doc: OpenDocument } = $props();
+
+  let element: HTMLDivElement | undefined = $state();
+  let editor: Editor | undefined;
+
+  $effect(() => {
+    if (!element || editor) return;
+    editor = new Editor({
+      element,
+      extensions: [StarterKit],
+      content: doc.content,
+      editorProps: {
+        attributes: {
+          "aria-label": `Documento: ${doc.title}`,
+        },
+      },
+      onTransaction: ({ editor, transaction }) => {
+        if (transaction.docChanged) doc.dirty = true;
+        doc.content = editor.getHTML();
+        if (workspace.activeId === doc.id) activeEditorState.bumpVersion();
+      },
+    });
+    if (workspace.activeId === doc.id) activeEditorState.setEditor(editor);
+  });
+
+  $effect(() => {
+    if (!editor) return;
+    if (workspace.activeId === doc.id) {
+      activeEditorState.setEditor(editor);
+    }
+  });
+
+  onDestroy(() => {
+    if (activeEditorState.editor === editor) activeEditorState.setEditor(null);
+    editor?.destroy();
+  });
+</script>
+
+<div class="editor-instance" bind:this={element}></div>
+
+<style>
+  .editor-instance {
+    width: 100%;
+    height: 100%;
+  }
+</style>

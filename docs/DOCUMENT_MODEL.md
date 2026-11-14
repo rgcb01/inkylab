@@ -80,13 +80,21 @@ librería. Implementado en `app/src/lib/shell/DocumentEditor.svelte` +
   (texto + fórmula + diagrama en una sola selección) que describe la
   sección de arriba — eso requiere los nodos de bloque científicos de
   M07+ para existir primero.
-- **Limitación conocida y documentada**: se crea/destruye una instancia de
-  `Editor` por cambio de pestaña activa (ver comentario en
-  `DocumentEditor.svelte`), en vez de mantener un editor vivo por
-  documento. El contenido persiste correctamente entre cambios de pestaña
-  (verificado en pruebas), pero el historial de deshacer de ProseMirror se
-  reinicia al volver a una pestaña. Se revisará si el costo de mantener N
-  editores vivos lo justifica (ver skill `performance-engineering`).
+- **Resuelto**: cada documento abierto tiene su propia instancia de
+  `Editor` que vive mientras el documento esté abierto, no mientras esté
+  visible (`EditorInstance.svelte`, uno por documento, todos montados a la
+  vez con solo el activo mostrado vía CSS). El historial de deshacer de
+  cada documento sobrevive a cambiar de pestaña y volver — verificado con
+  una prueba dedicada (`app/tests/e2e/editor.spec.ts`: "el historial de
+  deshacer... sobrevive a cambiar de pestaña"). El costo en memoria de N
+  editores vivos a la vez no se ha medido todavía contra el presupuesto de
+  `docs/PERFORMANCE_BUDGET.md`; revisar si crece a un número grande de
+  documentos abiertos simultáneos.
 - **Portapapeles**: copiar/pegar funciona de forma nativa a través del
   navegador/WebView (ProseMirror lo maneja automáticamente); no se
   construyó manejo propio.
+- **Encabezados y listas reales expuestos** (grupo "Párrafo" del ribbon):
+  título 1/2/3, lista con viñetas, lista numerada, cita — todos ya
+  incluidos en `StarterKit`, solo faltaba conectarlos a comandos (ver
+  `format.heading1/2/3`, `format.bulletList`, `format.orderedList`,
+  `format.blockquote` en `appCommands.ts`).

@@ -56,6 +56,20 @@
             toRibbonCommand(doc("format.underline")!),
           ],
         },
+        {
+          id: "paragraph",
+          label: "Párrafo",
+          priority: 6,
+          commands: [
+            toRibbonCommand(doc("format.paragraph")!),
+            toRibbonCommand(doc("format.heading1")!),
+            toRibbonCommand(doc("format.heading2")!),
+            toRibbonCommand(doc("format.heading3")!),
+            toRibbonCommand(doc("format.bulletList")!),
+            toRibbonCommand(doc("format.orderedList")!),
+            toRibbonCommand(doc("format.blockquote")!),
+          ],
+        },
       ],
       view: [
         {
@@ -118,11 +132,7 @@
 
     <main class="app-shell-workspace">
       {#if workspace.active}
-        {#key workspace.active.id}
-          <div class="document-page">
-            <DocumentEditor />
-          </div>
-        {/key}
+        <DocumentEditor />
       {:else}
         <div class="workspace-empty">
           <p>No hay ningún documento abierto.</p>
@@ -172,13 +182,6 @@
     justify-content: center;
     padding: var(--space-6);
     overflow: auto;
-  }
-  .document-page {
-    width: min(100%, 720px);
-    min-height: 480px;
-    background: var(--surface-document-page);
-    border: 1px solid var(--border-default);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
   }
   .workspace-empty {
     display: flex;

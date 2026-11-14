@@ -8,6 +8,13 @@ import Italic from "@lucide/svelte/icons/italic";
 import Underline from "@lucide/svelte/icons/underline";
 import Undo2 from "@lucide/svelte/icons/undo-2";
 import Redo2 from "@lucide/svelte/icons/redo-2";
+import Heading1 from "@lucide/svelte/icons/heading-1";
+import Heading2 from "@lucide/svelte/icons/heading-2";
+import Heading3 from "@lucide/svelte/icons/heading-3";
+import List from "@lucide/svelte/icons/list";
+import ListOrdered from "@lucide/svelte/icons/list-ordered";
+import Quote from "@lucide/svelte/icons/quote";
+import Pilcrow from "@lucide/svelte/icons/pilcrow";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
@@ -109,5 +116,68 @@ export function registerAppCommands() {
     shortcut: "Ctrl+Shift+Z",
     isEnabled: () => activeEditorState.editor?.can().redo() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().redo().run(),
+  });
+
+  commandRegistry.register({
+    id: "format.paragraph",
+    label: "Párrafo",
+    icon: Pilcrow,
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("paragraph") ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().setParagraph().run(),
+  });
+
+  commandRegistry.register({
+    id: "format.heading1",
+    label: "Título 1",
+    icon: Heading1,
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("heading", { level: 1 }) ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleHeading({ level: 1 }).run(),
+  });
+
+  commandRegistry.register({
+    id: "format.heading2",
+    label: "Título 2",
+    icon: Heading2,
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("heading", { level: 2 }) ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleHeading({ level: 2 }).run(),
+  });
+
+  commandRegistry.register({
+    id: "format.heading3",
+    label: "Título 3",
+    icon: Heading3,
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("heading", { level: 3 }) ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleHeading({ level: 3 }).run(),
+  });
+
+  commandRegistry.register({
+    id: "format.bulletList",
+    label: "Lista con viñetas",
+    icon: List,
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("bulletList") ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleBulletList().run(),
+  });
+
+  commandRegistry.register({
+    id: "format.orderedList",
+    label: "Lista numerada",
+    icon: ListOrdered,
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("orderedList") ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleOrderedList().run(),
+  });
+
+  commandRegistry.register({
+    id: "format.blockquote",
+    label: "Cita",
+    icon: Quote,
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("blockquote") ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleBlockquote().run(),
   });
 }

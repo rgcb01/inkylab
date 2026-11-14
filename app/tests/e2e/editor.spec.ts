@@ -1,10 +1,18 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 /**
  * M04 — editor de texto enriquecido real (Tiptap/ProseMirror, ver
  * ADR-0003). Prueba edición, formato y undo/redo de verdad, no solo que
  * el componente se monta.
+ *
+ * Cada documento abierto tiene su propia instancia de Tiptap montada todo
+ * el tiempo (ver EditorInstance.svelte); solo la del documento activo está
+ * visible. Por eso `.tiptap` puede resolver a más de un elemento con varios
+ * documentos abiertos — `activeEditor()` siempre apunta al visible.
  */
+function activeEditor(page: Page) {
+  return page.locator(".editor-slot.active .tiptap");
+}
 
 test.describe("Editor de documento", () => {
   test("escribir texto real actualiza el contenido y marca el documento como sucio", async ({
@@ -12,7 +20,7 @@ test.describe("Editor de documento", () => {
   }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
-    const editor = page.locator(".tiptap");
+    const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("Circuito RC");
     await expect(editor).toHaveText("Circuito RC");
@@ -24,7 +32,7 @@ test.describe("Editor de documento", () => {
   }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
-    const editor = page.locator(".tiptap");
+    const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("negrita");
     await page.keyboard.press("Control+a");
@@ -39,7 +47,7 @@ test.describe("Editor de documento", () => {
   test("comando del ribbon aplica cursiva sin usar el teclado", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
-    const editor = page.locator(".tiptap");
+    const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("cursiva");
     await page.keyboard.press("Control+a");
@@ -47,10 +55,26 @@ test.describe("Editor de documento", () => {
     await expect(editor.locator("em")).toHaveText("cursiva");
   });
 
+  test("encabezados y listas reales desde el ribbon", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    const editor = activeEditor(page);
+    await editor.click();
+    await page.keyboard.type("Introducción");
+    await page.getByRole("button", { name: "Título 1", exact: true }).click();
+    await expect(editor.locator("h1")).toHaveText("Introducción");
+
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("elemento uno");
+    await page.getByRole("button", { name: "Lista con viñetas", exact: true }).click();
+    await expect(editor.locator("ul li")).toHaveText("elemento uno");
+  });
+
   test("deshacer/rehacer reales vía el ribbon", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
-    const editor = page.locator(".tiptap");
+    const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("texto");
     await expect(editor).toHaveText("texto");
@@ -65,18 +89,42 @@ test.describe("Editor de documento", () => {
   test("cambiar de pestaña conserva el contenido de cada documento", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
-    await page.locator(".tiptap").click();
+    await activeEditor(page).click();
     await page.keyboard.type("documento uno");
 
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
-    await page.locator(".tiptap").click();
+    await activeEditor(page).click();
     await page.keyboard.type("documento dos");
 
     await page.getByRole("button", { name: "Sin título 1", exact: true }).click();
-    await expect(page.locator(".tiptap")).toHaveText("documento uno");
+    await expect(activeEditor(page)).toHaveText("documento uno");
 
     await page.getByRole("button", { name: "Sin título 2", exact: true }).click();
-    await expect(page.locator(".tiptap")).toHaveText("documento dos");
+    await expect(activeEditor(page)).toHaveText("documento dos");
+  });
+
+  test("el historial de deshacer de cada documento sobrevive a cambiar de pestaña y volver", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await activeEditor(page).click();
+    await page.keyboard.type("uno");
+
+    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await activeEditor(page).click();
+    await page.keyboard.type("dos");
+
+    // Vuelve al primer documento: su "Deshacer" debe seguir disponible y
+    // deshacer SU propio texto, no quedar reiniciado por haber visitado
+    // otro documento mientras tanto.
+    await page.getByRole("button", { name: "Sin título 1", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Deshacer", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    await expect(activeEditor(page)).not.toHaveText("uno");
+
+    await page.getByRole("button", { name: "Sin título 2", exact: true }).click();
+    await expect(activeEditor(page)).toHaveText("dos");
   });
 
   test("sin documento abierto, los comandos de formato están deshabilitados", async ({ page }) => {

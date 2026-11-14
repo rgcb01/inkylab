@@ -90,3 +90,12 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   el `contenteditable` de ProseMirror no tenía nombre accesible. Todavía
   no hay modelo de bloques científicos (eso es M07+) ni paginación (M05)
   ni persistencia (M06) — ver limitaciones en `docs/DOCUMENT_MODEL.md`.
+- **M04 (continuación)**: expuesto el grupo "Párrafo" del ribbon
+  (Párrafo, Título 1/2/3, listas con viñetas/numerada, cita — ya incluidos
+  en StarterKit, solo faltaba conectarlos). Resuelta la limitación de M04:
+  cada documento ahora tiene su propia instancia de Tiptap que vive
+  mientras el documento está abierto (`EditorInstance.svelte`), no
+  mientras está visible — el historial de deshacer ya no se reinicia al
+  cambiar de pestaña y volver, verificado con una prueba dedicada. 8
+  pruebas nuevas/actualizadas en `editor.spec.ts` (50 en total), Rust y
+  frontend limpios.

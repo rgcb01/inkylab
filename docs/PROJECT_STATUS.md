@@ -136,13 +136,31 @@ detalle técnico y las decisiones de ARIA:
 - `cargo fmt/clippy/test`, `npm run check`, ESLint y Prettier siguen
   limpios.
 
-### M04 — motor de documentos, primera porción real (esta sesión)
+### M04 — motor de documentos, primera porción real
 
 Reemplaza el lienzo placeholder de M03 por edición real de texto
 enriquecido. Ver ADR-0003 y `docs/DOCUMENT_MODEL.md` para el detalle
-técnico y las limitaciones honestas (editor por pestaña se recrea al
-cambiar de documento; modelo de bloques científicos todavía no existe,
-eso es Tiptap + nodos propios en M07+).
+técnico (modelo de bloques científicos todavía no existe, eso es Tiptap +
+nodos propios en M07+).
+
+### M04 — continuación (esta sesión): encabezados/listas + editor persistente
+
+- **Grupo "Párrafo" real en el ribbon**: Párrafo, Título 1/2/3, Lista con
+  viñetas, Lista numerada, Cita — todos ya venían en `StarterKit`, solo
+  faltaba exponerlos como comandos (`format.heading1/2/3`,
+  `format.bulletList`, `format.orderedList`, `format.blockquote`).
+  Verificado con una prueba nueva que crea un título 1 real y una lista con
+  viñetas real, no solo que el botón existe.
+- **Resuelta la limitación documentada de M04**: cada documento abierto
+  ahora tiene su propia instancia de `Editor` que vive mientras el
+  documento esté abierto (`EditorInstance.svelte`), no mientras esté
+  visible — todas montadas a la vez, solo la activa mostrada por CSS. El
+  historial de deshacer de cada documento ya **no** se reinicia al cambiar
+  de pestaña y volver. Probado explícitamente: escribir en el documento 1,
+  escribir en el documento 2, volver al 1 y confirmar que "Deshacer" sigue
+  deshaciendo el texto del documento 1.
+- 8 pruebas de `editor.spec.ts` (ahora 50 en total con el resto de la
+  suite) y `cargo fmt/clippy/test` siguen limpios.
 
 - **Tiptap v3 + StarterKit** (`@tiptap/core`, `@tiptap/starter-kit`,
   `@tiptap/pm`, todos `3.34.0`) integrado en
@@ -281,9 +299,12 @@ visual — son deferrals documentados a propósito:
 - El registro de comandos solo tiene 5 comandos de shell; comandos de
   dominio científico/documento llegan junto con las features que los
   necesiten (M04 en adelante).
-- Redimensionado de la ventana nativa (vía Win32 `SetWindowPos`) no se
-  probó; sí se probó el comportamiento responsivo en navegador a
-  1024×600/1280×720/1366×768/1920×1080.
+- ~~Redimensionado de la ventana nativa~~ — **probado** esta sesión (M04
+  continuación): `SetWindowPos` a 1280×860 sobre la ventana real de
+  release, con el overflow del ribbon reaccionando correctamente al
+  ancho nuevo (de colapsado en 800×600 a mostrar todos los grupos). Sigue
+  sin probarse sistemáticamente en más tamaños nativos (se verificó ese
+  responsivo en navegador a 1024×600/1280×720/1366×768/1920×1080).
 - Medición de memoria hecha en la máquina de desarrollo, no en la "máquina
   base" de gama baja (4GB/dual-core) de `docs/PERFORMANCE_BUDGET.md`.
 - El presupuesto de &lt;200MB en reposo quedó revisado (no cumplido, con el
@@ -311,22 +332,27 @@ visual — son deferrals documentados a propósito:
   ver ADR-0003 (Tiptap v3 + StarterKit).
 - Librería de entrada matemática visual: viabilidad real de MathLive en este
   stack (evaluar en M07).
-- Pool de editores vivos por documento (evitar reiniciar el historial de
-  undo al cambiar de pestaña) — ver limitación en `docs/DOCUMENT_MODEL.md`;
-  evaluar cuando el costo de memoria de mantenerlos todos vivos importe de
-  verdad.
+- ~~Pool de editores vivos por documento~~ — **resuelto** esta sesión:
+  cada documento mantiene su propio `Editor` vivo mientras está abierto
+  (ver `docs/DOCUMENT_MODEL.md`). Pendiente real: medir el costo de
+  memoria de N editores vivos simultáneos contra
+  `docs/PERFORMANCE_BUDGET.md` cuando haya muchos documentos abiertos a la
+  vez.
 
 ## Pendiente / fuera de alcance de M04 (esta porción)
 
 - El modelo de bloques científicos (variables, ecuaciones, diagramas como
   objetos tipados con identidad estable — ver `docs/DOCUMENT_MODEL.md`)
   todavía no existe; esta porción de M04 cubrió solo edición de texto
-  enriquecido real. Esos bloques se construyen como nodos/extensiones de
-  Tiptap a partir de M07.
+  enriquecido real (incluidos encabezados y listas). Esos bloques se
+  construyen como nodos/extensiones de Tiptap a partir de M07.
 - Paginación real (M05) no implementada — el lienzo crece con el
   contenido, sin cortes de página todavía.
 - Persistencia (guardar/abrir archivos reales) es M06; por ahora el
   contenido solo vive en memoria mientras la app está abierta.
+- Tablas, imágenes, citas con estilo avanzado y otros nodos de `StarterKit`
+  no incluidos (`StarterKit` no trae tablas ni imágenes; esos son
+  extensiones aparte) quedan fuera de esta porción.
 
 ## Cómo reanudar
 
