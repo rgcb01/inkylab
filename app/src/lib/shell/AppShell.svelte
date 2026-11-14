@@ -7,8 +7,10 @@
   import NavigationPane from "./NavigationPane.svelte";
   import PropertiesInspector from "./PropertiesInspector.svelte";
   import StatusBar from "./StatusBar.svelte";
+  import DocumentEditor from "./DocumentEditor.svelte";
   import { workspace } from "./workspaceState.svelte";
   import { shellLayout } from "./shellLayoutState.svelte";
+  import { activeEditorState } from "./activeEditorState.svelte";
   import { commandRegistry } from "../commands/commandRegistry.svelte";
   import { dispatchShortcut } from "../commands/shortcutDispatcher";
   import { registerAppCommands } from "./appCommands";
@@ -22,6 +24,11 @@
 
   const groupsByTab = $derived.by((): Record<string, RibbonGroupDef[]> => {
     const doc = (id: string) => commandRegistry.get(id);
+    // Se lee version aquí (sin usarla) para que este $derived vuelva a
+    // evaluarse en cada transacción del editor activo — si no, los
+    // comandos de formato quedarían con el `checked`/`isEnabled` de la
+    // última vez que cambió algo del registro, no de la selección actual.
+    void activeEditorState.version;
     return {
       home: [
         {
@@ -31,6 +38,22 @@
           commands: [
             toRibbonCommand(doc("doc.new")!, { size: "large" }),
             toRibbonCommand(doc("doc.close")!, { size: "small" }),
+          ],
+        },
+        {
+          id: "edit",
+          label: "Edición",
+          priority: 8,
+          commands: [toRibbonCommand(doc("edit.undo")!), toRibbonCommand(doc("edit.redo")!)],
+        },
+        {
+          id: "font",
+          label: "Fuente",
+          priority: 5,
+          commands: [
+            toRibbonCommand(doc("format.bold")!),
+            toRibbonCommand(doc("format.italic")!),
+            toRibbonCommand(doc("format.underline")!),
           ],
         },
       ],
@@ -60,6 +83,13 @@
       paletteOpen = true;
       return;
     }
+    // Mientras el editor Tiptap tiene el foco, ProseMirror ya maneja sus
+    // propios atajos de formato/deshacer (Ctrl+B/I/U/Z) a través de su
+    // propio keymap; despachar también aquí ejecutaría el comando dos
+    // veces para el mismo evento (p. ej. negrita se activa y se desactiva
+    // en el mismo Ctrl+B). Fuera del editor, el despachador global sigue
+    // resolviendo todo lo demás (atajos de shell como los de vista).
+    if (activeEditorState.editor?.isFocused) return;
     dispatchShortcut(e);
   }
 </script>
@@ -88,13 +118,11 @@
 
     <main class="app-shell-workspace">
       {#if workspace.active}
-        <div class="document-page">
-          <p class="document-page-title">{workspace.active.title}</p>
-          <p class="document-page-hint">
-            Lienzo del documento — el motor de edición real (texto, fórmulas, diagramas) llega en
-            M04 y siguientes. Esta página en blanco representa dónde vivirá.
-          </p>
-        </div>
+        {#key workspace.active.id}
+          <div class="document-page">
+            <DocumentEditor />
+          </div>
+        {/key}
       {:else}
         <div class="workspace-empty">
           <p>No hay ningún documento abierto.</p>
@@ -151,17 +179,6 @@
     background: var(--surface-document-page);
     border: 1px solid var(--border-default);
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
-    padding: var(--space-6);
-    color: #1a1a1a;
-  }
-  .document-page-title {
-    font-size: var(--font-size-xl);
-    font-weight: var(--font-weight-semibold);
-    margin: 0 0 var(--space-4) 0;
-  }
-  .document-page-hint {
-    font-size: var(--font-size-sm);
-    color: #5c5c60;
   }
   .workspace-empty {
     display: flex;

@@ -32,7 +32,7 @@ test.describe("Shell de la aplicación", () => {
     await page.goto("/");
     await newDocViaRibbon(page);
     await expect(page.getByRole("button", { name: "Sin título 1", exact: true })).toBeVisible();
-    await expect(page.getByText("Lienzo del documento")).toBeVisible();
+    await expect(page.locator(".tiptap")).toBeVisible();
     await expect(page.getByText("1 documento abierto")).toBeVisible();
     await expect(page.getByRole("button", { name: "Cerrar documento" })).toBeEnabled();
   });

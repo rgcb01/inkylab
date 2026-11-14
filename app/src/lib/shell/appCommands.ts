@@ -3,9 +3,15 @@ import X from "@lucide/svelte/icons/x";
 import PanelLeft from "@lucide/svelte/icons/panel-left";
 import PanelRight from "@lucide/svelte/icons/panel-right";
 import SunMoon from "@lucide/svelte/icons/sun-moon";
+import Bold from "@lucide/svelte/icons/bold";
+import Italic from "@lucide/svelte/icons/italic";
+import Underline from "@lucide/svelte/icons/underline";
+import Undo2 from "@lucide/svelte/icons/undo-2";
+import Redo2 from "@lucide/svelte/icons/redo-2";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
+import { activeEditorState } from "./activeEditorState.svelte";
 import { toggleTheme } from "../theme";
 
 /**
@@ -55,5 +61,53 @@ export function registerAppCommands() {
     label: "Alternar tema claro/oscuro",
     icon: SunMoon,
     execute: () => toggleTheme(),
+  });
+
+  commandRegistry.register({
+    id: "format.bold",
+    label: "Negrita",
+    icon: Bold,
+    shortcut: "Ctrl+B",
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("bold") ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleBold().run(),
+  });
+
+  commandRegistry.register({
+    id: "format.italic",
+    label: "Cursiva",
+    icon: Italic,
+    shortcut: "Ctrl+I",
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("italic") ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleItalic().run(),
+  });
+
+  commandRegistry.register({
+    id: "format.underline",
+    label: "Subrayado",
+    icon: Underline,
+    shortcut: "Ctrl+U",
+    isEnabled: () => !!activeEditorState.editor,
+    checked: () => activeEditorState.editor?.isActive("underline") ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleUnderline().run(),
+  });
+
+  commandRegistry.register({
+    id: "edit.undo",
+    label: "Deshacer",
+    icon: Undo2,
+    shortcut: "Ctrl+Z",
+    isEnabled: () => activeEditorState.editor?.can().undo() ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().undo().run(),
+  });
+
+  commandRegistry.register({
+    id: "edit.redo",
+    label: "Rehacer",
+    icon: Redo2,
+    shortcut: "Ctrl+Shift+Z",
+    isEnabled: () => activeEditorState.editor?.can().redo() ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().redo().run(),
   });
 }

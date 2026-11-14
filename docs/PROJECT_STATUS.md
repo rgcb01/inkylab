@@ -14,7 +14,9 @@ interacción, accesibilidad o visual conocido queda abierto; los pendientes
 documentados en "Pendiente / fuera de alcance" son deferrals deliberados,
 no huecos sin decidir. El usuario autorizó explícitamente el cierre y el
 avance a M03.
-**M03 — Workspace de la aplicación**: en progreso — ver sección abajo.
+**M03 — Workspace de la aplicación**: completo.
+**M04 — Motor de documentos**: en progreso (primera porción real
+implementada) — ver sección abajo.
 
 ### M02B — hardening (esta sesión)
 
@@ -134,6 +136,59 @@ detalle técnico y las decisiones de ARIA:
 - `cargo fmt/clippy/test`, `npm run check`, ESLint y Prettier siguen
   limpios.
 
+### M04 — motor de documentos, primera porción real (esta sesión)
+
+Reemplaza el lienzo placeholder de M03 por edición real de texto
+enriquecido. Ver ADR-0003 y `docs/DOCUMENT_MODEL.md` para el detalle
+técnico y las limitaciones honestas (editor por pestaña se recrea al
+cambiar de documento; modelo de bloques científicos todavía no existe,
+eso es Tiptap + nodos propios en M07+).
+
+- **Tiptap v3 + StarterKit** (`@tiptap/core`, `@tiptap/starter-kit`,
+  `@tiptap/pm`, todos `3.34.0`) integrado en
+  `app/src/lib/shell/DocumentEditor.svelte`: edición real, no un
+  placeholder — párrafos, negrita, cursiva, subrayado, undo/redo.
+- **5 comandos de formato/edición nuevos** (`format.bold`,
+  `format.italic`, `format.underline`, `edit.undo`, `edit.redo`) en el
+  registro de comandos de M03, con `checked`/`isEnabled` reales leyendo el
+  editor activo (`activeEditorState.svelte.ts`) — se ven reflejados en
+  vivo en el ribbon (grupos "Edición" y "Fuente" nuevos en la pestaña
+  Inicio) mientras se escribe o se mueve el cursor.
+- **10 pruebas nuevas** (`app/tests/e2e/editor.spec.ts`): escribir texto
+  real, negrita por `Ctrl+B` y por botón del ribbon, cursiva por botón,
+  deshacer/rehacer reales, aislamiento de contenido entre documentos al
+  cambiar de pestaña, comandos deshabilitados sin documento abierto.
+- **Tres bugs reales encontrados y corregidos**:
+  1. El flag `dirty` nunca se activaba: el código comparaba
+     `editor.getHTML()` contra `doc.content` **después** de ya haberlos
+     igualado con `saveContentOf`, así que la comparación nunca podía dar
+     distinto. Se cambió a usar `transaction.docChanged` (la señal real de
+     ProseMirror para "esta transacción cambió el documento", distinta de
+     una transacción de solo-selección).
+  2. El indicador visual de "sin guardar" (`●`) se colaba en el nombre
+     accesible del botón de la pestaña (p. ej. "Sin título 1 ●"),
+     rompiendo cualquier referencia exacta a ese botón — se marcó
+     `aria-hidden="true"` (el estado real ya es accesible por texto en el
+     inspector).
+  3. El `<div contenteditable>` de ProseMirror no tenía nombre accesible
+     (`aria-input-field-name`, detectado por axe) — se le pasó
+     `editorProps.attributes['aria-label']` con el título del documento.
+- **Hallazgo de herramienta, no de la app**: el navegador de desarrollo
+  integrado de esta sesión de Claude Code no logra enfocar el
+  `contenteditable` de ProseMirror con sus clics sintéticos (el foco
+  programático sí funciona, confirmado con `element.focus()` vía
+  consola). Playwright, usando entrada confiable real vía CDP, edita el
+  documento sin problemas — las 10 pruebas de `editor.spec.ts` lo
+  demuestran. Se documenta como limitación de la herramienta de
+  inspección manual, no como bug de la aplicación.
+- Conflicto evitado deliberadamente: `Ctrl+B/I/U/Z` los maneja el propio
+  keymap de ProseMirror mientras el editor tiene el foco; el despachador
+  global de atajos de M03 se desactiva en ese caso para no ejecutar el
+  mismo comando dos veces por el mismo evento (ver `AppShell.svelte`).
+- `cargo fmt/clippy/test`, `npm run check`, ESLint y Prettier limpios.
+  Verificado con build de release correcto
+  (`npm run tauri build -- --no-bundle`) y evidencia nativa.
+
 ## Completado y verificado con evidencia real (no solo "compila")
 
 - Repositorio git inicializado localmente (sin remoto todavía).
@@ -250,13 +305,28 @@ visual — son deferrals documentados a propósito:
   sesión al intentarlo). Una terminal nueva del usuario debería heredar el
   PATH actualizado sin necesidad de ese export.
 
-## Decisiones pendientes de validar con evidencia (no bloquean M01)
+## Decisiones pendientes de validar con evidencia
 
-- Librería de edición de documento: ProseMirror vs. integración Tiptap
-  (decidir en M04, verificar con Context7/documentación oficial antes de
-  comprometerse).
+- ~~Librería de edición de documento: ProseMirror vs. Tiptap~~ — **resuelto**,
+  ver ADR-0003 (Tiptap v3 + StarterKit).
 - Librería de entrada matemática visual: viabilidad real de MathLive en este
   stack (evaluar en M07).
+- Pool de editores vivos por documento (evitar reiniciar el historial de
+  undo al cambiar de pestaña) — ver limitación en `docs/DOCUMENT_MODEL.md`;
+  evaluar cuando el costo de memoria de mantenerlos todos vivos importe de
+  verdad.
+
+## Pendiente / fuera de alcance de M04 (esta porción)
+
+- El modelo de bloques científicos (variables, ecuaciones, diagramas como
+  objetos tipados con identidad estable — ver `docs/DOCUMENT_MODEL.md`)
+  todavía no existe; esta porción de M04 cubrió solo edición de texto
+  enriquecido real. Esos bloques se construyen como nodos/extensiones de
+  Tiptap a partir de M07.
+- Paginación real (M05) no implementada — el lienzo crece con el
+  contenido, sin cortes de página todavía.
+- Persistencia (guardar/abrir archivos reales) es M06; por ahora el
+  contenido solo vive en memoria mientras la app está abierta.
 
 ## Cómo reanudar
 
@@ -264,8 +334,8 @@ visual — son deferrals documentados a propósito:
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M02 está cerrado y M03 (workspace de la aplicación) implementado y
-   verificado, sin defectos críticos conocidos. Siguiente milestone lógico:
-   M04 (motor de documentos) — reemplazar el lienzo placeholder por un
-   modelo de documento estructurado real (ver docs/DOCUMENT_MODEL.md).
-   Confirmar con el usuario antes de empezarlo.
+4. M00–M03 cerrados. M04 tiene una primera porción real (edición de texto
+   enriquecido) implementada y verificada. Confirmar con el usuario antes
+   de seguir expandiendo M04 (listas/encabezados ya vienen con StarterKit
+   pero no están expuestos en el ribbon; tablas; o saltar a estructurar el
+   modelo de bloques científicos) o de pasar a otro milestone.

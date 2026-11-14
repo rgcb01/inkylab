@@ -3,7 +3,7 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M03 en curso (M00/M01/M02 cerrados)
+## [Unreleased] — M04 en curso (M00–M03 cerrados)
 
 ### Added
 
@@ -77,3 +77,16 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   del error de build de M02 — ahora con una advertencia más fuerte en
   CONTRIBUTING.md). `cargo fmt/clippy/test`, `npm run check`, ESLint y
   Prettier siguen limpios.
+- **M04 (motor de documentos, primera porción)**: edición real de texto
+  enriquecido con Tiptap v3 + StarterKit (ADR-0003), reemplazando el
+  lienzo placeholder de M03 (`app/src/lib/shell/DocumentEditor.svelte`).
+  5 comandos nuevos de formato/edición (`format.bold/italic/underline`,
+  `edit.undo/redo`) conectados al registro de comandos de M03, visibles en
+  nuevos grupos "Edición" y "Fuente" del ribbon. 10 pruebas nuevas
+  (`app/tests/e2e/editor.spec.ts`). 3 bugs reales corregidos: el flag
+  `dirty` nunca se activaba (comparación después de ya igualar los
+  valores — se usa `transaction.docChanged` en su lugar), el indicador de
+  "sin guardar" se colaba en el nombre accesible del botón de pestaña, y
+  el `contenteditable` de ProseMirror no tenía nombre accesible. Todavía
+  no hay modelo de bloques científicos (eso es M07+) ni paginación (M05)
+  ni persistencia (M06) — ver limitaciones en `docs/DOCUMENT_MODEL.md`.

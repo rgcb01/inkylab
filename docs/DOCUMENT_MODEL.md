@@ -55,3 +55,38 @@ bloquear la escritura ni la navegación del documento.
 Ver skill [[engineering-diagrams]]: cada elemento de un diagrama es un objeto
 con tipo y propiedades, con relaciones explícitas (conectado-a, paralelo-a,
 restringido-por) — no trazos vectoriales sueltos.
+
+## Estado real (M04)
+
+Ver ADR-0003 (`docs/adr/0003-editor-library.md`) para la decisión de
+librería. Implementado en `app/src/lib/shell/DocumentEditor.svelte` +
+`app/src/lib/shell/workspaceState.svelte.ts`:
+
+- **Edición real de texto enriquecido** con Tiptap/ProseMirror: párrafos,
+  negrita, cursiva, subrayado, undo/redo — todo verificado con pruebas
+  reales (`app/tests/e2e/editor.spec.ts`: escribir, formatear, deshacer/
+  rehacer, aislamiento de contenido entre documentos), no solo montado.
+- Cada `OpenDocument` guarda su contenido como HTML serializado
+  (`editor.getHTML()`) en `content`. Esto **todavía no es** el modelo de
+  bloques científicos descrito arriba (variables, ecuaciones, diagramas
+  como objetos tipados con identidad estable) — es el modelo de documento
+  de ProseMirror (nodos párrafo/texto + marcas), que es sobre el que se
+  construirán esos bloques como nodos/extensiones de Tiptap en M07+.
+- **Undo/redo real**, no simulado: es el plugin de historial de
+  ProseMirror (incluido en `StarterKit`), con agrupamiento de operaciones
+  continuas ya resuelto por ProseMirror mismo.
+- **Selección**: nativa de ProseMirror (rango dentro del documento del
+  editor), no todavía el modelo cruzando-bloques-de-tipos-distintos
+  (texto + fórmula + diagrama en una sola selección) que describe la
+  sección de arriba — eso requiere los nodos de bloque científicos de
+  M07+ para existir primero.
+- **Limitación conocida y documentada**: se crea/destruye una instancia de
+  `Editor` por cambio de pestaña activa (ver comentario en
+  `DocumentEditor.svelte`), en vez de mantener un editor vivo por
+  documento. El contenido persiste correctamente entre cambios de pestaña
+  (verificado en pruebas), pero el historial de deshacer de ProseMirror se
+  reinicia al volver a una pestaña. Se revisará si el costo de mantener N
+  editores vivos lo justifica (ver skill `performance-engineering`).
+- **Portapapeles**: copiar/pegar funciona de forma nativa a través del
+  navegador/WebView (ProseMirror lo maneja automáticamente); no se
+  construyó manejo propio.

@@ -47,7 +47,11 @@
       >
         <span class="document-tab-title">{doc.title}</span>
         {#if doc.dirty}
-          <span class="document-tab-dirty" title="Cambios sin guardar">●</span>
+          <!-- aria-hidden: es un indicador visual decorativo; el estado
+               real ya es accesible por texto en PropertiesInspector
+               ("Estado: Cambios sin guardar"). Sin esto, el carácter "●"
+               se cuela en el nombre accesible del botón de la pestaña. -->
+          <span class="document-tab-dirty" title="Cambios sin guardar" aria-hidden="true">●</span>
         {/if}
       </button>
       <button

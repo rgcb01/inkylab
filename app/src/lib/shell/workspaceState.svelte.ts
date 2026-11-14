@@ -1,17 +1,21 @@
 /**
- * Estado real (no simulado) del workspace de M03: qué documentos están
- * abiertos y cuál está activo. Deliberadamente NO modela contenido de
- * documento — el modelo de documento real es M04 (docs/DOCUMENT_MODEL.md).
- * Aquí un "documento abierto" es solo identidad + título + si tiene
- * cambios sin guardar, que es exactamente lo que pestañas/navegación/
- * barra de estado necesitan mostrar en esta etapa.
+ * Estado real (no simulado) del workspace: qué documentos están abiertos,
+ * cuál está activo, y desde M04 también su contenido real (editado con
+ * Tiptap — ver ADR-0003). `content` es el HTML serializado por
+ * `editor.getHTML()`; no es todavía el modelo de bloques científicos de
+ * docs/DOCUMENT_MODEL.md (eso llega con extensiones de Tiptap en M07+),
+ * pero sí es edición real: texto enriquecido con historial de deshacer de
+ * verdad, no un placeholder.
  */
 
 export type OpenDocument = {
   id: string;
   title: string;
   dirty: boolean;
+  content: string;
 };
+
+const EMPTY_DOCUMENT_CONTENT = "<p></p>";
 
 let nextUntitledNumber = 1;
 
@@ -26,6 +30,7 @@ function createWorkspaceState() {
       id: crypto.randomUUID(),
       title: `Sin título ${nextUntitledNumber++}`,
       dirty: false,
+      content: EMPTY_DOCUMENT_CONTENT,
     };
     documents.push(doc);
     activeId = doc.id;
