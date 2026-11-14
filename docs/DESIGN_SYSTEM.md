@@ -62,6 +62,48 @@ Exponer solo comandos que funcionan de verdad. No poblar la UI con controles
 no funcionales para que parezca completa. Usar divulgación progresiva y
 ribbons contextuales para herramientas de ingeniería especializadas.
 
+### Estado real (M03)
+
+Implementado en `app/src/lib/shell/` y verificado (ver
+`app/tests/e2e/app-shell.spec.ts`, `docs/PROJECT_STATUS.md`):
+
+- **Registro de comandos real** (`app/src/lib/commands/`): primera
+  implementación del contrato diferido en M02B. Comandos con id, label,
+  icono, atajo, `isEnabled`/`checked` como funciones (no booleanos
+  estáticos — ajuste hecho al implementar, ver `commandTypes.ts`). El mismo
+  comando se usa desde el ribbon, la paleta y los atajos de teclado sin
+  duplicar lógica (`commandAdapters.ts` convierte `Command` → `RibbonCommand`
+  / entrada de `CommandPalette`).
+- **Pestañas de documento**: estado real en `workspaceState.svelte.ts`
+  (crear, cerrar, activar, renombrar), sin motor de documento todavía — el
+  lienzo central es un placeholder honesto que dice explícitamente que el
+  contenido real llega en M04.
+- **Panel de navegación e inspector de propiedades**: colapsables (comandos
+  `view.toggleNavPane`/`view.toggleInspector`) y redimensionables
+  (`ResizeHandle`). El inspector muestra metadatos reales del documento
+  (título editable, id, estado), no propiedades de objetos inexistentes.
+- **Barra de estado**: documento activo y conteo de documentos abiertos —
+  solo datos reales, nada inventado (p. ej. no hay zoom todavía porque no
+  hay página real que hacer zoom).
+- **Decisión de diseño — pestañas sin el patrón ARIA tablist/tab**: una
+  pestaña de documento necesita un botón de cerrar propio, y ni
+  `role="tablist"` (solo admite `tab` como hijo directo) ni `role="tab"`
+  (no puede contener un control enfocable anidado) conviven con eso — axe
+  lo marcó como error real (`aria-required-children`, `nested-interactive`)
+  al implementarlo. Se usa en su lugar un grupo de botones con
+  `aria-pressed` para el estado activo, con navegación por flechas manejada
+  a mano; el botón de cerrar es hermano del botón de selección en el DOM,
+  nunca su descendiente.
+- Dos bugs de contraste más encontrados por axe (mismo patrón que en M02B):
+  texto informativo (no deshabilitado) usando `--text-disabled` en vez de
+  `--text-secondary`, en `DocumentTabs` y `PropertiesInspector`.
+- La pestaña "Propiedades" de la galería (M02) no se escaneaba con axe por
+  no estar montada por defecto — se agregó una prueba dedicada que cambia
+  de tab antes de analizar, y así se encontraron los mismos bugs de
+  etiquetado ahí también (`TextInput`/`NumericInput`/`ColorPicker` ahora
+  aceptan `ariaLabel` para nombrarse accesiblemente sin duplicar el texto
+  visual que ya pone `PropertyField` al lado).
+
 ## Estado real (M02)
 
 Implementado y verificado (ver `app/src/lib/styles/tokens.css`,

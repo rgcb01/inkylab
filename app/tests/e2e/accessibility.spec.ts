@@ -19,4 +19,43 @@ for (const theme of ["light", "dark"] as const) {
 
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
   });
+
+  // La pestaña "Propiedades" no está montada por defecto (activeTab="home"),
+  // así que un análisis de axe sobre la carga inicial nunca la escanea. Un
+  // campo sin nombre accesible dentro de ella (bug real encontrado en M03,
+  // ver PropertyField + NumericInput/ColorPicker/TextInput) pasaría
+  // desapercibido sin esta prueba dedicada.
+  test(`pestaña Propiedades de la galería sin violaciones de accesibilidad (axe) — ${theme}`, async ({
+    page,
+  }) => {
+    await page.goto("/gallery");
+    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+    await page.getByRole("tab", { name: "Propiedades" }).click();
+
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
 }
+
+test.describe("Shell de la aplicación (M03)", () => {
+  for (const theme of ["light", "dark"] as const) {
+    test(`sin documento abierto, sin violaciones de accesibilidad (axe) — ${theme}`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
+
+    test(`con un documento abierto (inspector visible), sin violaciones de accesibilidad (axe) — ${theme}`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
+  }
+});

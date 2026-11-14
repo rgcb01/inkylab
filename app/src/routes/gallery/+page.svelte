@@ -339,10 +339,10 @@
         {:else if value === "props"}
           <div class="property-panel">
             <PropertyField label="Resistencia">
-              <NumericInput bind:value={numericValue} unit="Ω" />
+              <NumericInput bind:value={numericValue} unit="Ω" ariaLabel="Resistencia" />
             </PropertyField>
             <PropertyField label="Color">
-              <ColorPicker bind:value={colorValue} />
+              <ColorPicker bind:value={colorValue} ariaLabel="Color" />
             </PropertyField>
           </div>
         {:else}

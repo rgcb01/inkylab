@@ -57,13 +57,24 @@ npm run tauri build
   No representativo del rendimiento real para el usuario — nunca medir
   presupuestos de rendimiento (ver docs/PERFORMANCE_BUDGET.md) contra un
   build de desarrollo.
-- **Release** (`cargo build --release` o `npm run tauri build`): el
-  frontend se compila a estático (`npm run build`) y se empaqueta dentro del
-  binario; con el perfil de release del workspace (LTO, `codegen-units = 1`,
-  `panic = "abort"`, `strip = true`) el binario resultante es standalone
-  (`target/release/app.exe`, ~4.2 MB en esta máquina) y no depende de que
-  Vite esté corriendo. Es el único build contra el que tienen sentido las
-  mediciones de `docs/PERFORMANCE_BUDGET.md`.
+- **Release**: **usar siempre `npm run tauri build -- --no-bundle`** (o sin
+  ese flag para generar también instaladores). **Nunca `cargo build
+  --release` suelto** — Tauri decide si usar `devUrl` o `frontendDist`
+  según el contexto de build que establece `tauri-cli`, no según el perfil
+  de Cargo; un `cargo build --release` directo produce un binario que
+  intenta conectarse a `http://localhost:1420` (el dev server) y muestra una
+  página de error de Chromium en vez de la app real si ese server no está
+  corriendo. Este error ya se cometió dos veces en este proyecto (M02 y de
+  nuevo al empezar M03) precisamente por usar el comando equivocado — **no
+  confiar en la memoria, usar siempre el comando de esta línea**. Verificar
+  que cargó contenido real antes de medir cualquier cosa (ver
+  `docs/PERFORMANCE_BUDGET.md` para cómo). El frontend se compila a
+  estático (`npm run build`, vía `beforeBuildCommand`) y se empaqueta
+  dentro del binario; con el perfil de release del workspace (LTO,
+  `codegen-units = 1`, `panic = "abort"`, `strip = true`) el resultado es
+  standalone (`target/release/app.exe`, ~4.3 MB en esta máquina) y no
+  depende de que Vite esté corriendo. Es el único build contra el que
+  tienen sentido las mediciones de `docs/PERFORMANCE_BUDGET.md`.
 
 (Los comandos exactos se confirman y corrigen en
 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) a medida que el proyecto

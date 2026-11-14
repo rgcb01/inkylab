@@ -33,8 +33,13 @@ export type Command = {
       listener global por sí sola — eso es responsabilidad del futuro
       despachador de atajos, no de este tipo. */
   shortcut?: string;
-  /** Si el comando es un toggle, su estado actual (checkbox/pressed). */
-  checked?: boolean;
+  /** Si el comando es un toggle, su estado actual (checkbox/pressed).
+      Función, no booleano estático: se re-evalúa cada vez que se muestra,
+      igual que isEnabled/isAvailable — ajuste hecho al implementar el
+      registro real en M03 (el contrato original lo tenía estático, lo que
+      hubiera congelado el check en el valor de cuando se registró el
+      comando). */
+  checked?: () => boolean;
   /** Evaluado en el momento de mostrar el comando (ribbon/menú/paleta) para
       decidir si está habilitado; nunca acoplado a una feature científica
       específica — recibe solo el contexto genérico que el host le pase. */

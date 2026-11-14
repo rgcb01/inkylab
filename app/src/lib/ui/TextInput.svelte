@@ -4,6 +4,7 @@
     placeholder = "",
     disabled = false,
     label,
+    ariaLabel,
     error,
     id = `text-input-${Math.random().toString(36).slice(2, 9)}`,
   }: {
@@ -11,6 +12,9 @@
     placeholder?: string;
     disabled?: boolean;
     label?: string;
+    /** Nombre accesible sin texto visible — para usar dentro de
+        PropertyField, que ya muestra su propia etiqueta visual al lado. */
+    ariaLabel?: string;
     error?: string;
     id?: string;
   } = $props();
@@ -28,6 +32,7 @@
     bind:value
     {placeholder}
     {disabled}
+    aria-label={ariaLabel}
     aria-invalid={!!error}
     aria-describedby={error ? `${id}-error` : undefined}
   />

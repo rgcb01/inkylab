@@ -15,6 +15,20 @@ export default tseslint.config(
     },
   },
   {
+    // Archivos `*.svelte.ts` usan runas ($state, $derived) fuera de un
+    // componente .svelte; eslint-plugin-svelte sigue intentando parsearlos
+    // con el parser de plantillas Svelte por el sufijo del nombre, lo que
+    // falla en sintaxis TS normal (import, genéricos, etc.). Se fuerza el
+    // parser de TypeScript puro aquí.
+    files: ["**/*.svelte.ts", "**/*.svelte.js"],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: {
+        projectService: true,
+      },
+    },
+  },
+  {
     files: ["**/*.svelte"],
     languageOptions: {
       parserOptions: {

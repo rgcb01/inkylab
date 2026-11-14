@@ -2,11 +2,13 @@
   let {
     value = $bindable("#2563eb"),
     label,
+    ariaLabel,
     disabled = false,
     id = `color-${Math.random().toString(36).slice(2, 9)}`,
   }: {
     value?: string;
     label?: string;
+    ariaLabel?: string;
     disabled?: boolean;
     id?: string;
   } = $props();
@@ -17,7 +19,7 @@
     <label class="label" for={id}>{label}</label>
   {/if}
   <div class="color-picker">
-    <input {id} type="color" bind:value {disabled} />
+    <input {id} type="color" bind:value {disabled} aria-label={ariaLabel} />
     <span class="hex">{value}</span>
   </div>
 </div>

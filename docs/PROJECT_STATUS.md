@@ -8,11 +8,13 @@
 
 **M00 — Definición del proyecto**: completo. Commiteado (`6de22de`).
 **M01 — Fundación del repositorio**: completo y commiteado junto con M00.
-**M02 — Sistema de diseño profesional**: implementado y endurecido en dos
-pasadas (M02 + M02B). Ningún defecto crítico de interacción, accesibilidad
-o visual conocido permanece abierto. No se declara "M03 iniciado": el
-usuario pidió explícitamente no avanzar automáticamente, así que M02 queda
-cerrable a criterio del usuario, no decidido unilateralmente aquí.
+**M02 — Sistema de diseño profesional**: **cerrado formalmente** (M02 +
+M02B, commits `57f3908` y `419252c`). Ningún defecto crítico de
+interacción, accesibilidad o visual conocido queda abierto; los pendientes
+documentados en "Pendiente / fuera de alcance" son deferrals deliberados,
+no huecos sin decidir. El usuario autorizó explícitamente el cierre y el
+avance a M03.
+**M03 — Workspace de la aplicación**: en progreso — ver sección abajo.
 
 ### M02B — hardening (esta sesión)
 
@@ -73,6 +75,64 @@ sin verificación visual nativa. Resultado:
   oculto.
 - Se corrigió además el título de la ventana nativa (`tauri.conf.json`
   tenía el `"app"` genérico del scaffold).
+
+### M03 — workspace de la aplicación (esta sesión)
+
+Reemplaza el placeholder de M01 en `/` por un shell real (no una demo):
+`app/src/lib/shell/`. Resumen — ver `docs/DESIGN_SYSTEM.md` para el
+detalle técnico y las decisiones de ARIA:
+
+- **Registro de comandos real** (primera implementación de
+  `commandTypes.ts`, diferida desde M02B): `doc.new` (Ctrl+N), `doc.close`
+  (Ctrl+W, deshabilitado sin documento activo), `view.toggleNavPane`,
+  `view.toggleInspector`, `view.toggleTheme`. El mismo comando alimenta el
+  ribbon, la paleta de comandos y los atajos de teclado sin duplicar
+  lógica (`commandAdapters.ts`).
+- **Pestañas de documento, navegación, inspector y barra de estado**
+  reales y conectados entre sí: crear/cerrar/renombrar un documento se
+  refleja de inmediato en los cuatro lugares (probado en vivo en el
+  navegador de desarrollo, no solo leído en el código).
+- **Paneles colapsables y redimensionables** de verdad (`ResizeHandle` +
+  comandos de vista), no solo visualmente — con estado persistente mientras
+  dura la sesión de la app.
+- Lienzo central honesto: dice explícitamente "el motor de edición real
+  llega en M04", no simula edición de documentos que no existe.
+- **9 pruebas nuevas** (`app/tests/e2e/app-shell.spec.ts`) + **6 pruebas de
+  accesibilidad nuevas** (`app/tests/e2e/accessibility.spec.ts`, shell en
+  ambos estados/temas + pestaña "Propiedades" de la galería, que antes no
+  se escaneaba por no estar montada por defecto).
+- **Seis bugs reales encontrados y corregidos** por estas pruebas:
+  1. `Ctrl+N`/`Ctrl+W` son atajos reservados por el navegador (nueva
+     ventana / cerrar pestaña) — nunca llegan al JS de la página ni en
+     Playwright ni en Chrome real. Solo funcionarán dentro del WebView de
+     Tauri empaquetado (sin ese chrome). Las pruebas usan los botones
+     reales y, para el despachador en sí, un `KeyboardEvent` disparado
+     programáticamente.
+  2. Un `role="tablist"` con una pestaña por botón de cerrar es
+     estructuralmente incompatible con ARIA (`aria-required-children`:
+     solo admite `tab` como hijo; `nested-interactive`: un `tab` no puede
+     contener un control enfocable, ni con `tabindex="-1"`). Se rediseñó
+     `DocumentTabs` sin el patrón tablist/tab — ver
+     `docs/DESIGN_SYSTEM.md`.
+  3. `TextInput` dentro de `PropertiesInspector` no tenía nombre accesible
+     (solo el texto visual de `PropertyField` al lado, sin asociación
+     real) — se agregó soporte de `ariaLabel` a `TextInput`, `NumericInput`
+     y `ColorPicker`, y se corrigió también el mismo bug preexistente en
+     la galería (pestaña "Propiedades").
+  4. Texto informativo (no deshabilitado) usando `--text-disabled` en vez
+     de `--text-secondary` en `DocumentTabs` y `PropertiesInspector` —
+     mismo patrón de bug que M02B, contraste insuficiente.
+  5. **Se repitió el error de medición de M02** (`cargo build --release`
+     directo en vez de `npm run tauri build`) al verificar la ventana
+     nativa de M03 — a pesar de estar ya documentado. Corregido, y
+     `CONTRIBUTING.md` se reforzó explícitamente para que no vuelva a
+     pasar ("nunca confiar en la memoria, usar siempre el comando de esta
+     línea").
+- Build de release correcto (`npm run tauri build -- --no-bundle`)
+  verificado cargando contenido real, con captura nativa del shell (ver
+  evidencia enviada al usuario).
+- `cargo fmt/clippy/test`, `npm run check`, ESLint y Prettier siguen
+  limpios.
 
 ## Completado y verificado con evidencia real (no solo "compila")
 
@@ -163,9 +223,9 @@ visual — son deferrals documentados a propósito:
 
 - `ComboBox`/`CommandPalette` siguen sin compartir la infraestructura de
   menú unificada (decisión deliberada, ver `docs/DESIGN_SYSTEM.md`).
-- Registro de comandos: solo el contrato de tipos existe
-  (`app/src/lib/commands/commandTypes.ts`); la implementación y el cableado
-  a ribbon/menús/paleta/atajos se difiere a M03 a propósito.
+- El registro de comandos solo tiene 5 comandos de shell; comandos de
+  dominio científico/documento llegan junto con las features que los
+  necesiten (M04 en adelante).
 - Redimensionado de la ventana nativa (vía Win32 `SetWindowPos`) no se
   probó; sí se probó el comportamiento responsivo en navegador a
   1024×600/1280×720/1366×768/1920×1080.
@@ -204,8 +264,8 @@ visual — son deferrals documentados a propósito:
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M02 está sustancialmente endurecido (M02 + M02B) y sin defectos críticos
-   conocidos. Preguntar al usuario si cierra M02 formalmente y pasa a M03
-   (workspace de la aplicación), o si quiere atender algo de "Pendiente /
-   fuera de alcance" primero — no asumir el avance a M03 sin esa decisión
-   explícita, tal como pidió el usuario.
+4. M02 está cerrado y M03 (workspace de la aplicación) implementado y
+   verificado, sin defectos críticos conocidos. Siguiente milestone lógico:
+   M04 (motor de documentos) — reemplazar el lienzo placeholder por un
+   modelo de documento estructurado real (ver docs/DOCUMENT_MODEL.md).
+   Confirmar con el usuario antes de empezarlo.

@@ -3,7 +3,7 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M02 endurecido vía M02B (M00/M01 cerrados)
+## [Unreleased] — M03 en curso (M00/M01/M02 cerrados)
 
 ### Added
 
@@ -60,3 +60,20 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   CDP al WebView2 de la app empaquetada. 11 pruebas nuevas de regresión
   (`app/tests/e2e/ribbon-overflow.spec.ts`); 26/26 pruebas de Playwright y
   `cargo fmt/clippy/test` pasan limpios.
+- **M02 cerrado formalmente** por decisión del usuario.
+- **M03 (workspace de la aplicación)**: reemplaza el placeholder de M01 en
+  `/` por un shell real en `app/src/lib/shell/` — registro de comandos real
+  (primera implementación de `commandTypes.ts`: `doc.new`, `doc.close`,
+  `view.toggleNavPane`, `view.toggleInspector`, `view.toggleTheme`,
+  conectados a ribbon/paleta/atajos sin duplicar lógica), pestañas de
+  documento + navegación + inspector + barra de estado reales y
+  sincronizados entre sí, paneles colapsables/redimensionables. Lienzo
+  central honesto (dice que el motor real llega en M04, no lo simula).
+  9 pruebas nuevas (`app/tests/e2e/app-shell.spec.ts`) + 6 de accesibilidad
+  nuevas; 6 bugs reales encontrados y corregidos (atajos Ctrl+N/Ctrl+W
+  reservados por el navegador, pestañas incompatibles con el patrón ARIA
+  tablist/tab, inputs sin nombre accesible en el inspector y en la galería,
+  dos bugs de contraste por `--text-disabled` mal usado, y una repetición
+  del error de build de M02 — ahora con una advertencia más fuerte en
+  CONTRIBUTING.md). `cargo fmt/clippy/test`, `npm run check`, ESLint y
+  Prettier siguen limpios.

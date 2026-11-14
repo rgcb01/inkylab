@@ -1,0 +1,173 @@
+<script lang="ts">
+  import CollapsibleRibbon from "$lib/ribbon/CollapsibleRibbon.svelte";
+  import ResizeHandle from "$lib/ui/ResizeHandle.svelte";
+  import Button from "$lib/ui/Button.svelte";
+  import CommandPalette from "$lib/ui/CommandPalette.svelte";
+  import DocumentTabs from "./DocumentTabs.svelte";
+  import NavigationPane from "./NavigationPane.svelte";
+  import PropertiesInspector from "./PropertiesInspector.svelte";
+  import StatusBar from "./StatusBar.svelte";
+  import { workspace } from "./workspaceState.svelte";
+  import { shellLayout } from "./shellLayoutState.svelte";
+  import { commandRegistry } from "../commands/commandRegistry.svelte";
+  import { dispatchShortcut } from "../commands/shortcutDispatcher";
+  import { registerAppCommands } from "./appCommands";
+  import { toRibbonCommand, toPaletteCommands } from "./commandAdapters";
+  import type { RibbonGroupDef } from "$lib/ribbon/ribbonTypes";
+
+  registerAppCommands();
+
+  let ribbonTab = $state("home");
+  let paletteOpen = $state(false);
+
+  const groupsByTab = $derived.by((): Record<string, RibbonGroupDef[]> => {
+    const doc = (id: string) => commandRegistry.get(id);
+    return {
+      home: [
+        {
+          id: "document",
+          label: "Documento",
+          priority: 10,
+          commands: [
+            toRibbonCommand(doc("doc.new")!, { size: "large" }),
+            toRibbonCommand(doc("doc.close")!, { size: "small" }),
+          ],
+        },
+      ],
+      view: [
+        {
+          id: "panels",
+          label: "Paneles",
+          priority: 10,
+          commands: [
+            toRibbonCommand(doc("view.toggleNavPane")!),
+            toRibbonCommand(doc("view.toggleInspector")!),
+          ],
+        },
+        {
+          id: "appearance",
+          label: "Apariencia",
+          priority: 5,
+          commands: [toRibbonCommand(doc("view.toggleTheme")!)],
+        },
+      ],
+    };
+  });
+
+  function onKeydown(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      paletteOpen = true;
+      return;
+    }
+    dispatchShortcut(e);
+  }
+</script>
+
+<svelte:window onkeydown={onKeydown} />
+
+<div class="app-shell">
+  <CollapsibleRibbon
+    tabs={[
+      { id: "home", label: "Inicio" },
+      { id: "view", label: "Vista" },
+    ]}
+    {groupsByTab}
+    bind:active={ribbonTab}
+  />
+
+  <DocumentTabs />
+
+  <div class="app-shell-body">
+    {#if !shellLayout.navPaneCollapsed}
+      <div class="app-shell-pane" style:width="{shellLayout.navPaneWidth}px">
+        <NavigationPane />
+      </div>
+      <ResizeHandle bind:size={shellLayout.navPaneWidth} min={160} max={420} />
+    {/if}
+
+    <main class="app-shell-workspace">
+      {#if workspace.active}
+        <div class="document-page">
+          <p class="document-page-title">{workspace.active.title}</p>
+          <p class="document-page-hint">
+            Lienzo del documento — el motor de edición real (texto, fórmulas, diagramas) llega en
+            M04 y siguientes. Esta página en blanco representa dónde vivirá.
+          </p>
+        </div>
+      {:else}
+        <div class="workspace-empty">
+          <p>No hay ningún documento abierto.</p>
+          <Button variant="primary" onclick={() => workspace.newDocument()}>
+            Nuevo documento (Ctrl+N)
+          </Button>
+        </div>
+      {/if}
+    </main>
+
+    {#if !shellLayout.inspectorCollapsed}
+      <ResizeHandle bind:size={shellLayout.inspectorWidth} min={200} max={420} />
+      <div class="app-shell-pane" style:width="{shellLayout.inspectorWidth}px">
+        <PropertiesInspector />
+      </div>
+    {/if}
+  </div>
+
+  <StatusBar />
+</div>
+
+<CommandPalette bind:open={paletteOpen} commands={toPaletteCommands(commandRegistry.list())} />
+
+<style>
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: var(--surface-app);
+    color: var(--text-primary);
+  }
+  .app-shell-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .app-shell-pane {
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .app-shell-workspace {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface-document-workspace);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-6);
+    overflow: auto;
+  }
+  .document-page {
+    width: min(100%, 720px);
+    min-height: 480px;
+    background: var(--surface-document-page);
+    border: 1px solid var(--border-default);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+    padding: var(--space-6);
+    color: #1a1a1a;
+  }
+  .document-page-title {
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-semibold);
+    margin: 0 0 var(--space-4) 0;
+  }
+  .document-page-hint {
+    font-size: var(--font-size-sm);
+    color: #5c5c60;
+  }
+  .workspace-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    color: var(--text-secondary);
+  }
+</style>

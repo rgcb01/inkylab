@@ -6,6 +6,7 @@
     step = 1,
     disabled = false,
     label,
+    ariaLabel,
     unit,
     id = `numeric-input-${Math.random().toString(36).slice(2, 9)}`,
   }: {
@@ -15,6 +16,7 @@
     step?: number;
     disabled?: boolean;
     label?: string;
+    ariaLabel?: string;
     unit?: string;
     id?: string;
   } = $props();
@@ -25,7 +27,7 @@
     <label class="label" for={id}>{label}</label>
   {/if}
   <div class="numeric-input">
-    <input {id} type="number" bind:value {min} {max} {step} {disabled} />
+    <input {id} type="number" bind:value {min} {max} {step} {disabled} aria-label={ariaLabel} />
     {#if unit}
       <span class="unit">{unit}</span>
     {/if}
