@@ -62,6 +62,48 @@ Exponer solo comandos que funcionan de verdad. No poblar la UI con controles
 no funcionales para que parezca completa. Usar divulgación progresiva y
 ribbons contextuales para herramientas de ingeniería especializadas.
 
+## Estado real (M02)
+
+Implementado y verificado (ver `app/src/lib/styles/tokens.css`,
+`app/src/lib/ui/`, `app/src/lib/ribbon/`, `app/src/routes/gallery/`):
+
+- **Tokens semánticos** para superficies (app, workspace de documento,
+  página de documento, ribbon, toolbar, panel, overlay), bordes, texto,
+  estados (hover/pressed/selected/foco), acento, warning/error, tipografía,
+  espaciado, alturas de control, tamaños de icono, radios y capas (z-index).
+  Tema claro y oscuro vía `[data-theme]` en `<html>`, persistido en
+  `localStorage` y aplicado antes del primer paint (`app/src/app.html`).
+  `--surface-document-page` es intencionalmente igual en ambos temas.
+- **23 primitivas de UI** en `app/src/lib/ui/`: Button, IconButton,
+  ToggleButton, SplitButton, Checkbox, RadioButton, TextInput, NumericInput,
+  Select, ComboBox, DropdownMenu, ContextMenu, Tooltip, Tabs, TreeView,
+  Separator, Dialog (sobre `<dialog>` nativo), ScrollArea, ResizeHandle,
+  ColorPicker (sobre `<input type="color">` nativo), Slider, CommandPalette,
+  PropertyField. Estados de interacción reales, navegación por teclado
+  (flechas, Home/End, Enter/Espacio, Escape) y semántica ARIA en los
+  patrones de menú/combobox/árbol/pestañas.
+- **Sistema de ribbon** en `app/src/lib/ribbon/`: RibbonTab, RibbonGroup,
+  RibbonButton (tamaños large/small, `disabledReason`), RibbonToggle,
+  RibbonDropdown, RibbonSeparator, ContextualRibbonTab, CollapsibleRibbon
+  (tabs con navegación por flechas, botón de contraer/expandir, overflow
+  horizontal simple vía scroll en vez de un menú de desborde — ver
+  limitación abajo).
+- **Galería interna** en `/gallery` (`app/src/routes/gallery/`), solo para
+  desarrollo; la ruta `/` sigue siendo el placeholder de M01.
+- **Iconos**: `@lucide/svelte` (MIT, lineales, consistentes), nunca emoji.
+
+### Limitaciones conocidas de M02
+
+- El overflow del ribbon en ventanas angostas se resuelve con scroll
+  horizontal del grupo de comandos, no con un menú de "más comandos"
+  dedicado — simplificación deliberada para no sobre-construir antes de
+  tener comandos reales.
+- `ContextMenu`/`DropdownMenu`/`ComboBox` duplican una porción de su lógica
+  de menú en vez de compartir un primitivo interno común; candidato a
+  refactor cuando haya un tercer caso de uso real que lo justifique.
+- No se implementó un panel de "overflow" para RibbonGroup en pantallas muy
+  angostas (<1024px aprox.); los grupos simplemente se comprimen por scroll.
+
 ## Workspace de documento (M05)
 
 Páginas blancas sobre un workspace neutro, formatos A4 y Letter, márgenes,

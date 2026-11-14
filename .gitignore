@@ -9,6 +9,13 @@ node_modules/
 # Documentos de usuario accidentalmente dentro del repo
 *.engnb
 
+# Playwright
+app/test-results/
+app/playwright-report/
+app/node_modules/
+app/build/
+app/.svelte-kit/
+
 # Editores / OS
 .DS_Store
 Thumbs.db

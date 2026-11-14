@@ -48,6 +48,23 @@ npm run tauri dev
 npm run tauri build
 ```
 
+### Build de desarrollo vs. build de release
+
+- **Desarrollo** (`npm run tauri dev` / `cargo build` sin `--release`):
+  requiere el servidor de Vite corriendo (carga el frontend desde
+  `http://127.0.0.1:1420`, con hot-reload), binario sin optimizar con
+  símbolos de depuración (`target/debug/app.exe`, ~13 MB en esta máquina).
+  No representativo del rendimiento real para el usuario — nunca medir
+  presupuestos de rendimiento (ver docs/PERFORMANCE_BUDGET.md) contra un
+  build de desarrollo.
+- **Release** (`cargo build --release` o `npm run tauri build`): el
+  frontend se compila a estático (`npm run build`) y se empaqueta dentro del
+  binario; con el perfil de release del workspace (LTO, `codegen-units = 1`,
+  `panic = "abort"`, `strip = true`) el binario resultante es standalone
+  (`target/release/app.exe`, ~4.2 MB en esta máquina) y no depende de que
+  Vite esté corriendo. Es el único build contra el que tienen sentido las
+  mediciones de `docs/PERFORMANCE_BUDGET.md`.
+
 (Los comandos exactos se confirman y corrigen en
 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) a medida que el proyecto
 avanza; si algo de lo anterior no funciona todavía, ese documento tiene la
