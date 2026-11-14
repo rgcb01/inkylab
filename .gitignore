@@ -1,0 +1,16 @@
+# Rust workspace
+/target/
+**/target/
+Cargo.lock.bak
+
+# Node (en caso de herramientas en la raíz; app/ tiene su propio .gitignore)
+node_modules/
+
+# Documentos de usuario accidentalmente dentro del repo
+*.engnb
+
+# Editores / OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
