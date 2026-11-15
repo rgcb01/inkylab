@@ -115,5 +115,24 @@ test.describe("Shell de la aplicación (M03)", () => {
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
+
+    // Una tabla real (M04, continuación) tiene su propia semántica (th/td,
+    // scope) — se escanea aparte.
+    test(`documento con una tabla insertada, sin violaciones de accesibilidad (axe) — ${theme}`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await page.locator(".editor-slot.active .tiptap").click();
+      let tableBtn = page.getByRole("button", { name: "Tabla", exact: true });
+      if (!(await tableBtn.isVisible({ timeout: 500 }).catch(() => false))) {
+        await page.getByRole("button", { name: "Insertar", exact: true }).click();
+        tableBtn = page.getByRole("menuitem", { name: "Tabla", exact: true });
+      }
+      await tableBtn.click();
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
   }
 });

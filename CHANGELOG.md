@@ -206,3 +206,14 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   en el JSON del archivo, cerrado, y reabierto — ambas restauraron su
   LaTeX exacto. 76/76 Playwright, `cargo fmt/clippy/test`, ESLint y
   Prettier limpios.
+- **M04 (continuación): tablas reales** (`@tiptap/extension-table`/
+  `TableKit`): comando "Tabla" en el ribbon inserta una tabla 3×3 real con
+  encabezado; edición, navegación con Tab y redimensionado de columnas
+  provistos por `prosemirror-tables`. CSS propio agregado (la extensión no
+  trae estilos) verificando los nombres de clase reales
+  (`.selectedCell`, `.column-resize-handle`) en su código fuente antes de
+  usarlos. 3 pruebas nuevas (`table.spec.ts`) + 1 de accesibilidad
+  dedicada. Verificado contra el binario nativo real: tabla real llenada
+  con datos, guardada, confirmada en el JSON del archivo, cerrada, y
+  reabierta con los datos intactos. 81/81 Playwright,
+  `cargo fmt/clippy/test`, ESLint y Prettier limpios.

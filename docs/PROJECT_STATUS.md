@@ -689,20 +689,45 @@ visual — son deferrals documentados a propósito:
   `docs/PERFORMANCE_BUDGET.md` cuando haya muchos documentos abiertos a la
   vez.
 
-## Pendiente / fuera de alcance de M04 (esta porción)
+### M04 — continuación: tablas reales (esta sesión)
+
+Tercera porción de M04: tablas enriquecidas reales (`@tiptap/extension-table`,
+vía su bundle `TableKit`) — no `StarterKit`, que no las incluye por defecto.
+
+- **Comando real** `insert.table` ("Tabla", grupo "Insertar" del ribbon):
+  inserta una tabla real de 3×3 con fila de encabezado.
+- **Edición real**: escribir en celdas, navegar con Tab/Shift+Tab entre
+  ellas, redimensionar columnas (`resizable: true`) — todo provisto por
+  `prosemirror-tables` (la base real de la extensión), no simulado.
+- **CSS propio necesario**: la extensión solo aporta modelo/comportamiento,
+  sin estilos — se agregaron bordes, sombreado del encabezado, y estilos
+  para la celda seleccionada (`.selectedCell`) y el handle de
+  redimensionado (`.column-resize-handle`), verificando esos nombres de
+  clase reales en el código fuente de `prosemirror-tables` antes de
+  usarlos (no inventados).
+- **3 pruebas nuevas** (`table.spec.ts`) + 1 de accesibilidad dedicada
+  (semántica `th`/`td` real de una tabla).
+- **Verificación nativa real**: build de release; se creó una tabla real,
+  se llenó con datos reales ("masa", "2.5", "kg") navegando con Tab, se
+  guardó, se confirmó el HTML de la tabla completo en el JSON del archivo,
+  se cerró, y se reabrió — la tabla y sus datos se restauraron
+  correctamente (verificado visualmente).
+- 81/81 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
+
+### Pendiente / fuera de alcance de M04 (esta porción)
 
 - El modelo de bloques científicos (variables, ecuaciones, diagramas como
   objetos tipados con identidad estable — ver `docs/DOCUMENT_MODEL.md`)
   todavía no existe; esta porción de M04 cubrió solo edición de texto
-  enriquecido real (incluidos encabezados y listas). Esos bloques se
-  construyen como nodos/extensiones de Tiptap a partir de M07.
-- Paginación real (M05) no implementada — el lienzo crece con el
-  contenido, sin cortes de página todavía.
-- Persistencia (guardar/abrir archivos reales) es M06; por ahora el
-  contenido solo vive en memoria mientras la app está abierta.
-- Tablas, imágenes, citas con estilo avanzado y otros nodos de `StarterKit`
-  no incluidos (`StarterKit` no trae tablas ni imágenes; esos son
-  extensiones aparte) quedan fuera de esta porción.
+  enriquecido real (encabezados, listas, tablas). Esos bloques se
+  construyen como nodos/extensiones de Tiptap a partir de M08 en adelante.
+- Las tablas son enriquecidas de texto (como en un procesador de texto),
+  no las "tablas profesionales" con datasets científicos/fórmulas/
+  referencias de M10 — esas vienen después, construidas sobre esta base.
+- Sin fusionar/dividir celdas expuesto en el ribbon (los comandos de
+  Tiptap existen —`mergeCells`, `splitCell`— pero no hay UI todavía).
+- Imágenes, citas con estilo avanzado y otros nodos de `StarterKit` no
+  incluidos quedan fuera de esta porción.
 
 ## Cómo reanudar
 

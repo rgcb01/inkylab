@@ -80,6 +80,41 @@
     padding-left: 1.4em;
   }
 
+  /* Tablas reales (M04, continuación — @tiptap/extension-table/TableKit):
+     sin este CSS, una tabla real no tiene ni bordes ni distinción visual
+     de su fila de encabezado — la extensión solo aporta el modelo/
+     comportamiento, no estilos, por diseño de Tiptap. */
+  .editor-slot :global(.tiptap table) {
+    border-collapse: collapse;
+    margin: 1em 0;
+    width: 100%;
+    table-layout: fixed;
+  }
+  .editor-slot :global(.tiptap th),
+  .editor-slot :global(.tiptap td) {
+    border: 1px solid var(--border-default);
+    padding: var(--space-2) var(--space-3);
+    text-align: left;
+    vertical-align: top;
+    position: relative;
+  }
+  .editor-slot :global(.tiptap th) {
+    background: var(--surface-panel);
+    font-weight: var(--font-weight-medium);
+  }
+  .editor-slot :global(.tiptap .selectedCell) {
+    background: var(--state-selected-bg);
+  }
+  .editor-slot :global(.tiptap .column-resize-handle) {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    bottom: -2px;
+    width: 4px;
+    background: var(--accent-default);
+    pointer-events: none;
+  }
+
   /* Ecuaciones reales (MathLive, M07) — ver mathNodeView.ts. El NodeView
      reemplaza por completo lo que `renderHTML` generaría para guardar
      (`<div data-math-block>`) — mientras se edita, el DOM real es

@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from "svelte";
   import { Editor } from "@tiptap/core";
   import { StarterKit } from "@tiptap/starter-kit";
+  import { TableKit } from "@tiptap/extension-table";
   import { MathInline } from "./MathInlineExtension";
   import { MathBlock } from "./MathBlockExtension";
   import { workspace, type OpenDocument } from "./workspaceState.svelte";
@@ -30,7 +31,12 @@
     const initialContent = untrack(() => doc.content);
     editor = new Editor({
       element,
-      extensions: [StarterKit, MathInline, MathBlock],
+      extensions: [
+        StarterKit,
+        TableKit.configure({ table: { resizable: true } }),
+        MathInline,
+        MathBlock,
+      ],
       content: initialContent,
       editorProps: {
         attributes: {

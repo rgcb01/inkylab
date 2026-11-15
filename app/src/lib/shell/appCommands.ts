@@ -20,6 +20,7 @@ import SaveAll from "@lucide/svelte/icons/save-all";
 import FolderOpen from "@lucide/svelte/icons/folder-open";
 import Sigma from "@lucide/svelte/icons/sigma";
 import SquareSigma from "@lucide/svelte/icons/square-sigma";
+import Table from "@lucide/svelte/icons/table";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
@@ -256,5 +257,18 @@ export function registerAppCommands() {
     icon: SquareSigma,
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertMathBlock().run(),
+  });
+
+  commandRegistry.register({
+    id: "insert.table",
+    label: "Tabla",
+    icon: Table,
+    isEnabled: () => !!activeEditorState.editor,
+    execute: () =>
+      activeEditorState.editor
+        ?.chain()
+        .focus()
+        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+        .run(),
   });
 }

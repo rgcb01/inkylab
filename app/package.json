@@ -24,6 +24,7 @@
     "@tauri-apps/plugin-fs": "^2.7.1",
     "@tauri-apps/plugin-opener": "^2",
     "@tiptap/core": "^3.34.0",
+    "@tiptap/extension-table": "^3.34.0",
     "@tiptap/pm": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
     "mathlive": "^0.111.4"
