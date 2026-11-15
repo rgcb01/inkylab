@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
 /**
  * M07 — autoría matemática, primera porción (ver MathInlineExtension.ts y
@@ -23,7 +24,7 @@ test.describe("Ecuaciones en línea (M07)", () => {
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
-    await page.getByRole("button", { name: "Ecuación", exact: true }).click();
+    await clickRibbonCommand(page, "Ecuación", "Insertar");
     const mathField = editor.locator("math-field");
     await expect(mathField).toHaveCount(1);
     await expect(mathField).toHaveAttribute("aria-label", "Ecuación");
@@ -34,7 +35,7 @@ test.describe("Ecuaciones en línea (M07)", () => {
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
-    await page.getByRole("button", { name: "Ecuación", exact: true }).click();
+    await clickRibbonCommand(page, "Ecuación", "Insertar");
 
     await page.evaluate(() => {
       const mf = document.querySelector("math-field") as unknown as { value: string };
@@ -47,7 +48,7 @@ test.describe("Ecuaciones en línea (M07)", () => {
 
   test("sin documento abierto, el comando de ecuación está deshabilitado", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Ecuación", exact: true })).toBeDisabled();
+    await expect(await ribbonCommandLocator(page, "Ecuación", "Insertar")).toBeDisabled();
   });
 
   test("cada documento conserva su propia ecuación independientemente", async ({ page }) => {
@@ -55,7 +56,7 @@ test.describe("Ecuaciones en línea (M07)", () => {
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
     const editor1 = page.locator(".editor-slot.active .tiptap");
     await editor1.click();
-    await page.getByRole("button", { name: "Ecuación", exact: true }).click();
+    await clickRibbonCommand(page, "Ecuación", "Insertar");
     await expect(editor1.locator("math-field")).toHaveCount(1);
 
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
@@ -74,7 +75,7 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
-    await page.getByRole("button", { name: "Ecuación en bloque", exact: true }).click();
+    await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
     // El NodeView reemplaza por completo lo que renderHTML generaría para
     // guardar/cargar (`<div data-math-block>`) — mientras se edita, el DOM
     // real es directamente el `<math-field>` (igual que la ecuación en
@@ -89,7 +90,7 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
-    await page.getByRole("button", { name: "Ecuación en bloque", exact: true }).click();
+    await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
 
     const mathField = editor.locator("math-field.math-block-field");
     await mathField.evaluate((el, latex) => {
@@ -104,9 +105,7 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
     page,
   }) => {
     await page.goto("/");
-    await expect(
-      page.getByRole("button", { name: "Ecuación en bloque", exact: true }),
-    ).toBeDisabled();
+    await expect(await ribbonCommandLocator(page, "Ecuación en bloque", "Insertar")).toBeDisabled();
   });
 
   // Bug real encontrado en M08 (ver insertBlockAtom.ts, aplicado también
@@ -124,8 +123,8 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
 
-    await page.getByRole("button", { name: "Ecuación en bloque", exact: true }).click();
-    await page.getByRole("button", { name: "Ecuación en bloque", exact: true }).click();
+    await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
+    await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
 
     await expect(editor.locator("math-field.math-block-field")).toHaveCount(2);
   });

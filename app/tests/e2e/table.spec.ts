@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
 /**
  * M04 (continuación) — tablas reales (ver docs/PROJECT_STATUS.md).
@@ -8,6 +9,10 @@ import { test, expect } from "@playwright/test";
  * texto, igual que la tendría un procesador de texto.
  */
 
+function clickInsertTable(page: Page) {
+  return clickRibbonCommand(page, "Tabla", "Insertar");
+}
+
 test.describe("Tablas (M04, continuación)", () => {
   test.use({ viewport: { width: 1600, height: 900 } });
 
@@ -16,7 +21,7 @@ test.describe("Tablas (M04, continuación)", () => {
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
-    await page.getByRole("button", { name: "Tabla", exact: true }).click();
+    await clickInsertTable(page);
     await expect(editor.locator("table")).toHaveCount(1);
     await expect(editor.locator("table th")).toHaveCount(3);
     await expect(editor.locator("table td")).toHaveCount(6);
@@ -27,7 +32,7 @@ test.describe("Tablas (M04, continuación)", () => {
     await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
-    await page.getByRole("button", { name: "Tabla", exact: true }).click();
+    await clickInsertTable(page);
 
     await editor.locator("th").first().click();
     await page.keyboard.type("Variable");
@@ -45,6 +50,6 @@ test.describe("Tablas (M04, continuación)", () => {
 
   test("sin documento abierto, el comando de tabla está deshabilitado", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Tabla", exact: true })).toBeDisabled();
+    await expect(await ribbonCommandLocator(page, "Tabla", "Insertar")).toBeDisabled();
   });
 });

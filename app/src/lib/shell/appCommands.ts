@@ -22,6 +22,8 @@ import Sigma from "@lucide/svelte/icons/sigma";
 import SquareSigma from "@lucide/svelte/icons/square-sigma";
 import Table from "@lucide/svelte/icons/table";
 import Calculator from "@lucide/svelte/icons/calculator";
+import TableCellsMerge from "@lucide/svelte/icons/table-cells-merge";
+import TableCellsSplit from "@lucide/svelte/icons/table-cells-split";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
@@ -271,6 +273,22 @@ export function registerAppCommands() {
         .focus()
         .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
         .run(),
+  });
+
+  commandRegistry.register({
+    id: "table.mergeCells",
+    label: "Combinar celdas",
+    icon: TableCellsMerge,
+    isEnabled: () => activeEditorState.editor?.can().mergeCells() ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().mergeCells().run(),
+  });
+
+  commandRegistry.register({
+    id: "table.splitCell",
+    label: "Dividir celda",
+    icon: TableCellsSplit,
+    isEnabled: () => activeEditorState.editor?.can().splitCell() ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().splitCell().run(),
   });
 
   commandRegistry.register({

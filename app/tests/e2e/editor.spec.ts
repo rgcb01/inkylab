@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { clickRibbonCommand } from "./ribbonTestUtils";
 
 /**
  * M04 — editor de texto enriquecido real (Tiptap/ProseMirror, ver
@@ -12,28 +13,6 @@ import { test, expect, type Page } from "@playwright/test";
  */
 function activeEditor(page: Page) {
   return page.locator(".editor-slot.active .tiptap");
-}
-
-/**
- * Clic resiliente a overflow del ribbon (ver CollapsibleRibbon.svelte): si
- * el botón no está visible directamente (su grupo colapsó por falta de
- * ancho), abre el grupo colapsado y lo busca ahí. El ancho exacto al que
- * un grupo colapsa cambia con cada comando nuevo que se agrega al ribbon
- * (M05, M07...) — depender de que "Párrafo" quepa siempre entero a
- * 1280x720 no escala; el propio sistema de overflow (M02B) ya garantiza
- * que ningún comando se pierde, solo cambia de ubicación.
- */
-async function clickRibbonCommand(page: Page, name: string, groupLabel: string) {
-  const direct = page.getByRole("button", { name, exact: true });
-  if (await direct.isVisible({ timeout: 500 }).catch(() => false)) {
-    await direct.click();
-    return;
-  }
-  await page.getByRole("button", { name: groupLabel, exact: true }).click();
-  const inMenu = page
-    .getByRole("menuitem", { name, exact: true })
-    .or(page.getByRole("menuitemcheckbox", { name, exact: true }));
-  await inMenu.click();
 }
 
 test.describe("Editor de documento", () => {

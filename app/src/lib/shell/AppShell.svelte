@@ -101,6 +101,15 @@
             toRibbonCommand(doc("insert.calculation")!),
           ],
         },
+        {
+          id: "table",
+          label: "Celdas",
+          priority: 3,
+          commands: [
+            toRibbonCommand(doc("table.mergeCells")!),
+            toRibbonCommand(doc("table.splitCell")!),
+          ],
+        },
       ],
       view: [
         {

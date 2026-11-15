@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
 /**
  * M08 (primera porción real) — bloque de cálculo real, evaluado por el
@@ -13,13 +14,8 @@ import { test, expect } from "@playwright/test";
  * en docs/PROJECT_STATUS.md.
  */
 
-async function clickInsertCalculation(page: import("@playwright/test").Page) {
-  let btn = page.getByRole("button", { name: "Cálculo", exact: true });
-  if (!(await btn.isVisible({ timeout: 500 }).catch(() => false))) {
-    await page.getByRole("button", { name: "Insertar", exact: true }).click();
-    btn = page.getByRole("menuitem", { name: "Cálculo", exact: true });
-  }
-  await btn.click();
+function clickInsertCalculation(page: import("@playwright/test").Page) {
+  return clickRibbonCommand(page, "Cálculo", "Insertar");
 }
 
 test.describe("Bloque de cálculo (M08, primera porción)", () => {
@@ -97,6 +93,6 @@ test.describe("Bloque de cálculo (M08, primera porción)", () => {
 
   test("sin documento abierto, el comando de cálculo está deshabilitado", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Cálculo", exact: true })).toBeDisabled();
+    await expect(await ribbonCommandLocator(page, "Cálculo", "Insertar")).toBeDisabled();
   });
 });

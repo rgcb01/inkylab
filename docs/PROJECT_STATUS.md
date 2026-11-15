@@ -731,8 +731,8 @@ vía su bundle `TableKit`) — no `StarterKit`, que no las incluye por defecto.
 - Las tablas son enriquecidas de texto (como en un procesador de texto),
   no las "tablas profesionales" con datasets científicos/fórmulas/
   referencias de M10 — esas vienen después, construidas sobre esta base.
-- Sin fusionar/dividir celdas expuesto en el ribbon (los comandos de
-  Tiptap existen —`mergeCells`, `splitCell`— pero no hay UI todavía).
+- ~~Sin fusionar/dividir celdas expuesto en el ribbon~~ — **resuelto**,
+  ver sección "M04 — continuación: combinar/dividir celdas" abajo.
 - Imágenes, citas con estilo avanzado y otros nodos de `StarterKit` no
   incluidos quedan fuera de esta porción.
 
@@ -820,6 +820,53 @@ cálculo — ver ADR-0005 y `crates/engineering-core/src/expression.rs`.
 - Sin UI dedicada para el mensaje de error más allá del propio texto del
   diagnóstico (sin ícono de advertencia, por ejemplo).
 
+### M04 — continuación: combinar/dividir celdas (esta sesión)
+
+Cuarta porción de M04: expone en el ribbon los comandos de fusión/división
+de celdas que `prosemirror-tables` ya traía desde la porción anterior de
+tablas, sin UI todavía.
+
+- **Comandos reales** `table.mergeCells` ("Combinar celdas") y
+  `table.splitCell` ("Dividir celda"), nuevo grupo "Celdas" en el ribbon
+  (distinto de "Insertar" — nombrarlo "Tabla" habría colisionado con el
+  comando `insert.table`, ya existente con esa misma etiqueta, haciendo
+  que `getByRole("button", { name: "Tabla" })` fuera ambiguo; ver el bug
+  de pruebas más abajo). `isEnabled` real vía
+  `editor.can().mergeCells()`/`splitCell()` — solo habilitado con una
+  selección real de celdas (`CellSelection` de `prosemirror-tables`).
+- **4 pruebas nuevas** (`table-merge.spec.ts`): seleccionar dos celdas
+  arrastrando el mouse real (`page.mouse.move/down/up`, no una API de
+  selección simulada) y combinarlas, dividir una celda combinada,
+  deshabilitado sin selección de celdas, deshabilitado sin documento. + 1
+  de accesibilidad dedicada (semántica de tabla con `colspan` real).
+- **Refactor de pruebas**: el helper "clic resiliente a overflow del
+  ribbon" (abre el grupo colapsado si el botón no está visible
+  directamente) estaba duplicado con variaciones sutiles en
+  `editor.spec.ts`, `math-equation.spec.ts`, `table.spec.ts` y
+  `calculation.spec.ts` — extraído a `tests/e2e/ribbonTestUtils.ts`
+  (`clickRibbonCommand`/`ribbonCommandLocator`), usado ahora por los
+  cinco archivos.
+- **Bug real en las PRUEBAS, no en la app, encontrado al agregar el nuevo
+  grupo de ribbon**: nombrar el nuevo grupo "Tabla" (mismo texto que el
+  comando `insert.table`) hacía que `getByRole("button", { name: "Tabla",
+  exact: true })` resolviera ambiguamente entre el botón real "Tabla" y el
+  disparador del grupo colapsado "Tabla" — el clic de prueba abría el
+  grupo equivocado y nunca insertaba una tabla. Renombrado el grupo a
+  "Celdas". Además, agregar el grupo nuevo volvió a tensionar el ancho del
+  ribbon a 1600×900 (mismo patrón recurrente desde M05/M07/M08),
+  rompiendo pruebas preexistentes de `table.spec.ts`, `math-equation.spec.ts`
+  y `calculation.spec.ts` que todavía usaban clics directos sin el helper
+  resiliente — corregido migrándolas al helper compartido.
+- **Verificación nativa real del round-trip completo**: build de release;
+  se seleccionaron dos celdas reales arrastrando el mouse en la ventana
+  nativa, se combinaron, se escribió contenido real ("masa+volumen") en la
+  celda combinada, se guardó, se confirmó `colspan="2"` y el contenido
+  exacto en el JSON del archivo, se cerró, y se reabrió — la celda
+  combinada y su contenido se restauraron correctamente; dividirla de
+  nuevo sobre el documento reabierto devolvió las 6 celdas originales sin
+  `colspan`.
+- 96/96 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -833,8 +880,8 @@ cálculo — ver ADR-0005 y `crates/engineering-core/src/expression.rs`.
    deliberadamente sobre M05 en su momento, y ambos ya tienen su propia
    porción real también (ver las secciones correspondientes arriba).
    Confirmar con el usuario antes de seguir expandiendo M04 (modelo de
-   bloques científicos, fusionar/dividir celdas), M05 (paginación real,
-   zoom, encabezados/pies), M06 (más migraciones), M07 (modo display,
+   bloques científicos), M05 (paginación real, zoom, encabezados/pies),
+   M06 (más migraciones), M07 (modo display,
    entrada LaTeX por teclado) o M08 (variables, unidades, análisis
    dimensional — probablemente el siguiente salto natural, pero es
    arquitectónicamente más grande que los anteriores).

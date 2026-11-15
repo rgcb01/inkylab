@@ -243,3 +243,21 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   expresiones y resultados (recalculados contra el core de Rust, no
   cacheados) se restauraron exactamente. 90/90 Playwright,
   `cargo fmt/clippy/test`, ESLint y Prettier limpios.
+- **M04 (continuación): combinar/dividir celdas** (`table.mergeCells`/
+  `table.splitCell`, nuevo grupo "Celdas" del ribbon): expone los
+  comandos de `prosemirror-tables` que ya existían sin UI, habilitados
+  solo con una selección real de celdas. 4 pruebas nuevas
+  (`table-merge.spec.ts`, seleccionando celdas con un arrastre de mouse
+  real) + 1 de accesibilidad dedicada. Se extrajo a
+  `tests/e2e/ribbonTestUtils.ts` el helper de clic resiliente a overflow
+  del ribbon, antes duplicado con variaciones en cuatro archivos de
+  pruebas. **Bug real en las pruebas (no en la app)**: nombrar el grupo
+  nuevo "Tabla" colisionaba con el comando "Tabla" ya existente,
+  haciendo el selector ambiguo — renombrado a "Celdas"; de paso, el
+  nuevo grupo volvió a tensionar el ancho del ribbon y rompió pruebas
+  preexistentes que no usaban el helper resiliente, migradas también.
+  Verificado contra el binario nativo real: dos celdas combinadas con
+  contenido real, guardadas, confirmadas en el JSON del archivo,
+  cerradas, reabiertas, y divididas de nuevo sobre el documento
+  reabierto. 96/96 Playwright, `cargo fmt/clippy/test`, ESLint y
+  Prettier limpios.

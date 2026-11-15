@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { clickRibbonCommand } from "./ribbonTestUtils";
 
 /**
  * Pruebas automatizadas de accesibilidad con axe-core sobre la galería de
@@ -87,12 +88,7 @@ test.describe("Shell de la aplicación (M03)", () => {
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
       await page.locator(".editor-slot.active .tiptap").click();
-      let eqBtn = page.getByRole("button", { name: "Ecuación", exact: true });
-      if (!(await eqBtn.isVisible({ timeout: 500 }).catch(() => false))) {
-        await page.getByRole("button", { name: "Insertar", exact: true }).click();
-        eqBtn = page.getByRole("menuitem", { name: "Ecuación", exact: true });
-      }
-      await eqBtn.click();
+      await clickRibbonCommand(page, "Ecuación", "Insertar");
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
@@ -106,12 +102,7 @@ test.describe("Shell de la aplicación (M03)", () => {
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
       await page.locator(".editor-slot.active .tiptap").click();
-      let eqBtn = page.getByRole("button", { name: "Ecuación en bloque", exact: true });
-      if (!(await eqBtn.isVisible({ timeout: 500 }).catch(() => false))) {
-        await page.getByRole("button", { name: "Insertar", exact: true }).click();
-        eqBtn = page.getByRole("menuitem", { name: "Ecuación en bloque" });
-      }
-      await eqBtn.click();
+      await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
@@ -125,12 +116,34 @@ test.describe("Shell de la aplicación (M03)", () => {
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
       await page.locator(".editor-slot.active .tiptap").click();
-      let tableBtn = page.getByRole("button", { name: "Tabla", exact: true });
-      if (!(await tableBtn.isVisible({ timeout: 500 }).catch(() => false))) {
-        await page.getByRole("button", { name: "Insertar", exact: true }).click();
-        tableBtn = page.getByRole("menuitem", { name: "Tabla", exact: true });
+      await clickRibbonCommand(page, "Tabla", "Insertar");
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
+
+    // Una celda combinada (colspan/rowspan real, M04 continuación) tiene su
+    // propia semántica de tabla — se escanea aparte.
+    test(`documento con una tabla con una celda combinada, sin violaciones de accesibilidad (axe) — ${theme}`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      const editor = page.locator(".editor-slot.active .tiptap");
+      await editor.click();
+      await clickRibbonCommand(page, "Tabla", "Insertar");
+
+      const cells = editor.locator("table td");
+      const fromBox = await cells.nth(0).boundingBox();
+      const toBox = await cells.nth(1).boundingBox();
+      if (fromBox && toBox) {
+        await page.mouse.move(fromBox.x + fromBox.width / 2, fromBox.y + fromBox.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(toBox.x + toBox.width / 2, toBox.y + toBox.height / 2, { steps: 5 });
+        await page.mouse.up();
       }
-      await tableBtn.click();
+      await clickRibbonCommand(page, "Combinar celdas", "Celdas");
+
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
@@ -144,12 +157,7 @@ test.describe("Shell de la aplicación (M03)", () => {
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
       await page.locator(".editor-slot.active .tiptap").click();
-      let calcBtn = page.getByRole("button", { name: "Cálculo", exact: true });
-      if (!(await calcBtn.isVisible({ timeout: 500 }).catch(() => false))) {
-        await page.getByRole("button", { name: "Insertar", exact: true }).click();
-        calcBtn = page.getByRole("menuitem", { name: "Cálculo", exact: true });
-      }
-      await calcBtn.click();
+      await clickRibbonCommand(page, "Cálculo", "Insertar");
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });

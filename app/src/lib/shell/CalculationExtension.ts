@@ -134,10 +134,7 @@ export const Calculation = Node.create({
       // Ver insertBlockAtom.ts: no se usa `commands.insertContent` a
       // propósito (bug real de NodeSelection encontrado con esta misma
       // porción, y que resultó estar también en MathBlockExtension).
-      insertCalculation:
-        () =>
-        (props) =>
-          insertBlockAtom(this.name, { expression: "" })(props),
+      insertCalculation: () => (props) => insertBlockAtom(this.name, { expression: "" })(props),
     };
   },
 
