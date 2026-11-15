@@ -34,7 +34,10 @@
       value={doc.pageSize}
       onchange={(e: Event) => {
         const v = (e.target as HTMLSelectElement).value;
-        if (isPageSize(v)) doc.pageSize = v;
+        if (isPageSize(v) && v !== doc.pageSize) {
+          doc.pageSize = v;
+          workspace.markChanged(doc);
+        }
       }}
     />
     <Select
@@ -43,7 +46,10 @@
       value={doc.margins}
       onchange={(e: Event) => {
         const v = (e.target as HTMLSelectElement).value;
-        if (isMarginsPreset(v)) doc.margins = v;
+        if (isMarginsPreset(v) && v !== doc.margins) {
+          doc.margins = v;
+          workspace.markChanged(doc);
+        }
       }}
     />
     <p class="inspector-note">

@@ -284,3 +284,25 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   terminara su primera medicion de ancho; reemplazado por waitFor().
   98/98 Playwright, svelte-check, ESLint y Prettier limpios; verificado en
   el binario nativo reconstruido por CDP real.
+
+### Fixed
+
+- **Auditoría — 4 defectos críticos de pérdida de datos/estabilidad**:
+  1. El evaluador de expresiones (`engineering-core`) desbordaba la pila
+     con ~10 000 paréntesis o signos unarios anidados y abortaba la app
+     entera (y, vía un borrador de recuperación, en cada arranque). Ahora
+     limita la profundidad a `MAX_NESTING_DEPTH` (256) y devuelve el
+     diagnóstico `NestingTooDeep`.
+  2. Cerrar un documento con cambios sin guardar (Ctrl+W, ribbon o la ×
+     de la pestaña) lo descartaba sin preguntar y borraba su borrador de
+     recuperación. Ahora pide confirmación (Guardar / No guardar /
+     Cancelar). Al cerrar la ventana, todo cambio pendiente se vacía a
+     disco antes de salir (antes se perdían hasta 15 s).
+  3. Los fallos de guardado/apertura eran silenciosos (promesas sin
+     `catch`); "Guardar como" fallido renombraba igualmente el documento.
+     Ahora se muestran en una banda de avisos (`role="alert"`) y el
+     documento no cambia de título ni aparenta estar guardado.
+  4. Editar mientras se escribía el archivo dejaba el documento marcado
+     como guardado sin estarlo, y dos guardados simultáneos competían por
+     el mismo `.tmp`. Ahora cada documento tiene una revisión y una cola de
+     escrituras.

@@ -49,6 +49,17 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
   pageSize: PageSize;
   margins: MarginsPreset;
 } {
+  // Un JSON válido que no es un documento (p. ej. otro archivo renombrado
+  // a .engnb) debe rechazarse con un motivo visible, no abrirse con
+  // `title`/`content` indefinidos.
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    typeof parsed.title !== "string" ||
+    typeof parsed.content !== "string"
+  ) {
+    throw new Error("el archivo no tiene el formato de un documento .engnb");
+  }
   const pageSize =
     parsed.pageSize && isPageSize(parsed.pageSize) ? parsed.pageSize : DEFAULT_PAGE_SIZE;
   const margins =

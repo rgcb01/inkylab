@@ -4,6 +4,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import { recordRecentFile, removeRecentFile } from "./recentFiles";
 import { clearRecoveryDraft } from "./crashRecovery";
+import { notices, describeError } from "./notices.svelte";
 import {
   buildDocumentPayload,
   migratePayloadFields,
@@ -36,8 +37,8 @@ function basenameWithoutExtension(path: string): string {
   return base.replace(/\.[^.]+$/, "");
 }
 
-async function writeDocumentAtomically(path: string, doc: OpenDocument): Promise<void> {
-  const payload = await buildDocumentPayload(doc);
+async function writeDocumentAtomically(path: string, doc: OpenDocument, title: string) {
+  const payload = { ...(await buildDocumentPayload(doc)), title };
   const tmpPath = `${path}.tmp`;
   await writeTextFile(tmpPath, JSON.stringify(payload, null, 2));
   // Escritura atómica (ADR-0002): se escribe aparte y se renombra, nunca
@@ -45,31 +46,84 @@ async function writeDocumentAtomically(path: string, doc: OpenDocument): Promise
   await rename(tmpPath, path);
 }
 
+/**
+ * Cola de escrituras por documento (auditoría, crítico 4): sin esto, un
+ * tick de autoguardado y un Ctrl+S simultáneos escribían a la vez el mismo
+ * `<ruta>.tmp` y competían por el `rename`. Cada escritura de un documento
+ * espera a que termine la anterior del mismo documento.
+ */
+const writeQueues = new Map<string, Promise<unknown>>();
+
+function enqueueWrite<T>(docId: string, task: () => Promise<T>): Promise<T> {
+  const previous = writeQueues.get(docId) ?? Promise.resolve();
+  const next = previous.then(task, task);
+  const settled = next.catch(() => {});
+  writeQueues.set(docId, settled);
+  void settled.then(() => {
+    if (writeQueues.get(docId) === settled) writeQueues.delete(docId);
+  });
+  return next;
+}
+
+/**
+ * Escribe `doc` en `path` y solo lo marca limpio si nadie lo modificó
+ * durante la escritura (comparando `revision`). Si el usuario editó
+ * mientras tanto, queda sucio y el siguiente guardado incluye esos
+ * cambios — antes, `dirty = false` se aplicaba después y los ocultaba.
+ */
+async function writeAndMarkClean(path: string, doc: OpenDocument, title: string) {
+  const revisionAtStart = doc.revision;
+  await writeDocumentAtomically(path, doc, title);
+  if (doc.revision === revisionAtStart) doc.dirty = false;
+}
+
+/**
+ * Guarda el documento en su archivo (o pide ruta si nunca se guardó).
+ * Nunca lanza: un fallo se muestra al usuario (ver notices.svelte.ts) y se
+ * devuelve `false`, para que quien llama (p. ej. cerrar el documento) no
+ * actúe como si estuviera guardado.
+ */
 export async function saveDocument(doc: OpenDocument): Promise<boolean> {
   if (!isPersistenceAvailable()) return false;
   if (!doc.filePath) return saveDocumentAs(doc);
-  await writeDocumentAtomically(doc.filePath, doc);
-  doc.dirty = false;
-  return true;
+  const path = doc.filePath;
+  try {
+    await enqueueWrite(doc.id, () => writeAndMarkClean(path, doc, doc.title));
+    return true;
+  } catch (e) {
+    notices.reportError(`No se pudo guardar «${doc.title}» en ${path}: ${describeError(e)}`);
+    return false;
+  }
 }
 
 export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
   if (!isPersistenceAvailable()) return false;
-  const path = await save({
-    filters: [FILE_FILTER],
-    defaultPath: `${doc.title}.${FILE_EXTENSION}`,
-  });
+  let path: string | null;
+  try {
+    path = await save({
+      filters: [FILE_FILTER],
+      defaultPath: `${doc.title}.${FILE_EXTENSION}`,
+    });
+  } catch (e) {
+    notices.reportError(`No se pudo abrir el diálogo de guardado: ${describeError(e)}`);
+    return false;
+  }
   if (!path) return false;
-  // El título se renombra ANTES de escribir: así el `title` guardado dentro
-  // del archivo coincide con el nombre real en disco (detectado por
-  // verificación nativa real — antes el archivo quedaba con el título
-  // viejo, y al reabrirlo mostraba un nombre distinto al de su propio
-  // nombre de archivo).
-  doc.title = basenameWithoutExtension(path);
-  await writeDocumentAtomically(path, doc);
-  doc.filePath = path;
-  doc.dirty = false;
-  recordRecentFile(path, doc.title);
+  // El archivo se escribe ya con el título nuevo (así el `title` guardado
+  // coincide con el nombre real en disco), pero `doc.title`/`doc.filePath`
+  // solo cambian si la escritura tuvo éxito — antes el título se renombraba
+  // aunque el guardado fallara, aparentando un guardado que no ocurrió.
+  const newTitle = basenameWithoutExtension(path);
+  const target = path;
+  try {
+    await enqueueWrite(doc.id, () => writeAndMarkClean(target, doc, newTitle));
+  } catch (e) {
+    notices.reportError(`No se pudo guardar «${newTitle}» en ${target}: ${describeError(e)}`);
+    return false;
+  }
+  doc.title = newTitle;
+  doc.filePath = target;
+  recordRecentFile(target, doc.title);
   // Ahora el documento tiene un archivo real propio — cualquier borrador de
   // recuperación de cuando todavía no se había guardado a mano ya no hace
   // falta (ver crashRecovery.ts).
@@ -86,13 +140,26 @@ export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
  * se devuelve `undefined` en vez de fallar con una excepción no manejada.
  */
 async function openDocumentFromPath(path: string): Promise<OpenDocument | undefined> {
-  if (!(await exists(path))) {
+  let found: boolean;
+  try {
+    found = await exists(path);
+  } catch (e) {
+    notices.reportError(`No se pudo abrir ${path}: ${describeError(e)}`);
+    return undefined;
+  }
+  if (!found) {
     removeRecentFile(path);
     return undefined;
   }
-  const raw = await readTextFile(path);
-  const parsed = JSON.parse(raw) as DocumentFilePayload;
-  const fields = migratePayloadFields(parsed);
+  let fields: ReturnType<typeof migratePayloadFields>;
+  try {
+    const raw = await readTextFile(path);
+    const parsed = JSON.parse(raw) as DocumentFilePayload;
+    fields = migratePayloadFields(parsed);
+  } catch (e) {
+    notices.reportError(`No se pudo abrir ${path}: ${describeError(e)}`);
+    return undefined;
+  }
   const doc = workspace.openFromFile({
     title: fields.title,
     content: fields.content,
@@ -106,7 +173,13 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
 
 export async function openDocumentFromDisk(): Promise<OpenDocument | undefined> {
   if (!isPersistenceAvailable()) return undefined;
-  const picked = await open({ multiple: false, filters: [FILE_FILTER] });
+  let picked: string | string[] | null;
+  try {
+    picked = await open({ multiple: false, filters: [FILE_FILTER] });
+  } catch (e) {
+    notices.reportError(`No se pudo abrir el diálogo de apertura: ${describeError(e)}`);
+    return undefined;
+  }
   if (!picked || Array.isArray(picked)) return undefined;
   return openDocumentFromPath(picked);
 }

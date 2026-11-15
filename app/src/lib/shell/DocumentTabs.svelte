@@ -1,6 +1,7 @@
 <script lang="ts">
   import X from "@lucide/svelte/icons/x";
   import { workspace } from "./workspaceState.svelte";
+  import { requestCloseDocument } from "./closeFlow.svelte";
 
   function onKeydown(e: KeyboardEvent, index: number, id: string) {
     if (e.key === "ArrowRight") {
@@ -13,7 +14,7 @@
       e.preventDefault();
     } else if (e.key === "Delete" || e.key === "w") {
       if (e.ctrlKey || e.key === "Delete") {
-        workspace.closeDocument(id);
+        requestCloseDocument(id);
         e.preventDefault();
       }
     }
@@ -58,7 +59,7 @@
         type="button"
         class="document-tab-close"
         aria-label="Cerrar {doc.title}"
-        onclick={() => workspace.closeDocument(doc.id)}
+        onclick={() => requestCloseDocument(doc.id)}
       >
         <X size={12} />
       </button>

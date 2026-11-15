@@ -17,6 +17,12 @@
   import { toRibbonCommand, toPaletteCommands } from "./commandAdapters";
   import { startAutosave, stopAutosave } from "./autosave";
   import { recoverUnsavedDocuments } from "./crashRecovery";
+  import ConfirmCloseDialog from "./ConfirmCloseDialog.svelte";
+  import NoticeBar from "./NoticeBar.svelte";
+  import { flushAllBeforeExit } from "./closeFlow.svelte";
+  import { notices } from "./notices.svelte";
+  import { isTauri } from "@tauri-apps/api/core";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import type { RibbonGroupDef } from "$lib/ribbon/ribbonTypes";
   import { onDestroy } from "svelte";
 
@@ -28,6 +34,25 @@
   void recoverUnsavedDocuments();
   startAutosave();
   onDestroy(stopAutosave);
+
+  // Al cerrar la ventana nativa, vaciar a disco todo cambio pendiente antes
+  // de salir (ver flushAllBeforeExit). Si algo falla, el primer intento de
+  // cierre se detiene y el error queda visible; un segundo intento cierra
+  // igualmente — nunca se deja al usuario sin poder salir de la app.
+  let closeBlockedOnce = false;
+  if (isTauri()) {
+    void getCurrentWindow().onCloseRequested(async (event) => {
+      const ok = await flushAllBeforeExit().catch(() => false);
+      if (!ok && !closeBlockedOnce) {
+        closeBlockedOnce = true;
+        event.preventDefault();
+        notices.reportError(
+          "No se cerró la aplicación porque algunos cambios no se pudieron guardar (ver avisos). " +
+            "Vuelve a cerrar para salir de todos modos.",
+        );
+      }
+    });
+  }
 
   let ribbonTab = $state("home");
   let paletteOpen = $state(false);
@@ -166,6 +191,8 @@
     bind:active={ribbonTab}
   />
 
+  <NoticeBar />
+
   <DocumentTabs />
 
   <div class="app-shell-body">
@@ -199,6 +226,8 @@
 
   <StatusBar />
 </div>
+
+<ConfirmCloseDialog />
 
 <CommandPalette bind:open={paletteOpen} commands={toPaletteCommands(commandRegistry.list())} />
 

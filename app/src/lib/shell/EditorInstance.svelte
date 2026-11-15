@@ -46,8 +46,12 @@
         },
       },
       onTransaction: ({ editor, transaction }) => {
-        if (transaction.docChanged) doc.dirty = true;
-        doc.content = editor.getHTML();
+        if (transaction.docChanged) {
+          // El contenido se serializa ANTES de avanzar la revisión: un
+          // guardado que capture esta revisión siempre ve este contenido.
+          doc.content = editor.getHTML();
+          workspace.markChanged(doc);
+        }
         if (workspace.activeId === doc.id) activeEditorState.bumpVersion();
       },
     });

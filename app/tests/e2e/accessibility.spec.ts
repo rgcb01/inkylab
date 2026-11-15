@@ -161,5 +161,21 @@ test.describe("Shell de la aplicación (M03)", () => {
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
+
+    // Confirmación de cierre con cambios sin guardar (auditoría, crítico
+    // 2): un <dialog> modal que no existe en ningún otro escaneo.
+    test(`confirmación de cierre de documento sin violaciones de accesibilidad (axe) — ${theme}`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await page.locator(".editor-slot.active .tiptap").click();
+      await page.keyboard.type("cambios");
+      await clickRibbonCommand(page, "Cerrar documento", "Documento");
+      await expect(page.getByRole("dialog", { name: "¿Guardar los cambios?" })).toBeVisible();
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
   }
 });

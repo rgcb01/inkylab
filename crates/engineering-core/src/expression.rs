@@ -21,7 +21,18 @@ pub enum EvalError {
     ExpectedClosingParen,
     TrailingInput(String),
     DivisionByZero,
+    /// La expresión anida paréntesis o signos unarios más allá de
+    /// [`MAX_NESTING_DEPTH`]. Sin este límite, el parser recursivo
+    /// desbordaba la pila (~10 000 niveles en release) y abortaba el proceso
+    /// completo de la app — no solo el cálculo.
+    NestingTooDeep,
 }
+
+/// Profundidad máxima de anidamiento (paréntesis + operadores unarios
+/// encadenados). Muy por encima de cualquier expresión real escrita a mano,
+/// y muy por debajo del punto en que la recursión desborda la pila incluso
+/// en debug (~1 000 niveles medidos en Windows).
+pub const MAX_NESTING_DEPTH: usize = 256;
 
 impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -34,6 +45,10 @@ impl fmt::Display for EvalError {
             EvalError::ExpectedClosingParen => write!(f, "Falta un paréntesis de cierre ')'"),
             EvalError::TrailingInput(rest) => write!(f, "Texto inesperado al final: '{rest}'"),
             EvalError::DivisionByZero => write!(f, "División por cero"),
+            EvalError::NestingTooDeep => write!(
+                f,
+                "La expresión anida demasiados niveles (máximo {MAX_NESTING_DEPTH})"
+            ),
         }
     }
 }
@@ -103,11 +118,24 @@ fn tokenize(input: &str) -> Result<Vec<Token>, EvalError> {
 struct Parser {
     tokens: Vec<Token>,
     pos: usize,
+    depth: usize,
 }
 
 impl Parser {
     fn peek(&self) -> Option<&Token> {
         self.tokens.get(self.pos)
+    }
+
+    fn enter(&mut self) -> Result<(), EvalError> {
+        if self.depth >= MAX_NESTING_DEPTH {
+            return Err(EvalError::NestingTooDeep);
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
     }
 
     fn advance(&mut self) -> Option<Token> {
@@ -163,11 +191,17 @@ impl Parser {
         match self.peek() {
             Some(Token::Minus) => {
                 self.advance();
-                Ok(-self.parse_unary()?)
+                self.enter()?;
+                let value = -self.parse_unary()?;
+                self.leave();
+                Ok(value)
             }
             Some(Token::Plus) => {
                 self.advance();
-                self.parse_unary()
+                self.enter()?;
+                let value = self.parse_unary()?;
+                self.leave();
+                Ok(value)
             }
             _ => self.parse_primary(),
         }
@@ -178,7 +212,9 @@ impl Parser {
         match self.advance() {
             Some(Token::Number(n)) => Ok(n),
             Some(Token::LParen) => {
+                self.enter()?;
                 let value = self.parse_expression()?;
+                self.leave();
                 match self.advance() {
                     Some(Token::RParen) => Ok(value),
                     _ => Err(EvalError::ExpectedClosingParen),
@@ -201,7 +237,11 @@ pub fn evaluate(input: &str) -> Result<f64, EvalError> {
         return Err(EvalError::EmptyExpression);
     }
     let tokens = tokenize(trimmed)?;
-    let mut parser = Parser { tokens, pos: 0 };
+    let mut parser = Parser {
+        tokens,
+        pos: 0,
+        depth: 0,
+    };
     let value = parser.parse_expression()?;
     if parser.pos != parser.tokens.len() {
         let rest_tokens = &parser.tokens[parser.pos..];
@@ -285,6 +325,42 @@ mod tests {
     fn rejects_division_by_zero() {
         assert_eq!(evaluate("1 / 0"), Err(EvalError::DivisionByZero));
         assert_eq!(evaluate("5 / (2 - 2)"), Err(EvalError::DivisionByZero));
+    }
+
+    #[test]
+    fn accepts_nesting_up_to_the_limit() {
+        let n = MAX_NESTING_DEPTH;
+        let parens = format!("{}7{}", "(".repeat(n), ")".repeat(n));
+        assert_eq!(evaluate(&parens).unwrap(), 7.0);
+        let minus = format!("{}7", "-".repeat(n));
+        assert_eq!(evaluate(&minus).unwrap(), 7.0);
+    }
+
+    #[test]
+    fn rejects_nesting_beyond_the_limit_instead_of_overflowing_the_stack() {
+        // Regresión: 10 000 paréntesis abortaban el proceso (stack overflow)
+        // en el build de release — y con él, la app entera.
+        let n = 10_000;
+        let parens = format!("{}1{}", "(".repeat(n), ")".repeat(n));
+        assert_eq!(evaluate(&parens), Err(EvalError::NestingTooDeep));
+        let minus = format!("{}1", "-".repeat(n));
+        assert_eq!(evaluate(&minus), Err(EvalError::NestingTooDeep));
+        let mixed = format!("{}1", "-(".repeat(n));
+        assert_eq!(evaluate(&mixed), Err(EvalError::NestingTooDeep));
+        let one_past = format!(
+            "{}1{}",
+            "(".repeat(MAX_NESTING_DEPTH + 1),
+            ")".repeat(MAX_NESTING_DEPTH + 1)
+        );
+        assert_eq!(evaluate(&one_past), Err(EvalError::NestingTooDeep));
+    }
+
+    #[test]
+    fn nesting_depth_is_not_cumulative_across_siblings() {
+        // Cada paréntesis cerrado libera su nivel: muchos grupos hermanos
+        // no deben contar como anidamiento.
+        let siblings = vec!["(1)"; 1_000].join(" + ");
+        assert_eq!(evaluate(&siblings).unwrap(), 1_000.0);
     }
 
     #[test]

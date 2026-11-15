@@ -35,7 +35,7 @@ import {
   saveDocumentAs,
   openDocumentFromDisk,
 } from "./persistence";
-import { clearRecoveryDraft } from "./crashRecovery";
+import { requestCloseDocument } from "./closeFlow.svelte";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -58,14 +58,9 @@ export function registerAppCommands() {
     shortcut: "Ctrl+W",
     isEnabled: () => !!workspace.active,
     disabledReason: () => (workspace.active ? undefined : "No hay ningún documento abierto"),
+    // Pide confirmación si hay cambios sin guardar (ver closeFlow.svelte.ts).
     execute: () => {
-      if (!workspace.active) return;
-      const doc = workspace.active;
-      workspace.closeDocument(doc.id);
-      // Si nunca se guardó a mano, su único rastro era el borrador de
-      // recuperación (ver crashRecovery.ts) — cerrarlo explícitamente es
-      // que el usuario decidió descartarlo, así que se limpia también.
-      if (!doc.filePath) void clearRecoveryDraft(doc.id);
+      if (workspace.active) requestCloseDocument(workspace.active.id);
     },
   });
 

@@ -30,6 +30,13 @@ export type OpenDocument = {
       archivo es de un esquema anterior sin estos campos). */
   pageSize: PageSize;
   margins: MarginsPreset;
+  /** Contador monótono de cambios reales (ver `markChanged`). Un guardado
+      captura la revisión al empezar y solo marca el documento como limpio
+      si sigue siendo la misma al terminar — si el usuario editó mientras
+      se escribía el archivo, el documento sigue sucio y el próximo
+      guardado/autoguardado incluye esos cambios (antes se perdía la marca
+      de "sin guardar" en esa carrera). */
+  revision: number;
 };
 
 const EMPTY_DOCUMENT_CONTENT = "<p></p>";
@@ -50,6 +57,7 @@ function createWorkspaceState() {
       content: EMPTY_DOCUMENT_CONTENT,
       pageSize: DEFAULT_PAGE_SIZE,
       margins: DEFAULT_MARGINS,
+      revision: 0,
     };
     documents.push(doc);
     activeId = doc.id;
@@ -76,6 +84,7 @@ function createWorkspaceState() {
       filePath: data.filePath,
       pageSize: data.pageSize,
       margins: data.margins,
+      revision: 0,
     };
     documents.push(doc);
     activeId = doc.id;
@@ -106,6 +115,7 @@ function createWorkspaceState() {
       content: data.content,
       pageSize: data.pageSize,
       margins: data.margins,
+      revision: 0,
     };
     documents.push(doc);
     activeId = doc.id;
@@ -130,6 +140,13 @@ function createWorkspaceState() {
     if (doc) doc.dirty = dirty;
   }
 
+  /** Registra un cambio real del documento (contenido o formato de
+      página): lo marca sucio y avanza su revisión. */
+  function markChanged(doc: OpenDocument) {
+    doc.dirty = true;
+    doc.revision++;
+  }
+
   return {
     get documents() {
       return documents;
@@ -146,6 +163,7 @@ function createWorkspaceState() {
     closeDocument,
     setActive,
     markDirty,
+    markChanged,
   };
 }
 

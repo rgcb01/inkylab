@@ -1,6 +1,7 @@
 import { workspace } from "./workspaceState.svelte";
 import { saveDocument } from "./persistence";
 import { saveRecoveryDraft } from "./crashRecovery";
+import { notices, describeError } from "./notices.svelte";
 
 /**
  * Autoguardado real (M06, continuación) — ver docs/FILE_FORMAT.md.
@@ -28,7 +29,11 @@ function autosaveTick(): void {
     if (doc.filePath) {
       void saveDocument(doc);
     } else {
-      void saveRecoveryDraft(doc);
+      saveRecoveryDraft(doc).catch((e: unknown) =>
+        notices.reportError(
+          `No se pudo escribir la copia de recuperación de «${doc.title}»: ${describeError(e)}`,
+        ),
+      );
     }
   }
 }

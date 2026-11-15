@@ -953,6 +953,62 @@ ribbon.
   nueva ventana por defecto y verificado por CDP real (no solo en el
   navegador de desarrollo).
 
+## Auditoría — corrección de 4 defectos críticos (esta sesión)
+
+Una auditoría completa (fmt/clippy/tests, lint/check/build, `npm audit`,
+98/98 Playwright, revisión de código y sondeos reales contra el crate)
+encontró 4 defectos críticos que la suite en verde no cubría. Corregidos,
+cada uno con pruebas de regresión que **fallan sobre el código anterior**
+(comprobado con `git stash` de `app/src`: 8 de 9 fallaban) y pasan ahora:
+
+1. **Desbordamiento de pila en el evaluador** (`expression.rs`): ~10 000
+   `(` o `-` anidados abortaban el proceso completo (en debug bastaban
+   ~1 000). Ahora `MAX_NESTING_DEPTH = 256` y `EvalError::NestingTooDeep`.
+   3 pruebas nuevas (17 en total en `engineering-core`).
+2. **Cerrar documento sin confirmar** (`closeFlow.svelte.ts`,
+   `ConfirmCloseDialog.svelte`): Ctrl+W, el ribbon y la × de la pestaña
+   pasan por `requestCloseDocument` — con cambios pendientes, pide
+   Guardar / No guardar / Cancelar (Escape = Cancelar). El borrador de
+   recuperación solo se borra al elegir "No guardar". Al cerrar la
+   ventana nativa (`onCloseRequested`, permiso nuevo
+   `core:window:allow-destroy`), `flushAllBeforeExit` guarda los
+   documentos con archivo y escribe borradores de los demás; si algo
+   falla, el primer cierre se detiene con aviso y el segundo sale igual.
+3. **Errores de persistencia silenciosos** (`notices.svelte.ts`,
+   `NoticeBar.svelte`): guardar/abrir ya no lanzan; los fallos se
+   muestran en una banda `role="alert"`. "Guardar como" fallido ya no
+   renombra el documento. `migratePayloadFields` rechaza JSON que no es un
+   documento.
+4. **Carrera guardado/edición** (`persistence.ts`): `OpenDocument.revision`
+   + cola de escrituras por documento. Solo se marca limpio si la revisión
+   no cambió durante la escritura. Efecto colateral deseado: `getHTML()` ya
+   solo se ejecuta en transacciones que cambian el documento (antes, en
+   cada movimiento del cursor), y cambiar tamaño de página/márgenes ahora
+   marca el documento como modificado (antes no se autoguardaba).
+
+- **Pruebas**: `close-and-save.spec.ts` (9, con un `__TAURI_INTERNALS__`
+  simulado que permite fallar o retener escrituras, ejecutando el código
+  real de la app) + 2 de axe (diálogo, ambos temas) — **109/109
+  Playwright**, `cargo fmt/clippy --all-targets/test`, svelte-check,
+  ESLint y Prettier limpios.
+- **Verificación nativa real** (`npm run tauri build -- --no-bundle`, CDP
+  al WebView2): un cálculo con 10 000 paréntesis muestra "La expresión
+  anida demasiados niveles (máximo 256)" y el proceso sigue vivo; cerrar
+  la ventana con `WM_CLOSE` 2.3 s después de arrancar (antes del primer
+  tick de autoguardado) escribió el borrador con el texto; al relanzar, el
+  documento se recuperó (incluido ese cálculo, que antes habría tumbado la
+  app en cada arranque) y cerrarlo con "No guardar" en el diálogo nativo
+  borró el borrador.
+- **No verificado de forma nativa**: el aviso de error de guardado y la
+  carrera de escritura (cubiertos solo con el IPC simulado).
+- **Hallazgos de la auditoría que siguen abiertos** (no críticos): `inf`/
+  `NaN` se muestran como "null"; mensajes de diagnóstico con formato
+  `Debug`; borradores no atómicos y descartados en silencio si están
+  corruptos; sin chequeo de `schemaVersion` futuro; nodos desconocidos
+  descartados (contra ADR-0002); migración en TS en vez de Rust; `csp:
+  null` y `fs:scope` con `$HOME/**`+`allow-remove`; CI escucha `main` pero
+  la rama es `master`; `CONTRIBUTING.md` cita `npm run test` (no existe).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
