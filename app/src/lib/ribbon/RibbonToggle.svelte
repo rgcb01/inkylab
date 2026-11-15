@@ -26,13 +26,16 @@
   onclick={() => (pressed = !pressed)}
 >
   <span class="ribbon-toggle-icon">{@render icon()}</span>
-  <span class="ribbon-toggle-label">{label}</span>
+  {#if size === "large"}
+    <span class="ribbon-toggle-label">{label}</span>
+  {/if}
 </button>
 
 <style>
   .ribbon-toggle {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: var(--space-1);
     background: transparent;
     border: 1px solid transparent;
@@ -52,9 +55,12 @@
     color: var(--text-disabled);
     cursor: not-allowed;
   }
+  /* Ver nota de densidad en RibbonButton.svelte: icono solo en modo
+     pequeño, mismo motivo. */
   .ribbon-toggle-small {
-    height: var(--control-height-sm);
-    padding: 0 var(--space-2);
+    width: var(--control-height-md);
+    height: var(--control-height-md);
+    padding: 0;
   }
   .ribbon-toggle-small .ribbon-toggle-icon {
     width: var(--icon-size-sm);

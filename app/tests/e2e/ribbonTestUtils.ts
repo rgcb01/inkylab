@@ -24,14 +24,34 @@ function menuItem(page: Page, name: string) {
     .or(page.getByRole("menuitemcheckbox", { name, exact: true }));
 }
 
+/**
+ * `locator.isVisible()` es una foto instantánea, NO reintenta (a
+ * diferencia de `expect(...).toBeVisible()`) — ver la nota de Playwright
+ * sobre métodos "not retriable". Justo después de `page.goto()` el ribbon
+ * todavía no terminó su primera medición real de ancho (`containerWidth`
+ * arranca en 0 hasta que el ResizeObserver reporta), así que durante esa
+ * primera pasada TODOS los grupos pueden aparecer colapsados un instante
+ * — una foto instantánea en ese momento da un falso "no visible" para un
+ * comando que en realidad va a quedar en modo full/compact. `waitFor`
+ * sí reintenta hasta su propio timeout, así que absorbe esa transición
+ * inicial sin necesitar un `waitForTimeout` arbitrario en cada test.
+ */
+async function isVisibleRetrying(locator: ReturnType<Page["getByRole"]>, timeout: number) {
+  return locator
+    .first()
+    .waitFor({ state: "visible", timeout })
+    .then(() => true)
+    .catch(() => false);
+}
+
 export async function clickRibbonCommand(page: Page, name: string, groupLabel: string) {
   const direct = page.getByRole("button", { name, exact: true });
-  if (await direct.isVisible({ timeout: 500 }).catch(() => false)) {
+  if (await isVisibleRetrying(direct, 1500)) {
     await direct.click();
     return;
   }
   const alreadyOpenInMenu = menuItem(page, name);
-  if (!(await alreadyOpenInMenu.isVisible({ timeout: 200 }).catch(() => false))) {
+  if (!(await isVisibleRetrying(alreadyOpenInMenu, 200))) {
     await page.getByRole("button", { name: groupLabel, exact: true }).click();
   }
   await alreadyOpenInMenu.click();
@@ -44,9 +64,9 @@ export async function clickRibbonCommand(page: Page, name: string, groupLabel: s
  */
 export async function ribbonCommandLocator(page: Page, name: string, groupLabel: string) {
   const direct = page.getByRole("button", { name, exact: true });
-  if (await direct.isVisible({ timeout: 500 }).catch(() => false)) return direct;
+  if (await isVisibleRetrying(direct, 1500)) return direct;
   const inMenu = menuItem(page, name);
-  if (await inMenu.isVisible({ timeout: 200 }).catch(() => false)) return inMenu;
+  if (await isVisibleRetrying(inMenu, 200)) return inMenu;
   await page.getByRole("button", { name: groupLabel, exact: true }).click();
   return inMenu;
 }

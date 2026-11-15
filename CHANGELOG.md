@@ -270,3 +270,17 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   contra el binario nativo real (WebView2 empaquetado): sembrar dos
   recientes, quitar uno sin afectar al otro, y limpiar la lista completa.
   98/98 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
+- M02B (continuación): correccion de densidad real del ribbon (ver
+  docs/PROJECT_STATUS.md) tras auditar visualmente la app contra la skill
+  professional-desktop-ui — los botones pequenos mostraban icono+texto
+  completo en vez de solo icono, forzando a la mayoria de los grupos del
+  Home a colapsar siempre a un menu plano incluso con la ventana ancha.
+  RibbonButton/RibbonToggle ahora renderizan solo icono en tamano pequeno
+  (nombre accesible intacto via aria-label/title); la ventana por defecto
+  de Tauri subio de 800x600 a 1280x800 (con minWidth/minHeight). Se
+  corrigio tambien un bug real en ribbonTestUtils.ts: isVisible() no
+  reintenta (a diferencia de expect().toBeVisible()), lo que causaba
+  falsos negativos justo despues de page.goto() antes de que el ribbon
+  terminara su primera medicion de ancho; reemplazado por waitFor().
+  98/98 Playwright, svelte-check, ESLint y Prettier limpios; verificado en
+  el binario nativo reconstruido por CDP real.

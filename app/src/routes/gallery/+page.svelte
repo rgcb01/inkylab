@@ -236,7 +236,11 @@
           </ContextualRibbonTab>
         {/if}
       </div>
-      <ResizeHandle bind:size={ribbonDemoWidth} min={320} max={1000} />
+      <!-- min bajado de 320 a 160 (ver professional-desktop-ui/densidad):
+           con los botones "small" ahora solo-icono, el ribbon real ya no
+           necesita tanto ancho, así que forzar el overflow de prueba
+           (ribbon-overflow.spec.ts) requiere poder angostar más. -->
+      <ResizeHandle bind:size={ribbonDemoWidth} min={160} max={1000} />
     </div>
   </section>
 

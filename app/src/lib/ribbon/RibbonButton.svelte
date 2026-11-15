@@ -33,13 +33,16 @@
   {onclick}
 >
   <span class="ribbon-button-icon">{@render icon()}</span>
-  <span class="ribbon-button-label">{label}</span>
+  {#if size === "large"}
+    <span class="ribbon-button-label">{label}</span>
+  {/if}
 </button>
 
 <style>
   .ribbon-button {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: var(--space-1);
     background: transparent;
     border: 1px solid transparent;
@@ -61,10 +64,17 @@
     cursor: not-allowed;
   }
 
+  /* Icono solo (sin texto): convención de Word/Excel para comandos de un
+     solo paso con icono reconocible (deshacer, negrita, viñetas...) — el
+     nombre completo sigue siendo accesible vía aria-label/title. Mostrar
+     el texto aquí además del icono es lo que hacía que cada grupo "full"
+     ocupara 3-4x más ancho del necesario y colapsara en el menú incluso
+     con la ventana en un tamaño normal de escritorio (ver skill
+     professional-desktop-ui: "alta densidad", nunca texto decorativo). */
   .ribbon-button-small {
-    flex-direction: row;
-    height: var(--control-height-sm);
-    padding: 0 var(--space-2);
+    width: var(--control-height-md);
+    height: var(--control-height-md);
+    padding: 0;
   }
   .ribbon-button-small .ribbon-button-icon {
     width: var(--icon-size-sm);

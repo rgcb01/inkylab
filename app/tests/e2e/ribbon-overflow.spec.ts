@@ -28,11 +28,11 @@ async function dragRibbonHandleTo(page: import("@playwright/test").Page, targetW
 }
 
 test.describe("Ribbon: overflow responsivo", () => {
-  test("a 380px, Documento y Fuente colapsan; Portapapeles permanece completo", async ({
+  test("a 280px, Documento y Fuente colapsan; Portapapeles permanece completo", async ({
     page,
   }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 380);
+    await dragRibbonHandleTo(page, 280);
 
     await expect(page.getByRole("button", { name: "Pegar" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Copiar" })).toBeVisible();
@@ -45,7 +45,7 @@ test.describe("Ribbon: overflow responsivo", () => {
     page,
   }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 380);
+    await dragRibbonHandleTo(page, 280);
 
     await page.getByRole("button", { name: "Fuente", exact: false }).click();
     await expect(page.getByRole("menuitemcheckbox", { name: "Negrita" })).toBeVisible();
@@ -59,7 +59,7 @@ test.describe("Ribbon: overflow responsivo", () => {
 
   test("submenú anidado: comando dropdown dentro de un grupo colapsado", async ({ page }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 380);
+    await dragRibbonHandleTo(page, 280);
 
     await page.getByRole("button", { name: "Documento", exact: false }).click();
     const saveAs = page.getByRole("menuitem", { name: "Guardar como" });
@@ -79,7 +79,7 @@ test.describe("Ribbon: overflow responsivo", () => {
     page,
   }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 380);
+    await dragRibbonHandleTo(page, 280);
 
     await page.getByRole("button", { name: "Fuente", exact: false }).click();
     await page.getByRole("menuitemcheckbox", { name: "Negrita" }).click();

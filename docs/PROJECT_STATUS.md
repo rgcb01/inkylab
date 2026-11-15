@@ -894,6 +894,65 @@ borrado — ver `NavigationPane.svelte` y `recentFiles.ts`.
   exclusivos de Tauri).
 - 98/98 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
 
+## M02B — continuación: corrección de densidad del ribbon (esta sesión)
+
+Auditoría visual real de la app levantada en el navegador y en el binario
+nativo (no solo lectura de código) contra la skill `professional-desktop-ui`
+encontró una violación concreta: a cualquier ancho de ventana normal de
+escritorio (1024–1600px), 4 de los 7 grupos del ribbon "Inicio" colapsaban
+permanentemente a un menú desplegable plano, porque los botones "pequeños"
+mostraban icono + texto completo en fila (p. ej. "Cerrar documento" ocupaba
+~140px) en vez de solo el icono — la convención real de Word/Excel para
+comandos de un solo paso con icono reconocible. El resultado se veía como
+una barra de menú plana con un par de botones grandes sueltos, no como un
+ribbon.
+
+- **`RibbonButton.svelte` / `RibbonToggle.svelte`**: el tamaño "small" ahora
+  renderiza solo el icono en un cuadro fijo (`--control-height-md`, 28px),
+  sin el `<span>` de texto — el nombre accesible completo sigue intacto vía
+  `aria-label`/`title` (sin cambios ahí), así que ningún test que ubica
+  botones por `getByRole("button", {name})` necesitó tocarse por esto. El
+  tamaño "large" (los 1-2 comandos más importantes por grupo, p. ej. "Nuevo
+  documento") no cambió: sigue icono arriba + texto abajo.
+- Efecto medido: con esto, los 7 grupos del Home caben en modo completo
+  (con su etiqueta visible debajo, como pide la skill) desde ~1024px de
+  ancho de ribbon, sin colapsar ninguno — antes hacía falta más de 1600px
+  para que solo 3 de 7 se mantuvieran completos.
+- **`tauri.conf.json`**: la ventana por defecto era 800×600 (`app.windows[0]`)
+  — ese tamaño por sí solo fuerza el colapso incluso con el fix anterior.
+  Subido a 1280×800 con `minWidth`/`minHeight` de 960×600 (ningún editor de
+  escritorio profesional arranca a 800×600; Word/Excel/Fusion arrancan
+  mucho más anchos o maximizados).
+- **Efecto secundario en pruebas, encontrado y corregido**:
+  - `tests/e2e/ribbon-overflow.spec.ts` fuerza overflow angostando un
+    ribbon de demostración en `/gallery`; con botones más angostos, los
+    anchos objetivo viejos (380px/320px mínimo del handle) ya no alcanzaban
+    a forzar el colapso que las pruebas esperaban. Se bajó el `min` del
+    `ResizeHandle` de la demo (160 en vez de 320, ver comentario en
+    `src/routes/gallery/+page.svelte`) y el ancho objetivo de arrastre a
+    280px (antes 380px) — verificado empíricamente con un script temporal
+    que imprimía el modo real de cada grupo a distintos anchos, no a ojo.
+  - **Bug real encontrado en `ribbonTestUtils.ts`** (no solo un ajuste de
+    número): `clickRibbonCommand`/`ribbonCommandLocator` usaban
+    `locator.isVisible({timeout})` como sondeo booleano — ese método es
+    una *foto instantánea*, no reintenta (a diferencia de
+    `expect(...).toBeVisible()`). Justo después de `page.goto("/")` el
+    ribbon aún no terminó su primera medición de ancho real
+    (`containerWidth` arranca en 0 hasta que el `ResizeObserver` reporta),
+    así que una comprobación inmediata podía caer en ese instante
+    transitorio y dar un falso "no visible" para un comando que en
+    realidad iba a terminar en modo completo — exactamente las 5 pruebas
+    "sin documento abierto, el comando X está deshabilitado" que fallaban
+    de forma consistente (no intermitente) tras el cambio de densidad.
+    Corregido reemplazando el sondeo por `locator.waitFor({state:
+    "visible", timeout})`, que sí reintenta activamente. Esto es una
+    corrección de fondo (afecta a toda prueba que use este helper, no solo
+    a las que fallaban hoy), no solo un parche para que pasaran estas 5.
+- Verificación: 98/98 Playwright (incluye accesibilidad), `svelte-check`,
+  ESLint y Prettier limpios. Build nativo de release reconstruido con la
+  nueva ventana por defecto y verificado por CDP real (no solo en el
+  navegador de desarrollo).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
