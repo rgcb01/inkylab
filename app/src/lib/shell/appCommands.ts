@@ -19,6 +19,7 @@ import Save from "@lucide/svelte/icons/save";
 import SaveAll from "@lucide/svelte/icons/save-all";
 import FolderOpen from "@lucide/svelte/icons/folder-open";
 import Sigma from "@lucide/svelte/icons/sigma";
+import SquareSigma from "@lucide/svelte/icons/square-sigma";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
@@ -247,5 +248,13 @@ export function registerAppCommands() {
     icon: Sigma,
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertMathInline().run(),
+  });
+
+  commandRegistry.register({
+    id: "insert.equationBlock",
+    label: "Ecuación en bloque",
+    icon: SquareSigma,
+    isEnabled: () => !!activeEditorState.editor,
+    execute: () => activeEditorState.editor?.chain().focus().insertMathBlock().run(),
   });
 }

@@ -79,4 +79,20 @@
     margin: 0 0 1em 0;
     padding-left: 1.4em;
   }
+
+  /* Ecuaciones reales (MathLive, M07) — ver mathNodeView.ts. El NodeView
+     reemplaza por completo lo que `renderHTML` generaría para guardar
+     (`<div data-math-block>`) — mientras se edita, el DOM real es
+     directamente el `<math-field>` en la posición del nodo de bloque, sin
+     ningún div envolvente. La ecuación en línea (`math-inline-field`)
+     hereda el tamaño de texto normal; la de bloque (`math-block-field`)
+     ocupa su propia línea, centrada con `margin: auto` sobre un ancho
+     intrínseco, con tipografía más grande — la convención visual habitual
+     para una ecuación destacada. */
+  .editor-slot :global(.math-block-field) {
+    display: block;
+    width: fit-content;
+    margin: 1em auto;
+    font-size: 1.4em;
+  }
 </style>

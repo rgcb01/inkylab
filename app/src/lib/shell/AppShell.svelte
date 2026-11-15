@@ -94,7 +94,10 @@
           id: "insert",
           label: "Insertar",
           priority: 4,
-          commands: [toRibbonCommand(doc("insert.equation")!, { size: "large" })],
+          commands: [
+            toRibbonCommand(doc("insert.equation")!, { size: "large" }),
+            toRibbonCommand(doc("insert.equationBlock")!),
+          ],
         },
       ],
       view: [

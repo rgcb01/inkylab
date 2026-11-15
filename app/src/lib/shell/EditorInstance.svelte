@@ -3,6 +3,7 @@
   import { Editor } from "@tiptap/core";
   import { StarterKit } from "@tiptap/starter-kit";
   import { MathInline } from "./MathInlineExtension";
+  import { MathBlock } from "./MathBlockExtension";
   import { workspace, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
 
@@ -29,7 +30,7 @@
     const initialContent = untrack(() => doc.content);
     editor = new Editor({
       element,
-      extensions: [StarterKit, MathInline],
+      extensions: [StarterKit, MathInline, MathBlock],
       content: initialContent,
       editorProps: {
         attributes: {

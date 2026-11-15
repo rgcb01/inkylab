@@ -2,7 +2,9 @@
 
 ## Estado
 
-Aceptado (M07, primera porción).
+Aceptado (M07, primera porción). Extendido en la continuación de M07 con
+un segundo nodo (`mathBlock`, ecuación en bloque/display) que reutiliza la
+misma integración — ver "Consecuencias".
 
 ## Contexto
 
@@ -67,3 +69,13 @@ Tiptap v3 vía un NodeView que envuelve el web component real `<math-field>`
   formato de texto como negrita/cursiva) no aplican dentro de un campo de
   ecuación, que es el comportamiento esperado (una ecuación no es texto
   con marcas, es una estructura matemática aparte).
+- **Continuación**: se agregó `mathBlock` (ecuación en bloque/display,
+  nodo de tipo "block" en vez de "inline"), reutilizando toda la lógica de
+  sincronización vía una fábrica compartida (`mathNodeView.ts`) en vez de
+  duplicarla — la única diferencia real entre ambos nodos es el tipo de
+  grupo ProseMirror, la etiqueta accesible y la clase CSS de tamaño/layout.
+  Hallazgo real documentado en `docs/PROJECT_STATUS.md`: el `dom` de un
+  `NodeView` reemplaza por completo lo que `renderHTML` generaría mientras
+  se edita (el `<div data-math-block>` solo existe en el HTML serializado,
+  nunca en el DOM en vivo) — relevante para cualquier CSS/selector futuro
+  que apunte a este nodo.

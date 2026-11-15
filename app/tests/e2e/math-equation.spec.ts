@@ -63,3 +63,49 @@ test.describe("Ecuaciones en línea (M07)", () => {
     await expect(editor2.locator("math-field")).toHaveCount(0);
   });
 });
+
+test.describe("Ecuaciones en bloque (M07, continuación)", () => {
+  test.use({ viewport: { width: 1600, height: 900 } });
+
+  test("insertar una ecuación en bloque crea un <math-field> real, distinto del inline", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    const editor = page.locator(".editor-slot.active .tiptap");
+    await editor.click();
+    await page.getByRole("button", { name: "Ecuación en bloque", exact: true }).click();
+    // El NodeView reemplaza por completo lo que renderHTML generaría para
+    // guardar/cargar (`<div data-math-block>`) — mientras se edita, el DOM
+    // real es directamente el `<math-field>` (igual que la ecuación en
+    // línea), sin ningún div envolvente.
+    const mathField = editor.locator("math-field.math-block-field");
+    await expect(mathField).toHaveCount(1);
+    await expect(mathField).toHaveAttribute("aria-label", "Ecuación en bloque");
+  });
+
+  test("escribir en la ecuación de bloque marca el documento como sucio", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    const editor = page.locator(".editor-slot.active .tiptap");
+    await editor.click();
+    await page.getByRole("button", { name: "Ecuación en bloque", exact: true }).click();
+
+    const mathField = editor.locator("math-field.math-block-field");
+    await mathField.evaluate((el, latex) => {
+      (el as unknown as { value: string }).value = latex;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, "E=mc^2");
+
+    await expect(page.locator(".status-bar-item").first()).toContainText("cambios sin guardar");
+  });
+
+  test("sin documento abierto, el comando de ecuación en bloque está deshabilitado", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("button", { name: "Ecuación en bloque", exact: true }),
+    ).toBeDisabled();
+  });
+});

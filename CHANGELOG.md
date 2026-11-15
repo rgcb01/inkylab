@@ -192,3 +192,17 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   guardada, confirmada en el JSON del archivo, y restaurada correctamente
   al reabrir. 71/71 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier
   limpios.
+- **M07 (continuación): ecuaciones en bloque**: nodo `mathBlock`
+  (`MathBlockExtension.ts`) para ecuaciones "display" centradas y con
+  tipografía más grande, además de las inline — comando "Ecuación en
+  bloque" en el mismo grupo "Insertar" del ribbon. La lógica de
+  sincronización LaTeX↔nodo se extrajo a una fábrica compartida
+  (`mathNodeView.ts`) reutilizada por ambos nodos en vez de duplicarse.
+  Hallazgo real sobre `NodeView` de ProseMirror documentado en ADR-0004:
+  su `dom` reemplaza por completo el HTML que `renderHTML` generaría
+  mientras se edita. 3 pruebas nuevas (`math-equation.spec.ts`) + 2 de
+  accesibilidad dedicadas. Verificado contra el binario nativo real: un
+  documento con ambas ecuaciones (inline y en bloque) guardado, confirmado
+  en el JSON del archivo, cerrado, y reabierto — ambas restauraron su
+  LaTeX exacto. 76/76 Playwright, `cargo fmt/clippy/test`, ESLint y
+  Prettier limpios.

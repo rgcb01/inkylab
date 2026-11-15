@@ -509,13 +509,47 @@ entrada visual real (no texto simulando LaTeX) — ver ADR-0004 y
   escopeando el selector al `.editor-slot.active`; el round-trip real
   descrito arriba (con el selector corregido) sí pasa limpio.
 
+### M07 — continuación: ecuaciones en bloque (esta sesión)
+
+Segunda porción de M07: ecuaciones "display" (en bloque, centradas, con
+tipografía más grande) además de las inline — ver
+`app/src/lib/shell/MathBlockExtension.ts`.
+
+- **Refactor compartido**: la lógica de sincronización LaTeX↔nodo (idéntica
+  entre inline y bloque) se extrajo a `mathNodeView.ts` —
+  `createMathNodeView(cssClass, ariaLabel)` — en vez de duplicarla; ambas
+  extensiones (`MathInlineExtension`, `MathBlockExtension`) la reutilizan.
+- **Nodo `mathBlock` real** (grupo "block", no inline, atom), con su
+  propio comando (`insert.equationBlock`, "Ecuación en bloque") en el
+  mismo grupo "Insertar" del ribbon.
+- **Hallazgo real sobre `NodeView` de ProseMirror**: el `dom` que devuelve
+  `addNodeView()` reemplaza por completo lo que `renderHTML`
+  generaría — mientras se edita, el DOM real es directamente el
+  `<math-field>` en la posición del nodo (sin el `<div data-math-block>`
+  que sí aparece en el HTML serializado/guardado). Esto rompió un primer
+  intento de selector CSS para centrar la ecuación de bloque (apuntaba al
+  div inexistente en el DOM en vivo) — corregido centrando el propio
+  `<math-field>` con `margin: auto` sobre un ancho intrínseco.
+- **3 pruebas nuevas** (`math-equation.spec.ts`) + 2 de accesibilidad
+  dedicadas (una por tema, igual que la inline).
+- **Verificación nativa real combinada**: un documento con AMBAS
+  ecuaciones (inline `\gamma` y en bloque `E=mc^2`) guardado, confirmado
+  en el JSON del archivo (`data-latex="\gamma"` y
+  `data-latex="E=mc^2"` en sus respectivos nodos), cerrado, y reabierto —
+  ambas restauraron su LaTeX exacto y se renderizaron correctamente
+  (verificado visualmente: la de bloque centrada y más grande que la
+  inline).
+- 76/76 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
+
 ### Pendiente / fuera de alcance de M07 (esta porción)
 
 - Sin AST matemático real ni entrada LaTeX por teclado físico dedicada
   más allá de lo que MathLive ya trae de fábrica (su propio parser LaTeX
   y atajos) — eso es parte de lo que resta de M07.
-- Sin ecuaciones en modo "display" (bloque, centradas, numeradas) — solo
-  inline por ahora.
+- La diferencia inline/bloque es puramente visual/de layout (tamaño de
+  fuente + centrado) — no se usa el estilo TeX real `\displaystyle` vs
+  `\inlinestyle` de MathLive (que afecta el tamaño de fracciones, límites,
+  etc., no solo el tamaño general). Sin numeración de ecuaciones.
 - Sin el modelo de bloques científicos de `docs/DOCUMENT_MODEL.md` (una
   ecuación con identidad estable, referenciable, evaluable) — eso es M08.
 - No se midió el impacto real del bundle de MathLive en arranque/memoria

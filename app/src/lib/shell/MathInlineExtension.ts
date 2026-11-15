@@ -1,5 +1,5 @@
 import { Node, mergeAttributes } from "@tiptap/core";
-import { MathfieldElement } from "./mathliveSetup";
+import { createMathNodeView } from "./mathNodeView";
 
 /**
  * Nodo de ecuación en línea (M07, primera porción — ver
@@ -62,43 +62,6 @@ export const MathInline = Node.create({
   },
 
   addNodeView() {
-    return ({ node: initialNode, getPos, editor }) => {
-      let node = initialNode;
-      const mf = new MathfieldElement();
-      mf.setAttribute("data-math-inline-field", "");
-      mf.setAttribute("aria-label", "Ecuación");
-      mf.value = node.attrs.latex;
-
-      const syncFromField = () => {
-        const pos = getPos();
-        if (typeof pos !== "number") return;
-        if (mf.value === node.attrs.latex) return;
-        editor.view.dispatch(
-          editor.view.state.tr.setNodeMarkup(pos, undefined, {
-            ...node.attrs,
-            latex: mf.value,
-          }),
-        );
-      };
-      mf.addEventListener("input", syncFromField);
-
-      return {
-        dom: mf,
-        update(updatedNode) {
-          if (updatedNode.type.name !== "mathInline") return false;
-          node = updatedNode;
-          if (mf.value !== node.attrs.latex) mf.value = node.attrs.latex;
-          return true;
-        },
-        destroy() {
-          mf.removeEventListener("input", syncFromField);
-        },
-        // MathLive maneja su propio teclado/caret dentro del campo — dejar
-        // que ProseMirror intercepte esos eventos rompería la edición de
-        // la ecuación (flechas, backspace, etc. dejarían de funcionar
-        // dentro del campo de matemáticas).
-        stopEvent: () => true,
-      };
-    };
+    return createMathNodeView("math-inline-field", "Ecuación");
   },
 });
