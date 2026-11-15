@@ -75,6 +75,15 @@ automáticamente cada 15s los documentos que ya se guardaron al menos una vez
 autoguarda (no se le inventa una ruta) — eso es una limitación conocida, ver
 `docs/PROJECT_STATUS.md`.
 
+### Archivos recientes
+
+`app/src/lib/shell/recentFiles.ts` guarda una lista de rutas abiertas/
+guardadas recientemente en `localStorage` (no en el `.engnb` — es metadato
+de la aplicación, no del documento), con hasta 10 entradas ordenadas por
+fecha real. `persistence.ts::openDocumentFromPath` comprueba que el archivo
+siga existiendo antes de leerlo; si ya no existe, quita la entrada de la
+lista en vez de fallar.
+
 ### Defectos reales encontrados y corregidos durante la verificación nativa
 
 La verificación contra el binario empaquetado (no solo Playwright contra

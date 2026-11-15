@@ -1,8 +1,9 @@
 import { save, open } from "@tauri-apps/plugin-dialog";
-import { writeTextFile, readTextFile, rename } from "@tauri-apps/plugin-fs";
+import { writeTextFile, readTextFile, rename, exists } from "@tauri-apps/plugin-fs";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import { DEFAULT_PAGE_SIZE, DEFAULT_MARGINS, isPageSize, isMarginsPreset } from "./pageFormat";
+import { recordRecentFile, removeRecentFile } from "./recentFiles";
 
 /**
  * Persistencia local real (M06, ver ADR-0002 y docs/FILE_FORMAT.md):
@@ -81,14 +82,24 @@ export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
   await writeDocumentAtomically(path, doc);
   doc.filePath = path;
   doc.dirty = false;
+  recordRecentFile(path, doc.title);
   return true;
 }
 
-export async function openDocumentFromDisk(): Promise<OpenDocument | undefined> {
-  if (!isPersistenceAvailable()) return undefined;
-  const picked = await open({ multiple: false, filters: [FILE_FILTER] });
-  if (!picked || Array.isArray(picked)) return undefined;
-  const raw = await readTextFile(picked);
+/**
+ * Abre un archivo `.engnb` dado directamente su ruta, sin pasar por el
+ * diálogo nativo — usado tanto después de elegir el archivo en
+ * `openDocumentFromDisk` como al reabrir uno de "Recientes"
+ * (`openRecentFile`), para no duplicar el parseo/migración de esquema.
+ * Si el archivo ya no existe (se borró o movió), se quita de recientes y
+ * se devuelve `undefined` en vez de fallar con una excepción no manejada.
+ */
+async function openDocumentFromPath(path: string): Promise<OpenDocument | undefined> {
+  if (!(await exists(path))) {
+    removeRecentFile(path);
+    return undefined;
+  }
+  const raw = await readTextFile(path);
   const parsed = JSON.parse(raw) as DocumentFilePayload;
   // Migración real de esquema (M05, versión 0 -> 1): los archivos de la
   // versión 0 no tienen pageSize/margins — se rellenan con los valores por
@@ -98,11 +109,25 @@ export async function openDocumentFromDisk(): Promise<OpenDocument | undefined> 
     parsed.pageSize && isPageSize(parsed.pageSize) ? parsed.pageSize : DEFAULT_PAGE_SIZE;
   const margins =
     parsed.margins && isMarginsPreset(parsed.margins) ? parsed.margins : DEFAULT_MARGINS;
-  return workspace.openFromFile({
+  const doc = workspace.openFromFile({
     title: parsed.title,
     content: parsed.content,
-    filePath: picked,
+    filePath: path,
     pageSize,
     margins,
   });
+  recordRecentFile(path, doc.title);
+  return doc;
+}
+
+export async function openDocumentFromDisk(): Promise<OpenDocument | undefined> {
+  if (!isPersistenceAvailable()) return undefined;
+  const picked = await open({ multiple: false, filters: [FILE_FILTER] });
+  if (!picked || Array.isArray(picked)) return undefined;
+  return openDocumentFromPath(picked);
+}
+
+export async function openRecentFile(path: string): Promise<OpenDocument | undefined> {
+  if (!isPersistenceAvailable()) return undefined;
+  return openDocumentFromPath(path);
 }

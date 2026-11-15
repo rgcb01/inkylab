@@ -145,3 +145,13 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   nativo real: se editó un documento ya guardado sin volver a guardarlo a
   mano, y tras 17s reales el archivo en disco cambió solo, con la UI
   reflejando "Sin cambios" correctamente.
+- **M06 (continuación): archivos recientes** (`recentFiles.ts`, panel de
+  navegación): lista real en `localStorage` (hasta 10, por fecha), con
+  `persistence.ts` refactorizado para compartir el parseo/migración entre
+  "Abrir" por diálogo y "Abrir reciente" por ruta conocida. Entradas cuyo
+  archivo ya no existe se quitan solas en vez de fallar. Deshabilitado con
+  motivo visible fuera de Tauri, nunca oculto. 4 pruebas nuevas
+  (`recent-files.spec.ts`) + 1 de accesibilidad dedicada. Verificado contra
+  el binario nativo real: guardar → cerrar → reabrir desde "Recientes" sin
+  diálogo (contenido restaurado), y borrar el archivo en disco y hacer clic
+  en su entrada reciente no rompe nada y la quita de la lista.

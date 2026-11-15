@@ -57,5 +57,24 @@ test.describe("Shell de la aplicación (M03)", () => {
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
+
+    // La sección "Recientes" del panel de navegación (M06, continuación)
+    // solo aparece con entradas reales en localStorage — un análisis sin
+    // sembrarlas nunca la escanearía.
+    test(`panel de navegación con "Recientes" visible, sin violaciones de accesibilidad (axe) — ${theme}`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.evaluate(() => {
+        localStorage.setItem(
+          "engnb-recent-files",
+          JSON.stringify([{ path: "C:\\x.engnb", title: "x", lastOpened: 1 }]),
+        );
+      });
+      await page.reload();
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
   }
 });

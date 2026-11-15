@@ -1,0 +1,54 @@
+import { test, expect } from "@playwright/test";
+
+/**
+ * M06 (continuación) — lista de archivos recientes (ver recentFiles.ts).
+ *
+ * La lista vive en localStorage, independiente de Tauri, pero *abrir* uno
+ * de esos archivos sí requiere el filesystem real — fuera de Tauri (este
+ * navegador de pruebas) los elementos deben quedar deshabilitados con un
+ * motivo visible, igual que el resto de comandos de archivo (ver
+ * persistence.spec.ts), nunca ocultos ni silenciosamente rotos.
+ */
+
+async function seedRecentFiles(page: import("@playwright/test").Page) {
+  await page.goto("/");
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "engnb-recent-files",
+      JSON.stringify([
+        { path: "C:\\Users\\test\\Documents\\reporte.engnb", title: "reporte", lastOpened: 1 },
+        { path: "C:\\Users\\test\\Documents\\notas.engnb", title: "notas", lastOpened: 2 },
+      ]),
+    );
+  });
+  await page.reload();
+}
+
+test.describe("Archivos recientes (M06, continuación)", () => {
+  test("sin recientes en localStorage, la sección no aparece", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Recientes" })).toHaveCount(0);
+  });
+
+  test("con recientes en localStorage, se listan y quedan deshabilitados fuera de Tauri", async ({
+    page,
+  }) => {
+    await seedRecentFiles(page);
+    await expect(page.getByRole("heading", { name: "Recientes" })).toBeVisible();
+    const reporte = page.getByRole("button", { name: "reporte", exact: true });
+    const notas = page.getByRole("button", { name: "notas", exact: true });
+    await expect(reporte).toBeVisible();
+    await expect(notas).toBeVisible();
+    await expect(reporte).toBeDisabled();
+    await expect(reporte).toHaveAttribute(
+      "title",
+      "Solo disponible en la aplicación de escritorio",
+    );
+  });
+
+  test("el más reciente aparece primero", async ({ page }) => {
+    await seedRecentFiles(page);
+    const items = page.locator(".recent-item");
+    await expect(items.first()).toHaveText("notas");
+  });
+});

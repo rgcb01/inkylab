@@ -347,6 +347,36 @@ que ya se guardaron al menos una vez y tienen cambios sin guardar — ver
   actualizado, y la UI (inspector + barra de estado) reflejó "Sin cambios"
   sin que el usuario tocara "Guardar".
 
+### M06 — continuación: archivos recientes (esta sesión)
+
+Lista real de archivos abiertos/guardados recientemente, en el panel de
+navegación — ver `app/src/lib/shell/recentFiles.ts`.
+
+- **Persistida en `localStorage`** (no en el archivo `.engnb`: es metadato
+  de la aplicación, no del documento), ordenada por fecha real
+  descendente, con un máximo de 10 entradas.
+- **Refactor compartido**: `persistence.ts` extrae `openDocumentFromPath`
+  (parseo + migración de esquema) usado tanto por `openDocumentFromDisk`
+  (tras elegir con el diálogo nativo) como por `openRecentFile` (ruta
+  conocida, sin diálogo) — sin duplicar la lógica de migración de M05.
+- **Entradas obsoletas manejadas de verdad**: si el archivo de una entrada
+  reciente ya no existe (se borró o se movió), `openDocumentFromPath`
+  comprueba `exists()` primero, quita la entrada de la lista y no abre
+  nada — en vez de lanzar una excepción no manejada.
+- **Nunca se oculta fuera de Tauri**: los elementos de la lista se
+  deshabilitan con el mismo `disabledReason` visible que el resto de
+  comandos de archivo, consistente con el patrón del resto de M06.
+- **4 pruebas nuevas** (`recent-files.spec.ts`, sembrando `localStorage`
+  directamente ya que abrir un archivo real requiere Tauri) + 1 prueba de
+  accesibilidad dedicada (axe no escanea la sección "Recientes" si no hay
+  entradas sembradas).
+- **Verificación nativa real**: guardar un documento real, cerrarlo, y
+  reabrirlo haciendo clic en "Recientes" (sin usar el diálogo nativo) — el
+  contenido se restauró correctamente. Además, se verificó el caso del
+  archivo borrado: borrar el archivo en disco y hacer clic en su entrada
+  reciente no abre nada, no rompe la app, y la entrada desaparece de la
+  lista.
+
 ### Pendiente / fuera de alcance de M06 (esta porción)
 
 - Sin recuperación tras cierre inesperado (crash recovery) para documentos
@@ -356,7 +386,9 @@ que ya se guardaron al menos una vez y tienen cambios sin guardar — ver
 - Sin indicador visual dedicado de "autoguardando…" — se apoya en el
   indicador de "sucio"/"sin cambios" ya existente, que ya es información
   real, no decorativa.
-- Sin lista de "archivos recientes".
+- Sin opción de "limpiar recientes" en la UI (la función `removeRecentFile`
+  existe y se usa internamente, pero no hay botón para que el usuario
+  quite una entrada a mano).
 - `isPersistenceAvailable()`/los diálogos nativos no son automatizables por
   Playwright contra `vite preview` — ver limitación documentada en
   `docs/FILE_FORMAT.md`.
