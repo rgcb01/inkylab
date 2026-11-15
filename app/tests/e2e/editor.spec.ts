@@ -14,6 +14,28 @@ function activeEditor(page: Page) {
   return page.locator(".editor-slot.active .tiptap");
 }
 
+/**
+ * Clic resiliente a overflow del ribbon (ver CollapsibleRibbon.svelte): si
+ * el botón no está visible directamente (su grupo colapsó por falta de
+ * ancho), abre el grupo colapsado y lo busca ahí. El ancho exacto al que
+ * un grupo colapsa cambia con cada comando nuevo que se agrega al ribbon
+ * (M05, M07...) — depender de que "Párrafo" quepa siempre entero a
+ * 1280x720 no escala; el propio sistema de overflow (M02B) ya garantiza
+ * que ningún comando se pierde, solo cambia de ubicación.
+ */
+async function clickRibbonCommand(page: Page, name: string, groupLabel: string) {
+  const direct = page.getByRole("button", { name, exact: true });
+  if (await direct.isVisible({ timeout: 500 }).catch(() => false)) {
+    await direct.click();
+    return;
+  }
+  await page.getByRole("button", { name: groupLabel, exact: true }).click();
+  const inMenu = page
+    .getByRole("menuitem", { name, exact: true })
+    .or(page.getByRole("menuitemcheckbox", { name, exact: true }));
+  await inMenu.click();
+}
+
 test.describe("Editor de documento", () => {
   test("escribir texto real actualiza el contenido y marca el documento como sucio", async ({
     page,
@@ -61,13 +83,13 @@ test.describe("Editor de documento", () => {
     const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("Introducción");
-    await page.getByRole("button", { name: "Título 1", exact: true }).click();
+    await clickRibbonCommand(page, "Título 1", "Párrafo");
     await expect(editor.locator("h1")).toHaveText("Introducción");
 
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("elemento uno");
-    await page.getByRole("button", { name: "Lista con viñetas", exact: true }).click();
+    await clickRibbonCommand(page, "Lista con viñetas", "Párrafo");
     await expect(editor.locator("ul li")).toHaveText("elemento uno");
   });
 

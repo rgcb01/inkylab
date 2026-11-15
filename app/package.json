@@ -25,7 +25,8 @@
     "@tauri-apps/plugin-opener": "^2",
     "@tiptap/core": "^3.34.0",
     "@tiptap/pm": "^3.34.0",
-    "@tiptap/starter-kit": "^3.34.0"
+    "@tiptap/starter-kit": "^3.34.0",
+    "mathlive": "^0.111.4"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

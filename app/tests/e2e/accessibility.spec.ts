@@ -76,5 +76,25 @@ test.describe("Shell de la aplicación (M03)", () => {
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
+
+    // El <math-field> de MathLive (M07) es un web component de terceros —
+    // ningún otro análisis lo escanea, así que una regresión de
+    // accesibilidad ahí pasaría desapercibida sin esta prueba dedicada.
+    test(`documento con una ecuación insertada, sin violaciones de accesibilidad (axe) — ${theme}`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await page.locator(".editor-slot.active .tiptap").click();
+      let eqBtn = page.getByRole("button", { name: "Ecuación", exact: true });
+      if (!(await eqBtn.isVisible({ timeout: 500 }).catch(() => false))) {
+        await page.getByRole("button", { name: "Insertar", exact: true }).click();
+        eqBtn = page.getByRole("menuitem", { name: "Ecuación", exact: true });
+      }
+      await eqBtn.click();
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
   }
 });

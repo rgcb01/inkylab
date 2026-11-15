@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from "svelte";
   import { Editor } from "@tiptap/core";
   import { StarterKit } from "@tiptap/starter-kit";
+  import { MathInline } from "./MathInlineExtension";
   import { workspace, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
 
@@ -28,7 +29,7 @@
     const initialContent = untrack(() => doc.content);
     editor = new Editor({
       element,
-      extensions: [StarterKit],
+      extensions: [StarterKit, MathInline],
       content: initialContent,
       editorProps: {
         attributes: {

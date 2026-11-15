@@ -3,7 +3,7 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M04, M05 y M06 en curso (M00–M03 cerrados)
+## [Unreleased] — M04, M05, M06 y M07 en curso (M00–M03 cerrados)
 
 ### Added
 
@@ -178,3 +178,17 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   reapareció con su contenido exacto; también se verificó que cerrarlo o
   guardarlo de verdad borra el borrador. 65/65 Playwright,
   `cargo fmt/clippy/test`, ESLint y Prettier limpios tras el fix.
+- **M07 (autoría matemática, primera porción)**: ecuaciones en línea con
+  entrada visual real vía MathLive (`mathlive@0.111.4`), integrado como
+  nodo `mathInline` de Tiptap sobre el web component real `<math-field>`
+  (ver ADR-0004). Comando "Ecuación" en el ribbon; LaTeX persistido como
+  `data-latex` en el HTML, sin cambio de esquema. Fuentes matemáticas
+  (KaTeX) vendorizadas localmente (`app/static/mathlive-fonts/`) — nunca
+  una CDN, cumpliendo el principio local-first. 4 pruebas nuevas
+  (`math-equation.spec.ts`) + 1 de accesibilidad dedicada. Se hizo
+  `editor.spec.ts` resiliente al overflow real del ribbon en vez de seguir
+  ajustando prioridades que cada comando nuevo volvería a romper.
+  Verificado contra el binario nativo real: fórmula cuadrática real
+  guardada, confirmada en el JSON del archivo, y restaurada correctamente
+  al reabrir. 71/71 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier
+  limpios.

@@ -18,6 +18,7 @@ import Pilcrow from "@lucide/svelte/icons/pilcrow";
 import Save from "@lucide/svelte/icons/save";
 import SaveAll from "@lucide/svelte/icons/save-all";
 import FolderOpen from "@lucide/svelte/icons/folder-open";
+import Sigma from "@lucide/svelte/icons/sigma";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
@@ -238,5 +239,13 @@ export function registerAppCommands() {
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("blockquote") ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleBlockquote().run(),
+  });
+
+  commandRegistry.register({
+    id: "insert.equation",
+    label: "Ecuación",
+    icon: Sigma,
+    isEnabled: () => !!activeEditorState.editor,
+    execute: () => activeEditorState.editor?.chain().focus().insertMathInline().run(),
   });
 }

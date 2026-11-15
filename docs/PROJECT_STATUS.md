@@ -24,6 +24,10 @@ sección abajo para el detalle.
 (tamaño de página A4/Carta y márgenes Estrecho/Normal/Ancho reales, por
 documento, persistidos) — ver sección abajo. Paginación real (partir
 contenido entre páginas) todavía no existe.
+**M07 — Autoría matemática**: primera porción real implementada (ecuaciones
+en línea con entrada visual real vía MathLive, ver ADR-0004) — ver sección
+abajo. El motor de expresiones científicas (evaluación, unidades) es M08,
+sin empezar.
 
 ### M02B — hardening (esta sesión)
 
@@ -452,6 +456,72 @@ inesperadamente (o normalmente, con cambios pendientes) — ver
   Playwright contra `vite preview` — ver limitación documentada en
   `docs/FILE_FORMAT.md`.
 
+### M07 — autoría matemática, primera porción real (esta sesión)
+
+Primer paso del motor de autoría matemática: ecuaciones en línea con
+entrada visual real (no texto simulando LaTeX) — ver ADR-0004 y
+`app/src/lib/shell/MathInlineExtension.ts`.
+
+- **MathLive real** (`mathlive@0.111.4`): web component `<math-field>`
+  envuelto en un `NodeView` de Tiptap (nodo `mathInline`, inline/atom),
+  verificado vía Context7 antes de integrarlo (API real: `.value`,
+  evento `input`), no inventado.
+- **Comando real** `insert.equation` ("Ecuación", grupo "Insertar" del
+  ribbon), habilitado solo con un editor activo.
+- **Persistencia sin cambio de esquema**: el LaTeX se guarda como
+  `data-latex` en el HTML serializado (`doc.content`) — sigue dentro del
+  mismo `schemaVersion: 1` de M05, ninguna migración nueva necesaria.
+- **Offline de verdad**: MathLive carga sus fuentes matemáticas (KaTeX)
+  desde una CDN por defecto si no se configura lo contrario — se
+  vendorizaron las fuentes reales en `app/static/mathlive-fonts/` y se
+  configuró `fontsDirectory` para servirlas localmente. Verificado con la
+  pestaña de red del navegador **y** contra el binario nativo empaquetado
+  (peticiones reales a `tauri.localhost/mathlive-fonts/...`, cero
+  peticiones externas) que insertar una ecuación no llama a ninguna CDN —
+  cumple el principio local-first de `CLAUDE.md`.
+- **4 pruebas nuevas** (`math-equation.spec.ts`) + 1 de accesibilidad
+  dedicada (axe no escanea un web component de terceros si no hay uno
+  insertado en el documento analizado).
+- **Un bug real de overflow del ribbon, no de la app en sí**: agregar el
+  nuevo grupo "Insertar" volvió a tensionar el ancho disponible a 1280×720
+  (mismo patrón que M05), haciendo que "Párrafo" colapsara también. Esta
+  vez, en vez de perseguir prioridades que se seguirán rompiendo con cada
+  comando nuevo (M08, M09... van a agregar más), se hizo la prueba
+  (`editor.spec.ts`) resiliente al overflow real del ribbon (abre el menú
+  colapsado si el botón no está visible directamente) — el propio sistema
+  de overflow de M02B ya garantiza que ningún comando se pierde, solo
+  cambia de ubicación; depender de que quepa todo siempre a un ancho fijo
+  no escala.
+- **Verificación nativa real del round-trip completo**: build de release;
+  se escribió la fórmula cuadrática real (`x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}`)
+  en un campo de ecuación real, se guardó, se confirmó el LaTeX exacto en
+  el JSON del archivo, se cerró, y se reabrió — el campo de ecuación
+  restauró el LaTeX exacto y lo renderizó correctamente (verificado
+  visualmente).
+- **Nota sobre el proceso de verificación**: un primer intento de
+  verificación nativa pareció mostrar el LaTeX vacío tras guardar — tras
+  investigar (bisección manual del flujo de sincronización, instrumentación
+  temporal con `console.log`), se confirmó que el bug estaba en el
+  **script de verificación**, no en la app: usaba
+  `document.querySelector('math-field')` sin escopear al documento activo,
+  y como todos los documentos abiertos permanecen montados a la vez (M04),
+  agarraba un campo de un documento distinto/inactivo. Corregido
+  escopeando el selector al `.editor-slot.active`; el round-trip real
+  descrito arriba (con el selector corregido) sí pasa limpio.
+
+### Pendiente / fuera de alcance de M07 (esta porción)
+
+- Sin AST matemático real ni entrada LaTeX por teclado físico dedicada
+  más allá de lo que MathLive ya trae de fábrica (su propio parser LaTeX
+  y atajos) — eso es parte de lo que resta de M07.
+- Sin ecuaciones en modo "display" (bloque, centradas, numeradas) — solo
+  inline por ahora.
+- Sin el modelo de bloques científicos de `docs/DOCUMENT_MODEL.md` (una
+  ecuación con identidad estable, referenciable, evaluable) — eso es M08.
+- No se midió el impacto real del bundle de MathLive en arranque/memoria
+  (Vite ya advierte de chunks >500KB) — pendiente contra
+  `docs/PERFORMANCE_BUDGET.md`.
+
 ## Completado y verificado con evidencia real (no solo "compila")
 
 - Repositorio git inicializado localmente (sin remoto todavía).
@@ -575,8 +645,9 @@ visual — son deferrals documentados a propósito:
 
 - ~~Librería de edición de documento: ProseMirror vs. Tiptap~~ — **resuelto**,
   ver ADR-0003 (Tiptap v3 + StarterKit).
-- Librería de entrada matemática visual: viabilidad real de MathLive en este
-  stack (evaluar en M07).
+- ~~Librería de entrada matemática visual: viabilidad real de MathLive en
+  este stack~~ — **resuelto** esta sesión, ver ADR-0004 (MathLive real,
+  integrado vía NodeView de Tiptap, verificado contra el binario nativo).
 - ~~Pool de editores vivos por documento~~ — **resuelto** esta sesión:
   cada documento mantiene su propio `Editor` vivo mientras está abierto
   (ver `docs/DOCUMENT_MODEL.md`). Pendiente real: medir el costo de
@@ -606,10 +677,12 @@ visual — son deferrals documentados a propósito:
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
 4. M00–M03 cerrados. M04 (edición de texto enriquecido), M05 (formato de
-   página) y M06 (persistencia local) tienen cada uno una primera porción
-   real implementada y verificada — M06 se adelantó deliberadamente sobre
-   M05 en su momento, y M05 ya tiene ahora su propia porción real también
-   (ver ambas secciones arriba). Confirmar con el usuario antes de seguir
-   expandiendo M04 (tablas; modelo de bloques científicos), M05 (paginación
-   real, zoom, encabezados/pies), M06 (autosave, recientes, más
-   migraciones) o de pasar a otro milestone.
+   página), M06 (persistencia local) y M07 (autoría matemática) tienen
+   cada uno una primera porción real implementada y verificada — M06 se
+   adelantó deliberadamente sobre M05 en su momento, y ambos ya tienen su
+   propia porción real también (ver las secciones correspondientes
+   arriba). Confirmar con el usuario antes de seguir expandiendo M04
+   (tablas; modelo de bloques científicos), M05 (paginación real, zoom,
+   encabezados/pies), M06 (recientes, más migraciones), M07 (modo display,
+   entrada LaTeX por teclado) o de pasar a M08 (motor de expresiones
+   científicas — evaluación, unidades).

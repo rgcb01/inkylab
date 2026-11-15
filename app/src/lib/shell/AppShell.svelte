@@ -90,6 +90,12 @@
             toRibbonCommand(doc("format.blockquote")!),
           ],
         },
+        {
+          id: "insert",
+          label: "Insertar",
+          priority: 4,
+          commands: [toRibbonCommand(doc("insert.equation")!, { size: "large" })],
+        },
       ],
       view: [
         {
