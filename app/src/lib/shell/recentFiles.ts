@@ -59,3 +59,11 @@ export function removeRecentFile(path: string): void {
     /* ver nota en getRecentFiles */
   }
 }
+
+export function clearRecentFiles(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* ver nota en getRecentFiles */
+  }
+}

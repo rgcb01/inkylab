@@ -1,7 +1,10 @@
 <script lang="ts">
   import TreeView, { type TreeNodeData } from "$lib/ui/TreeView.svelte";
+  import IconButton from "$lib/ui/IconButton.svelte";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import X from "@lucide/svelte/icons/x";
   import { workspace } from "./workspaceState.svelte";
-  import { getRecentFiles } from "./recentFiles";
+  import { getRecentFiles, removeRecentFile, clearRecentFiles } from "./recentFiles";
   import { isPersistenceAvailable, openRecentFile } from "./persistence";
 
   const nodes = $derived<TreeNodeData[]>([
@@ -36,6 +39,16 @@
     await openRecentFile(path);
     recentFiles = getRecentFiles();
   }
+
+  function removeRecent(path: string) {
+    removeRecentFile(path);
+    recentFiles = getRecentFiles();
+  }
+
+  function clearRecents() {
+    clearRecentFiles();
+    recentFiles = getRecentFiles();
+  }
 </script>
 
 <nav class="nav-pane" aria-label="Navegación de documentos">
@@ -46,10 +59,15 @@
   {/if}
 
   {#if recentFiles.length > 0}
-    <h3 class="nav-pane-section">Recientes</h3>
+    <div class="nav-pane-section-header">
+      <h3 class="nav-pane-section">Recientes</h3>
+      <IconButton label="Limpiar lista de recientes" size="sm" onclick={clearRecents}>
+        <Trash2 size={14} />
+      </IconButton>
+    </div>
     <ul class="recent-list">
       {#each recentFiles as file (file.path)}
-        <li>
+        <li class="recent-list-item">
           <button
             type="button"
             class="recent-item"
@@ -61,6 +79,13 @@
           >
             {file.title}
           </button>
+          <IconButton
+            label={`Quitar "${file.title}" de recientes`}
+            size="sm"
+            onclick={() => removeRecent(file.path)}
+          >
+            <X size={14} />
+          </IconButton>
         </li>
       {/each}
     </ul>
@@ -79,8 +104,14 @@
     color: var(--text-secondary);
     margin: 0;
   }
-  .nav-pane-section {
+  .nav-pane-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin: var(--space-4) 0 var(--space-1) 0;
+  }
+  .nav-pane-section {
+    margin: 0;
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
@@ -95,8 +126,14 @@
     flex-direction: column;
     gap: var(--space-1);
   }
+  .recent-list-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
   .recent-item {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     text-align: left;
     background: transparent;
     border: none;

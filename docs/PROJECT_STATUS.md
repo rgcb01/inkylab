@@ -449,9 +449,8 @@ inesperadamente (o normalmente, con cambios pendientes) — ver
 - Sin indicador visual dedicado de "autoguardando…" — se apoya en el
   indicador de "sucio"/"sin cambios" ya existente, que ya es información
   real, no decorativa.
-- Sin opción de "limpiar recientes" en la UI (la función `removeRecentFile`
-  existe y se usa internamente, pero no hay botón para que el usuario
-  quite una entrada a mano).
+- ~~Sin opción de "limpiar recientes" en la UI~~ — **resuelto**, ver
+  sección "M06 — continuación: quitar/limpiar recientes" abajo.
 - Sin UI que distinga visualmente "documento recuperado de un cierre
   inesperado" de un documento nuevo cualquiera — ambos se ven igual (un
   documento sin `filePath`, marcado sucio).
@@ -866,6 +865,34 @@ tablas, sin UI todavía.
   nuevo sobre el documento reabierto devolvió las 6 celdas originales sin
   `colspan`.
 - 96/96 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
+
+### M06 — continuación: quitar/limpiar recientes (esta sesión)
+
+Cierra el pendiente documentado de M06: la UI de "Recientes" ahora deja
+quitar una entrada individual o limpiar la lista completa a mano, en vez
+de depender solo de la limpieza automática al detectar un archivo
+borrado — ver `NavigationPane.svelte` y `recentFiles.ts`.
+
+- **`clearRecentFiles()` nueva** en `recentFiles.ts` (borra la clave de
+  `localStorage` directamente) junto a la ya existente `removeRecentFile`,
+  ahora expuesta en la UI.
+- **Botón "Limpiar"** (ícono `trash-2`) junto al encabezado "Recientes", y
+  un botón "×" por entrada — ambos usando el `IconButton` compartido del
+  sistema de diseño, nunca deshabilitados fuera de Tauri (a diferencia de
+  abrir un archivo, quitarlo de la lista es pura edición de
+  `localStorage`, no necesita el filesystem real).
+- **2 pruebas nuevas** (`recent-files.spec.ts`): quitar una entrada
+  individual sin afectar las demás, limpiar toda la lista oculta la
+  sección por completo. La prueba de accesibilidad existente para el
+  panel con "Recientes" visible sigue pasando con los botones nuevos.
+- **Verificación nativa real**: build de release; se sembraron dos
+  recientes reales vía `localStorage` en el WebView2 empaquetado, se quitó
+  uno (el otro permaneció intacto), y se limpió la lista completa (la
+  sección desapareció) — idéntico al comportamiento verificado en
+  navegador, ya que esta porción es lógica de `localStorage` pura, sin
+  diferencia entre entornos (a diferencia de abrir/guardar, que sí son
+  exclusivos de Tauri).
+- 98/98 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
 
 ## Cómo reanudar
 

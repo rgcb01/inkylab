@@ -51,4 +51,18 @@ test.describe("Archivos recientes (M06, continuación)", () => {
     const items = page.locator(".recent-item");
     await expect(items.first()).toHaveText("notas");
   });
+
+  test("quitar una entrada individual la elimina sin afectar las demás", async ({ page }) => {
+    await seedRecentFiles(page);
+    await page.getByRole("button", { name: 'Quitar "notas" de recientes' }).click();
+    await expect(page.getByRole("button", { name: "notas", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "reporte", exact: true })).toBeVisible();
+  });
+
+  test("limpiar recientes quita toda la lista y oculta la sección", async ({ page }) => {
+    await seedRecentFiles(page);
+    await page.getByRole("button", { name: "Limpiar lista de recientes" }).click();
+    await expect(page.getByRole("heading", { name: "Recientes" })).toHaveCount(0);
+    await expect(page.locator(".recent-item")).toHaveCount(0);
+  });
 });

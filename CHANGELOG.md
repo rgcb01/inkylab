@@ -261,3 +261,12 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   cerradas, reabiertas, y divididas de nuevo sobre el documento
   reabierto. 96/96 Playwright, `cargo fmt/clippy/test`, ESLint y
   Prettier limpios.
+- **M06 (continuación): quitar/limpiar recientes**: botón "Limpiar"
+  junto al encabezado "Recientes" y un botón "×" por entrada
+  (`clearRecentFiles`/`removeRecentFile` en `recentFiles.ts`, expuestos
+  ahora en `NavigationPane.svelte` vía el `IconButton` compartido) —
+  nunca deshabilitados fuera de Tauri, ya que es edición pura de
+  `localStorage`. 2 pruebas nuevas (`recent-files.spec.ts`). Verificado
+  contra el binario nativo real (WebView2 empaquetado): sembrar dos
+  recientes, quitar uno sin afectar al otro, y limpiar la lista completa.
+  98/98 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
