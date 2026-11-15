@@ -1,9 +1,14 @@
 import { save, open } from "@tauri-apps/plugin-dialog";
 import { writeTextFile, readTextFile, rename, exists } from "@tauri-apps/plugin-fs";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { isTauri } from "@tauri-apps/api/core";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
-import { DEFAULT_PAGE_SIZE, DEFAULT_MARGINS, isPageSize, isMarginsPreset } from "./pageFormat";
 import { recordRecentFile, removeRecentFile } from "./recentFiles";
+import { clearRecoveryDraft } from "./crashRecovery";
+import {
+  buildDocumentPayload,
+  migratePayloadFields,
+  type DocumentFilePayload,
+} from "./documentPayload";
 
 /**
  * Persistencia local real (M06, ver ADR-0002 y docs/FILE_FORMAT.md):
@@ -22,17 +27,6 @@ import { recordRecentFile, removeRecentFile } from "./recentFiles";
 const FILE_EXTENSION = "engnb";
 const FILE_FILTER = { name: "Engineering Notebook", extensions: [FILE_EXTENSION] };
 
-type DocumentFilePayload = {
-  schemaVersion: number;
-  id: string;
-  title: string;
-  content: string;
-  /** Añadidos en el esquema versión 1 (M05). Ausentes en archivos de la
-      versión 0 — ver la migración en `openDocumentFromDisk`. */
-  pageSize?: string;
-  margins?: string;
-};
-
 export function isPersistenceAvailable(): boolean {
   return typeof window !== "undefined" && isTauri();
 }
@@ -43,14 +37,7 @@ function basenameWithoutExtension(path: string): string {
 }
 
 async function writeDocumentAtomically(path: string, doc: OpenDocument): Promise<void> {
-  const payload: DocumentFilePayload = {
-    schemaVersion: await invoke<number>("file_schema_version"),
-    id: doc.id,
-    title: doc.title,
-    content: doc.content,
-    pageSize: doc.pageSize,
-    margins: doc.margins,
-  };
+  const payload = await buildDocumentPayload(doc);
   const tmpPath = `${path}.tmp`;
   await writeTextFile(tmpPath, JSON.stringify(payload, null, 2));
   // Escritura atómica (ADR-0002): se escribe aparte y se renombra, nunca
@@ -83,6 +70,10 @@ export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
   doc.filePath = path;
   doc.dirty = false;
   recordRecentFile(path, doc.title);
+  // Ahora el documento tiene un archivo real propio — cualquier borrador de
+  // recuperación de cuando todavía no se había guardado a mano ya no hace
+  // falta (ver crashRecovery.ts).
+  void clearRecoveryDraft(doc.id);
   return true;
 }
 
@@ -101,20 +92,13 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
   }
   const raw = await readTextFile(path);
   const parsed = JSON.parse(raw) as DocumentFilePayload;
-  // Migración real de esquema (M05, versión 0 -> 1): los archivos de la
-  // versión 0 no tienen pageSize/margins — se rellenan con los valores por
-  // defecto en vez de fallar o dejarlos undefined. Ver
-  // docs/FILE_FORMAT.md y la prueba dedicada en persistence.spec.ts.
-  const pageSize =
-    parsed.pageSize && isPageSize(parsed.pageSize) ? parsed.pageSize : DEFAULT_PAGE_SIZE;
-  const margins =
-    parsed.margins && isMarginsPreset(parsed.margins) ? parsed.margins : DEFAULT_MARGINS;
+  const fields = migratePayloadFields(parsed);
   const doc = workspace.openFromFile({
-    title: parsed.title,
-    content: parsed.content,
+    title: fields.title,
+    content: fields.content,
     filePath: path,
-    pageSize,
-    margins,
+    pageSize: fields.pageSize,
+    margins: fields.margins,
   });
   recordRecentFile(path, doc.title);
   return doc;

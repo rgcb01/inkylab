@@ -82,6 +82,36 @@ function createWorkspaceState() {
     return doc;
   }
 
+  /**
+   * Restaura un documento desde un borrador de recuperación (ver
+   * crashRecovery.ts) tras un cierre inesperado — o un cierre normal que
+   * dejó un documento sin guardar a mano, el caso es el mismo. A propósito
+   * nunca tiene `filePath` (nunca se guardó a mano) y queda `dirty: true`
+   * (el borrador, por definición, es el único lugar donde vive este
+   * contenido todavía). Reutiliza el `id` original del borrador para que,
+   * si se recupera de nuevo sin guardar antes, el autoguardado sobrescriba
+   * el mismo archivo de recuperación en vez de crear uno nuevo.
+   */
+  function restoreRecoveredDocument(data: {
+    id: string;
+    title: string;
+    content: string;
+    pageSize: PageSize;
+    margins: MarginsPreset;
+  }): OpenDocument {
+    const doc: OpenDocument = {
+      id: data.id,
+      title: data.title,
+      dirty: true,
+      content: data.content,
+      pageSize: data.pageSize,
+      margins: data.margins,
+    };
+    documents.push(doc);
+    activeId = doc.id;
+    return doc;
+  }
+
   function closeDocument(id: string) {
     const index = documents.findIndex((d) => d.id === id);
     if (index === -1) return;
@@ -112,6 +142,7 @@ function createWorkspaceState() {
     },
     newDocument,
     openFromFile,
+    restoreRecoveredDocument,
     closeDocument,
     setActive,
     markDirty,

@@ -29,6 +29,7 @@ import {
   saveDocumentAs,
   openDocumentFromDisk,
 } from "./persistence";
+import { clearRecoveryDraft } from "./crashRecovery";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -52,7 +53,13 @@ export function registerAppCommands() {
     isEnabled: () => !!workspace.active,
     disabledReason: () => (workspace.active ? undefined : "No hay ningún documento abierto"),
     execute: () => {
-      if (workspace.active) workspace.closeDocument(workspace.active.id);
+      if (!workspace.active) return;
+      const doc = workspace.active;
+      workspace.closeDocument(doc.id);
+      // Si nunca se guardó a mano, su único rastro era el borrador de
+      // recuperación (ver crashRecovery.ts) — cerrarlo explícitamente es
+      // que el usuario decidió descartarlo, así que se limpia también.
+      if (!doc.filePath) void clearRecoveryDraft(doc.id);
     },
   });
 

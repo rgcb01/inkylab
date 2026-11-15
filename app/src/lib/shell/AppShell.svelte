@@ -16,10 +16,16 @@
   import { registerAppCommands } from "./appCommands";
   import { toRibbonCommand, toPaletteCommands } from "./commandAdapters";
   import { startAutosave, stopAutosave } from "./autosave";
+  import { recoverUnsavedDocuments } from "./crashRecovery";
   import type { RibbonGroupDef } from "$lib/ribbon/ribbonTypes";
   import { onDestroy } from "svelte";
 
   registerAppCommands();
+  // Antes de arrancar el autoguardado: si quedaron borradores de un cierre
+  // inesperado (o un cierre normal con documentos sin guardar), reabrirlos
+  // como documentos reales (ver crashRecovery.ts). No bloquea el resto del
+  // arranque del shell — se resuelve en segundo plano.
+  void recoverUnsavedDocuments();
   startAutosave();
   onDestroy(stopAutosave);
 

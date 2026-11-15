@@ -84,6 +84,16 @@ fecha real. `persistence.ts::openDocumentFromPath` comprueba que el archivo
 siga existiendo antes de leerlo; si ya no existe, quita la entrada de la
 lista en vez de fallar.
 
+### Recuperación ante cierre inesperado
+
+`app/src/lib/shell/crashRecovery.ts` protege documentos que **nunca** se
+guardaron a mano: el autoguardado les escribe un borrador en
+`$APPLOCALDATA/recovery/<id>.engnb` (carpeta privada de la app, nunca un
+archivo visible del usuario), con el mismo esquema `DocumentFilePayload`
+que un archivo real. Al arrancar la app, cualquier borrador se reabre como
+documento real (sin `filePath` todavía). El borrador se borra al guardar el
+documento de verdad o al cerrarlo explícitamente sin guardar.
+
 ### Defectos reales encontrados y corregidos durante la verificación nativa
 
 La verificación contra el binario empaquetado (no solo Playwright contra

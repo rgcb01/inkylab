@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { Editor } from "@tiptap/core";
   import { StarterKit } from "@tiptap/starter-kit";
   import { workspace, type OpenDocument } from "./workspaceState.svelte";
@@ -20,10 +20,16 @@
 
   $effect(() => {
     if (!element || editor) return;
+    // `untrack`: Tiptap dispara su transacción inicial de forma síncrona
+    // dentro del propio constructor, y esa transacción escribe
+    // `doc.content` vía `onTransaction` más abajo — sin `untrack`, esta
+    // lectura de `doc.content` quedaría rastreada como dependencia del
+    // efecto y esa escritura síncrona lo re-dispararía innecesariamente.
+    const initialContent = untrack(() => doc.content);
     editor = new Editor({
       element,
       extensions: [StarterKit],
-      content: doc.content,
+      content: initialContent,
       editorProps: {
         attributes: {
           "aria-label": `Documento: ${doc.title}`,

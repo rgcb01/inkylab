@@ -155,3 +155,26 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   el binario nativo real: guardar → cerrar → reabrir desde "Recientes" sin
   diálogo (contenido restaurado), y borrar el archivo en disco y hacer clic
   en su entrada reciente no rompe nada y la quita de la lista.
+- **M06 (continuación): recuperación ante cierre inesperado**
+  (`crashRecovery.ts`): un documento nunca guardado a mano ya no se pierde
+  si la app se cierra inesperadamente — el autoguardado le escribe un
+  borrador en `$APPLOCALDATA/recovery/<id>.engnb`, que se relee al
+  arrancar y se borra al guardar de verdad o al cerrar explícitamente.
+  Permisos nuevos (`fs:allow-mkdir/read-dir/remove` + `$APPLOCALDATA/**`)
+  verificados contra la documentación real de Tauri antes de usarlos. 2
+  pruebas nuevas (`crash-recovery.spec.ts`). **Bug crítico real,
+  preexistente desde el commit de M04 que introdujo `EditorInstance.svelte`
+  (varios commits atrás en esta sesión), encontrado por estas pruebas al
+  revisar errores de página no capturados**: crear cualquier documento
+  nuevo lanzaba `effect_update_depth_exceeded` de Svelte (un bucle de
+  efectos reactivos) — aislado por bisección real de commits hasta
+  `activeEditorState.setEditor`, que subía su contador de versión
+  incondicionalmente en cada llamada en vez de solo cuando el editor
+  realmente cambiaba, retroalimentando un `$effect` de `EditorInstance`
+  sin parar. Corregido haciéndolo idempotente. Verificado contra el binario
+  nativo real: se escribió un documento nunca guardado, se esperó el
+  autoguardado real, se **mató el proceso** (simulando un cierre
+  inesperado de verdad, no uno limpio), y al relanzar el documento
+  reapareció con su contenido exacto; también se verificó que cerrarlo o
+  guardarlo de verdad borra el borrador. 65/65 Playwright,
+  `cargo fmt/clippy/test`, ESLint y Prettier limpios tras el fix.

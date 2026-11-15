@@ -377,18 +377,77 @@ navegación — ver `app/src/lib/shell/recentFiles.ts`.
   reciente no abre nada, no rompe la app, y la entrada desaparece de la
   lista.
 
+### M06 — continuación: recuperación ante cierre inesperado (esta sesión)
+
+Cierra el hueco de datos más importante que quedaba en M06: un documento
+que **nunca** se guardó a mano ya no se pierde si la app se cierra
+inesperadamente (o normalmente, con cambios pendientes) — ver
+`app/src/lib/shell/crashRecovery.ts`.
+
+- **Borrador real en una carpeta privada de la app**
+  (`$APPLOCALDATA/recovery/<id>.engnb`, vía `BaseDirectory.AppLocalData` de
+  `@tauri-apps/plugin-fs` — nunca un archivo visible para el usuario), con
+  el mismo esquema que un archivo real (`documentPayload.ts`, compartido
+  con `persistence.ts` para no duplicar el parseo/migración).
+- **El autoguardado (cada 15s) ahora cubre los dos casos**: documento con
+  `filePath` → se reguarda en su propio archivo (ya existía); documento sin
+  `filePath` → se escribe/actualiza su borrador de recuperación (nuevo).
+- **Se relee al arrancar** (`recoverUnsavedDocuments`, llamado una vez en
+  `AppShell.svelte`): cualquier borrador encontrado se reabre como un
+  documento real, todavía sin `filePath` ni guardar — el usuario sigue
+  teniendo que elegir dónde guardarlo. Un borrador corrupto/ilegible se
+  descarta silenciosamente, no bloquea el arranque.
+- **Limpieza real, no solo creación**: el borrador se borra cuando el
+  documento se guarda de verdad por primera vez (`saveDocumentAs` llama a
+  `clearRecoveryDraft`) o cuando el usuario lo cierra explícitamente sin
+  guardar (`doc.close` en `appCommands.ts`) — un documento recuperado y
+  luego cerrado a propósito no vuelve a aparecer en el siguiente arranque.
+- **Permisos nuevos y acotados**: `fs:allow-mkdir`/`allow-read-dir`/
+  `allow-remove` + `$APPLOCALDATA/**` agregados a `fs:scope` — verificados
+  contra la documentación real de `tauri-apps/plugins-workspace` (Context7)
+  antes de usarlos, no inventados.
+- **2 pruebas nuevas** (`crash-recovery.spec.ts`): el arranque no lanza
+  errores de página fuera de Tauri, y varios ciclos de autoguardado sobre
+  un documento nunca guardado no rompen nada (reloj simulado de
+  Playwright).
+- **Un bug real crítico, preexistente desde M04 (continuación), encontrado
+  por estas pruebas al revisar errores de página reales** (`page.on(
+  "pageerror")`) — algo que ninguna prueba anterior en esta sesión había
+  comprobado: crear **cualquier** documento nuevo lanzaba
+  `effect_update_depth_exceeded` de Svelte (un bucle de efectos reactivos
+  que bloqueaba brevemente la página) desde que `EditorInstance.svelte` se
+  introdujo, muchos commits atrás — nunca detectado porque ninguna prueba
+  escuchaba errores de página no capturados. Aislado por bisección real
+  (recompilando commits anteriores uno por uno) hasta `activeEditorState
+  .setEditor`: subía `version` incondicionalmente en cada llamada, incluso
+  cuando el editor no había cambiado de verdad, lo que retroalimentaba un
+  `$effect` de `EditorInstance` que se reevaluaba a sí mismo sin parar.
+  Corregido haciendo `setEditor` idempotente (no hace nada si el editor es
+  el mismo). Verificado que el síntoma desaparece creando documentos,
+  escribiendo, cambiando de pestaña y usando comandos de formato, sin
+  errores de página en ningún caso — las 65 pruebas de Playwright siguen
+  limpias tras el fix.
+- **Verificación nativa real del ciclo completo**: build de release; se
+  escribió contenido en un documento nunca guardado, se esperó el
+  autoguardado real (17s), se confirmó el borrador real en disco; se
+  **mató el proceso** (no un cierre limpio) para simular un cierre
+  inesperado de verdad; al relanzar, el documento reapareció con su
+  contenido exacto, todavía marcado "Cambios sin guardar" (correcto: sigue
+  sin archivo real). Se verificó también que cerrarlo a mano borra el
+  borrador (no reaparece en un relanzamiento posterior), y que guardarlo
+  de verdad también borra el borrador obsoleto.
+
 ### Pendiente / fuera de alcance de M06 (esta porción)
 
-- Sin recuperación tras cierre inesperado (crash recovery) para documentos
-  que **nunca** se guardaron a mano — el autoguardado de esta porción solo
-  protege documentos que ya tienen `filePath`; uno recién creado y nunca
-  guardado se sigue perdiendo si la app se cierra inesperadamente.
 - Sin indicador visual dedicado de "autoguardando…" — se apoya en el
   indicador de "sucio"/"sin cambios" ya existente, que ya es información
   real, no decorativa.
 - Sin opción de "limpiar recientes" en la UI (la función `removeRecentFile`
   existe y se usa internamente, pero no hay botón para que el usuario
   quite una entrada a mano).
+- Sin UI que distinga visualmente "documento recuperado de un cierre
+  inesperado" de un documento nuevo cualquiera — ambos se ven igual (un
+  documento sin `filePath`, marcado sucio).
 - `isPersistenceAvailable()`/los diálogos nativos no son automatizables por
   Playwright contra `vite preview` — ver limitación documentada en
   `docs/FILE_FORMAT.md`.

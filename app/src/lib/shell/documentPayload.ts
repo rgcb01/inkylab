@@ -1,0 +1,57 @@
+import { invoke } from "@tauri-apps/api/core";
+import {
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_MARGINS,
+  isPageSize,
+  isMarginsPreset,
+  type PageSize,
+  type MarginsPreset,
+} from "./pageFormat";
+import type { OpenDocument } from "./workspaceState.svelte";
+
+/**
+ * Forma compartida del contenido de un archivo `.engnb` (ver
+ * docs/FILE_FORMAT.md) — usada tanto para guardar/abrir archivos reales
+ * (persistence.ts) como para los borradores de recuperación ante cierre
+ * inesperado (crashRecovery.ts), para no duplicar el esquema ni la
+ * migración entre los dos.
+ */
+export type DocumentFilePayload = {
+  schemaVersion: number;
+  id: string;
+  title: string;
+  content: string;
+  /** Añadidos en el esquema versión 1 (M05). Ausentes en archivos de la
+      versión 0 — ver la migración en `migratePayloadFields`. */
+  pageSize?: string;
+  margins?: string;
+};
+
+export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentFilePayload> {
+  return {
+    schemaVersion: await invoke<number>("file_schema_version"),
+    id: doc.id,
+    title: doc.title,
+    content: doc.content,
+    pageSize: doc.pageSize,
+    margins: doc.margins,
+  };
+}
+
+/**
+ * Migración real de esquema (M05, versión 0 -> 1): los archivos de la
+ * versión 0 no tienen `pageSize`/`margins` — se rellenan con los valores
+ * por defecto en vez de fallar o dejarlos `undefined`.
+ */
+export function migratePayloadFields(parsed: DocumentFilePayload): {
+  title: string;
+  content: string;
+  pageSize: PageSize;
+  margins: MarginsPreset;
+} {
+  const pageSize =
+    parsed.pageSize && isPageSize(parsed.pageSize) ? parsed.pageSize : DEFAULT_PAGE_SIZE;
+  const margins =
+    parsed.margins && isMarginsPreset(parsed.margins) ? parsed.margins : DEFAULT_MARGINS;
+  return { title: parsed.title, content: parsed.content, pageSize, margins };
+}
