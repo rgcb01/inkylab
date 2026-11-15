@@ -1,5 +1,6 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { createMathNodeView } from "./mathNodeView";
+import { insertBlockAtom } from "./insertBlockAtom";
 
 /**
  * Nodo de ecuación en bloque (M07, continuación — ver
@@ -48,10 +49,12 @@ export const MathBlock = Node.create({
 
   addCommands() {
     return {
+      // Ver insertBlockAtom.ts: no se usa `commands.insertContent` a
+      // propósito (bug real de NodeSelection encontrado en M08).
       insertMathBlock:
         () =>
-        ({ commands }) =>
-          commands.insertContent({ type: this.name, attrs: { latex: "" } }),
+        (props) =>
+          insertBlockAtom(this.name, { latex: "" })(props),
     };
   },
 

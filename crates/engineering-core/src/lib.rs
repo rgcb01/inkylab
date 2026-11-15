@@ -11,6 +11,8 @@
 /// anterior.
 pub const FILE_SCHEMA_VERSION: u32 = 1;
 
+pub mod expression;
+
 /// Identidad estable de un bloque del documento (ver docs/DOCUMENT_MODEL.md).
 ///
 /// Placeholder de M01: en M04 esto se vuelve el tipo real usado por el

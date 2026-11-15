@@ -130,4 +130,41 @@
     margin: 1em auto;
     font-size: 1.4em;
   }
+
+  /* Bloque de cálculo real (M08, primera porción) — ver
+     CalculationExtension.ts. Igual que las ecuaciones, el NodeView
+     reemplaza lo que `renderHTML` generaría mientras se edita. */
+  .editor-slot :global(.calculation-block) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-2) 0;
+    font-family: var(--font-family-mono);
+  }
+  .editor-slot :global(.calculation-expression) {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface-panel);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: var(--space-1) var(--space-2);
+    color: var(--text-primary);
+    font-family: inherit;
+  }
+  /* Colores fijos (no `var(--text-*)`/`var(--error-text)` temáticos):
+     la superficie de la página del documento es blanca fija en ambos
+     temas (ver cabecera de tokens.css y `.tiptap` más arriba, que ya fija
+     su propio color base a `#1a1a1a` por el mismo motivo) — un color de
+     texto que cambia con el tema oscuro quedaría sin contraste suficiente
+     sobre esa página siempre blanca. Mismo valor que usa `blockquote` para
+     texto secundario (`#5c5c60`) y que usa `--error-text` en tema claro
+     para el color de error. */
+  .editor-slot :global(.calculation-equals) {
+    color: #5c5c60;
+  }
+  .editor-slot :global(.calculation-result-error) {
+    color: #9c1c1c;
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+  }
 </style>

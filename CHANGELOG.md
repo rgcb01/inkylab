@@ -3,7 +3,7 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M04, M05, M06 y M07 en curso (M00–M03 cerrados)
+## [Unreleased] — M04, M05, M06, M07 y M08 en curso (M00–M03 cerrados)
 
 ### Added
 
@@ -216,4 +216,30 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
   dedicada. Verificado contra el binario nativo real: tabla real llenada
   con datos, guardada, confirmada en el JSON del archivo, cerrada, y
   reabierta con los datos intactos. 81/81 Playwright,
+  `cargo fmt/clippy/test`, ESLint y Prettier limpios.
+- **M08 (motor de expresiones científicas, primera porción)**: evaluador
+  aritmético real en Rust (`crates/engineering-core/src/expression.rs`,
+  parser recursivo-descendente propio, ver ADR-0005), expuesto vía el
+  comando real de Tauri `evaluate_expression` — nunca reimplementado en
+  TypeScript. Nuevo nodo `calculation` de Tiptap (comando "Cálculo",
+  grupo "Insertar" del ribbon): un campo de expresión + el resultado
+  evaluado en vivo contra el core de Rust. Deshabilitado con motivo fuera
+  de la app de escritorio, mismo patrón que `persistence.ts`. 14 pruebas
+  nuevas en `engineering-core` (precedencia, paréntesis, signos,
+  diagnósticos de error reales en español) + 7 de Playwright
+  (`calculation.spec.ts`) + 1 de accesibilidad dedicada. **Bug real
+  crítico encontrado y corregido con alcance más amplio de lo esperado**:
+  insertar un nodo atómico de bloque dejaba la selección de ProseMirror
+  como un `NodeSelection`, haciendo que un segundo nodo insertado justo
+  después (sin interactuar con el primero) reemplazara al primero en vez
+  de agregarse — confirmado que ya afectaba también a
+  `MathBlockExtension` desde M07, sin detectar hasta ahora. Corregido con
+  una función compartida (`insertBlockAtom.ts`) que mueve la selección
+  explícitamente a justo después del nodo insertado; dos pruebas de
+  regresión nuevas. Verificado contra el binario nativo real: dos cálculos
+  reales insertados seguidos (confirmando el fix), evaluados en vivo
+  (`(10 - 2 * 3) / 2` → `2`, `1 / 0` → `División por cero`), guardados,
+  confirmados en el JSON del archivo, cerrados, y reabiertos — ambas
+  expresiones y resultados (recalculados contra el core de Rust, no
+  cacheados) se restauraron exactamente. 90/90 Playwright,
   `cargo fmt/clippy/test`, ESLint y Prettier limpios.

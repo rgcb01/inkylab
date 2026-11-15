@@ -5,6 +5,7 @@
   import { TableKit } from "@tiptap/extension-table";
   import { MathInline } from "./MathInlineExtension";
   import { MathBlock } from "./MathBlockExtension";
+  import { Calculation } from "./CalculationExtension";
   import { workspace, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
 
@@ -36,6 +37,7 @@
         TableKit.configure({ table: { resizable: true } }),
         MathInline,
         MathBlock,
+        Calculation,
       ],
       content: initialContent,
       editorProps: {

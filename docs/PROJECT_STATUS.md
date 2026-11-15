@@ -26,8 +26,11 @@ documento, persistidos) — ver sección abajo. Paginación real (partir
 contenido entre páginas) todavía no existe.
 **M07 — Autoría matemática**: primera porción real implementada (ecuaciones
 en línea con entrada visual real vía MathLive, ver ADR-0004) — ver sección
-abajo. El motor de expresiones científicas (evaluación, unidades) es M08,
-sin empezar.
+abajo.
+**M08 — Motor de expresiones científicas**: primera porción real
+implementada (evaluador aritmético real en Rust + bloque de cálculo en el
+editor, ver ADR-0005) — ver sección abajo. Variables, unidades y análisis
+dimensional todavía no existen.
 
 ### M02B — hardening (esta sesión)
 
@@ -688,6 +691,10 @@ visual — son deferrals documentados a propósito:
   memoria de N editores vivos simultáneos contra
   `docs/PERFORMANCE_BUDGET.md` cuando haya muchos documentos abiertos a la
   vez.
+- ~~Evaluador de expresiones: crate externo vs. parser propio~~ —
+  **resuelto** esta sesión, ver ADR-0005 (parser recursivo-descendente
+  propio, sin dependencias externas, pensado para extenderse con
+  variables/unidades en vez de reemplazarse).
 
 ### M04 — continuación: tablas reales (esta sesión)
 
@@ -729,19 +736,105 @@ vía su bundle `TableKit`) — no `StarterKit`, que no las incluye por defecto.
 - Imágenes, citas con estilo avanzado y otros nodos de `StarterKit` no
   incluidos quedan fuera de esta porción.
 
+### M08 — motor de expresiones científicas, primera porción real (esta sesión)
+
+Primer paso real del motor de expresiones científicas: un evaluador
+aritmético real en el core de Rust, expuesto a la UI como un bloque de
+cálculo — ver ADR-0005 y `crates/engineering-core/src/expression.rs`.
+
+- **Evaluador real en Rust** (`engineering_core::expression::evaluate`):
+  parser recursivo-descendente propio (no un crate externo de evaluación
+  de strings, ver ADR-0005) para `+ - * /`, paréntesis anidados y menos
+  unario sobre números decimales. **14 pruebas** cubren precedencia,
+  paréntesis, signos, espacios, y diagnósticos de error reales (expresión
+  vacía, carácter inesperado, expresión incompleta, paréntesis sin cerrar,
+  texto sobrante, división por cero) con mensajes en español pensados para
+  mostrarse al usuario, no solo para debug.
+- **Comando real de Tauri** `evaluate_expression` — la UI invoca el core de
+  Rust de verdad, nunca reimplementa la evaluación en TypeScript (
+  `CLAUDE.md`).
+- **Bloque de cálculo real** (`insert.calculation`, "Cálculo", grupo
+  "Insertar" del ribbon): un `<input>` de expresión + el resultado
+  evaluado en vivo (debounce de 300ms), dentro de un nodo `calculation` de
+  Tiptap (atom, bloque). Sin variables ni unidades: cada bloque es
+  independiente, no referencia a otros (eso es M09, documentos reactivos).
+- **Deshabilitado con motivo fuera de la app de escritorio** (mismo patrón
+  que `persistence.ts`): sin un comando IPC real al que llamar, el
+  resultado muestra "Evaluación solo disponible en la aplicación de
+  escritorio" en vez de simular la evaluación en JS o fallar en silencio.
+- **7 pruebas nuevas** (`calculation.spec.ts`) + 1 de accesibilidad
+  dedicada.
+- **Bug real crítico encontrado y corregido, con alcance más amplio de lo
+  esperado**: insertar un nodo de bloque atómico (`atom`+`selectable`,
+  grupo "block") vía `commands.insertContent(...)` deja la selección de
+  ProseMirror como un `NodeSelection` sobre el nodo recién insertado — a
+  diferencia de un nodo *inline*, donde ProseMirror sí coloca el cursor
+  como texto justo después. Con esa `NodeSelection` activa, insertar un
+  segundo nodo justo después (sin interactuar con el primero) **reemplaza**
+  el primero en vez de agregarse. Reproducido primero con dos bloques de
+  cálculo seguidos; al investigar si era exclusivo de esta porción, se
+  confirmó que **ya afectaba a `MathBlockExtension` desde M07** (dos
+  ecuaciones en bloque seguidas también se reemplazaban) — nunca detectado
+  porque ninguna prueba insertaba dos nodos de bloque consecutivos sin
+  interactuar con el primero (la verificación nativa de M07 insertaba
+  primero una ecuación *inline*, que no sufre el bug, y luego una de
+  bloque). Corregido con una función compartida
+  (`insertBlockAtom.ts`) que inserta el nodo y mueve la selección
+  explícitamente a justo después vía `tr.insert` +
+  `tr.setSelection(TextSelection.near(...))`, usada ahora por
+  `MathBlockExtension` y `CalculationExtension`. Dos pruebas de regresión
+  nuevas (una por extensión) cubren el caso "insertar dos seguidos sin
+  tocar nada en el medio".
+- **Verificación nativa real del round-trip completo**: build de release;
+  se insertaron dos cálculos reales seguidos sin interactuar con el primero
+  (confirmando que el fix realmente agrega, no reemplaza), con las
+  expresiones `(10 - 2 * 3) / 2` (resultado real `2`) y `1 / 0`
+  (diagnóstico real "División por cero") evaluadas en vivo vía el comando
+  IPC real; se guardó el archivo, se confirmó el HTML exacto de ambos
+  bloques en el JSON, se cerró el documento, y se reabrió desde
+  "Recientes" — ambas expresiones y sus resultados (recalculados en vivo
+  contra el core de Rust, no cacheados) se restauraron exactamente.
+- **Nota sobre el proceso de verificación, no de la app**: automatizar el
+  diálogo nativo "Guardar como" con `SendKeys` resultó frágil en esta
+  sesión (reveló un path largo con guiones se corrompía al escribirse
+  carácter por carácter, y el foco volvía a la lista de archivos — no al
+  campo de nombre — después de cerrar un diálogo de error previo). Se
+  resolvió confirmando visualmente el estado real del diálogo con capturas
+  GDI reales en cada paso, usando el truco de Win32 de pulsar Alt antes de
+  `SetForegroundWindow` (la ventana no estaba realmente en primer plano
+  pese a que la llamada no fallaba), enfocando el campo explícitamente con
+  el acelerador `Alt+N`, y pegando el nombre vía portapapeles (`Ctrl+V`) en
+  vez de tipearlo carácter por carácter. Ninguno de estos es un hallazgo
+  sobre la aplicación en sí.
+- 90/90 Playwright, `cargo fmt/clippy/test` (14 nuevas en
+  `engineering-core`), ESLint y Prettier limpios.
+
+### Pendiente / fuera de alcance de M08 (esta porción)
+
+- Sin variables (`x = 5`, luego usar `x` en otra expresión) ni resolución
+  de identificadores — cada bloque de cálculo es una expresión aislada.
+- Sin unidades ni análisis dimensional.
+- Sin exponente (`^`) ni funciones (`sin`, `sqrt`, `log`, ...).
+- Sin grafo de dependencias entre bloques ni recómputo reactivo — eso es
+  M09.
+- Sin UI dedicada para el mensaje de error más allá del propio texto del
+  diagnóstico (sin ícono de advertencia, por ejemplo).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M00–M03 cerrados. M04 (edición de texto enriquecido), M05 (formato de
-   página), M06 (persistencia local) y M07 (autoría matemática) tienen
-   cada uno una primera porción real implementada y verificada — M06 se
-   adelantó deliberadamente sobre M05 en su momento, y ambos ya tienen su
-   propia porción real también (ver las secciones correspondientes
-   arriba). Confirmar con el usuario antes de seguir expandiendo M04
-   (tablas; modelo de bloques científicos), M05 (paginación real, zoom,
-   encabezados/pies), M06 (recientes, más migraciones), M07 (modo display,
-   entrada LaTeX por teclado) o de pasar a M08 (motor de expresiones
-   científicas — evaluación, unidades).
+4. M00–M03 cerrados. M04 (edición de texto enriquecido, incl. tablas), M05
+   (formato de página), M06 (persistencia local), M07 (autoría matemática)
+   y M08 (motor de expresiones científicas) tienen cada uno una primera
+   porción real implementada y verificada — M06 se adelantó
+   deliberadamente sobre M05 en su momento, y ambos ya tienen su propia
+   porción real también (ver las secciones correspondientes arriba).
+   Confirmar con el usuario antes de seguir expandiendo M04 (modelo de
+   bloques científicos, fusionar/dividir celdas), M05 (paginación real,
+   zoom, encabezados/pies), M06 (más migraciones), M07 (modo display,
+   entrada LaTeX por teclado) o M08 (variables, unidades, análisis
+   dimensional — probablemente el siguiente salto natural, pero es
+   arquitectónicamente más grande que los anteriores).

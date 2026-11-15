@@ -108,4 +108,25 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
       page.getByRole("button", { name: "Ecuación en bloque", exact: true }),
     ).toBeDisabled();
   });
+
+  // Bug real encontrado en M08 (ver insertBlockAtom.ts, aplicado también
+  // aquí): insertar una ecuación en bloque dejaba la selección como un
+  // NodeSelection sobre el nodo; una segunda ecuación insertada justo
+  // después (sin interactuar con la primera) reemplazaba a la primera en
+  // vez de agregarse. Pasaba desapercibido porque la verificación nativa
+  // de M07 insertaba primero la inline (que no sufre el bug) y luego la de
+  // bloque, nunca dos de bloque seguidas.
+  test("insertar dos ecuaciones en bloque seguidas agrega la segunda, no reemplaza la primera", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    const editor = page.locator(".editor-slot.active .tiptap");
+    await editor.click();
+
+    await page.getByRole("button", { name: "Ecuación en bloque", exact: true }).click();
+    await page.getByRole("button", { name: "Ecuación en bloque", exact: true }).click();
+
+    await expect(editor.locator("math-field.math-block-field")).toHaveCount(2);
+  });
 });

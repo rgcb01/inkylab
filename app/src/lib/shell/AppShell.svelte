@@ -98,6 +98,7 @@
             toRibbonCommand(doc("insert.equation")!, { size: "large" }),
             toRibbonCommand(doc("insert.equationBlock")!),
             toRibbonCommand(doc("insert.table")!),
+            toRibbonCommand(doc("insert.calculation")!),
           ],
         },
       ],
