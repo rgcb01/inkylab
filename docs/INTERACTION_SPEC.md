@@ -1,0 +1,84 @@
+# Especificación de interacción
+
+Comportamiento esperado de teclado, foco y estados. Cada regla tiene una
+prueba que la verifica (archivo entre paréntesis).
+
+## Teclado
+
+### Zonas (F6)
+
+F6 avanza y Mayús+F6 retrocede entre las zonas visibles
+(`keyboard-walkthrough.spec.ts`):
+
+- Con documento: cinta → pestañas de documentos → navegación → página →
+  inspector → (vuelve a la cinta).
+- Sin documento: cinta → secciones de Inicio → contenido de Inicio.
+
+Las zonas ocultas (p. ej. paneles plegados) se saltan. Al volver a la
+página, el cursor está donde se dejó.
+
+### Atajos
+
+| Atajo | Comando |
+|---|---|
+| Ctrl+N | Nuevo documento |
+| Ctrl+O | Abrir |
+| Ctrl+S / Ctrl+Mayús+S | Guardar / Guardar como |
+| Ctrl+W | Cerrar documento |
+| Ctrl+Z / Ctrl+Mayús+Z | Deshacer / Rehacer |
+| Ctrl+B / Ctrl+I / Ctrl+U | Negrita / Cursiva / Subrayado |
+| Ctrl+K | Paleta de comandos |
+| F6 / Mayús+F6 | Zona siguiente / anterior |
+| Escape | Cierra la paleta, un menú o la vista Archivo |
+
+Los atajos se despachan desde el registro de comandos; con el editor
+enfocado, los de formato y deshacer los maneja ProseMirror (sin
+duplicarse). Con la vista Archivo abierta, el resto de la ventana está
+`inert` y sus atajos no actúan sobre el documento oculto.
+
+### Dentro de componentes
+
+- Pestañas de la cinta y de documentos: flechas, Inicio, Fin (el foco se
+  mueve con la selección).
+- Barra lateral de Inicio / Archivo: flechas ↑/↓ entre secciones, Enter
+  abre la sección; Tab sigue funcionando.
+- Menús y desplegables: flechas, Enter, Escape (devuelve el foco al botón
+  que los abrió).
+
+## Foco
+
+- **Documento nuevo o abierto por el usuario** (Ctrl+N, cinta, plantilla,
+  Recientes, Abrir): el cursor queda en la página de forma síncrona — se
+  puede escribir de inmediato sin perder teclas
+  (`keyboard-walkthrough.spec.ts`, `layout-scaling.spec.ts`). Los
+  documentos recuperados al arrancar no toman el foco.
+- **Vista Archivo**: al abrirse, el foco va a la sección actual; al
+  cerrarse vuelve a la pestaña Archivo, salvo que una acción (p. ej. crear
+  un documento) ya lo haya llevado a la página (`home-file.spec.ts`).
+- Indicador de foco: anillo de 2 px `--focus-ring-color`, solo con
+  `:focus-visible`.
+
+## Estados de los controles
+
+| Estado | Señal visual | Señal accesible |
+|---|---|---|
+| Deshabilitado | atenuado | `disabled` + `title` con el motivo |
+| Alternado | fondo de selección | `aria-pressed` / `aria-checked` |
+| Actual (sección, título del esquema) | fondo + indicador de 3 px | `aria-current` |
+| Sin guardar | punto `•` en pestaña y título | texto "Cambios sin guardar" |
+| No encontrado (reciente) | icono + texto de advertencia | texto, no solo color |
+
+## Contenido del documento
+
+- Ecuaciones y cálculos sin cromo en reposo; borde al pasar el puntero y
+  borde de acento al enfocar.
+- Ecuación **vacía**: hueco punteado (#555f5a, 6.6:1 sobre blanco) para
+  que nunca sea invisible (`math-equation.spec.ts`).
+- Selección de texto y de celdas con tokens `--document-*`, iguales en
+  ambos temas de la interfaz (la página siempre es blanca).
+
+## Ventanas y escalado
+
+Ver UX_ARCHITECTURE.md §Adaptación. Verificado en navegador a 10 tamaños
+efectivos (800×480 a 2560×1440, escala 1–2) y en la app nativa con
+WebView2 al 100/125/150/200 % (`app/scripts/native-dpi-check.mjs`).

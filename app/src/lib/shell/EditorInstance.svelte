@@ -6,7 +6,7 @@
   import { MathInline } from "./MathInlineExtension";
   import { MathBlock } from "./MathBlockExtension";
   import { Calculation } from "./CalculationExtension";
-  import { workspace, type OpenDocument } from "./workspaceState.svelte";
+  import { workspace, consumeFocusRequest, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
 
   /**
@@ -56,6 +56,12 @@
       },
     });
     if (workspace.activeId === doc.id) activeEditorState.setEditor(editor);
+    // Nuevo/abierto por el usuario: cursor en la página, sincrónico (si
+    // esperara una tarea, las primeras teclas tras Ctrl+N se perderían).
+    // `view.focus()` directo: el comando `focus` de Tiptap espera a
+    // `requestAnimationFrame`. La vista Archivo no le roba este foco (ver
+    // AppShell: solo devuelve el foco si nadie más lo tomó).
+    if (consumeFocusRequest(doc.id) && workspace.activeId === doc.id) editor.view.focus();
   });
 
   $effect(() => {

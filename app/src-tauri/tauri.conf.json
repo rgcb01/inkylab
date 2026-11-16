@@ -15,8 +15,9 @@
         "title": "Scientific Ink",
         "width": 1280,
         "height": 800,
-        "minWidth": 960,
-        "minHeight": 600
+        "center": true,
+        "minWidth": 800,
+        "minHeight": 480
       }
     ],
     "security": {

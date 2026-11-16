@@ -218,6 +218,24 @@ Hallazgos:
 - Sigue sin cumplirse el objetivo histórico de <200 MB en reposo (ver
   arriba: lo domina WebView2).
 
+## D05 — escalado, teclado y ventana
+
+Mismo método y estado de disco que §D04 (14 borradores reabiertos).
+
+| Métrica (mediana) | D04 | D05 |
+|---|---|---|
+| Arranque hasta ventana con título | 51–58 ms | 62 ms |
+| Editor listo, desde lanzamiento | 696–707 ms | 655–663 ms |
+| Editor listo, desde la página | 323–330 ms | 305–313 ms |
+| Working set total | 409.6 MB | 410.0 MB |
+| Memoria privada total | 243.9 MB | 245.9 MB |
+| CPU en reposo | 0.06 % | 0.02 % |
+| JS del frontend (sin comprimir / gzip) | 1 599 130 B / 453 242 B | 1 600 804 B / 454 274 B |
+
+Sin regresión fuera del ruido. El ajuste de la ventana al monitor
+(`fit_main_window_to_monitor`) corre una vez al arrancar y no cambia el
+tiempo hasta la ventana.
+
 ## Regla de oro
 
 El mismo archivo nativo debe abrir en todos los perfiles de hardware

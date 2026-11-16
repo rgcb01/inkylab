@@ -129,3 +129,26 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
     await expect(editor.locator("math-field.math-block-field")).toHaveCount(2);
   });
 });
+
+test("D05: una ecuación vacía sigue visible como hueco punteado al salir de ella", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await editor.click();
+  await clickRibbonCommand(page, "Ecuación", "Insertar");
+  const mathField = editor.locator("math-field");
+  await page.locator(".file-tab").focus(); // salir de la ecuación
+  await expect(mathField).toHaveClass(/\bempty\b/);
+  const box = await mathField.boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(20);
+  await expect(mathField).toHaveCSS("border-top-style", "dashed");
+
+  await mathField.evaluate((el) => {
+    (el as unknown as { value: string }).value = "x^2";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(mathField).not.toHaveClass(/\bempty\b/);
+});

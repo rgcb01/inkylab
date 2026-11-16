@@ -47,6 +47,17 @@ const EMPTY_DOCUMENT_CONTENT = "<p></p>";
 
 let nextUntitledNumber = 1;
 
+/** D05 — documentos creados o abiertos por una acción del usuario: su
+    editor toma el foco al montarse (como Word: el cursor queda en la
+    página). Los recuperados al arrancar no lo piden, para no robar el
+    foco con cada borrador. No reactivo a propósito. */
+let pendingFocus: string[] = [];
+export function consumeFocusRequest(id: string): boolean {
+  const had = pendingFocus.includes(id);
+  pendingFocus = pendingFocus.filter((p) => p !== id);
+  return had;
+}
+
 function createWorkspaceState() {
   const documents = $state<OpenDocument[]>([]);
   let activeId = $state<string | undefined>(undefined);
@@ -67,6 +78,7 @@ function createWorkspaceState() {
     };
     documents.push(doc);
     activeId = doc.id;
+    pendingFocus.push(doc.id);
     return doc;
   }
 
@@ -94,6 +106,7 @@ function createWorkspaceState() {
     };
     documents.push(doc);
     activeId = doc.id;
+    pendingFocus.push(doc.id);
     return doc;
   }
 

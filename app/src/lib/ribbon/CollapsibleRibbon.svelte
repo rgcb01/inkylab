@@ -82,6 +82,11 @@
     else return;
     e.preventDefault();
     active = tabs[target].id;
+    // Patrón de pestañas WAI-ARIA: el foco acompaña a la selección (sin
+    // esto, la flecha cambiaba la pestaña pero el foco quedaba en la
+    // anterior, con tabindex=-1).
+    const tablist = (e.currentTarget as HTMLElement).parentElement;
+    tablist?.querySelectorAll<HTMLElement>('[role="tab"]')[target]?.focus();
   }
 </script>
 

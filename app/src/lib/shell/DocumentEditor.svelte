@@ -202,6 +202,15 @@
   .editor-slot :global(math-field:focus-within) {
     border-color: var(--document-accent);
   }
+  /* Ecuación vacía: hueco punteado visible (si no, en reposo medía 4 px y
+     no se veía). Al enfocarla manda el borde de foco. */
+  .editor-slot :global(math-field.empty) {
+    min-width: 1.6em;
+  }
+  .editor-slot :global(math-field.empty:not(:focus-within)) {
+    /* text-secondary (#555f5a): 6.6:1 sobre blanco, ≥3:1 de WCAG 1.4.11. */
+    border: 1px dashed var(--document-text-secondary);
+  }
   .editor-slot :global(math-field:not(:focus-within)::part(menu-toggle)),
   .editor-slot :global(math-field::part(virtual-keyboard-toggle)) {
     display: none;

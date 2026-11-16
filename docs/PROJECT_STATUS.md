@@ -1229,9 +1229,63 @@ svelte-check 0/0, ESLint y Prettier limpios.
   Escritorio, Descargas) no se pueden comprobar ni reabrir tras reiniciar
   (limitación de M06, no de D04).
 - ~7 MB de memoria privada de D04 sin atribuir.
-- D05: escalado DPI (125/150/200 %) y 1024×600 en nativo; docs
-  UX_ARCHITECTURE, RIBBON_SPEC, INTERACTION_SPEC, PUBLICATION_PROFILES.
+- D05: hecho (ver sección D05).
 - M05: zoom y ajustar al ancho según la especificación.
+
+## Scientific Ink — D05: escalado, teclado y cierre del diseño (esta sesión)
+
+D04 (`8f124bb`) aceptado. Cierra la fase de diseño D01–D05.
+
+**Hecho**:
+- **Paneles que se pliegan solos** según el ancho en px CSS (ya dividido
+  por el escalado de Windows): inspector oculto bajo 1200 px, navegación
+  bajo 960 px. Abrirlos a mano se respeta en el mismo tramo
+  (`shellLayoutState.svelte.ts`). La página nunca se encoge.
+- **Ventana que cabe en la pantalla**: mínimo 800×480 (antes 960×600, que
+  no cabía en 1920×1080 al 200 % ni en 1024×600); si 1280×800 no cabe en
+  el área de trabajo del monitor, se abre maximizada (`src-tauri/src/lib.rs`,
+  API verificada en el código fuente de tauri 2.12.5).
+- **F6 / Mayús+F6** recorren cinta, pestañas, navegación, página e
+  inspector (o las zonas de Inicio).
+- **Foco en documentos nuevos**: Ctrl+N, cinta, plantilla, Recientes y
+  Abrir dejan el cursor en la página, sincrónico (antes el foco quedaba en
+  la nada y se perdía lo que se escribía). Los recuperados no roban foco.
+- **Pestañas de la cinta**: las flechas ahora mueven el foco con la
+  selección (antes cambiaba la pestaña pero el foco quedaba en la
+  anterior).
+- **Ecuación vacía visible**: hueco punteado de 6.6:1 (desde D03 medía
+  4 px sin borde y era invisible; se detectó en un borrador real).
+- Sin documentos, se oculta la tira "Sin documentos abiertos".
+- Docs nuevos: UX_ARCHITECTURE, RIBBON_SPEC, INTERACTION_SPEC,
+  ACCESSIBILITY, PUBLICATION_PROFILES.
+
+**Verificación**:
+- 154/154 Playwright (25 nuevas): `layout-scaling.spec.ts` (10 tamaños
+  efectivos de 800×480 a 2560×1440 con escala 1–2 y el umbral de
+  paneles), `keyboard-walkthrough.spec.ts` (inicio → escribir sin ratón,
+  F6 en ambos sentidos, paleta, vista Archivo), ecuación vacía.
+  Repetidas 5 veces sin fallos intermitentes.
+- **Nativo** (`app/scripts/native-dpi-check.mjs`, WebView2 con
+  `--force-device-scale-factor`, ventana 1920×1080 físicos): 100/125/150/
+  200 % → 1904×1041 / 1524×834 / 1270×694 / 952×521 px CSS, sin
+  desbordamiento, barra de estado visible, A4 a 795–796 px CSS en todas
+  (794 + borde), paneles según la regla. Capturas
+  `docs/evidence/d05-native-{100,125,150,200}.png`.
+- svelte-check, ESLint, Prettier y clippy limpios.
+- Rendimiento: PERFORMANCE_BUDGET.md §D05, sin regresión.
+
+**Limitaciones**:
+- El escalado nativo se emuló con `--force-device-scale-factor`; no se
+  cambió el escalado real de Windows ni se probó en un monitor 1024×600
+  físico. `fit_main_window_to_monitor` no se ejercitó con una pantalla
+  pequeña real (el monitor de desarrollo es 2560×1440).
+- Sin prueba con lector de pantalla (NVDA/Narrador) ni modo de alto
+  contraste (ver ACCESSIBILITY.md).
+- La cinta contraída no se despliega al pulsar una pestaña (Office sí);
+  por eso no se contrae sola en ventanas bajas.
+
+**Siguiente**: M05 — zoom y ajustar al ancho (especificado en
+DOCUMENT_DESIGN.md), luego paginación real.
 
 ## Cómo reanudar
 

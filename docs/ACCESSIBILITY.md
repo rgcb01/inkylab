@@ -1,0 +1,52 @@
+# Accesibilidad
+
+Objetivo: WCAG 2.2 nivel AA en la interfaz y en el contenido que se ve en
+pantalla. La skill `accessibility` tiene el método; aquí va el estado
+real y cómo se verifica.
+
+## Cómo se verifica
+
+| Qué | Cómo | Dónde |
+|---|---|---|
+| Reglas automáticas (contraste, nombres, roles, landmarks) | axe-core en claro y oscuro | `accessibility.spec.ts`, `home-file.spec.ts` |
+| Recorrido solo con teclado | Playwright sin clics | `keyboard-walkthrough.spec.ts` |
+| Tamaños y escalado (reflow) | 10 tamaños efectivos, escala 1–2 | `layout-scaling.spec.ts` |
+| Escalado en la app real | WebView2 al 100/125/150/200 % | `app/scripts/native-dpi-check.mjs` |
+| Contraste de tokens | cálculo de razón WCAG | DESIGN_SYSTEM.md, BRAND_GUIDELINES.md |
+
+## Lo que se cumple (verificado)
+
+- **1.4.3 / 1.4.11 Contraste**: texto ≥ 4.5:1 y elementos gráficos
+  necesarios ≥ 3:1 en ambos temas (axe sin violaciones). Barra lateral de
+  Inicio/Archivo: Paper sobre `#244a59` = 9.3:1. Ecuación vacía: 6.6:1.
+- **1.4.10 Reflow / 1.4.4 Redimensionado**: sin desplazamiento horizontal
+  de la ventana desde 800×480 px CSS (equivale a 1600×960 al 200 %); los
+  paneles se pliegan y la cinta se compacta sin perder comandos. La página
+  del documento conserva su tamaño físico y se desplaza dentro del área
+  de trabajo (es contenido de tamaño fijo, como una imagen).
+- **2.1.1 Teclado / 2.1.2 Sin trampas**: todo se alcanza con teclado; F6
+  entre zonas; Escape cierra paleta, menús y vista Archivo; con la vista
+  Archivo abierta el resto está `inert`.
+- **2.4.3 Orden del foco / 2.4.7 Foco visible / 2.4.11 Foco no oculto**:
+  anillo de 2 px con `:focus-visible`; el foco vuelve a su origen al
+  cerrar menús y la vista Archivo.
+- **4.1.2 Nombre, función, valor**: botones de icono con nombre
+  accesible; estados con `aria-pressed`, `aria-current`, `aria-expanded`;
+  iconos decorativos `aria-hidden`. El nombre accesible de los recientes
+  coincide con su texto visible (2.5.3).
+- **1.4.1 Uso del color**: ningún estado se comunica solo con color
+  ("No encontrado" lleva icono y texto; "sin guardar", texto).
+- **Movimiento reducido**: `prefers-reduced-motion` anula transiciones.
+
+## Limitaciones conocidas
+
+- **Lector de pantalla**: no se ha probado con NVDA ni Narrador sobre la
+  app nativa; solo el árbol de accesibilidad vía axe/Playwright.
+- **Ecuaciones**: MathLive expone texto hablado propio; no se ha
+  validado con lector de pantalla.
+- **Contraste de alto contraste de Windows** (`forced-colors`): sin
+  revisar.
+- **Tamaño de objetivo 2.5.8 (24 px)**: botones chicos de 24 px; los de
+  fijar/quitar en Recientes cumplen, sin auditoría completa del resto.
+- **Zoom de página**: no existe todavía (M05); el texto del documento solo
+  crece con el escalado del sistema.

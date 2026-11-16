@@ -17,8 +17,14 @@ export function createMathNodeView(cssClass: string, ariaLabel: string) {
     mf.classList.add(cssClass);
     mf.setAttribute("aria-label", ariaLabel);
     mf.value = node.attrs.latex;
+    // D05: una ecuación vacía no tiene cromo en reposo (D03) y quedaba
+    // invisible (4 px de ancho). La clase `empty` la dibuja como un hueco
+    // punteado hasta que tenga contenido (ver DocumentEditor.svelte).
+    const markEmpty = () => mf.classList.toggle("empty", mf.value.trim() === "");
+    markEmpty();
 
     const syncFromField = () => {
+      markEmpty();
       const pos = getPos();
       if (typeof pos !== "number") return;
       if (mf.value === node.attrs.latex) return;
@@ -37,6 +43,7 @@ export function createMathNodeView(cssClass: string, ariaLabel: string) {
         if (updatedNode.type.name !== node.type.name) return false;
         node = updatedNode;
         if (mf.value !== node.attrs.latex) mf.value = node.attrs.latex;
+        markEmpty();
         return true;
       },
       destroy() {

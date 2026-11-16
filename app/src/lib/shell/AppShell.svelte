@@ -200,11 +200,60 @@
   $effect(() => {
     // Al cerrar la vista Archivo, el foco vuelve a la pestaña Archivo.
     const open = backstage.open;
-    if (wasBackstageOpen && !open) fileTabButton?.focus();
+    // Solo si el foco se perdió con ella (si una acción, p. ej. crear un
+    // documento, ya lo llevó a la página, se respeta).
+    if (wasBackstageOpen && !open) {
+      const current = document.activeElement;
+      const lost = !current || current === document.body || !current.isConnected;
+      if (lost) fileTabButton?.focus();
+    }
     wasBackstageOpen = open;
   });
 
+  // D05 — F6 / Mayús+F6 recorren las zonas de la ventana, como en Office:
+  // cinta → pestañas de documentos → navegación → página → inspector (sin
+  // documentos: cinta → secciones de Inicio → contenido de Inicio). Así se
+  // sale del editor sin tabular por todo. Solo zonas visibles.
+  const FOCUSABLE =
+    'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+  function regionTargets(): HTMLElement[] {
+    const q = (sel: string) => document.querySelector<HTMLElement>(sel);
+    const firstIn = (sel: string) => q(sel)?.querySelector<HTMLElement>(FOCUSABLE) ?? null;
+    const candidates = [
+      q('.app-shell [role="tablist"] [role="tab"][aria-selected="true"]'),
+      q('.document-tabs .document-tab[tabindex="0"]'),
+      firstIn(".nav-pane"),
+      q(".editor-slot.active .tiptap"),
+      firstIn(".inspector"),
+      q(".backstage:not(.overlay) .bs-item[aria-current='page']"),
+      firstIn(".backstage:not(.overlay) .bs-main"),
+    ];
+    return candidates.filter((el): el is HTMLElement => !!el && el.offsetParent !== null);
+  }
+  const REGION_ROOTS =
+    ".ribbon, .document-tabs-bar, .nav-pane, .editor-slot, .inspector, .bs-nav, .bs-main";
+  function cycleRegion(backwards: boolean) {
+    const targets = regionTargets();
+    if (targets.length === 0) return;
+    const current = (document.activeElement as HTMLElement | null)?.closest(REGION_ROOTS);
+    let i = targets.findIndex((t) => !!current && t.closest(REGION_ROOTS) === current);
+    if (i === -1) i = backwards ? 0 : -1;
+    const next = targets[(i + (backwards ? -1 : 1) + targets.length) % targets.length];
+    next.focus();
+  }
+
   function onKeydown(e: KeyboardEvent) {
+    if (
+      e.key === "F6" &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.metaKey &&
+      !(backstage.open && workspace.active)
+    ) {
+      e.preventDefault();
+      cycleRegion(e.shiftKey);
+      return;
+    }
     // Con la vista Archivo abierta, el resto del shell está `inert`: sus
     // atajos (Ctrl+B, etc.) no deben actuar sobre el editor oculto.
     if (backstage.open && workspace.active) return;
@@ -230,7 +279,10 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window
+  onkeydown={onKeydown}
+  onresize={() => shellLayout.setViewportWidth(window.innerWidth)}
+/>
 
 <div class="app-shell">
   <!-- Con la vista Archivo abierta, todo lo de debajo queda `inert` (ni
@@ -275,7 +327,11 @@
 
     <NoticeBar />
 
-    <DocumentTabs />
+    <!-- Sin documentos, la tira de pestañas solo diría "Sin documentos
+         abiertos" (Inicio ya lo dice): se omite y deja ese alto al inicio. -->
+    {#if workspace.documents.length > 0}
+      <DocumentTabs />
+    {/if}
 
     <div class="app-shell-body">
       {#if !shellLayout.navPaneCollapsed && workspace.active}

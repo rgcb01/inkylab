@@ -74,6 +74,13 @@ Además: `frontend-design`, `webapp-testing`, y las skills de Superpowers
 - [docs/ROADMAP.md](docs/ROADMAP.md) — M00–M26 y criterios de cada milestone.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — arquitectura técnica detallada.
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — tokens, componentes, reglas visuales.
+- [docs/BRAND_GUIDELINES.md](docs/BRAND_GUIDELINES.md) — marca Scientific Ink (aceptada, congelada).
+- [docs/UX_ARCHITECTURE.md](docs/UX_ARCHITECTURE.md) — zonas de la ventana, vistas, adaptación al tamaño.
+- [docs/RIBBON_SPEC.md](docs/RIBBON_SPEC.md) — contenido y comportamiento de la cinta.
+- [docs/INTERACTION_SPEC.md](docs/INTERACTION_SPEC.md) — teclado, foco y estados.
+- [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) — estado WCAG y cómo se verifica.
+- [docs/DOCUMENT_DESIGN.md](docs/DOCUMENT_DESIGN.md) — página, plantillas, zoom (spec).
+- [docs/PUBLICATION_PROFILES.md](docs/PUBLICATION_PROFILES.md) — contrato de perfiles (no implementado).
 - [docs/DOCUMENT_MODEL.md](docs/DOCUMENT_MODEL.md) — modelo de documento estructurado.
 - [docs/SCIENTIFIC_VALIDATION.md](docs/SCIENTIFIC_VALIDATION.md) — cómo se valida corrección científica.
 - [docs/PERFORMANCE_BUDGET.md](docs/PERFORMANCE_BUDGET.md) — presupuestos y metodología de medición.
