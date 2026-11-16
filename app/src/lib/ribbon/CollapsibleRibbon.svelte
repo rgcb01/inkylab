@@ -6,7 +6,10 @@
   import RibbonSeparator from "./RibbonSeparator.svelte";
   import type { RibbonGroupDef, RibbonGroupMode } from "./ribbonTypes";
 
-  type Tab = { id: string; label: string; contextual?: boolean };
+  /** `contextual`: pestaña que solo aparece en un contexto (p. ej. cursor
+      en una tabla); `contextLabel` es su rótulo de grupo ("Herramientas de
+      tabla"), como en Office. */
+  type Tab = { id: string; label: string; contextual?: boolean; contextLabel?: string };
 
   /**
    * Ribbon responsivo con overflow real (ver docs/DESIGN_SYSTEM.md, M02B):
@@ -73,6 +76,68 @@
     return state;
   });
 
+  // Cinta contraída (como Office): pulsar una pestaña la muestra
+  // TEMPORALMENTE, superpuesta sobre el documento (no lo desplaza). Se
+  // cierra al ejecutar un comando, con Escape (el foco vuelve a la
+  // pestaña), al pulsar fuera o cuando el foco sale de la cinta.
+  let peek = $state(false);
+  let ribbonEl: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    if (!collapsed) peek = false;
+  });
+  $effect(() => {
+    if (!peek) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (ribbonEl && !ribbonEl.contains(e.target as Node)) peek = false;
+    };
+    const el = ribbonEl;
+    document.addEventListener("pointerdown", onPointerDown, true);
+    el?.addEventListener("keydown", onPeekKeydown);
+    el?.addEventListener("click", onPeekClick);
+    el?.addEventListener("focusout", onRibbonFocusOut);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      el?.removeEventListener("keydown", onPeekKeydown);
+      el?.removeEventListener("click", onPeekClick);
+      el?.removeEventListener("focusout", onRibbonFocusOut);
+    };
+  });
+
+  function onTabClick(id: string) {
+    if (collapsed) peek = !(peek && active === id);
+    active = id;
+  }
+
+  function closePeekAndRefocusTab() {
+    peek = false;
+    ribbonEl?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }
+
+  function onPeekKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && !e.defaultPrevented) {
+      e.preventDefault();
+      closePeekAndRefocusTab();
+    }
+  }
+
+  function onPeekClick(e: MouseEvent) {
+    // Un comando ejecutado cierra la cinta temporal; abrir el menú de un
+    // grupo plegado o un desplegable, no.
+    const target = e.target as HTMLElement;
+    if (!target.closest(".ribbon-content")) return;
+    const button = target.closest("button, [role^='menuitem']");
+    if (!button || button.getAttribute("aria-haspopup")) return;
+    peek = false;
+  }
+
+  function onRibbonFocusOut(e: FocusEvent) {
+    if (!peek) return;
+    const next = e.relatedTarget as Node | null;
+    if (next && ribbonEl?.contains(next)) return;
+    // Sin destino (clic en zona no enfocable): lo resuelve pointerdown.
+    if (next) peek = false;
+  }
+
   function onKeydown(e: KeyboardEvent, index: number) {
     let target: number;
     if (e.key === "ArrowRight") target = (index + 1) % tabs.length;
@@ -90,7 +155,13 @@
   }
 </script>
 
-<div class="ribbon" role="region" aria-label="Cinta de opciones">
+<div
+  class="ribbon"
+  class:peeking={peek}
+  role="region"
+  aria-label="Cinta de opciones"
+  bind:this={ribbonEl}
+>
   <div class="ribbon-tabstrip">
     {#if leading}{@render leading()}{/if}
     <div class="ribbon-tabstrip-tabs" role="tablist">
@@ -99,13 +170,18 @@
           type="button"
           role="tab"
           aria-selected={active === tab.id}
+          aria-expanded={collapsed ? peek && active === tab.id : undefined}
           class="ribbon-tabstrip-tab"
           class:active={active === tab.id}
           class:contextual={tab.contextual}
           tabindex={active === tab.id ? 0 : -1}
-          onclick={() => (active = tab.id)}
+          title={tab.contextLabel}
+          onclick={() => onTabClick(tab.id)}
           onkeydown={(e) => onKeydown(e, index)}
         >
+          {#if tab.contextLabel}
+            <span class="ribbon-tab-context">{tab.contextLabel}</span>
+          {/if}
           {tab.label}
         </button>
       {/each}
@@ -125,8 +201,8 @@
     </IconButton>
   </div>
 
-  {#if !collapsed}
-    <div class="ribbon-content" role="tabpanel" bind:clientWidth={containerWidth}>
+  {#if !collapsed || peek}
+    <div class="ribbon-content" class:peek role="tabpanel" bind:clientWidth={containerWidth}>
       {#each groups as group, index (group.id)}
         <RibbonGroupRenderer {group} mode={modeByGroup[group.id] ?? "full"} />
         {#if index < groups.length - 1}
@@ -195,8 +271,37 @@
     border-bottom-color: var(--accent-default);
     font-weight: var(--font-weight-semibold);
   }
+  /* Pestaña contextual: rótulo de grupo encima y barra de acento arriba,
+     para distinguirla de las fijas sin depender solo del color. */
   .ribbon-tabstrip-tab.contextual {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    line-height: 1.1;
+    padding-top: 3px;
     color: var(--accent-default);
+    box-shadow: inset 0 3px 0 var(--accent-default);
+  }
+  /* El rótulo va en el flujo: la pestaña mide al menos lo que él. */
+  .ribbon-tab-context {
+    font-size: 9px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .ribbon {
+    position: relative;
+  }
+  /* Cinta temporal (cinta contraída + pestaña pulsada): superpuesta. */
+  .ribbon-content.peek {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+    border-bottom: 1px solid var(--border-default);
   }
   .ribbon-content {
     display: flex;

@@ -73,8 +73,13 @@ test("cinta: flechas cambian de pestaña; paleta y vista Archivo se abren y cier
   await page.keyboard.press("Shift+F6");
   await expect(page.getByRole("tab", { name: "Inicio" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Insertar" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Insertar" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("End");
   await expect(page.getByRole("tab", { name: "Vista" })).toBeFocused();
-  await expect(page.getByRole("tab", { name: "Vista" })).toHaveAttribute("aria-selected", "true");
 
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog");

@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
-import { clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
+import { clickRibbonCommand, ribbonCommandLocator, TABLE_TAB } from "./ribbonTestUtils";
 
 /**
  * M04 (continuación) — combinar/dividir celdas reales, ver
@@ -66,9 +66,11 @@ test.describe("Combinar/dividir celdas (M04, continuación)", () => {
     await expect(await ribbonCommandLocator(page, "Dividir celda", "Celdas")).toBeDisabled();
   });
 
-  test("sin documento abierto, los comandos de celda están deshabilitados", async ({ page }) => {
+  test("sin tabla (o sin documento), la pestaña contextual Tabla no aparece", async ({ page }) => {
     await page.goto("/");
-    await expect(await ribbonCommandLocator(page, "Combinar celdas", "Celdas")).toBeDisabled();
-    await expect(await ribbonCommandLocator(page, "Dividir celda", "Celdas")).toBeDisabled();
+    await expect(page.getByRole("tab", { name: TABLE_TAB })).toHaveCount(0);
+    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await page.keyboard.type("texto fuera de una tabla");
+    await expect(page.getByRole("tab", { name: TABLE_TAB })).toHaveCount(0);
   });
 });

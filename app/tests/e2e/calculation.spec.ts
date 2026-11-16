@@ -68,7 +68,7 @@ test.describe("Bloque de cálculo (M08, primera porción)", () => {
     await clickInsertCalculation(page);
     await firstEditor.locator(".calculation-expression").fill("1 + 1");
 
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await clickRibbonCommand(page, "Nuevo documento", "Documento"); // está en Inicio
     const secondEditor = page.locator(".editor-slot.active .tiptap");
     await expect(secondEditor.locator(".calculation-block")).toHaveCount(0);
   });

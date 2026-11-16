@@ -29,6 +29,10 @@ import MagnifyingGlassMinusIcon from "phosphor-svelte/lib/MagnifyingGlassMinusIc
 import ArrowsOutLineHorizontalIcon from "phosphor-svelte/lib/ArrowsOutLineHorizontalIcon";
 import FileIcon from "phosphor-svelte/lib/FileIcon";
 import ArrowLineDownIcon from "phosphor-svelte/lib/ArrowLineDownIcon";
+import RowsPlusTopIcon from "phosphor-svelte/lib/RowsPlusTopIcon";
+import RowsPlusBottomIcon from "phosphor-svelte/lib/RowsPlusBottomIcon";
+import ColumnsPlusLeftIcon from "phosphor-svelte/lib/ColumnsPlusLeftIcon";
+import ColumnsPlusRightIcon from "phosphor-svelte/lib/ColumnsPlusRightIcon";
 import ClipboardIcon from "phosphor-svelte/lib/ClipboardIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import FilePlusIcon from "phosphor-svelte/lib/FilePlusIcon";
@@ -101,6 +105,10 @@ export const iconRegistry = {
   table: TableIcon,
   calculation: CalculatorIcon,
   pageBreak: ArrowLineDownIcon,
+  rowAbove: RowsPlusTopIcon,
+  rowBelow: RowsPlusBottomIcon,
+  columnLeft: ColumnsPlusLeftIcon,
+  columnRight: ColumnsPlusRightIcon,
   mergeCells: SquaresFourIcon,
   splitCell: SquareSplitHorizontalIcon,
   // Vista / shell

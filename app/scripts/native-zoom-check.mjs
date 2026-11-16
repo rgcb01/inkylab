@@ -44,7 +44,7 @@ await page.screenshot({ path: path.join(outDir, "m05-native-fit-width.png") });
 // Ecuación: insertar y escribir con teclas reales.
 await page.keyboard.press("Control+0");
 await slot.locator(".tiptap").click();
-await page.getByRole("tab", { name: "Inicio" }).click();
+await page.getByRole("tab", { name: "Insertar" }).click();
 await page.getByRole("button", { name: "Ecuación", exact: true }).click();
 await page.keyboard.type("v_C(t)=V_s", { delay: 30 });
 await page.waitForTimeout(300);

@@ -48,6 +48,11 @@ real y cómo se verifica.
   revisar.
 - **Tamaño de objetivo 2.5.8 (24 px)**: botones chicos de 24 px; los de
   fijar/quitar en Recientes cumplen, sin auditoría completa del resto.
+- **Cinta**: la pestaña contextual "Tabla" lleva su rótulo "Herramientas
+  de tabla" como texto (nombre accesible "Herramientas de tabla Tabla") y
+  barra de acento, no solo color. Con la cinta contraída, las pestañas
+  exponen `aria-expanded`. axe sin violaciones con la pestaña contextual
+  activa (`ribbon-tabs.spec.ts`).
 - **Páginas** (M05): las hojas son decorativas (`aria-hidden`); el
   lector de pantalla recibe un solo texto continuo, sin cortes. El salto
   manual es `role="separator"` con nombre "Salto de página". "Página X de

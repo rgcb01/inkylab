@@ -15,6 +15,8 @@ import { requestCloseDocument } from "./closeFlow.svelte";
 import { backstage } from "./backstageState.svelte";
 import { availableTemplates } from "./templates";
 import { syncSelectionFromDOM } from "./PageBreakExtension";
+import type { ChainedCommands, Editor } from "@tiptap/core";
+import type { IconName } from "../icons";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -419,6 +421,83 @@ export function registerAppCommands() {
       editor.commands.setPageBreak();
     },
   });
+
+  // Herramientas de tabla (pestaña contextual "Tabla"): comandos reales de
+  // @tiptap/extension-table. Habilitados solo si se pueden ejecutar en la
+  // selección actual (`can()`), con su motivo si no.
+  const tableCommand = (
+    id: string,
+    label: string,
+    icon: IconName,
+    run: (c: ChainedCommands) => ChainedCommands,
+    can: (e: Editor) => boolean,
+  ) =>
+    commandRegistry.register({
+      id,
+      label,
+      icon,
+      isEnabled: () => {
+        const e = activeEditorState.editor;
+        return !!e && e.isActive("table") && can(e);
+      },
+      disabledReason: () =>
+        activeEditorState.editor?.isActive("table")
+          ? "No se puede con la selección actual"
+          : "El cursor no está en una tabla",
+      execute: () => {
+        const e = activeEditorState.editor;
+        if (e) run(e.chain().focus()).run();
+      },
+    });
+  tableCommand(
+    "table.addRowBefore",
+    "Insertar fila arriba",
+    "rowAbove",
+    (c) => c.addRowBefore(),
+    (e) => e.can().addRowBefore(),
+  );
+  tableCommand(
+    "table.addRowAfter",
+    "Insertar fila debajo",
+    "rowBelow",
+    (c) => c.addRowAfter(),
+    (e) => e.can().addRowAfter(),
+  );
+  tableCommand(
+    "table.addColumnBefore",
+    "Insertar columna a la izquierda",
+    "columnLeft",
+    (c) => c.addColumnBefore(),
+    (e) => e.can().addColumnBefore(),
+  );
+  tableCommand(
+    "table.addColumnAfter",
+    "Insertar columna a la derecha",
+    "columnRight",
+    (c) => c.addColumnAfter(),
+    (e) => e.can().addColumnAfter(),
+  );
+  tableCommand(
+    "table.deleteRow",
+    "Eliminar fila",
+    "delete",
+    (c) => c.deleteRow(),
+    (e) => e.can().deleteRow(),
+  );
+  tableCommand(
+    "table.deleteColumn",
+    "Eliminar columna",
+    "delete",
+    (c) => c.deleteColumn(),
+    (e) => e.can().deleteColumn(),
+  );
+  tableCommand(
+    "table.deleteTable",
+    "Eliminar tabla",
+    "delete",
+    (c) => c.deleteTable(),
+    (e) => e.can().deleteTable(),
+  );
 
   commandRegistry.register({
     id: "insert.calculation",

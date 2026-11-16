@@ -285,6 +285,21 @@ Costo propio de paginar, en la app nativa
 sesiones (no hay cambio de arranque en esta porción). JS +8 KB (+2.6 KB
 gzip).
 
+## Cinta: pestaña Insertar, contextual Tabla, cinta temporal
+
+| Métrica (mediana) | M05 (paginación) | Cinta |
+|---|---|---|
+| Arranque hasta ventana con título (3 corridas) | 50 ms | 52 ms |
+| Editor listo, desde lanzamiento | 621 ms | 609 ms |
+| Editor listo, desde la página | 288 ms | 282 ms |
+| Working set total | 411.6 MB | 412.2 MB |
+| Memoria privada total | 247.6 MB | 249.1 MB |
+| CPU en reposo | 0 % | 0.02 % |
+| JS del frontend (sin comprimir / gzip) | 1 626 038 B / 459 826 B | 1 644 301 B / 462 335 B |
+
+JS +18 KB (+2.5 KB gzip): 4 iconos de filas/columnas y 7 comandos de
+tabla. +1.5 MB de memoria privada: dentro de la variación entre sesiones.
+
 ## Regla de oro
 
 El mismo archivo nativo debe abrir en todos los perfiles de hardware

@@ -229,7 +229,7 @@ test("ecuaciones con zoom 150 %: se insertan, se escriben y un clic vuelve a ent
   await zoomValue(page).fill("150");
   await zoomValue(page).press("Enter");
   await slot(page).locator(".tiptap").click();
-  await page.getByRole("tab", { name: "Inicio" }).click();
+  await page.getByRole("tab", { name: "Insertar" }).click();
   await page.getByRole("button", { name: "Ecuación", exact: true }).click();
   const field = slot(page).locator("math-field");
   await expect(field).toBeFocused();

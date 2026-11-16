@@ -66,6 +66,25 @@
   }
 
   let ribbonTab = $state("home");
+
+  // Pestaña contextual "Tabla" (como "Disposición de tabla" en Word):
+  // aparece con el cursor en una tabla, sin robar la pestaña actual; si
+  // estaba activa y el cursor sale de la tabla, se vuelve a Inicio.
+  const inTable = $derived.by(() => {
+    void activeEditorState.version;
+    return activeEditorState.editor?.isActive("table") ?? false;
+  });
+  const ribbonTabs = $derived([
+    { id: "home", label: "Inicio" },
+    { id: "insert", label: "Insertar" },
+    { id: "view", label: "Vista" },
+    ...(inTable
+      ? [{ id: "table", label: "Tabla", contextual: true, contextLabel: "Herramientas de tabla" }]
+      : []),
+  ]);
+  $effect(() => {
+    if (ribbonTab === "table" && !inTable) ribbonTab = "home";
+  });
   let paletteOpen = $state(false);
 
   const groupsByTab = $derived.by((): Record<string, RibbonGroupDef[]> => {
@@ -129,25 +148,81 @@
             toRibbonCommand(doc("format.blockquote")!),
           ],
         },
+      ],
+      // Pestaña Insertar propia (antes un grupo apretado en Inicio).
+      insert: [
         {
-          id: "insert",
-          label: "Insertar",
-          priority: 4,
+          id: "insert-math",
+          label: "Ecuaciones",
+          priority: 10,
           commands: [
             toRibbonCommand(doc("insert.equation")!, { size: "large" }),
-            toRibbonCommand(doc("insert.equationBlock")!),
-            toRibbonCommand(doc("insert.table")!),
-            toRibbonCommand(doc("insert.calculation")!),
-            toRibbonCommand(doc("insert.pageBreak")!),
+            toRibbonCommand(doc("insert.equationBlock")!, { size: "large" }),
           ],
         },
         {
-          id: "table",
-          label: "Celdas",
-          priority: 3,
+          id: "insert-tables",
+          label: "Tablas",
+          priority: 9,
+          commands: [toRibbonCommand(doc("insert.table")!, { size: "large" })],
+        },
+        {
+          id: "insert-calc",
+          label: "Cálculo",
+          priority: 8,
+          commands: [toRibbonCommand(doc("insert.calculation")!, { size: "large" })],
+        },
+        {
+          id: "insert-pages",
+          label: "Páginas",
+          priority: 7,
+          commands: [toRibbonCommand(doc("insert.pageBreak")!, { size: "large" })],
+        },
+      ],
+      // Contextual: solo existe en la tira mientras el cursor está en una
+      // tabla (ver `ribbonTabs`).
+      table: [
+        {
+          id: "table-rows",
+          label: "Filas y columnas",
+          priority: 10,
           commands: [
-            toRibbonCommand(doc("table.mergeCells")!),
-            toRibbonCommand(doc("table.splitCell")!),
+            toRibbonCommand(doc("table.addRowBefore")!),
+            toRibbonCommand(doc("table.addRowAfter")!),
+            toRibbonCommand(doc("table.addColumnBefore")!),
+            toRibbonCommand(doc("table.addColumnAfter")!),
+          ],
+        },
+        {
+          id: "table-merge",
+          label: "Combinar",
+          priority: 9,
+          commands: [
+            toRibbonCommand(doc("table.mergeCells")!, { size: "large" }),
+            toRibbonCommand(doc("table.splitCell")!, { size: "large" }),
+          ],
+        },
+        {
+          id: "table-delete",
+          label: "Eliminar",
+          priority: 8,
+          commands: [
+            {
+              id: "table.delete",
+              kind: "dropdown",
+              label: "Eliminar",
+              icon: "delete",
+              size: "large",
+              items: ["table.deleteRow", "table.deleteColumn", "table.deleteTable"].map((id) => {
+                const c = doc(id)!;
+                return {
+                  id,
+                  label: c.label,
+                  disabled: !isCommandEnabled(c),
+                  onSelect: c.execute,
+                };
+              }),
+            },
           ],
         },
       ],
@@ -334,14 +409,7 @@
        foco, ni clic, ni árbol de accesibilidad), pero NO se desmonta: los
        editores conservan su historial de deshacer. -->
   <div class="app-shell-content" inert={backstage.open && !!workspace.active}>
-    <CollapsibleRibbon
-      tabs={[
-        { id: "home", label: "Inicio" },
-        { id: "view", label: "Vista" },
-      ]}
-      {groupsByTab}
-      bind:active={ribbonTab}
-    >
+    <CollapsibleRibbon tabs={ribbonTabs} {groupsByTab} bind:active={ribbonTab}>
       {#snippet leading()}
         <button
           type="button"

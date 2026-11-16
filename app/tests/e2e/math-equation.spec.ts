@@ -59,7 +59,7 @@ test.describe("Ecuaciones en línea (M07)", () => {
     await clickRibbonCommand(page, "Ecuación", "Insertar");
     await expect(editor1.locator("math-field")).toHaveCount(1);
 
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await clickRibbonCommand(page, "Nuevo documento", "Documento"); // está en Inicio
     const editor2 = page.locator(".editor-slot.active .tiptap");
     await expect(editor2.locator("math-field")).toHaveCount(0);
   });

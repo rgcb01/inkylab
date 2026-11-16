@@ -177,10 +177,12 @@ test("el salto de página no está disponible dentro de una lista (con su motivo
   await newDoc(page);
   await page.keyboard.type("- elemento");
   await expect(slot(page).locator(".tiptap > ul > li")).toHaveText("elemento");
+  await page.keyboard.press("Control+Enter");
+  await expect(slot(page).getByRole("separator", { name: "Salto de página" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Insertar" }).click();
   const cmd = page.getByRole("button", { name: /Salto de página/ });
   await expect(cmd).toBeDisabled();
   await expect(cmd).toHaveAttribute("title", /no dentro de listas/);
-  await page.keyboard.press("Control+Enter");
   await expect(slot(page).getByRole("separator", { name: "Salto de página" })).toHaveCount(0);
 });
 

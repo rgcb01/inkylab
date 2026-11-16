@@ -18,6 +18,9 @@ import { type Page } from "@playwright/test";
  * continuación: combinar/dividir celdas).
  */
 
+/** Nombre accesible de la pestaña contextual (rótulo + etiqueta). */
+export const TABLE_TAB = "Herramientas de tabla Tabla";
+
 function menuItem(page: Page, name: string) {
   return page
     .getByRole("menuitem", { name, exact: true })
@@ -44,7 +47,31 @@ async function isVisibleRetrying(locator: ReturnType<Page["getByRole"]>, timeout
     .catch(() => false);
 }
 
+/**
+ * Pestaña y grupo reales de cada comando que no está en Inicio. Desde la
+ * reorganización de la cinta (pestaña Insertar propia y pestaña
+ * contextual "Tabla"), las pruebas siguen pasando el grupo antiguo; aquí
+ * se traduce en un solo lugar.
+ */
+const LOCATION: Record<string, { tab: string; group: string }> = {
+  Ecuación: { tab: "Insertar", group: "Ecuaciones" },
+  "Ecuación en bloque": { tab: "Insertar", group: "Ecuaciones" },
+  Tabla: { tab: "Insertar", group: "Tablas" },
+  Cálculo: { tab: "Insertar", group: "Cálculo" },
+  "Salto de página": { tab: "Insertar", group: "Páginas" },
+  "Combinar celdas": { tab: TABLE_TAB, group: "Combinar" },
+  "Dividir celda": { tab: TABLE_TAB, group: "Combinar" },
+};
+
+async function selectTabFor(page: Page, name: string, groupLabel: string) {
+  const loc = LOCATION[name] ?? { tab: "Inicio", group: groupLabel };
+  const tab = page.getByRole("tab", { name: loc.tab, exact: true });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  return loc.group;
+}
+
 export async function clickRibbonCommand(page: Page, name: string, groupLabel: string) {
+  const group = await selectTabFor(page, name, groupLabel);
   const direct = page.getByRole("button", { name, exact: true });
   if (await isVisibleRetrying(direct, 1500)) {
     await direct.click();
@@ -52,7 +79,7 @@ export async function clickRibbonCommand(page: Page, name: string, groupLabel: s
   }
   const alreadyOpenInMenu = menuItem(page, name);
   if (!(await isVisibleRetrying(alreadyOpenInMenu, 200))) {
-    await page.getByRole("button", { name: groupLabel, exact: true }).click();
+    await page.getByRole("button", { name: group, exact: true }).click();
   }
   await alreadyOpenInMenu.click();
 }
@@ -63,10 +90,11 @@ export async function clickRibbonCommand(page: Page, name: string, groupLabel: s
  * que puede estar colapsado.
  */
 export async function ribbonCommandLocator(page: Page, name: string, groupLabel: string) {
+  const group = await selectTabFor(page, name, groupLabel);
   const direct = page.getByRole("button", { name, exact: true });
   if (await isVisibleRetrying(direct, 1500)) return direct;
   const inMenu = menuItem(page, name);
   if (await isVisibleRetrying(inMenu, 200)) return inMenu;
-  await page.getByRole("button", { name: groupLabel, exact: true }).click();
+  await page.getByRole("button", { name: group, exact: true }).click();
   return inMenu;
 }

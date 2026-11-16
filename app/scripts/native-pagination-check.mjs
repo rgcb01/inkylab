@@ -22,7 +22,9 @@ const paste = (html) =>
   slot.locator(".tiptap").evaluate((el, h) => {
     const dt = new DataTransfer();
     dt.setData("text/html", h);
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+    );
   }, html);
 const pagesNow = async () => Number((await indicator.textContent()).match(/de (\d+)/)[1]);
 const stable = async () => {
@@ -42,10 +44,19 @@ const outside = (marginMm) =>
     const mm = (m * 96) / 25.4;
     const sheets = [...s.querySelectorAll(".page-sheet")].map((e) => e.getBoundingClientRect());
     let bad = 0;
-    for (const u of s.querySelectorAll(".tiptap > :not(ul):not(ol), .tiptap > ul > li, .tiptap > ol > li")) {
+    for (const u of s.querySelectorAll(
+      ".tiptap > :not(ul):not(ol), .tiptap > ul > li, .tiptap > ol > li",
+    )) {
       const r = u.getBoundingClientRect();
-      const pad = u.classList.contains("page-start") ? parseFloat(getComputedStyle(u).paddingTop) * scale : 0;
-      if (!sheets.some((sh) => r.top + pad >= sh.top + mm * scale - 1 && r.bottom <= sh.bottom - mm * scale + 1)) bad++;
+      const pad = u.classList.contains("page-start")
+        ? parseFloat(getComputedStyle(u).paddingTop) * scale
+        : 0;
+      if (
+        !sheets.some(
+          (sh) => r.top + pad >= sh.top + mm * scale - 1 && r.bottom <= sh.bottom - mm * scale + 1,
+        )
+      )
+        bad++;
     }
     return bad;
   }, marginMm);
@@ -53,14 +64,20 @@ const outside = (marginMm) =>
 const typingLongTasks = async (text) => {
   await page.evaluate(() => {
     window.__lt = [];
-    window.__ltObs = new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__lt.push(e.duration)));
+    window.__ltObs = new PerformanceObserver((l) =>
+      l.getEntries().forEach((e) => window.__lt.push(e.duration)),
+    );
     window.__ltObs.observe({ type: "longtask" });
   });
   const t0 = Date.now();
   await page.keyboard.type(text, { delay: 30 });
   await page.waitForTimeout(300);
   const lt = await page.evaluate(() => (window.__ltObs.disconnect(), window.__lt));
-  return { ms: Date.now() - t0, longTasks: lt.length, maxLongTaskMs: Math.round(Math.max(0, ...lt)) };
+  return {
+    ms: Date.now() - t0,
+    longTasks: lt.length,
+    maxLongTaskMs: Math.round(Math.max(0, ...lt)),
+  };
 };
 
 await page.locator(".editor-slot.active .tiptap, [data-home-ready]").first().waitFor();
@@ -69,7 +86,9 @@ await slot.locator(".tiptap").waitFor();
 const before = await page.locator(".document-tab").count();
 
 // 1) Contenido de ~5 páginas.
-await paste(`<h1>Informe de práctica</h1>${Array.from({ length: 70 }, (_, i) => para(i + 1)).join("")}`);
+await paste(
+  `<h1>Informe de práctica</h1>${Array.from({ length: 70 }, (_, i) => para(i + 1)).join("")}`,
+);
 out.pages = await stable();
 out.sheets = await slot.locator(".page-sheet").count();
 out.outsideNormal = await outside(25.4);

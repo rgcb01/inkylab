@@ -11,7 +11,7 @@ De arriba abajo:
 | Zona | Componente | Contenido |
 |---|---|---|
 | Barra de título | nativa de Windows | Pluma (icon.ico) y `Documento • — Scientific Ink`. Arrastre, acople y botones del sistema intactos. |
-| Tira de la cinta | `CollapsibleRibbon` | Pestaña **Archivo**, pestañas Inicio y Vista, barra de acceso rápido, botón contraer cinta. |
+| Tira de la cinta | `CollapsibleRibbon` | Pestaña **Archivo**, pestañas Inicio, Insertar y Vista (y la contextual Tabla con el cursor en una tabla), barra de acceso rápido, botón contraer cinta. |
 | Cinta | `CollapsibleRibbon` | Grupos de comandos de la pestaña activa (ver RIBBON_SPEC.md). |
 | Pestañas de documentos | `DocumentTabs` | Una por documento abierto; menú "Todos los documentos (N)" si no caben. Oculta sin documentos. |
 | Cuerpo | `AppShell` | Navegación (izq.) · página (centro) · inspector (der.). |
@@ -69,6 +69,5 @@ cromo, nunca la página:
 
 ## Lo que no existe todavía (y no se simula)
 
-Imprimir, exportar, pestañas contextuales (Herramientas de tabla /
-ecuación), encabezados y pies de página, numeración de páginas, perfiles
+Imprimir, exportar, pestaña contextual de ecuación, encabezados y pies de página, numeración de páginas, perfiles
 de publicación. Ninguno tiene botón.

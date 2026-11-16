@@ -43,7 +43,11 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
 ### Dentro de componentes
 
 - Pestañas de la cinta y de documentos: flechas, Inicio, Fin (el foco se
-  mueve con la selección).
+  mueve con la selección). La pestaña contextual Tabla entra en el
+  recorrido mientras existe.
+- Cinta contraída: Enter o clic en una pestaña la muestra superpuesta;
+  Escape la cierra y devuelve el foco a la pestaña; ejecutar un comando o
+  salir con el foco también la cierra (`ribbon-tabs.spec.ts`).
 - Barra lateral de Inicio / Archivo: flechas ↑/↓ entre secciones, Enter
   abre la sección; Tab sigue funcionando.
 - Menús y desplegables: flechas, Enter, Escape (devuelve el foco al botón

@@ -1380,6 +1380,44 @@ Rendimiento: PERFORMANCE_BUDGET.md §M05 — paginación.
 - Encabezados, pies y numeración de páginas (campos nuevos en `.engnb`).
 - Varias hojas lado a lado; impresión / PDF.
 
+## Cinta: pestaña Insertar, pestaña contextual Tabla y cinta temporal (esta sesión)
+
+Pedido tras la paginación (`a713614`): ponerse con los pendientes de la
+cinta.
+
+**Hecho**:
+- **Pestaña Insertar propia** (Ecuaciones, Tablas, Cálculo, Páginas, con
+  botones grandes). Inicio queda en Documento, Guardado, Edición, Fuente y
+  Párrafo, y ya no se pliega a 820 px.
+- **Pestaña contextual "Tabla"** ("Herramientas de tabla") solo con el
+  cursor en una tabla; no roba la pestaña actual y, si estaba activa y el
+  cursor sale, vuelve a Inicio. Comandos reales nuevos del registro:
+  insertar fila arriba/debajo, columna izquierda/derecha, eliminar fila,
+  columna o tabla (desplegable), más combinar/dividir (que salen de
+  Inicio: el grupo fijo "Celdas" ya no existe).
+- **Cinta contraída temporal**: pulsar una pestaña la muestra superpuesta
+  sin mover el documento; se cierra con un comando, Escape (foco a la
+  pestaña), clic fuera, foco fuera o pulsando la misma pestaña. Abrir un
+  desplegable no la cierra.
+- Las pruebas que asumían los comandos en Inicio usan un único mapa de
+  ubicación en `ribbonTestUtils.ts`.
+
+**Verificación**: 187/187 Playwright (8 nuevas en `ribbon-tabs.spec.ts`,
+repetidas 3 veces; incluye axe con la pestaña contextual). svelte-check,
+ESLint y Prettier limpios. **Nativo** (`app/scripts/native-ribbon-check.mjs`):
+la pestaña Tabla aparece sin activarse, fila y columna insertadas (4 × 4),
+desaparece y vuelve a Inicio al salir, cinta temporal superpuesta, Escape
+la cierra con el foco en la pestaña. `native-zoom-check.mjs` (ahora por
+Insertar) sigue escribiendo la ecuación completa. Documentos de prueba
+cerrados sin guardar; 14 borradores intactos. Capturas
+`docs/evidence/ribbon-native-{insert,table-tab,peek}.png`. Rendimiento:
+PERFORMANCE_BUDGET.md §Cinta.
+
+**Pendiente de la cinta**: sugerencias de teclas con Alt; pestaña de
+ecuación cuando existan comandos de ecuación; fila de encabezado y
+alineación en la pestaña Tabla. Pendiente de M05: encabezados, pies y
+numeración.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
