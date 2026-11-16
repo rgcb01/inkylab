@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import { Icon } from "../icons";
   import { SvelteSet } from "svelte/reactivity";
 
   export type TreeNodeData = { id: string; label: string; children?: TreeNodeData[] };
@@ -91,7 +91,7 @@
             toggle(row.node.id);
           }}
         >
-          <ChevronRight size={14} />
+          <Icon name="chevronRight" size={14} />
         </button>
       {:else}
         <span class="tree-toggle-spacer"></span>

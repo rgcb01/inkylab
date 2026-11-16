@@ -1,8 +1,7 @@
 <script lang="ts">
   import TreeView, { type TreeNodeData } from "$lib/ui/TreeView.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
-  import X from "@lucide/svelte/icons/x";
+  import { Icon } from "../icons";
   import { workspace } from "./workspaceState.svelte";
   import { getRecentFiles, removeRecentFile, clearRecentFiles } from "./recentFiles";
   import { isPersistenceAvailable, openRecentFile } from "./persistence";
@@ -62,7 +61,7 @@
     <div class="nav-pane-section-header">
       <h3 class="nav-pane-section">Recientes</h3>
       <IconButton label="Limpiar lista de recientes" size="sm" onclick={clearRecents}>
-        <Trash2 size={14} />
+        <Icon name="delete" size={14} />
       </IconButton>
     </div>
     <ul class="recent-list">
@@ -84,7 +83,7 @@
             size="sm"
             onclick={() => removeRecent(file.path)}
           >
-            <X size={14} />
+            <Icon name="close" size={14} />
           </IconButton>
         </li>
       {/each}

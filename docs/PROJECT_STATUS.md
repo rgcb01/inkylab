@@ -1050,10 +1050,20 @@ gris oscuro dentro de la página blanca.
 - Observado, no corregido: con muchos documentos abiertos la tira de
   pestañas usa scroll horizontal — va a la fase D (overflow de pestañas).
 
+- **Iconos Phosphor (fase C, segunda parte)**: API de `phosphor-svelte`
+  3.1.1 verificada (README del paquete + Context7). Abstracción central
+  `app/src/lib/icons/` (registro semántico + `Icon.svelte`); los 14
+  archivos que usaban Lucide migrados y `@lucide/svelte` desinstalado.
+  Hallazgo real: Phosphor pone `role="img"` sin nombre en cada `<svg>` —
+  `Icon.svelte` los vuelve decorativos por defecto (0 `svg[role=img]` sin
+  nombre en el shell, verificado en DOM). Ribbon con iconos grandes de
+  32 px: los 7 grupos siguen completos a 1280 px y los botones grandes
+  caben (4–79 px dentro de 96 px). Bundle: +85 KB JS (+13.6 KB gzip).
+  109/109 Playwright (axe incluido), svelte-check, ESLint, Prettier.
+  Nativo: release reconstruido y revisado por CDP (7 grupos completos, 23
+  iconos en el ribbon, 0 `svg[role=img]` sin nombre, captura revisada).
+
 **Pendiente de este milestone (no hecho aún)**:
-- Fase C: migrar iconos Lucide → Phosphor detrás de una abstracción
-  central (`app/src/lib/icons/`), verificando la API de `phosphor-svelte`
-  con documentación oficial antes.
 - Fase D: marca en la barra de título/ribbon, pestaña Archivo/pantalla de
   inicio estilo Office (solo con funciones reales), refinamiento de
   navegación, inspector (selects), barra de estado con zoom (depende de

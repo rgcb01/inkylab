@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import X from "@lucide/svelte/icons/x";
+  import { Icon } from "../icons";
   import IconButton from "./IconButton.svelte";
 
   let {
@@ -35,7 +35,7 @@
   <header class="dialog-header">
     <h2 id="dialog-title" class="dialog-title">{title}</h2>
     <IconButton label="Cerrar" onclick={handleClose}>
-      <X size={16} />
+      <Icon name="close" size={16} />
     </IconButton>
   </header>
   <div class="dialog-body">

@@ -1,12 +1,12 @@
-import type { Component } from "svelte";
+import type { IconName } from "../icons";
 import type { MenuItem } from "../ui/menu/menuTypes";
 
 type RibbonCommandBase = {
   id: string;
   label: string;
-  /** Componente de icono (p. ej. de @lucide/svelte), no un snippet — se
-      renderiza dinámicamente para poder vivir en datos planos. */
-  icon: Component<{ size?: number }>;
+  /** Nombre semántico del registro central de iconos (../icons): datos
+      planos, sin acoplar el ribbon a una librería de iconos. */
+  icon: IconName;
   /** Preferencia de tamaño cuando el grupo está en modo "full". */
   size?: "large" | "small";
   disabled?: boolean;

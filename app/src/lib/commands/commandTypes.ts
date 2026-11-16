@@ -1,4 +1,4 @@
-import type { Component } from "svelte";
+import type { IconName } from "../icons";
 
 /**
  * Contrato del futuro registro de comandos — ver docs/ARCHITECTURE.md
@@ -28,7 +28,8 @@ export type CommandId = string;
 export type Command = {
   id: CommandId;
   label: string;
-  icon?: Component<{ size?: number }>;
+  /** Nombre semántico del registro central de iconos (../icons). */
+  icon?: IconName;
   /** Combinación de teclado mostrada en UI, p. ej. "Ctrl+S". No registra el
       listener global por sí sola — eso es responsabilidad del futuro
       despachador de atajos, no de este tipo. */

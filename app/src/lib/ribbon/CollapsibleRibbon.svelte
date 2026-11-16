@@ -1,6 +1,5 @@
 <script lang="ts">
-  import ChevronUp from "@lucide/svelte/icons/chevron-up";
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import { Icon } from "../icons";
   import IconButton from "../ui/IconButton.svelte";
   import RibbonGroupRenderer from "./RibbonGroupRenderer.svelte";
   import RibbonSeparator from "./RibbonSeparator.svelte";
@@ -104,9 +103,9 @@
       onclick={() => (collapsed = !collapsed)}
     >
       {#if collapsed}
-        <ChevronDown size={14} />
+        <Icon name="chevronDown" size={14} />
       {:else}
-        <ChevronUp size={14} />
+        <Icon name="chevronUp" size={14} />
       {/if}
     </IconButton>
   </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Search from "@lucide/svelte/icons/search";
+  import { Icon } from "../icons";
 
   export type Command = { id: string; label: string; run: () => void };
 
@@ -70,7 +70,7 @@
       tabindex="-1"
     >
       <div class="palette-input-row">
-        <Search size={16} />
+        <Icon name="search" size={16} />
         <input
           bind:this={inputEl}
           type="text"

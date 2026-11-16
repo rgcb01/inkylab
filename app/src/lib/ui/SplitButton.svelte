@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import { Icon } from "../icons";
   import DropdownMenu from "./DropdownMenu.svelte";
   import type { MenuItem } from "./menu/menuTypes";
 
@@ -31,7 +31,7 @@
         aria-label="Más opciones"
         onclick={toggle}
       >
-        <ChevronDown size={14} />
+        <Icon name="chevronDown" size={14} />
       </button>
     {/snippet}
   </DropdownMenu>

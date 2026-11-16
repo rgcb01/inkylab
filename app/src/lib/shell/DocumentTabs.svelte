@@ -1,5 +1,5 @@
 <script lang="ts">
-  import X from "@lucide/svelte/icons/x";
+  import { Icon } from "../icons";
   import { workspace } from "./workspaceState.svelte";
   import { requestCloseDocument } from "./closeFlow.svelte";
 
@@ -61,7 +61,7 @@
         aria-label="Cerrar {doc.title}"
         onclick={() => requestCloseDocument(doc.id)}
       >
-        <X size={12} />
+        <Icon name="close" size={12} />
       </button>
     </div>
   {/each}

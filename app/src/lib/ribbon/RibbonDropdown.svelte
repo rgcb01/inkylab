@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import { Icon } from "../icons";
   import DropdownMenu from "../ui/DropdownMenu.svelte";
   import type { MenuItem } from "../ui/menu/menuTypes";
   import type { Snippet } from "svelte";
@@ -30,7 +30,7 @@
         <span class="ribbon-dropdown-icon">{@render icon()}</span>
       {/if}
       <span class="ribbon-dropdown-label">{label}</span>
-      <ChevronDown size={12} />
+      <Icon name="chevronDown" size={12} />
     </button>
   {/snippet}
 </DropdownMenu>

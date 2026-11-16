@@ -1,6 +1,7 @@
 <script lang="ts">
   import { toggleTheme, getTheme } from "$lib/theme";
   import Button from "$lib/ui/Button.svelte";
+  import { Icon } from "$lib/icons";
   import IconButton from "$lib/ui/IconButton.svelte";
   import ToggleButton from "$lib/ui/ToggleButton.svelte";
   import SplitButton from "$lib/ui/SplitButton.svelte";
@@ -28,15 +29,6 @@
   import ContextualRibbonTab from "$lib/ribbon/ContextualRibbonTab.svelte";
   import RibbonTab from "$lib/ribbon/RibbonTab.svelte";
   import type { RibbonGroupDef } from "$lib/ribbon/ribbonTypes";
-
-  import Bold from "@lucide/svelte/icons/bold";
-  import Italic from "@lucide/svelte/icons/italic";
-  import Underline from "@lucide/svelte/icons/underline";
-  import Save from "@lucide/svelte/icons/save";
-  import Copy from "@lucide/svelte/icons/copy";
-  import Clipboard from "@lucide/svelte/icons/clipboard";
-  import Table from "@lucide/svelte/icons/table";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
 
   let theme = $state(getTheme());
   function onToggleTheme() {
@@ -97,7 +89,7 @@
           kind: "button",
           label: "Pegar",
           size: "large",
-          icon: Clipboard,
+          icon: "paste",
           onSelect: () => {},
         },
         {
@@ -105,7 +97,7 @@
           kind: "button",
           label: "Copiar",
           size: "small",
-          icon: Copy,
+          icon: "copy",
           onSelect: () => {},
         },
       ],
@@ -115,9 +107,9 @@
       label: "Fuente",
       priority: 5,
       commands: [
-        { id: "bold", kind: "toggle", label: "Negrita", icon: Bold, pressed: false },
-        { id: "italic", kind: "toggle", label: "Cursiva", icon: Italic, pressed: false },
-        { id: "underline", kind: "toggle", label: "Subrayado", icon: Underline, pressed: false },
+        { id: "bold", kind: "toggle", label: "Negrita", icon: "bold", pressed: false },
+        { id: "italic", kind: "toggle", label: "Cursiva", icon: "italic", pressed: false },
+        { id: "underline", kind: "toggle", label: "Subrayado", icon: "underline", pressed: false },
       ],
     },
     {
@@ -129,7 +121,7 @@
           id: "save-as",
           kind: "dropdown",
           label: "Guardar como",
-          icon: Save,
+          icon: "save",
           items: [
             { id: "engnb", label: "Scientific Ink (.engnb)", onSelect: () => {} },
             { id: "pdf", label: "PDF", disabled: true },
@@ -150,7 +142,7 @@
           kind: "button",
           label: "Tabla",
           size: "large",
-          icon: Table,
+          icon: "table",
           onSelect: () => (showTableTab = true),
         },
       ],
@@ -168,7 +160,7 @@
           kind: "button",
           label: "Ecuación",
           size: "large",
-          icon: Bold,
+          icon: "bold",
           disabled: true,
           disabledReason: "El editor de ecuaciones llega en M07",
           onSelect: () => {},
@@ -296,7 +288,7 @@
       <Button variant="default">Default</Button>
       <Button variant="subtle">Subtle</Button>
       <Button disabled>Deshabilitado</Button>
-      <IconButton label="Guardar"><Save size={16} /></IconButton>
+      <IconButton label="Guardar"><Icon name="save" size={16} /></IconButton>
       <ToggleButton bind:pressed={togglePressed}
         >Toggle: {togglePressed ? "on" : "off"}</ToggleButton
       >
@@ -411,7 +403,7 @@
       <div class="row">
         <Button variant="subtle" onclick={() => (dialogOpen = false)}>Cancelar</Button>
         <Button variant="primary" onclick={() => (dialogOpen = false)}>
-          <Trash2 size={14} /> Eliminar
+          <Icon name="delete" size={14} /> Eliminar
         </Button>
       </div>
     </Dialog>

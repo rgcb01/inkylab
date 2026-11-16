@@ -21,7 +21,6 @@
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/stix-two-text": "^5.3.0",
-    "@lucide/svelte": "^1.73.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-fs": "^2.7.1",
@@ -30,7 +29,8 @@
     "@tiptap/extension-table": "^3.34.0",
     "@tiptap/pm": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
-    "mathlive": "^0.111.4"
+    "mathlive": "^0.111.4",
+    "phosphor-svelte": "^3.1.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

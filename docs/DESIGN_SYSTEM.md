@@ -56,9 +56,20 @@ repiten hex salvo los autoritativos de marca.
   CDN. Costo medido: ≈155 KB woff2 en total. Ecuaciones: MathLive usa sus
   propias fuentes KaTeX (no STIX Two Math) — limitación documentada en
   BRAND_GUIDELINES.md §Tipografía.
-- **Iconografía**: hoy Lucide (`@lucide/svelte`, 14 archivos). Migración a
-  Phosphor detrás de una abstracción central pendiente (ver
-  PROJECT_STATUS.md).
+- **Iconografía (sistema A, interfaz)**: Phosphor (`phosphor-svelte` 3.1.1,
+  MIT) detrás de una abstracción central `app/src/lib/icons/`: `registry.ts`
+  es el ÚNICO archivo que importa la librería y mapea nombres semánticos
+  (`save`, `equationBlock`, `toggleInspector`…) a componentes; el resto de
+  la app usa `<Icon name size />` y los comandos guardan un `IconName`
+  (dato plano). Tamaños 12/14/16/20/24/32; peso `light` desde 24 px,
+  `regular` debajo, `fill` solo para estado. Ribbon: grandes 32 px Light,
+  chicos 20 px Regular. Iconos decorativos por defecto (`aria-hidden`,
+  `role="presentation"`); Phosphor por sí solo pone `role="img"` sin
+  nombre, lo que axe marcaría. Costo medido: +85 KB JS sin comprimir
+  (+13.6 KB gzip, ≈6 %) frente a Lucide, porque cada componente incluye
+  los 6 pesos; alternativa documentada si hace falta recortar: SVG crudos
+  de `@phosphor-icons/core` solo para light/regular. Los iconos de
+  interfaz nunca se usan como símbolos científicos (sistema B).
 - **Geometría**: radios 2–4 px, bordes 1 px, escala de espaciado de 4 px,
   alturas de control 24/28/32 px, sombras solo en la página del documento y
   en superposiciones.
@@ -149,7 +160,7 @@ Implementado y verificado (ver `app/src/lib/styles/tokens.css`,
   limitación abajo).
 - **Galería interna** en `/gallery` (`app/src/routes/gallery/`), solo para
   desarrollo; la ruta `/` sigue siendo el placeholder de M01.
-- **Iconos**: `@lucide/svelte` (MIT, lineales, consistentes), nunca emoji.
+- **Iconos**: Phosphor vía `app/src/lib/icons/` (antes `@lucide/svelte`, reemplazado), nunca emoji.
 
 ### M02B — hardening (overflow real, menús unificados, memoria, nativo)
 

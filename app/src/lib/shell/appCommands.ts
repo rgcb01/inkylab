@@ -1,29 +1,3 @@
-import FilePlus from "@lucide/svelte/icons/file-plus";
-import X from "@lucide/svelte/icons/x";
-import PanelLeft from "@lucide/svelte/icons/panel-left";
-import PanelRight from "@lucide/svelte/icons/panel-right";
-import SunMoon from "@lucide/svelte/icons/sun-moon";
-import Bold from "@lucide/svelte/icons/bold";
-import Italic from "@lucide/svelte/icons/italic";
-import Underline from "@lucide/svelte/icons/underline";
-import Undo2 from "@lucide/svelte/icons/undo-2";
-import Redo2 from "@lucide/svelte/icons/redo-2";
-import Heading1 from "@lucide/svelte/icons/heading-1";
-import Heading2 from "@lucide/svelte/icons/heading-2";
-import Heading3 from "@lucide/svelte/icons/heading-3";
-import List from "@lucide/svelte/icons/list";
-import ListOrdered from "@lucide/svelte/icons/list-ordered";
-import Quote from "@lucide/svelte/icons/quote";
-import Pilcrow from "@lucide/svelte/icons/pilcrow";
-import Save from "@lucide/svelte/icons/save";
-import SaveAll from "@lucide/svelte/icons/save-all";
-import FolderOpen from "@lucide/svelte/icons/folder-open";
-import Sigma from "@lucide/svelte/icons/sigma";
-import SquareSigma from "@lucide/svelte/icons/square-sigma";
-import Table from "@lucide/svelte/icons/table";
-import Calculator from "@lucide/svelte/icons/calculator";
-import TableCellsMerge from "@lucide/svelte/icons/table-cells-merge";
-import TableCellsSplit from "@lucide/svelte/icons/table-cells-split";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
@@ -46,7 +20,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "doc.new",
     label: "Nuevo documento",
-    icon: FilePlus,
+    icon: "newDocument",
     shortcut: "Ctrl+N",
     execute: () => workspace.newDocument(),
   });
@@ -54,7 +28,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "doc.close",
     label: "Cerrar documento",
-    icon: X,
+    icon: "close",
     shortcut: "Ctrl+W",
     isEnabled: () => !!workspace.active,
     disabledReason: () => (workspace.active ? undefined : "No hay ningún documento abierto"),
@@ -67,7 +41,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "file.save",
     label: "Guardar",
-    icon: Save,
+    icon: "save",
     shortcut: "Ctrl+S",
     isEnabled: () => !!workspace.active && isPersistenceAvailable(),
     disabledReason: () => {
@@ -83,7 +57,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "file.saveAs",
     label: "Guardar como",
-    icon: SaveAll,
+    icon: "saveAs",
     shortcut: "Ctrl+Shift+S",
     isEnabled: () => !!workspace.active && isPersistenceAvailable(),
     disabledReason: () => {
@@ -99,7 +73,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "file.open",
     label: "Abrir",
-    icon: FolderOpen,
+    icon: "openDocument",
     shortcut: "Ctrl+O",
     isEnabled: () => isPersistenceAvailable(),
     disabledReason: () =>
@@ -110,7 +84,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "view.toggleNavPane",
     label: "Panel de navegación",
-    icon: PanelLeft,
+    icon: "toggleNavigationPane",
     checked: () => !shellLayout.navPaneCollapsed,
     execute: () => shellLayout.toggleNavPane(),
   });
@@ -118,7 +92,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "view.toggleInspector",
     label: "Inspector de propiedades",
-    icon: PanelRight,
+    icon: "toggleInspector",
     checked: () => !shellLayout.inspectorCollapsed,
     execute: () => shellLayout.toggleInspector(),
   });
@@ -126,14 +100,14 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "view.toggleTheme",
     label: "Alternar tema claro/oscuro",
-    icon: SunMoon,
+    icon: "toggleTheme",
     execute: () => toggleTheme(),
   });
 
   commandRegistry.register({
     id: "format.bold",
     label: "Negrita",
-    icon: Bold,
+    icon: "bold",
     shortcut: "Ctrl+B",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("bold") ?? false,
@@ -143,7 +117,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.italic",
     label: "Cursiva",
-    icon: Italic,
+    icon: "italic",
     shortcut: "Ctrl+I",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("italic") ?? false,
@@ -153,7 +127,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.underline",
     label: "Subrayado",
-    icon: Underline,
+    icon: "underline",
     shortcut: "Ctrl+U",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("underline") ?? false,
@@ -163,7 +137,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "edit.undo",
     label: "Deshacer",
-    icon: Undo2,
+    icon: "undo",
     shortcut: "Ctrl+Z",
     isEnabled: () => activeEditorState.editor?.can().undo() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().undo().run(),
@@ -172,7 +146,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "edit.redo",
     label: "Rehacer",
-    icon: Redo2,
+    icon: "redo",
     shortcut: "Ctrl+Shift+Z",
     isEnabled: () => activeEditorState.editor?.can().redo() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().redo().run(),
@@ -181,7 +155,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.paragraph",
     label: "Párrafo",
-    icon: Pilcrow,
+    icon: "paragraph",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("paragraph") ?? false,
     execute: () => activeEditorState.editor?.chain().focus().setParagraph().run(),
@@ -190,7 +164,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.heading1",
     label: "Título 1",
-    icon: Heading1,
+    icon: "heading1",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("heading", { level: 1 }) ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleHeading({ level: 1 }).run(),
@@ -199,7 +173,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.heading2",
     label: "Título 2",
-    icon: Heading2,
+    icon: "heading2",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("heading", { level: 2 }) ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleHeading({ level: 2 }).run(),
@@ -208,7 +182,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.heading3",
     label: "Título 3",
-    icon: Heading3,
+    icon: "heading3",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("heading", { level: 3 }) ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleHeading({ level: 3 }).run(),
@@ -217,7 +191,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.bulletList",
     label: "Lista con viñetas",
-    icon: List,
+    icon: "bulletList",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("bulletList") ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleBulletList().run(),
@@ -226,7 +200,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.orderedList",
     label: "Lista numerada",
-    icon: ListOrdered,
+    icon: "orderedList",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("orderedList") ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleOrderedList().run(),
@@ -235,7 +209,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "format.blockquote",
     label: "Cita",
-    icon: Quote,
+    icon: "blockquote",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("blockquote") ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleBlockquote().run(),
@@ -244,7 +218,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "insert.equation",
     label: "Ecuación",
-    icon: Sigma,
+    icon: "equationInline",
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertMathInline().run(),
   });
@@ -252,7 +226,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "insert.equationBlock",
     label: "Ecuación en bloque",
-    icon: SquareSigma,
+    icon: "equationBlock",
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertMathBlock().run(),
   });
@@ -260,7 +234,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "insert.table",
     label: "Tabla",
-    icon: Table,
+    icon: "table",
     isEnabled: () => !!activeEditorState.editor,
     execute: () =>
       activeEditorState.editor
@@ -273,7 +247,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "table.mergeCells",
     label: "Combinar celdas",
-    icon: TableCellsMerge,
+    icon: "mergeCells",
     isEnabled: () => activeEditorState.editor?.can().mergeCells() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().mergeCells().run(),
   });
@@ -281,7 +255,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "table.splitCell",
     label: "Dividir celda",
-    icon: TableCellsSplit,
+    icon: "splitCell",
     isEnabled: () => activeEditorState.editor?.can().splitCell() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().splitCell().run(),
   });
@@ -289,7 +263,7 @@ export function registerAppCommands() {
   commandRegistry.register({
     id: "insert.calculation",
     label: "Cálculo",
-    icon: Calculator,
+    icon: "calculation",
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertCalculation().run(),
   });

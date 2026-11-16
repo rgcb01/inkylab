@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import { Icon } from "../icons";
   import RibbonGroup from "./RibbonGroup.svelte";
   import RibbonButton from "./RibbonButton.svelte";
   import RibbonToggle from "./RibbonToggle.svelte";
@@ -52,7 +52,7 @@
         onclick={toggle}
       >
         <span class="ribbon-group-collapsed-label">{group.label}</span>
-        <ChevronDown size={12} />
+        <Icon name="chevronDown" size={12} />
       </button>
     {/snippet}
   </DropdownMenu>
@@ -61,8 +61,8 @@
     {#each group.commands as cmd (cmd.id)}
       {@const effectiveSize = mode === "compact" ? "small" : (cmd.size ?? "small")}
       {#snippet cmdIcon()}
-        {@const Icon = cmd.icon}
-        <Icon size={effectiveSize === "large" ? 24 : 16} />
+        <!-- Grandes: 32 px Light; chicos: 20 px Regular (ver Icon.svelte). -->
+        <Icon name={cmd.icon} size={effectiveSize === "large" ? 32 : 20} />
       {/snippet}
       {#if cmd.kind === "button"}
         <RibbonButton

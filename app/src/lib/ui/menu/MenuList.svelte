@@ -1,6 +1,5 @@
 <script lang="ts">
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import Check from "@lucide/svelte/icons/check";
+  import { Icon } from "../../icons";
   import type { MenuItem } from "./menuTypes";
   import { computeMenuPosition } from "./menuPosition";
   // Auto-import para recursión: <svelte:self> está deprecado en Svelte 5.
@@ -141,11 +140,11 @@
       onclick={() => activateItem(index)}
     >
       <span class="menu-item-check"
-        >{#if item.checked}<Check size={14} />{/if}</span
+        >{#if item.checked}<Icon name="check" size={14} />{/if}</span
       >
       <span class="menu-item-label">{item.label}</span>
       {#if item.items?.length}
-        <ChevronRight size={14} />
+        <Icon name="chevronRight" size={14} />
       {/if}
     </li>
     {#if item.items?.length && openSubmenuIndex === index}
