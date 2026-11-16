@@ -1009,6 +1009,61 @@ cada uno con pruebas de regresión que **fallan sobre el código anterior**
   null` y `fs:scope` con `$HOME/**`+`allow-remove`; CI escucha `main` pero
   la rama es `master`; `CONTRIBUTING.md` cita `npm run test` (no existe).
 
+## Scientific Ink — consolidación de marca y UX, fase A–C (esta sesión)
+
+Milestone de refinamiento de diseño pedido por el usuario (especificación
+"Scientific Ink — Master Design Specification" + tablero de marca). Se hace
+incrementalmente sobre la app existente, sin reconstruir nada.
+
+**Auditoría (fase A)**: tokens en `tokens.css` (paleta gris/azul genérica,
+`system-ui`, sin fuente de documento), iconos Lucide en 14 archivos, sin
+assets de marca, nombre "Engineering Notebook (dev)", página del documento
+con colores fijos sueltos (`#1a1a1a`, `#5c5c60`) y un bug real: el campo
+del bloque de cálculo usaba tokens temáticos y en tema oscuro se pintaba
+gris oscuro dentro de la página blanca.
+
+**Hecho y verificado**:
+- **Marca (fase B)**: geometría aprobada de la pluma como fuente única en
+  `tools/brand/generate_brand_assets.py`; 12 SVG en `app/static/brand/`
+  (imagotipos horizontal/vertical/mono/invertido, logotipo en contornos
+  de STIX Two Text con kerning GPOS, símbolo en 4 variantes, iconos de app
+  claro/petróleo/oscuro) + `favicon.svg`. Iconos nativos ICO/ICNS/PNG
+  regenerados con `tauri icon`. Título de ventana/`<title>`/filtro de
+  diálogo → "Scientific Ink". Identificador, `.engnb` y `productName` se
+  conservan a propósito (ver docs/BRAND_GUIDELINES.md §Nombre).
+- **Fundamentos (fase C)**: paletas autoritativas "Paper & Ink" y
+  "Graphite & Ink", tokens semánticos success/warning/error/info y
+  científicos `--sci-*`, tokens `--document-*` independientes del tema,
+  IBM Plex Sans/Mono + STIX Two Text locales (Fontsource, OFL, ≈155 KB
+  woff2), `prefers-reduced-motion`. Documento en STIX Two Text 16px/1.5.
+- Galería dev: nueva sección "Marca" (logos, iconos a 16–64 px, paleta,
+  tipografías).
+- Verificación: 109/109 Playwright (incl. axe en claro y oscuro),
+  svelte-check, ESLint, Prettier. Referencias visuales de la galería (6)
+  regeneradas **tras revisar** las imágenes nuevas (cambio intencional de
+  tipografía/paleta). Inspección visual del shell en claro y oscuro: página
+  blanca en ambos.
+- Nativo: build de release reconstruido (2m07s; `app.exe` 5.70 → 6.02 MB
+  por las fuentes embebidas), lanzado con CDP: título de ventana
+  "Scientific Ink", `document.fonts.check` true para Plex Sans y STIX Two
+  Text, captura revisada. El icono en la barra de tareas no se inspeccionó.
+- Observado, no corregido: con muchos documentos abiertos la tira de
+  pestañas usa scroll horizontal — va a la fase D (overflow de pestañas).
+
+**Pendiente de este milestone (no hecho aún)**:
+- Fase C: migrar iconos Lucide → Phosphor detrás de una abstracción
+  central (`app/src/lib/icons/`), verificando la API de `phosphor-svelte`
+  con documentación oficial antes.
+- Fase D: marca en la barra de título/ribbon, pestaña Archivo/pantalla de
+  inicio estilo Office (solo con funciones reales), refinamiento de
+  navegación, inspector (selects), barra de estado con zoom (depende de
+  M05).
+- Fase E: docs `UX_ARCHITECTURE`, `RIBBON_SPEC`, `DOCUMENT_DESIGN`,
+  `SCIENTIFIC_VISUAL_LANGUAGE`, `INTERACTION_SPEC`, `PUBLICATION_PROFILES`,
+  `ACCESSIBILITY`; actualizar la skill `professional-desktop-ui`.
+- Fase F: medición de rendimiento comparada (arranque, memoria) y prueba
+  de escalado DPI 125/150/200 %.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

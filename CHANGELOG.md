@@ -5,6 +5,8 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M04, M05, M06, M07 y M08 en curso (M00–M03 cerrados)
 
+- Scientific Ink (marca y UX, fases A-C): paleta autoritativa Paper & Ink / Graphite & Ink, tokens semanticos y cientificos, tokens de documento independientes del tema, fuentes locales IBM Plex Sans/Mono y STIX Two Text, assets de marca (pluma aprobada, imagotipos, iconos nativos), nombre visible "Scientific Ink", seccion de marca en la galeria. Corrige el campo de calculo que en tema oscuro se pintaba oscuro dentro de la pagina blanca.
+
 ### Added
 
 - Definición de producto, principios no negociables y roadmap M00–M26

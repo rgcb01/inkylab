@@ -31,21 +31,38 @@ complejidad visual innecesaria.
 
 La interfaz debe ser discreta, compacta, consistente y con propósito.
 
-## Tokens (a formalizar en M02)
+## Tokens — Scientific Ink "Scientific Editorial"
 
-- Color: tokens semánticos (superficie, borde, texto, acento, estado), tema
-  claro y oscuro, superficies neutras, bordes/separadores sutiles, un color de
-  acento contenido.
-- Tipografía: escala compacta y consistente, fuente de sistema o licenciada
-  apropiadamente; la tipografía de documentos científicos es independiente de
-  la tipografía de la UI de la aplicación.
-- Iconografía: lineal, monocromática o de dos tonos, grosor de trazo
-  consistente.
-- Densidad: opciones de densidad de la interfaz (no solo un modo "cómodo"
-  por defecto).
-- Dimensiones de componentes predecibles.
-- Indicadores de foco accesibles; estados disabled/selected/hover/active/error
-  explícitos y nunca comunicados solo por color.
+Fuente única de valores: `app/src/lib/styles/tokens.css`. Este documento y
+[BRAND_GUIDELINES.md](BRAND_GUIDELINES.md) describen el criterio; no
+repiten hex salvo los autoritativos de marca.
+
+- **Color**: tokens semánticos (`--surface-*`, `--border-*`, `--text-*`,
+  `--accent-*`, `--state-*`). Tema claro "Paper & Ink" (fondo `#F6F5F0`,
+  texto tinta `#263238`, acento petróleo `#315D70`) y oscuro "Graphite &
+  Ink" (fondo `#202526`, acento `#8CBCC6`; nunca negro puro).
+  `--accent-solid-bg` es aparte de `--accent-default` porque el color que
+  sirve como texto no siempre sirve como fondo con texto blanco.
+- **Estados semánticos**: `--success|warning|error|info-{bg,border,text}`
+  (texto ≥4.5:1 sobre su fondo) y estados científicos `--sci-*`
+  (aproximado, desactualizado, pendiente, en ejecución, cancelado,
+  inválido). Nunca solo color: siempre con icono y/o texto.
+- **Documento**: `--document-*` (página, texto, reglas, encabezado de
+  tabla) son iguales en ambos temas. La página es blanca aunque la UI esté
+  en oscuro; el contenido del documento nunca usa tokens temáticos.
+- **Tipografía**: IBM Plex Sans (UI, 400/500/600), STIX Two Text (documento),
+  IBM Plex Mono (datos técnicos, cálculo). Empaquetadas localmente vía
+  Fontsource (`app/src/lib/styles/fonts.ts`), solo subconjunto latin, sin
+  CDN. Costo medido: ≈155 KB woff2 en total. Ecuaciones: MathLive usa sus
+  propias fuentes KaTeX (no STIX Two Math) — limitación documentada en
+  BRAND_GUIDELINES.md §Tipografía.
+- **Iconografía**: hoy Lucide (`@lucide/svelte`, 14 archivos). Migración a
+  Phosphor detrás de una abstracción central pendiente (ver
+  PROJECT_STATUS.md).
+- **Geometría**: radios 2–4 px, bordes 1 px, escala de espaciado de 4 px,
+  alturas de control 24/28/32 px, sombras solo en la página del documento y
+  en superposiciones.
+- `prefers-reduced-motion` desactiva transiciones globalmente.
 
 ## Shell de aplicación (M03)
 

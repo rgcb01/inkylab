@@ -65,11 +65,11 @@ test.describe("Ribbon: overflow responsivo", () => {
     const saveAs = page.getByRole("menuitem", { name: "Guardar como" });
     await expect(saveAs).toHaveAttribute("aria-haspopup", "menu");
     await saveAs.click();
-    await expect(page.getByRole("menuitem", { name: /Engineering Notebook/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Scientific Ink/ })).toBeVisible();
 
     // ArrowLeft cierra solo el submenú, no todo el menú.
     await page.keyboard.press("ArrowLeft");
-    await expect(page.getByRole("menuitem", { name: /Engineering Notebook/ })).toBeHidden();
+    await expect(page.getByRole("menuitem", { name: /Scientific Ink/ })).toBeHidden();
     await expect(saveAs).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(saveAs).toBeHidden();

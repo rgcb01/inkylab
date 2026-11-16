@@ -52,7 +52,7 @@
   let selectValue = $state("word");
   let comboValue = $state("");
   let sliderValue = $state(50);
-  let colorValue = $state("#2563eb");
+  let colorValue = $state("#315d70");
   let dialogOpen = $state(false);
   let paletteOpen = $state(false);
   let togglePressed = $state(false);
@@ -131,7 +131,7 @@
           label: "Guardar como",
           icon: Save,
           items: [
-            { id: "engnb", label: "Engineering Notebook (.engnb)", onSelect: () => {} },
+            { id: "engnb", label: "Scientific Ink (.engnb)", onSelect: () => {} },
             { id: "pdf", label: "PDF", disabled: true },
           ],
         },
@@ -211,6 +211,51 @@
     <h1>Galería de componentes (dev)</h1>
     <Button variant="subtle" onclick={onToggleTheme}>Tema: {theme}</Button>
   </header>
+
+  <section>
+    <h2>Marca</h2>
+    <p class="hint">
+      Assets generados por tools/brand/generate_brand_assets.py desde la geometría aprobada de la
+      pluma (docs/BRAND_GUIDELINES.md). Nunca se insertan en el documento del usuario.
+    </p>
+    <div class="row brand-row">
+      <!-- Las variantes en tinta se muestran sobre papel en ambos temas: sobre
+           fondo oscuro se usa la variante invertida, nunca la de tinta. -->
+      <span class="brand-paper">
+        <img src="/brand/logo-horizontal.svg" alt="Imagotipo horizontal" height="40" />
+        <img src="/brand/logo-vertical.svg" alt="Imagotipo vertical" height="88" />
+      </span>
+      <span class="brand-reversed"
+        ><img
+          src="/brand/logo-horizontal-reversed.svg"
+          alt="Imagotipo invertido"
+          height="28"
+        /></span
+      >
+    </div>
+    <div class="row brand-row">
+      <img src="/brand/app-icon-light.svg" alt="Icono claro" width="64" />
+      <img src="/brand/app-icon-petroleum.svg" alt="Icono petróleo" width="64" />
+      <img src="/brand/app-icon-dark.svg" alt="Icono oscuro" width="64" />
+      {#each [16, 24, 32, 48] as size (size)}
+        <img src="/brand/app-icon-petroleum.svg" alt="Icono a {size}px" width={size} />
+      {/each}
+    </div>
+    <div class="row swatches">
+      {#each [["Tinta", "--brand-ink"], ["Petróleo", "--brand-petroleum"], ["Papel", "--brand-paper"], ["Marfil", "--brand-ivory"], ["Latón", "--brand-brass"]] as [name, token] (token)}
+        <div class="swatch">
+          <span class="swatch-chip" style="background: var({token})"></span>
+          <span>{name}</span>
+          <code>{token}</code>
+        </div>
+      {/each}
+    </div>
+    <div class="type-specimens">
+      <p class="type-ui">IBM Plex Sans — interfaz, menús, ribbon, inspector</p>
+      <p class="type-doc">STIX Two Text — <em>cuerpo del documento científico</em></p>
+      <p class="type-mono">IBM Plex Mono — R1 = 1.000 kΩ · diagnóstico E0042</p>
+    </div>
+  </section>
 
   <section>
     <h2>Ribbon</h2>
@@ -437,6 +482,52 @@
     max-width: 100%;
     border: 1px solid var(--border-default);
     overflow: hidden;
+  }
+  .brand-row {
+    gap: var(--space-6);
+  }
+  .brand-paper {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-7);
+    background: var(--brand-paper);
+    padding: var(--space-4) var(--space-5);
+  }
+  .brand-reversed {
+    display: inline-flex;
+    background: var(--brand-petroleum);
+    padding: var(--space-4) var(--space-5);
+  }
+  .swatch {
+    display: grid;
+    grid-template-columns: 24px auto;
+    column-gap: var(--space-3);
+    font-size: var(--font-size-sm);
+  }
+  .swatch-chip {
+    grid-row: span 2;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+  }
+  .swatch code {
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+  }
+  .type-specimens p {
+    margin: 0 0 var(--space-2) 0;
+  }
+  .type-ui {
+    font-family: var(--font-family-ui);
+  }
+  .type-doc {
+    font-family: var(--font-family-document);
+    font-size: 16px;
+  }
+  .type-mono {
+    font-family: var(--font-family-mono);
   }
   .context-target {
     border: 1px dashed var(--border-default);

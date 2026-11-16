@@ -1,6 +1,6 @@
 <script lang="ts">
   let {
-    value = $bindable("#2563eb"),
+    value = $bindable("#315d70"),
     label,
     ariaLabel,
     disabled = false,

@@ -1,72 +1,103 @@
 /*
- * Tokens de diseño semánticos — ver docs/DESIGN_SYSTEM.md y la skill
- * professional-desktop-ui. Tema claro por defecto, [data-theme="dark"]
- * para oscuro. `--surface-document-page` es intencionalmente IGUAL en
- * ambos temas: el color de la página del documento lo define el
- * formato del documento, no el tema de la UI de la aplicación.
+ * Tokens de diseño semánticos — Scientific Ink, lenguaje "Scientific
+ * Editorial". Fuente ÚNICA de valores de color/tipografía/dimensiones de
+ * la UI: ver docs/DESIGN_SYSTEM.md y docs/BRAND_GUIDELINES.md (que citan
+ * estos valores, no los redefinen) y la skill professional-desktop-ui.
+ *
+ * Tema claro "Paper & Ink" por defecto; [data-theme="dark"] = "Graphite &
+ * Ink". Los tokens `--document-*` son intencionalmente IGUALES en ambos
+ * temas: el aspecto de la página del documento lo define el formato del
+ * documento (y en el futuro su perfil de publicación), no el tema de la UI.
  */
 
 :root {
+  /* Marca (valores autoritativos, docs/BRAND_GUIDELINES.md §Color) */
+  --brand-ink: #263238;
+  --brand-petroleum: #315d70;
+  --brand-paper: #f8f7f3;
+  --brand-ivory: #eae8e1;
+  /* Latón: solo decorativo, nunca color de acción ni texto pequeño. */
+  --brand-brass: #a38d65;
+
   /* Superficies */
-  --surface-app: #f3f3f3;
-  --surface-document-workspace: #e4e4e6;
-  --surface-document-page: #ffffff;
-  --surface-ribbon: #fafafa;
-  --surface-toolbar: #f7f7f8;
-  --surface-panel: #f7f7f8;
-  --surface-panel-raised: #ffffff;
-  --surface-overlay: #ffffff;
-  --surface-scrim: rgb(0 0 0 / 0.35);
+  --surface-app: #f6f5f0;
+  --surface-document-workspace: #eae8e1;
+  --surface-ribbon: #f6f5f0;
+  --surface-toolbar: #f0efea;
+  --surface-panel: #f0efea;
+  --surface-panel-secondary: #eae8e1;
+  --surface-panel-raised: #fbfaf7;
+  --surface-overlay: #fbfaf7;
+  --surface-scrim: rgb(38 50 56 / 0.35);
 
   /* Bordes y separadores */
-  --border-default: #c9c9cb;
-  --border-subtle: #e0e0e2;
-  --border-strong: #a7a7aa;
+  --border-default: #d5d6d0;
+  --border-subtle: #e3e2dc;
+  --border-strong: #aeb1a9;
 
   /* Texto */
-  --text-primary: #1b1b1d;
-  --text-secondary: #5c5c60;
-  --text-disabled: #a3a3a6;
+  --text-primary: #263238;
+  --text-secondary: #59665f;
+  --text-disabled: #9ca39e;
   --text-on-accent: #ffffff;
 
-  /* Estados */
-  --state-hover-bg: rgb(0 0 0 / 0.05);
-  --state-pressed-bg: rgb(0 0 0 / 0.09);
-  --state-selected-bg: #d9e6fb;
-  --state-selected-text: #0b3d8f;
-  --focus-ring-color: #0b5fff;
+  /* Estados de interacción */
+  --state-hover-bg: rgb(38 50 56 / 0.06);
+  --state-pressed-bg: rgb(38 50 56 / 0.11);
+  --state-selected-bg: #dce8e9;
+  --state-selected-text: #1f4352;
+  --focus-ring-color: #315d70;
   --focus-ring-width: 2px;
   --focus-ring-offset: 1px;
 
   /* Acento (bordes, foco, texto de acento sobre superficies propias) */
-  --accent-default: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-pressed: #1e40af;
-  --accent-subtle-bg: #e8f0fe;
+  --accent-default: #315d70;
+  --accent-hover: #284e5f;
+  --accent-pressed: #1f4352;
+  --accent-subtle-bg: #e3ecee;
   /*
-   * Acento "sólido": fondo de botones/controles rellenos con texto blanco
-   * encima (--text-on-accent). Deliberadamente un token aparte de
-   * --accent-default: el mismo azul que se ve bien como TEXTO sobre una
-   * superficie oscura no necesariamente tiene contraste 4.5:1 cuando se usa
-   * como FONDO con texto blanco encima (y viceversa) — ver
-   * docs/DESIGN_SYSTEM.md y la prueba de axe-core en tests/e2e/accessibility.spec.ts
-   * que detectó justo este problema en el tema oscuro.
+   * Acento "sólido": fondo de controles rellenos con --text-on-accent
+   * encima. Token aparte de --accent-default porque el color que funciona
+   * como TEXTO no siempre da 4.5:1 como FONDO con texto blanco (ver
+   * tests/e2e/accessibility.spec.ts). En claro coinciden: blanco sobre
+   * #315d70 ≈ 7.0:1.
    */
-  --accent-solid-bg: #2563eb;
-  --accent-solid-bg-hover: #1d4ed8;
-  --accent-solid-bg-pressed: #1e40af;
+  --accent-solid-bg: #315d70;
+  --accent-solid-bg-hover: #284e5f;
+  --accent-solid-bg-pressed: #1f4352;
 
-  /* Advertencia / error */
-  --warning-bg: #fdf3da;
-  --warning-border: #e3b341;
-  --warning-text: #7a5a00;
-  --error-bg: #fbe9e9;
-  --error-border: #d64545;
-  --error-text: #9c1c1c;
+  /* Estados semánticos. Nunca se comunica un estado solo por color: cada
+     uso lleva icono y/o texto (docs/DESIGN_SYSTEM.md §Estados). `*-text`
+     cumple 4.5:1 sobre su `*-bg` y sobre las superficies de panel. */
+  --success-bg: #e4f1e9;
+  --success-border: #278353;
+  --success-text: #1d6640;
+  --warning-bg: #f7eedb;
+  --warning-border: #b17a20;
+  --warning-text: #6f4c12;
+  --error-bg: #f7e5e4;
+  --error-border: #c44949;
+  --error-text: #9a3030;
+  --info-bg: #e5edf2;
+  --info-border: #527f9c;
+  --info-text: #355a72;
 
-  /* Tipografía */
-  --font-family-ui: system-ui, "Segoe UI", -apple-system, sans-serif;
-  --font-family-mono: "Cascadia Code", "Consolas", monospace;
+  /* Estados científicos (resultado aproximado, desactualizado, etc.). Se
+     derivan de los semánticos para no multiplicar matices. */
+  --sci-approximate-text: var(--info-text);
+  --sci-outdated-text: var(--warning-text);
+  --sci-outdated-border: var(--warning-border);
+  --sci-pending-text: var(--text-secondary);
+  --sci-running-text: var(--accent-default);
+  --sci-cancelled-text: var(--text-secondary);
+  --sci-invalid-text: var(--error-text);
+  --sci-invalid-border: var(--error-border);
+
+  /* Tipografía — fuentes empaquetadas localmente (src/lib/styles/fonts.ts),
+     nunca CDN. Los alternos de sistema solo cubren el instante de carga. */
+  --font-family-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-family-mono: "IBM Plex Mono", "Cascadia Code", Consolas, monospace;
+  --font-family-document: "STIX Two Text", Cambria, Georgia, serif;
   --font-size-xs: 11px;
   --font-size-sm: 12px;
   --font-size-md: 13px;
@@ -95,6 +126,7 @@
 
   /* Iconos */
   --icon-size-sm: 16px;
+  --icon-size-md: 20px;
   --icon-size-lg: 24px;
   --icon-size-ribbon: 32px;
 
@@ -109,50 +141,70 @@
   --z-dropdown: 30;
   --z-tooltip: 40;
   --z-dialog: 50;
+
+  /* Página del documento — independiente del tema de la UI. */
+  --document-page-bg: #ffffff;
+  --document-text: #1c2427;
+  --document-text-secondary: #555f5a;
+  --document-rule: #c9cbc4;
+  --document-table-header-bg: #f3f2ee;
+  --document-error-text: #9a3030;
+  --document-page-border: rgb(38 50 56 / 0.14);
+  --document-page-shadow: 0 1px 2px rgb(38 50 56 / 0.12), 0 2px 8px rgb(38 50 56 / 0.08);
+  /* Alias histórico usado por componentes previos. */
+  --surface-document-page: var(--document-page-bg);
 }
 
 :root[data-theme="dark"] {
-  --surface-app: #202022;
-  --surface-document-workspace: #171718;
-  /* --surface-document-page se mantiene igual: ver comentario de cabecera. */
-  --surface-ribbon: #262628;
-  --surface-toolbar: #2a2a2d;
-  --surface-panel: #262628;
-  --surface-panel-raised: #2e2e31;
-  --surface-overlay: #2e2e31;
+  --brand-brass: #c4ab7e;
+
+  --surface-app: #202526;
+  --surface-document-workspace: #171b1c;
+  --surface-ribbon: #202526;
+  --surface-toolbar: #292f30;
+  --surface-panel: #292f30;
+  --surface-panel-secondary: #252a2b;
+  --surface-panel-raised: #303738;
+  --surface-overlay: #303738;
   --surface-scrim: rgb(0 0 0 / 0.55);
 
-  --border-default: #3f3f42;
-  --border-subtle: #323234;
-  --border-strong: #55555a;
+  --border-default: #414b4d;
+  --border-subtle: #343c3d;
+  --border-strong: #5a6668;
 
-  --text-primary: #ededee;
-  --text-secondary: #ababaf;
-  --text-disabled: #6c6c70;
+  --text-primary: #e5e7e2;
+  --text-secondary: #a5b0aa;
+  --text-disabled: #6b7572;
   --text-on-accent: #ffffff;
 
-  --state-hover-bg: rgb(255 255 255 / 0.06);
-  --state-pressed-bg: rgb(255 255 255 / 0.1);
-  --state-selected-bg: #1d3a63;
-  --state-selected-text: #aecbfa;
-  --focus-ring-color: #5b9dff;
+  --state-hover-bg: rgb(229 231 226 / 0.07);
+  --state-pressed-bg: rgb(229 231 226 / 0.12);
+  --state-selected-bg: #354f56;
+  --state-selected-text: #e0f0f3;
+  --focus-ring-color: #8cbcc6;
 
-  --accent-default: #5b9dff;
-  --accent-hover: #7bb0ff;
-  --accent-pressed: #4a84db;
-  --accent-subtle-bg: #1b2c4a;
-  /* Más oscuro que --accent-default a propósito: pasa 4.5:1 con texto
-     blanco encima (ratio ≈4.7:1); #5b9dff solo da ≈2.7:1. */
-  --accent-solid-bg: #2f6fe0;
-  --accent-solid-bg-hover: #2a5fc4;
-  --accent-solid-bg-pressed: #234d9e;
+  --accent-default: #8cbcc6;
+  --accent-hover: #a6cdd5;
+  --accent-pressed: #73a6b1;
+  --accent-subtle-bg: #263b40;
+  /* Más oscuro que --accent-default a propósito: blanco sobre #8cbcc6 da
+     ≈2.1:1; sobre #2e6474 ≈6.4:1. */
+  --accent-solid-bg: #2e6474;
+  --accent-solid-bg-hover: #36717f;
+  --accent-solid-bg-pressed: #285865;
 
-  --warning-bg: #3a2f10;
-  --warning-border: #8a661f;
-  --warning-text: #e8c468;
-  --error-bg: #3a1414;
-  --error-border: #8f3333;
-  --error-text: #f0a5a5;
+  --success-bg: #1d3328;
+  --success-border: #3f9a69;
+  --success-text: #8fd3ad;
+  --warning-bg: #3a2f17;
+  --warning-border: #a0772c;
+  --warning-text: #e3c27e;
+  --error-bg: #3a1d1d;
+  --error-border: #a54747;
+  --error-text: #f0a8a8;
+  --info-bg: #1f2f3a;
+  --info-border: #5f8ba6;
+  --info-text: #a9c8dc;
 }
 
 body {
@@ -168,4 +220,13 @@ body {
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

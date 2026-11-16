@@ -42,9 +42,9 @@
        físico real — dos formatos de página distintos terminaban
        renderizando el mismo ancho visual, recortado al del contenedor. */
     flex-shrink: 0;
-    background: var(--surface-document-page);
-    border: 1px solid var(--border-default);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+    background: var(--document-page-bg);
+    border: 1px solid var(--document-page-border);
+    box-shadow: var(--document-page-shadow);
   }
 
   /* El contenido editable es la "página" de papel: tipografía de
@@ -55,9 +55,10 @@
     min-height: 100%;
     padding: var(--page-margin, var(--space-6));
     outline: none;
-    font-size: 15px;
-    line-height: 1.6;
-    color: #1a1a1a;
+    font-family: var(--font-family-document);
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--document-text);
   }
   .editor-slot :global(.tiptap p) {
     margin: 0 0 1em 0;
@@ -66,13 +67,14 @@
   .editor-slot :global(.tiptap h2),
   .editor-slot :global(.tiptap h3) {
     margin: 1.2em 0 0.5em 0;
-    line-height: 1.3;
+    line-height: 1.25;
+    font-weight: 600;
   }
   .editor-slot :global(.tiptap blockquote) {
     margin: 0 0 1em 0;
     padding-left: var(--space-4);
-    border-left: 3px solid var(--border-default);
-    color: #5c5c60;
+    border-left: 2px solid var(--document-rule);
+    color: var(--document-text-secondary);
   }
   .editor-slot :global(.tiptap ul),
   .editor-slot :global(.tiptap ol) {
@@ -92,15 +94,15 @@
   }
   .editor-slot :global(.tiptap th),
   .editor-slot :global(.tiptap td) {
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--document-rule);
     padding: var(--space-2) var(--space-3);
     text-align: left;
     vertical-align: top;
     position: relative;
   }
   .editor-slot :global(.tiptap th) {
-    background: var(--surface-panel);
-    font-weight: var(--font-weight-medium);
+    background: var(--document-table-header-bg);
+    font-weight: 600;
   }
   .editor-slot :global(.tiptap .selectedCell) {
     background: var(--state-selected-bg);
@@ -144,26 +146,24 @@
   .editor-slot :global(.calculation-expression) {
     flex: 1;
     min-width: 0;
-    background: var(--surface-panel);
-    border: 1px solid var(--border-default);
+    background: var(--document-table-header-bg);
+    border: 1px solid var(--document-rule);
     border-radius: var(--radius-sm);
     padding: var(--space-1) var(--space-2);
-    color: var(--text-primary);
+    color: var(--document-text);
     font-family: inherit;
   }
-  /* Colores fijos (no `var(--text-*)`/`var(--error-text)` temáticos):
-     la superficie de la página del documento es blanca fija en ambos
-     temas (ver cabecera de tokens.css y `.tiptap` más arriba, que ya fija
-     su propio color base a `#1a1a1a` por el mismo motivo) — un color de
-     texto que cambia con el tema oscuro quedaría sin contraste suficiente
-     sobre esa página siempre blanca. Mismo valor que usa `blockquote` para
-     texto secundario (`#5c5c60`) y que usa `--error-text` en tema claro
-     para el color de error. */
+  /* Tokens `--document-*` (no `--text-*`/`--surface-*` temáticos): la
+     página del documento es blanca en ambos temas de la UI (cabecera de
+     tokens.css) — un color que cambia con el tema oscuro quedaría sin
+     contraste sobre esa página. Antes el campo de expresión usaba
+     `--surface-panel`/`--text-primary` y en tema oscuro se pintaba como un
+     recuadro gris oscuro dentro de la página blanca. */
   .editor-slot :global(.calculation-equals) {
-    color: #5c5c60;
+    color: var(--document-text-secondary);
   }
   .editor-slot :global(.calculation-result-error) {
-    color: #9c1c1c;
+    color: var(--document-error-text);
     font-family: var(--font-family-ui);
     font-size: var(--font-size-sm);
   }

@@ -26,7 +26,7 @@ import {
  */
 
 const FILE_EXTENSION = "engnb";
-const FILE_FILTER = { name: "Engineering Notebook", extensions: [FILE_EXTENSION] };
+const FILE_FILTER = { name: "Scientific Ink", extensions: [FILE_EXTENSION] };
 
 export function isPersistenceAvailable(): boolean {
   return typeof window !== "undefined" && isTauri();
