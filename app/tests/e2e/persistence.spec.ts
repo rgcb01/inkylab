@@ -39,7 +39,11 @@ test.describe("Persistencia local (M06) — comportamiento fuera de Tauri", () =
 
   test("Abrir queda deshabilitado con el mismo motivo, haya o no documentos", async ({ page }) => {
     await page.goto("/");
-    const open = page.getByRole("button", { name: "Abrir", exact: true });
+    // D04: la pantalla de inicio tiene además una sección "Abrir" (navegación,
+    // siempre habilitada); aquí se prueba el comando del ribbon.
+    const open = page
+      .getByRole("button", { name: "Abrir", exact: true })
+      .and(page.locator(".ribbon-button"));
     await expect(open).toBeDisabled();
     await expect(open).toHaveAttribute("title", "Solo disponible en la aplicación de escritorio");
   });

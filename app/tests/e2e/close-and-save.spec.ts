@@ -216,7 +216,7 @@ test.describe("Errores de guardado visibles", () => {
     await newDocumentWithText(page, "texto");
     await mockState(page, (m) => (m.failWrites = true));
 
-    await clickRibbonCommand(page, "Guardar", "Archivo");
+    await clickRibbonCommand(page, "Guardar", "Guardado");
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("No se pudo guardar «Informe»");
     await expect(alert).toContainText("Acceso denegado (simulado)");
@@ -245,7 +245,7 @@ test.describe("Carrera entre guardado y edición", () => {
     await newDocumentWithText(page, "primera");
     await mockState(page, (m) => (m.holdWrites = true));
 
-    await clickRibbonCommand(page, "Guardar", "Archivo");
+    await clickRibbonCommand(page, "Guardar", "Guardado");
     await expect.poll(() => mockState(page, (m) => (m.held as unknown[]).length)).toBe(1);
 
     // Edición real mientras la escritura sigue pendiente.
@@ -263,7 +263,7 @@ test.describe("Carrera entre guardado y edición", () => {
     // marcado como sucio (antes quedaba "Sin cambios" y se perdía).
     await expect(statusItem(page)).toHaveText("Informe — cambios sin guardar");
 
-    await clickRibbonCommand(page, "Guardar", "Archivo");
+    await clickRibbonCommand(page, "Guardar", "Guardado");
     await expect(statusItem(page)).toHaveText("Informe");
     const writes = await mockState(page, (m) => m.writes as MockWrite[]);
     expect(writes.at(-1)!.data).toContain("primera segunda");
@@ -273,19 +273,19 @@ test.describe("Carrera entre guardado y edición", () => {
     await installTauriMock(page);
     await page.goto("/");
     await newDocumentWithText(page, "uno");
-    await clickRibbonCommand(page, "Guardar", "Archivo");
+    await clickRibbonCommand(page, "Guardar", "Guardado");
     await expect(statusItem(page)).toHaveText("Informe");
 
     await mockState(page, (m) => (m.holdWrites = true));
     await activeEditor(page).click();
     await page.keyboard.type(" dos");
-    await clickRibbonCommand(page, "Guardar", "Archivo");
+    await clickRibbonCommand(page, "Guardar", "Guardado");
     // El clic deja el foco en el botón: volver al editor antes de escribir
     // (si no, el espacio de " tres" pulsaría "Guardar" otra vez).
     await activeEditor(page).click();
     await page.keyboard.press("End");
     await page.keyboard.type(" tres");
-    await clickRibbonCommand(page, "Guardar", "Archivo");
+    await clickRibbonCommand(page, "Guardar", "Guardado");
     await expect.poll(() => mockState(page, (m) => (m.held as unknown[]).length)).toBe(1);
 
     await mockState(page, (m) => {

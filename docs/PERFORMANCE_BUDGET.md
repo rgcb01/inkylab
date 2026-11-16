@@ -175,6 +175,49 @@ unos 10 KB (unos 2.9 KB gzip) por el inspector contextual, el esquema y el
 desborde de pestañas. Limitación: "arranque" mide la ventana, no el
 primer pintado del contenido.
 
+## D04 — pantalla de inicio y vista Archivo
+
+Mismo método que §D03 (14 borradores de recuperación en disco, que la app
+reabre al arrancar; no se tocaron). La línea base se **volvió a medir el
+mismo día** recompilando `c4c1cfe`, porque la máquina no estaba en el
+mismo estado que en D03 (lo cual mostraba una "regresión" de ~70 ms que
+no era real).
+
+Nueva métrica — **editor listo para interactuar**
+(`node app/scripts/measure-ready.mjs`, mediana de 3 arranques): lanza
+`app.exe` con CDP y espera a que el comando "Nuevo documento" esté
+habilitado **y** exista un editor `contenteditable` activo o la pantalla
+de inicio marque `data-home-ready` (recuperación terminada). Mide desde
+el lanzamiento del proceso y desde `performance.now()` de la página.
+
+| Métrica (mediana) | Antes (`c4c1cfe`, re-medido) | Después (D04) |
+|---|---|---|
+| Arranque hasta ventana con título | 68 ms | 51–58 ms |
+| Editor listo, desde lanzamiento | 687–696 ms | 696–707 ms |
+| Editor listo, desde la página | 303–310 ms | 323–330 ms |
+| Working set total | 397.8 MB | 409.6 MB |
+| Memoria privada total | 226.8 MB | 243.9 MB |
+| CPU en reposo | 0.04 % | 0.06 % |
+| `app.exe` | 5.75 MB | 5.77 MB |
+| JS del frontend (sin comprimir / gzip) | 1 526 496 B / 434 329 B | 1 599 130 B / 453 242 B |
+
+Hallazgos:
+
+- **Memoria privada +17 MB (+7.5 %)**. Experimento aislado: la misma
+  build sin la regla global de barras de desplazamiento temáticas
+  (`scrollbar-width`/`scrollbar-color`) da 234.4 MB, así que ~10 MB son
+  del pintado no nativo de las barras en WebView2. Las barras temáticas
+  son un requisito de D04; se dejó la forma más barata (color heredado
+  desde `:root`, sin regla universal `*:hover`). Los ~7 MB restantes no
+  se aislaron (candidatos: acceso rápido, lista de recientes compartida,
+  13 iconos nuevos).
+- **Editor listo +~15 ms desde el lanzamiento** (+~20 ms en la página):
+  dentro de la variación entre corridas; no bloquea.
+- **JS +72 KB (+19 KB gzip)**: Backstage, plantillas, lista de recientes
+  y 13 iconos de Phosphor (cada componente incluye sus 6 pesos).
+- Sigue sin cumplirse el objetivo histórico de <200 MB en reposo (ver
+  arriba: lo domina WebView2).
+
 ## Regla de oro
 
 El mismo archivo nativo debe abrir en todos los perfiles de hardware

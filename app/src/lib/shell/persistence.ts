@@ -2,7 +2,7 @@ import { save, open } from "@tauri-apps/plugin-dialog";
 import { writeTextFile, readTextFile, rename, exists } from "@tauri-apps/plugin-fs";
 import { isTauri } from "@tauri-apps/api/core";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
-import { recordRecentFile, removeRecentFile } from "./recentFiles";
+import { recordRecentFile } from "./recentFiles";
 import { clearRecoveryDraft } from "./crashRecovery";
 import { notices, describeError } from "./notices.svelte";
 import {
@@ -123,6 +123,7 @@ export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
   }
   doc.title = newTitle;
   doc.filePath = target;
+  doc.recovered = false;
   recordRecentFile(target, doc.title);
   // Ahora el documento tiene un archivo real propio — cualquier borrador de
   // recuperación de cuando todavía no se había guardado a mano ya no hace
@@ -136,8 +137,11 @@ export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
  * diálogo nativo — usado tanto después de elegir el archivo en
  * `openDocumentFromDisk` como al reabrir uno de "Recientes"
  * (`openRecentFile`), para no duplicar el parseo/migración de esquema.
- * Si el archivo ya no existe (se borró o movió), se quita de recientes y
- * se devuelve `undefined` en vez de fallar con una excepción no manejada.
+ * Si el archivo ya no existe (se borró, se movió o está en una unidad
+ * desconectada), se avisa al usuario y se devuelve `undefined`. La entrada
+ * de recientes NO se quita sola (D04): una unidad USB o de red puede volver
+ * a estar disponible; quitarla es decisión del usuario (botón "Quitar" en
+ * Recientes, que nunca toca el archivo real).
  */
 async function openDocumentFromPath(path: string): Promise<OpenDocument | undefined> {
   let found: boolean;
@@ -148,7 +152,10 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
     return undefined;
   }
   if (!found) {
-    removeRecentFile(path);
+    notices.reportError(
+      `No se encontró ${path}. Puede que se haya movido o que la unidad no esté conectada; ` +
+        `puedes quitarlo de Recientes (el archivo no se borra).`,
+    );
     return undefined;
   }
   let fields: ReturnType<typeof migratePayloadFields>;
@@ -187,4 +194,27 @@ export async function openDocumentFromDisk(): Promise<OpenDocument | undefined> 
 export async function openRecentFile(path: string): Promise<OpenDocument | undefined> {
   if (!isPersistenceAvailable()) return undefined;
   return openDocumentFromPath(path);
+}
+
+/**
+ * D04 — estado de existencia de los recientes, para marcar "No
+ * encontrado" en la lista sin quitarlos. `undefined` = no se puede saber
+ * (fuera de la app de escritorio o error de permisos): la UI no debe
+ * afirmar que falta.
+ */
+export async function checkFilesExist(
+  paths: string[],
+): Promise<Record<string, boolean | undefined>> {
+  const result: Record<string, boolean | undefined> = {};
+  if (!isPersistenceAvailable()) return result;
+  await Promise.all(
+    paths.map(async (p) => {
+      try {
+        result[p] = await exists(p);
+      } catch {
+        result[p] = undefined;
+      }
+    }),
+  );
+  return result;
 }

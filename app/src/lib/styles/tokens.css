@@ -150,6 +150,21 @@
   --z-tooltip: 40;
   --z-dialog: 50;
 
+  /* Barras de desplazamiento (D04): finas, del color del tema, sin flechas.
+     Estándar CSS (`scrollbar-color`/`scrollbar-width`), soportado por
+     WebView2/Chromium ≥ 121. */
+  --scrollbar-thumb: rgb(38 50 56 / 0.26);
+  --scrollbar-thumb-hover: rgb(38 50 56 / 0.42);
+
+  /* Vista Archivo / pantalla de inicio (D04): barra lateral en petróleo,
+     como el tablero de marca; texto papel (≈7:1 sobre petróleo). */
+  --backstage-nav-bg: #315d70;
+  --backstage-nav-text: #f8f7f3;
+  --backstage-nav-text-muted: #c9d6da;
+  --backstage-nav-hover-bg: rgb(248 247 243 / 0.1);
+  --backstage-nav-selected-bg: #244a59; /* Paper sobre esto: 9.3:1 */
+  --backstage-nav-indicator: #f8f7f3;
+
   /* Página del documento — independiente del tema de la UI. */
   --document-page-bg: #ffffff;
   --document-text: #1c2427;
@@ -204,6 +219,16 @@
   --accent-solid-bg-hover: #36717f;
   --accent-solid-bg-pressed: #285865;
 
+  --scrollbar-thumb: rgb(229 231 226 / 0.22);
+  --scrollbar-thumb-hover: rgb(229 231 226 / 0.38);
+
+  --backstage-nav-bg: #1f3a43;
+  --backstage-nav-text: #e5e7e2;
+  --backstage-nav-text-muted: #a9bcc1;
+  --backstage-nav-hover-bg: rgb(229 231 226 / 0.08);
+  --backstage-nav-selected-bg: rgb(229 231 226 / 0.15);
+  --backstage-nav-indicator: #8cbcc6;
+
   --success-bg: #1d3328;
   --success-border: #3f9a69;
   --success-text: #8fd3ad;
@@ -225,6 +250,18 @@ body {
   font-family: var(--font-family-ui);
   font-size: var(--font-size-md);
   line-height: var(--line-height-normal);
+}
+
+/* Barras de desplazamiento de toda la app (incluida el área de trabajo
+   oscura): finas y del color del tema en vez de las grises del sistema. */
+/* `scrollbar-color` se hereda: basta con declararlo en la raíz. Sin
+   variante `*:hover` (medido: la regla universal con :hover costaba
+   ~10 MB de memoria privada en WebView2). */
+:root {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+* {
+  scrollbar-width: thin;
 }
 
 /* Indicador de foco accesible y consistente — ver skill accessibility. */

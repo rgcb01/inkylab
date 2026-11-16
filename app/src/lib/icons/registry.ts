@@ -50,6 +50,19 @@ import TextUnderlineIcon from "phosphor-svelte/lib/TextUnderlineIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
+import ArrowLeftIcon from "phosphor-svelte/lib/ArrowLeftIcon";
+import ClockCounterClockwiseIcon from "phosphor-svelte/lib/ClockCounterClockwiseIcon";
+import LifebuoyIcon from "phosphor-svelte/lib/LifebuoyIcon";
+import GearSixIcon from "phosphor-svelte/lib/GearSixIcon";
+import InfoIcon from "phosphor-svelte/lib/InfoIcon";
+import HouseIcon from "phosphor-svelte/lib/HouseIcon";
+import PushPinIcon from "phosphor-svelte/lib/PushPinIcon";
+import PushPinSlashIcon from "phosphor-svelte/lib/PushPinSlashIcon";
+import FileTextIcon from "phosphor-svelte/lib/FileTextIcon";
+import ListIcon from "phosphor-svelte/lib/ListIcon";
+import NotebookIcon from "phosphor-svelte/lib/NotebookIcon";
+import FlaskIcon from "phosphor-svelte/lib/FlaskIcon";
+import ClipboardTextIcon from "phosphor-svelte/lib/ClipboardTextIcon";
 
 export type IconComponent = Component<IconComponentProps>;
 
@@ -95,6 +108,20 @@ export const iconRegistry = {
   chevronRight: CaretRightIcon,
   check: CheckIcon,
   alert: WarningCircleIcon,
+  // Vista Archivo / inicio (D04)
+  arrowLeft: ArrowLeftIcon,
+  recent: ClockCounterClockwiseIcon,
+  recovery: LifebuoyIcon,
+  settings: GearSixIcon,
+  about: InfoIcon,
+  home: HouseIcon,
+  pin: PushPinIcon,
+  unpin: PushPinSlashIcon,
+  documentInfo: FileTextIcon,
+  fileView: ListIcon,
+  templateNotebook: NotebookIcon,
+  templateLab: FlaskIcon,
+  templateReport: ClipboardTextIcon,
 } satisfies Record<string, IconComponent>;
 
 export type IconName = keyof typeof iconRegistry;

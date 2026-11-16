@@ -233,3 +233,45 @@ fondos decorativos sobre un contenteditable continuo.
   cálculos no muestran cromo de control en reposo; el foco se indica con
   borde + anillo de 2 px.
 - **Tablas del documento**: estilo booktabs por defecto.
+
+## Inicio y vista Archivo (D04)
+
+- **Un solo componente** (`Backstage.svelte`) en dos modos: pantalla de
+  inicio (área de trabajo sin documentos) y vista Archivo (superpuesta,
+  `role="dialog"`, `aria-modal`, el resto de la app `inert`). Escape o
+  "Volver al documento" cierran y devuelven el foco a la pestaña Archivo.
+- **Barra lateral** en azul petróleo (`--backstage-nav-*`): pluma y
+  wordmark en STIX arriba, secciones con icono de 20 px, la actual con
+  `aria-current="page"`, fondo sólido (`--backstage-nav-selected-bg`,
+  9.3:1 con Paper) e indicador de 3 px. Flechas ↑/↓ recorren los
+  elementos; Tab sigue funcionando.
+- **Acciones de archivo** (Guardar, Guardar como, Cerrar) son los mismos
+  comandos del registro que usan ribbon, atajos y paleta; deshabilitadas
+  con su motivo en `title`. Imprimir y exportar no aparecen porque no
+  existen.
+- **Plantillas**: miniatura = esquema real de la plantilla sobre página
+  blanca (no ilustración). Solo plantillas `available` (ver
+  DOCUMENT_DESIGN.md).
+- **Recientes** (`RecentList.svelte`, compartida con el panel de
+  navegación): nombre, carpeta, fecha (`Intl.DateTimeFormat("es")`),
+  fijar (el relleno del icono es el estado; `aria-pressed`), quitar
+  (solo edita la lista). "No encontrado" con icono + texto en color de
+  advertencia; si la ruta está fuera del alcance de archivos permitido no
+  se puede comprobar y no se afirma que falta.
+- **Sin tarjetas de marketing**: nada de hero, ilustraciones ni
+  "próximamente".
+
+## Detalles de ventana (D04)
+
+- **Barra de título**: la nativa de Windows (con la pluma de `icon.ico`;
+  arrastre, ajuste y botones del sistema intactos). El título sigue el
+  documento activo: `Documento • — Scientific Ink` (• = cambios sin
+  guardar).
+- **Barra de acceso rápido**: Guardar, Deshacer, Rehacer como botones de
+  icono de 16 px al final de la tira de pestañas del ribbon
+  (`role="toolbar"`); mismos comandos y estados que el ribbon.
+- **Pestaña Archivo**: primera de la tira, fondo de acento sólido (como
+  Office), abre la vista Archivo.
+- **Barras de desplazamiento**: finas (`scrollbar-width: thin`) y del
+  color del tema (`--scrollbar-thumb`, heredado desde `:root`). Cuesta
+  ~10 MB de memoria en WebView2 (ver PERFORMANCE_BUDGET.md §D04).

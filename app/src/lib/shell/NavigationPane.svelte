@@ -6,8 +6,9 @@
   import { workspace } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { documentOutline, type OutlineEntry } from "./documentInsights";
-  import { getRecentFiles, removeRecentFile, clearRecentFiles } from "./recentFiles";
-  import { isPersistenceAvailable, openRecentFile } from "./persistence";
+  import RecentList from "./RecentList.svelte";
+  import { getRecentFiles, clearRecentFiles, onRecentFilesChange } from "./recentFiles";
+  import { onDestroy } from "svelte";
 
   const nodes = $derived<TreeNodeData[]>([
     {
@@ -25,27 +26,14 @@
     if (selected && selected !== "root") workspace.setActive(selected);
   });
 
-  // La lista de recientes vive en localStorage, no en `workspace` (ver
-  // recentFiles.ts) — se vuelve a leer cada vez que se abre/guarda un
-  // documento, releyendo el valor tras cada acción en vez de suscribirse a
-  // localStorage (no dispara eventos reactivos de Svelte).
+  // Solo para mostrar/ocultar la sección; la lista en sí la gestiona
+  // RecentList (compartida con la pantalla de inicio y la vista Archivo).
   let recentFiles = $state(getRecentFiles());
+  onDestroy(onRecentFilesChange(() => (recentFiles = getRecentFiles())));
   $effect(() => {
-    // Se re-lee cuando cambia el conjunto de documentos abiertos (abrir uno
-    // nuevo es el evento que más probablemente añadió un reciente).
     void workspace.documents.length;
     recentFiles = getRecentFiles();
   });
-
-  async function openRecent(path: string) {
-    await openRecentFile(path);
-    recentFiles = getRecentFiles();
-  }
-
-  function removeRecent(path: string) {
-    removeRecentFile(path);
-    recentFiles = getRecentFiles();
-  }
 
   // Esquema real del documento activo (D03): títulos h1–h3 leídos del
   // estado de ProseMirror; se recalcula en cada transacción.
@@ -82,7 +70,6 @@
 
   function clearRecents() {
     clearRecentFiles();
-    recentFiles = getRecentFiles();
   }
 </script>
 
@@ -129,30 +116,7 @@
           <Icon name="delete" size={14} />
         </IconButton>
       {/snippet}
-      <ul class="recent-list">
-        {#each recentFiles as file (file.path)}
-          <li class="recent-list-item">
-            <button
-              type="button"
-              class="recent-item"
-              disabled={!isPersistenceAvailable()}
-              title={isPersistenceAvailable()
-                ? file.path
-                : "Solo disponible en la aplicación de escritorio"}
-              onclick={() => openRecent(file.path)}
-            >
-              {file.title}
-            </button>
-            <IconButton
-              label={`Quitar "${file.title}" de recientes`}
-              size="sm"
-              onclick={() => removeRecent(file.path)}
-            >
-              <Icon name="close" size={14} />
-            </IconButton>
-          </li>
-        {/each}
-      </ul>
+      <RecentList variant="compact" />
     </InspectorSection>
   {/if}
 </nav>
@@ -224,41 +188,5 @@
     background: var(--state-selected-bg);
     color: var(--state-selected-text);
     border-left-color: var(--accent-default);
-  }
-  .recent-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-  .recent-list-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-  .recent-item {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    background: transparent;
-    border: none;
-    border-radius: var(--radius-sm);
-    padding: var(--space-1) var(--space-2);
-    color: var(--text-primary);
-    font-family: var(--font-family-ui);
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .recent-item:hover:not(:disabled) {
-    background: var(--state-hover-bg);
-  }
-  .recent-item:disabled {
-    color: var(--text-disabled);
-    cursor: not-allowed;
   }
 </style>

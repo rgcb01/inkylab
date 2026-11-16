@@ -1155,14 +1155,83 @@ regeneradas tras revisar las imágenes (cambió el ribbon y los controles;
 la marca no).
 
 **Pendiente (no hecho; para D04/D05 o M05)**:
-- D04: pestaña Archivo / pantalla de inicio estilo Office (solo con
-  funciones reales: nuevo, abrir, recientes).
+- D04: hecho (ver sección D04 abajo).
 - Zoom y ajuste al ancho (M05): a 1280 px con ambos paneles la página A4
   no cabe y aparece scroll horizontal en el área de trabajo.
 - Ribbon contextual (Herramientas de tabla/ecuación) como pestaña propia:
   hoy "Celdas" vive en Inicio.
 - D05: escalado DPI y 1024×600 en nativo; recorrido de teclado completo
   documentado.
+
+## Scientific Ink — D04: pantalla de inicio y vista Archivo (esta sesión)
+
+D03 (`c4c1cfe`) aceptado por el usuario. Marca, tipografía, iconografía y
+modelo de documento sin cambios.
+
+**Hecho**:
+- **Pantalla de inicio** (sin documentos abiertos) y **vista Archivo**
+  (pestaña "Archivo" del ribbon) con un solo componente
+  (`app/src/lib/shell/Backstage.svelte`, estado en
+  `backstageState.svelte.ts`). Barra lateral: Inicio, Nuevo, Abrir,
+  Recientes, Recuperación, Configuración, Acerca de; con documento además
+  Información, Guardar, Guardar como, Cerrar y "Volver al documento".
+  Todas las acciones pasan por el registro de comandos (mismo que ribbon,
+  atajos y paleta; `app.fileView` y `doc.newFromTemplate.<id>` nuevos).
+  Sin imprimir/exportar (no existen).
+- **Plantillas** (`templates.ts`): en blanco, cuaderno de ingeniería,
+  reporte de laboratorio y reporte técnico disponibles; artículo IEEE y
+  tesis registradas como `planned` y **no** se muestran. Ninguna afirma
+  cumplir una norma. Contrato en docs/DOCUMENT_DESIGN.md.
+- **Recientes**: nombre, carpeta, fecha de última apertura, fijar,
+  quitar (nunca borra el archivo), estado "No encontrado" comprobado en
+  disco. **Cambio de comportamiento**: abrir un reciente que falta ya no
+  lo quita de la lista; avisa y lo deja (unidad desconectada).
+- **Recuperación**: lista los documentos reabiertos desde borradores con
+  "Ir al documento" y "Guardar como…". No se borra ningún borrador.
+- **Configuración** (tema, vaciar recientes, nota de autoguardado) y
+  **Acerca de** (versión real, local, sin telemetría, licencias).
+- **Ventana**: título `Documento • — Scientific Ink` (también en la barra
+  nativa vía `setTitle`, permiso `core:window:allow-set-title`); barra de
+  acceso rápido (Guardar, Deshacer, Rehacer); barras de desplazamiento
+  finas del color del tema. Barra de título nativa intacta.
+- Grupo "Archivo" de la pestaña Inicio del ribbon renombrado "Guardado"
+  (chocaba con la pestaña Archivo).
+- Zoom / ajustar al ancho: **especificado, no implementado**
+  (docs/DOCUMENT_DESIGN.md §Zoom): zoom de vista, nunca cambia tamaño de
+  página ni márgenes.
+
+**Evidencia nativa** (`app.exe` de release, CDP): `docs/evidence/d04-
+{home,recent,editor,file-info}-{light,dark}.png`, generadas con
+`app/scripts/native-d04-screenshots.mjs` (restaura recientes y tema del
+usuario). Como la app del usuario reabre 14 borradores al arrancar, la
+pantalla de inicio "sin documentos" no aparece en nativo; se capturó la
+misma vista desde Archivo → Inicio. La de inicio sin documentos se revisó
+en el navegador de desarrollo (claro y oscuro) y la cubren las pruebas.
+El recientes "No encontrado" se demuestra con una ruta inexistente dentro
+de `$HOME`.
+
+**Rendimiento**: docs/PERFORMANCE_BUDGET.md §D04. Nueva métrica "editor
+listo" (`app/scripts/measure-ready.mjs`). Línea base re-medida el mismo
+día. Editor listo ~700 ms desde el lanzamiento (+~15 ms, ruido); memoria
+privada +17 MB, de los cuales ~10 MB son las barras de desplazamiento
+temáticas (medido aislándolas).
+
+**Verificación**: 129/129 Playwright (3 corridas seguidas; 19 pruebas
+nuevas en `home-file.spec.ts`: inicio→editor, comandos de Archivo,
+recientes con fijar/quitar/no encontrado, recuperación con borradores
+simulados, cambios sin guardar, teclado, axe en claro y oscuro),
+svelte-check 0/0, ESLint y Prettier limpios.
+
+**Pendiente**:
+- Inicio sin documentos en nativo: requiere un perfil de datos aparte (no
+  se cerraron ni movieron los borradores del usuario).
+- Recientes fuera del alcance de archivos (`$HOME`, Documentos,
+  Escritorio, Descargas) no se pueden comprobar ni reabrir tras reiniciar
+  (limitación de M06, no de D04).
+- ~7 MB de memoria privada de D04 sin atribuir.
+- D05: escalado DPI (125/150/200 %) y 1024×600 en nativo; docs
+  UX_ARCHITECTURE, RIBBON_SPEC, INTERACTION_SPEC, PUBLICATION_PROFILES.
+- M05: zoom y ajustar al ancho según la especificación.
 
 ## Cómo reanudar
 

@@ -10,6 +10,8 @@ import {
   openDocumentFromDisk,
 } from "./persistence";
 import { requestCloseDocument } from "./closeFlow.svelte";
+import { backstage } from "./backstageState.svelte";
+import { availableTemplates } from "./templates";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -23,6 +25,35 @@ export function registerAppCommands() {
     icon: "newDocument",
     shortcut: "Ctrl+N",
     execute: () => workspace.newDocument(),
+  });
+
+  // Plantillas reales (D04, ver templates.ts): un comando por plantilla
+  // disponible, así aparecen también en la paleta de comandos. "En blanco"
+  // es exactamente "doc.new".
+  for (const template of availableTemplates) {
+    if (template.id === "blank") continue;
+    commandRegistry.register({
+      id: `doc.newFromTemplate.${template.id}`,
+      label: `Nuevo: ${template.name}`,
+      icon: "newDocument",
+      execute: () => {
+        workspace.newDocument({ content: template.content });
+        backstage.close();
+      },
+    });
+  }
+
+  // Vista Archivo (D04): el mismo registro que ribbon, atajos y paleta.
+  commandRegistry.register({
+    id: "app.fileView",
+    label: "Archivo",
+    icon: "fileView",
+    // Sin documentos, el inicio ya ocupa el área de trabajo: solo se lleva
+    // a su sección principal (no se superpone una segunda copia).
+    execute: () => {
+      if (workspace.active) backstage.show("info");
+      else backstage.section = "home";
+    },
   });
 
   commandRegistry.register({

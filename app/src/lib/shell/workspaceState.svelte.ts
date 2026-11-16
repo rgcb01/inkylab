@@ -37,6 +37,10 @@ export type OpenDocument = {
       guardado/autoguardado incluye esos cambios (antes se perdía la marca
       de "sin guardar" en esa carrera). */
   revision: number;
+  /** Reabierto desde un borrador de recuperación en este arranque (ver
+      crashRecovery.ts) y todavía sin guardar a mano. La vista
+      "Recuperación" (D04) lista estos documentos; se apaga al guardarlo. */
+  recovered?: boolean;
 };
 
 const EMPTY_DOCUMENT_CONTENT = "<p></p>";
@@ -49,12 +53,14 @@ function createWorkspaceState() {
 
   const active = $derived(documents.find((d) => d.id === activeId));
 
-  function newDocument(): OpenDocument {
+  /** `content` opcional: contenido inicial de una plantilla real (ver
+      templates.ts). Sin él, documento en blanco. */
+  function newDocument(options: { content?: string } = {}): OpenDocument {
     const doc: OpenDocument = {
       id: crypto.randomUUID(),
       title: `Sin título ${nextUntitledNumber++}`,
       dirty: false,
-      content: EMPTY_DOCUMENT_CONTENT,
+      content: options.content ?? EMPTY_DOCUMENT_CONTENT,
       pageSize: DEFAULT_PAGE_SIZE,
       margins: DEFAULT_MARGINS,
       revision: 0,
@@ -116,6 +122,7 @@ function createWorkspaceState() {
       pageSize: data.pageSize,
       margins: data.margins,
       revision: 0,
+      recovered: true,
     };
     documents.push(doc);
     activeId = doc.id;

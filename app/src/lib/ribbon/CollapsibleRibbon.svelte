@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { Icon } from "../icons";
   import IconButton from "../ui/IconButton.svelte";
   import RibbonGroupRenderer from "./RibbonGroupRenderer.svelte";
@@ -20,11 +21,18 @@
     groupsByTab,
     active = $bindable(tabs[0]?.id ?? ""),
     collapsed = $bindable(false),
+    leading,
+    trailing,
   }: {
     tabs: Tab[];
     groupsByTab: Record<string, RibbonGroupDef[]>;
     active?: string;
     collapsed?: boolean;
+    /** Antes de las pestañas: la pestaña Archivo (D04), que abre una vista
+        y no un panel de comandos, por eso no es un `role="tab"`. */
+    leading?: Snippet;
+    /** A la derecha de la fila de pestañas: barra de acceso rápido (D04). */
+    trailing?: Snippet;
   } = $props();
 
   const SEPARATOR_WIDTH = 17;
@@ -79,6 +87,7 @@
 
 <div class="ribbon" role="region" aria-label="Cinta de opciones">
   <div class="ribbon-tabstrip">
+    {#if leading}{@render leading()}{/if}
     <div class="ribbon-tabstrip-tabs" role="tablist">
       {#each tabs as tab, index (tab.id)}
         <button
@@ -97,6 +106,7 @@
       {/each}
     </div>
     <div class="ribbon-tabstrip-spacer"></div>
+    {#if trailing}{@render trailing()}{/if}
     <IconButton
       label={collapsed ? "Expandir cinta" : "Contraer cinta"}
       size="sm"

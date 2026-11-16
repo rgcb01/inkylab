@@ -1,7 +1,6 @@
 <script lang="ts">
   import CollapsibleRibbon from "$lib/ribbon/CollapsibleRibbon.svelte";
   import ResizeHandle from "$lib/ui/ResizeHandle.svelte";
-  import Button from "$lib/ui/Button.svelte";
   import CommandPalette from "$lib/ui/CommandPalette.svelte";
   import DocumentTabs from "./DocumentTabs.svelte";
   import NavigationPane from "./NavigationPane.svelte";
@@ -18,6 +17,11 @@
   import { startAutosave, stopAutosave } from "./autosave";
   import { recoverUnsavedDocuments } from "./crashRecovery";
   import ConfirmCloseDialog from "./ConfirmCloseDialog.svelte";
+  import Backstage from "./Backstage.svelte";
+  import { backstage } from "./backstageState.svelte";
+  import IconButton from "$lib/ui/IconButton.svelte";
+  import { Icon, type IconName } from "$lib/icons";
+  import { isCommandEnabled } from "../commands/commandRegistry.svelte";
   import NoticeBar from "./NoticeBar.svelte";
   import { flushAllBeforeExit } from "./closeFlow.svelte";
   import { notices } from "./notices.svelte";
@@ -31,7 +35,13 @@
   // inesperado (o un cierre normal con documentos sin guardar), reabrirlos
   // como documentos reales (ver crashRecovery.ts). No bloquea el resto del
   // arranque del shell — se resuelve en segundo plano.
-  void recoverUnsavedDocuments();
+  // `markStartupRecoveryDone` habilita la marca `data-home-ready` de la
+  // pantalla de inicio (medición de "listo para interactuar", ver
+  // app/scripts/measure-ready.mjs): sin esperar a la recuperación, "listo"
+  // se declararía antes de que aparezcan los documentos recuperados.
+  void recoverUnsavedDocuments()
+    .catch(() => 0)
+    .finally(() => backstage.markStartupRecoveryDone());
   startAutosave();
   onDestroy(stopAutosave);
 
@@ -77,8 +87,11 @@
           ],
         },
         {
+          // "Guardado", no "Archivo": "Archivo" es la pestaña que abre la
+          // vista Archivo (D04); dos controles con el mismo nombre serían
+          // ambiguos para el usuario y para el lector de pantalla.
           id: "file",
-          label: "Archivo",
+          label: "Guardado",
           priority: 5,
           commands: [
             toRibbonCommand(doc("file.save")!, { size: "large" }),
@@ -156,7 +169,45 @@
     };
   });
 
+  // Título de ventana nativa estilo Windows: "Documento — Scientific Ink".
+  // El icono de la barra de título nativa ya es la pluma (icon.ico) y la
+  // barra sigue siendo la nativa (arrastrar, acoplar, maximizar intactos).
+  $effect(() => {
+    const doc = workspace.active;
+    const title = doc ? `${doc.title}${doc.dirty ? " •" : ""} — Scientific Ink` : "Scientific Ink";
+    if (typeof document !== "undefined") document.title = title;
+    if (isTauri())
+      void getCurrentWindow()
+        .setTitle(title)
+        .catch(() => {});
+  });
+
+  // Barra de acceso rápido (D04): comandos del mismo registro.
+  const quickAccess: { id: string; icon: IconName }[] = [
+    { id: "file.save", icon: "save" },
+    { id: "edit.undo", icon: "undo" },
+    { id: "edit.redo", icon: "redo" },
+  ];
+  function quickAccessDisabled(cmd: Parameters<typeof isCommandEnabled>[0]): boolean {
+    // Depende del estado del editor (deshacer/rehacer, documento sucio).
+    void activeEditorState.version;
+    void workspace.active?.dirty;
+    return !isCommandEnabled(cmd);
+  }
+
+  let fileTabButton: HTMLButtonElement | undefined = $state();
+  let wasBackstageOpen = false;
+  $effect(() => {
+    // Al cerrar la vista Archivo, el foco vuelve a la pestaña Archivo.
+    const open = backstage.open;
+    if (wasBackstageOpen && !open) fileTabButton?.focus();
+    wasBackstageOpen = open;
+  });
+
   function onKeydown(e: KeyboardEvent) {
+    // Con la vista Archivo abierta, el resto del shell está `inert`: sus
+    // atajos (Ctrl+B, etc.) no deben actuar sobre el editor oculto.
+    if (backstage.open && workspace.active) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       paletteOpen = true;
@@ -182,49 +233,83 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="app-shell">
-  <CollapsibleRibbon
-    tabs={[
-      { id: "home", label: "Inicio" },
-      { id: "view", label: "Vista" },
-    ]}
-    {groupsByTab}
-    bind:active={ribbonTab}
-  />
+  <!-- Con la vista Archivo abierta, todo lo de debajo queda `inert` (ni
+       foco, ni clic, ni árbol de accesibilidad), pero NO se desmonta: los
+       editores conservan su historial de deshacer. -->
+  <div class="app-shell-content" inert={backstage.open && !!workspace.active}>
+    <CollapsibleRibbon
+      tabs={[
+        { id: "home", label: "Inicio" },
+        { id: "view", label: "Vista" },
+      ]}
+      {groupsByTab}
+      bind:active={ribbonTab}
+    >
+      {#snippet leading()}
+        <button
+          type="button"
+          class="file-tab"
+          bind:this={fileTabButton}
+          aria-haspopup="dialog"
+          onclick={() => commandRegistry.get("app.fileView")?.execute()}>Archivo</button
+        >
+      {/snippet}
+      {#snippet trailing()}
+        <div class="quick-access" role="toolbar" aria-label="Barra de acceso rápido">
+          {#each quickAccess as qa (qa.id)}
+            {@const cmd = commandRegistry.get(qa.id)}
+            {#if cmd}
+              <IconButton
+                label={`${cmd.label} (acceso rápido)${cmd.shortcut ? ` — ${cmd.shortcut}` : ""}`}
+                size="sm"
+                disabled={quickAccessDisabled(cmd)}
+                onclick={() => cmd.execute()}
+              >
+                <Icon name={qa.icon} size={16} />
+              </IconButton>
+            {/if}
+          {/each}
+        </div>
+      {/snippet}
+    </CollapsibleRibbon>
 
-  <NoticeBar />
+    <NoticeBar />
 
-  <DocumentTabs />
+    <DocumentTabs />
 
-  <div class="app-shell-body">
-    {#if !shellLayout.navPaneCollapsed}
-      <div class="app-shell-pane" style:width="{shellLayout.navPaneWidth}px">
-        <NavigationPane />
-      </div>
-      <ResizeHandle bind:size={shellLayout.navPaneWidth} min={160} max={420} />
-    {/if}
+    <div class="app-shell-body">
+      {#if !shellLayout.navPaneCollapsed && workspace.active}
+        <div class="app-shell-pane" style:width="{shellLayout.navPaneWidth}px">
+          <NavigationPane />
+        </div>
+        <ResizeHandle bind:size={shellLayout.navPaneWidth} min={160} max={420} />
+      {/if}
 
-    <main class="app-shell-workspace">
-      {#if workspace.active}
-        <DocumentEditor />
-      {:else}
-        <div class="workspace-empty">
-          <p>No hay ningún documento abierto.</p>
-          <Button variant="primary" onclick={() => workspace.newDocument()}>
-            Nuevo documento (Ctrl+N)
-          </Button>
+      <main class="app-shell-workspace" class:home={!workspace.active}>
+        {#if workspace.active}
+          <DocumentEditor />
+        {:else}
+          <!-- Pantalla de inicio (D04): la misma vista que Archivo, dentro del
+               área de trabajo mientras no hay documentos. Los paneles de
+               navegación e inspector no se muestran: estarían vacíos. -->
+          <Backstage mode="home" />
+        {/if}
+      </main>
+
+      {#if !shellLayout.inspectorCollapsed && workspace.active}
+        <ResizeHandle bind:size={shellLayout.inspectorWidth} min={200} max={420} />
+        <div class="app-shell-pane" style:width="{shellLayout.inspectorWidth}px">
+          <PropertiesInspector />
         </div>
       {/if}
-    </main>
+    </div>
 
-    {#if !shellLayout.inspectorCollapsed}
-      <ResizeHandle bind:size={shellLayout.inspectorWidth} min={200} max={420} />
-      <div class="app-shell-pane" style:width="{shellLayout.inspectorWidth}px">
-        <PropertiesInspector />
-      </div>
-    {/if}
+    <StatusBar />
   </div>
 
-  <StatusBar />
+  {#if backstage.open && workspace.active}
+    <Backstage mode="file" />
+  {/if}
 </div>
 
 <ConfirmCloseDialog />
@@ -233,11 +318,41 @@
 
 <style>
   .app-shell {
-    display: flex;
-    flex-direction: column;
+    position: relative;
     height: 100vh;
     background: var(--surface-app);
     color: var(--text-primary);
+  }
+  .app-shell-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  /* Pestaña Archivo: abre una vista, no un panel de comandos — se marca
+     con el acento de marca, como en Office. */
+  .file-tab {
+    height: 26px;
+    margin-right: var(--space-2);
+    padding: 0 var(--space-4);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--accent-solid-bg);
+    color: var(--text-on-accent);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+  }
+  .file-tab:hover {
+    background: var(--accent-solid-bg-hover);
+  }
+  .quick-access {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 var(--space-2);
+    margin-right: var(--space-2);
+    border-right: 1px solid var(--border-default);
   }
   .app-shell-body {
     flex: 1;
@@ -264,11 +379,9 @@
     padding: var(--space-6);
     overflow: auto;
   }
-  .workspace-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-    color: var(--text-secondary);
+  .app-shell-workspace.home {
+    display: block;
+    padding: 0;
+    background: var(--surface-app);
   }
 </style>
