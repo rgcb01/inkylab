@@ -139,10 +139,14 @@
 </div>
 
 <style>
+  /* Composición tipo Office: la fila de pestañas vive en la superficie de
+     "cromo" y el cuerpo de comandos en una superficie propia, separada por
+     un borde — así el ribbon se lee como una banda de herramientas y no se
+     funde con las pestañas de documento ni con los paneles. */
   .ribbon {
     display: flex;
     flex-direction: column;
-    background: var(--surface-ribbon);
+    background: var(--surface-chrome);
     border-bottom: 1px solid var(--border-default);
     z-index: var(--z-ribbon);
   }
@@ -163,6 +167,7 @@
     border-bottom: 2px solid transparent;
     padding: 0 var(--space-4);
     height: var(--control-height-lg);
+    font-family: var(--font-family-ui);
     font-size: var(--font-size-md);
     color: var(--text-secondary);
     cursor: pointer;
@@ -173,7 +178,7 @@
   .ribbon-tabstrip-tab.active {
     color: var(--text-primary);
     border-bottom-color: var(--accent-default);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-semibold);
   }
   .ribbon-tabstrip-tab.contextual {
     color: var(--accent-default);
@@ -184,6 +189,8 @@
     height: 92px;
     padding: var(--space-1) var(--space-2);
     overflow: hidden;
+    background: var(--surface-ribbon);
+    border-top: 1px solid var(--border-default);
   }
   .ribbon-measure {
     position: fixed;

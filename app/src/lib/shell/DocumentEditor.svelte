@@ -61,14 +61,26 @@
     color: var(--document-text);
   }
   .editor-slot :global(.tiptap p) {
-    margin: 0 0 1em 0;
+    margin: 0 0 0.65em 0;
   }
+  /* Jerarquía de libro técnico (D03): títulos contenidos, no de página
+     web — h1 1.6em, h2 1.25em, h3 1.1em, todos seminegrita STIX. */
   .editor-slot :global(.tiptap h1),
   .editor-slot :global(.tiptap h2),
   .editor-slot :global(.tiptap h3) {
     margin: 1.2em 0 0.5em 0;
     line-height: 1.25;
     font-weight: 600;
+  }
+  .editor-slot :global(.tiptap h1) {
+    font-size: 1.6em;
+    margin-top: 0;
+  }
+  .editor-slot :global(.tiptap h2) {
+    font-size: 1.25em;
+  }
+  .editor-slot :global(.tiptap h3) {
+    font-size: 1.1em;
   }
   .editor-slot :global(.tiptap blockquote) {
     margin: 0 0 1em 0;
@@ -86,26 +98,46 @@
      sin este CSS, una tabla real no tiene ni bordes ni distinción visual
      de su fila de encabezado — la extensión solo aporta el modelo/
      comportamiento, no estilos, por diseño de Tiptap. */
+  /* Tablas científicas estilo "booktabs" (D03): filete superior e
+     inferior gruesos en tinta, filete bajo el encabezado, separadores de
+     fila tenues y sin líneas verticales — la convención de las
+     publicaciones técnicas. Las líneas verticales tenues solo aparecen al
+     pasar el mouse, para ver la grilla mientras se edita. */
   .editor-slot :global(.tiptap table) {
     border-collapse: collapse;
     margin: 1em 0;
     width: 100%;
     table-layout: fixed;
+    border-top: 1.5px solid var(--document-text);
+    border-bottom: 1.5px solid var(--document-text);
+    font-size: 0.94em;
   }
   .editor-slot :global(.tiptap th),
   .editor-slot :global(.tiptap td) {
-    border: 1px solid var(--document-rule);
-    padding: var(--space-2) var(--space-3);
+    border: none;
+    border-bottom: 1px solid var(--document-rule);
+    border-left: 1px solid transparent;
+    padding: var(--space-1) var(--space-3);
     text-align: left;
     vertical-align: top;
     position: relative;
   }
-  .editor-slot :global(.tiptap th) {
-    background: var(--document-table-header-bg);
-    font-weight: 600;
+  .editor-slot :global(.tiptap table:hover td),
+  .editor-slot :global(.tiptap table:hover th) {
+    border-left-color: var(--document-rule);
   }
+  .editor-slot :global(.tiptap th) {
+    font-weight: 600;
+    border-bottom: 1px solid var(--document-text);
+  }
+  .editor-slot :global(.tiptap th p),
+  .editor-slot :global(.tiptap td p) {
+    margin: 0;
+  }
+  /* Token de documento, no `--state-selected-bg`: en tema oscuro ese es
+     gris petróleo oscuro y se pintaba sobre la página blanca. */
   .editor-slot :global(.tiptap .selectedCell) {
-    background: var(--state-selected-bg);
+    background: var(--document-selection-bg);
   }
   .editor-slot :global(.tiptap .column-resize-handle) {
     position: absolute;
@@ -113,7 +145,7 @@
     top: 0;
     bottom: -2px;
     width: 4px;
-    background: var(--accent-default);
+    background: var(--document-accent);
     pointer-events: none;
   }
 
@@ -133,25 +165,88 @@
     font-size: 1.4em;
   }
 
+  /* D03 — lectura limpia: en reposo una ecuación es tipografía, no un
+     control. El borde y el botón de menú de MathLive solo aparecen al
+     pasar el mouse (borde tenue) o con foco (borde de acento + menú); el
+     menú sigue disponible por teclado en cuanto el campo tiene foco. */
+  .editor-slot :global(math-field) {
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    padding: 0 var(--space-1);
+    color: var(--document-text);
+    --caret-color: var(--document-text);
+    --selection-background-color: var(--document-selection-bg);
+    --contains-highlight-background-color: transparent;
+  }
+  /* Sin esto, el relleno interno de MathLive hace que una ecuación en
+     línea mida ~33 px dentro de una línea de 24 px y abra el interlineado
+     del párrafo entero (medido en D03). */
+  .editor-slot :global(.math-inline-field) {
+    display: inline-block;
+    line-height: 1;
+    /* Medido en el binario nativo: con `baseline` la base del glifo queda a
+       ~1 px de la del texto; con -0.25em quedaba 3 px por debajo y se leía
+       como subíndice. */
+    vertical-align: baseline;
+    padding: 0 1px;
+  }
+  .editor-slot :global(.math-inline-field::part(content)),
+  .editor-slot :global(.math-inline-field::part(container)) {
+    padding: 0;
+    min-height: 0;
+  }
+  .editor-slot :global(math-field:hover) {
+    border-color: var(--document-rule);
+  }
+  .editor-slot :global(math-field:focus-within) {
+    border-color: var(--document-accent);
+  }
+  .editor-slot :global(math-field:not(:focus-within)::part(menu-toggle)),
+  .editor-slot :global(math-field::part(virtual-keyboard-toggle)) {
+    display: none;
+  }
+
   /* Bloque de cálculo real (M08, primera porción) — ver
      CalculationExtension.ts. Igual que las ecuaciones, el NodeView
      reemplaza lo que `renderHTML` generaría mientras se edita. */
+  /* D03 — región de cálculo integrada al texto (estilo Mathcad): la
+     expresión se ve como texto técnico, sin caja, hasta que se pasa el
+     mouse o se edita; el resultado (derivado, de solo lectura) va a la
+     derecha del "=" con peso medio para distinguirlo de lo editable. */
   .editor-slot :global(.calculation-block) {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: var(--space-2);
-    margin: var(--space-2) 0;
+    margin: 0.5em 0 0.75em var(--space-5);
     font-family: var(--font-family-mono);
+    font-size: 14px;
   }
   .editor-slot :global(.calculation-expression) {
-    flex: 1;
-    min-width: 0;
-    background: var(--document-table-header-bg);
-    border: 1px solid var(--document-rule);
+    field-sizing: content;
+    min-width: 6ch;
+    max-width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: var(--radius-sm);
-    padding: var(--space-1) var(--space-2);
+    padding: 1px var(--space-1);
     color: var(--document-text);
     font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.calculation-expression:hover) {
+    border-color: var(--document-rule);
+  }
+  .editor-slot :global(.calculation-expression:focus) {
+    border-color: var(--document-accent);
+    background: var(--document-table-header-bg);
+    /* Indicador de foco de 2 px (borde + anillo), no solo cambio de color. */
+    box-shadow: 0 0 0 1px var(--document-accent);
+    outline: none;
+  }
+  .editor-slot :global(.calculation-result-ok) {
+    font-weight: 500;
+    color: var(--document-text);
   }
   /* Tokens `--document-*` (no `--text-*`/`--surface-*` temáticos): la
      página del documento es blanca en ambos temas de la UI (cabecera de

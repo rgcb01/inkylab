@@ -20,9 +20,17 @@
   --brand-brass: #a38d65;
 
   /* Superficies */
+  /* Jerarquía (de "más cromo" a "más contenido"): --surface-chrome (fila
+     de pestañas del ribbon y tira de documentos) → --surface-ribbon (cuerpo
+     del ribbon, la superficie de comandos) → --surface-panel (navegación,
+     inspector) → --surface-document-workspace (alrededor de la página) →
+     página blanca. Cada nivel se separa por tono Y por un borde de 1 px:
+     nunca solo por tono, que en oscuro no se distingue en monitores
+     baratos. */
   --surface-app: #f6f5f0;
-  --surface-document-workspace: #eae8e1;
-  --surface-ribbon: #f6f5f0;
+  --surface-chrome: #eceae3;
+  --surface-document-workspace: #e4e2da;
+  --surface-ribbon: #fbfaf7;
   --surface-toolbar: #f0efea;
   --surface-panel: #f0efea;
   --surface-panel-secondary: #eae8e1;
@@ -148,6 +156,8 @@
   --document-text-secondary: #555f5a;
   --document-rule: #c9cbc4;
   --document-table-header-bg: #f3f2ee;
+  --document-selection-bg: #dce8e9;
+  --document-accent: #315d70;
   --document-error-text: #9a3030;
   --document-page-border: rgb(38 50 56 / 0.14);
   --document-page-shadow: 0 1px 2px rgb(38 50 56 / 0.12), 0 2px 8px rgb(38 50 56 / 0.08);
@@ -159,11 +169,12 @@
   --brand-brass: #c4ab7e;
 
   --surface-app: #202526;
+  --surface-chrome: #1b2021;
   --surface-document-workspace: #171b1c;
-  --surface-ribbon: #202526;
+  --surface-ribbon: #2c3334;
   --surface-toolbar: #292f30;
-  --surface-panel: #292f30;
-  --surface-panel-secondary: #252a2b;
+  --surface-panel: #252b2c;
+  --surface-panel-secondary: #212627;
   --surface-panel-raised: #303738;
   --surface-overlay: #303738;
   --surface-scrim: rgb(0 0 0 / 0.55);

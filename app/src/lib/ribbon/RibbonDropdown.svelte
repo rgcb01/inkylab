@@ -39,13 +39,14 @@
   .ribbon-dropdown {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
-    height: var(--control-height-sm);
+    gap: var(--space-2);
+    height: var(--control-height-md);
     padding: 0 var(--space-2);
     background: transparent;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     color: var(--text-primary);
+    font-family: var(--font-family-ui);
     font-size: var(--font-size-sm);
     cursor: pointer;
   }
@@ -53,8 +54,11 @@
     background: var(--state-hover-bg);
     border-color: var(--border-subtle);
   }
+  /* Sin tamaño fijo: el icono trae su propio tamaño (20 px en comandos
+     chicos, ver RibbonGroupRenderer); un contenedor de 16 px lo hacía
+     desbordar sobre la etiqueta. */
   .ribbon-dropdown-icon {
-    width: var(--icon-size-sm);
-    height: var(--icon-size-sm);
+    display: flex;
+    flex-shrink: 0;
   }
 </style>

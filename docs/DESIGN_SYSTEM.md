@@ -213,3 +213,23 @@ numeración de página, saltos de página, outline del documento, vista previa
 de impresión, vista de notebook continuo. La paginación se arquitecta de
 verdad (ver [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md)); nunca se simula con
 fondos decorativos sobre un contenteditable continuo.
+
+## Workspace de producción (D03)
+
+- **Superficies**: `--surface-chrome` (pestañas del ribbon, tira de
+  documentos, barra de estado) → `--surface-ribbon` → `--surface-panel`
+  → `--surface-document-workspace` → página. Tono + borde de 1 px entre
+  niveles.
+- **Densidad de inspector**: controles de 24 px (`compact`) con etiqueta a
+  la izquierda en columna fija (`PropertyField`, `<label for>` real); las
+  etiquetas se parten en dos líneas antes que cortarse.
+- **Editable vs. derivado**: un valor calculado se muestra con
+  `NumericInput readonly` (sin caja); un valor editable siempre tiene
+  borde. Nunca al revés.
+- **Secciones plegables**: `InspectorSection` (disclosure con
+  `aria-expanded`), usado por inspector y navegación.
+- **Contenido del documento**: solo tokens `--document-*` dentro de la
+  página (incluida la selección: `--document-selection-bg`). Ecuaciones y
+  cálculos no muestran cromo de control en reposo; el foco se indica con
+  borde + anillo de 2 px.
+- **Tablas del documento**: estilo booktabs por defecto.

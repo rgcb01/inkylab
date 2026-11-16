@@ -150,6 +150,31 @@ navegador aparte.
   porque ese número tampoco es el hallazgo relevante aquí — lo era la
   memoria.
 
+## D03 — antes/después del refinamiento del workspace
+
+Método reproducible: `powershell -ExecutionPolicy Bypass -File
+tools/perf/measure-native.ps1 -Runs 3` sobre `target/release/app.exe`
+(build `npm run tauri build -- --no-bundle`). Por corrida: arranque en
+frío hasta que la ventana tiene título, 6 s de reposo, suma de
+WorkingSet64 y PrivateMemorySize64 del árbol app.exe + msedgewebview2,
+CPU del árbol durante 5 s. Mismo estado de disco en ambas mediciones (14
+borradores de recuperación abiertos al arrancar). Máquina de desarrollo,
+Windows 11.
+
+| Métrica (mediana) | Antes (`4f4acb8`) | Después (D03) |
+|---|---|---|
+| Arranque hasta ventana con título | 64 ms | 53 ms |
+| Working set total (7 procesos) | 398.2 MB | 398.1 MB |
+| Memoria privada total | 227.6 MB | 225.6 MB |
+| CPU en reposo (todos los núcleos) | 0.04 % | 0.02 % |
+| `app.exe` | 5.75 MB | 5.75 MB |
+| JS del frontend (sin comprimir / gzip) | 1 516 254 B / 431 422 B | 1 526 496 B / 434 329 B |
+
+Conclusión: sin regresión fuera del ruido de medición; el frontend creció
+unos 10 KB (unos 2.9 KB gzip) por el inspector contextual, el esquema y el
+desborde de pestañas. Limitación: "arranque" mide la ventana, no el
+primer pintado del contenido.
+
 ## Regla de oro
 
 El mismo archivo nativo debe abrir en todos los perfiles de hardware

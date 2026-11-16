@@ -8,6 +8,9 @@ node_modules/
 
 # Documentos de usuario accidentalmente dentro del repo
 *.engnb
+# Fixtures de prueba versionados a propósito (documentos realistas para
+# inspección visual, ver docs/PROJECT_STATUS.md §D03).
+!app/tests/fixtures/*.engnb
 
 # Playwright
 app/test-results/

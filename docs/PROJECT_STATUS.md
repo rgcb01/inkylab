@@ -1074,6 +1074,96 @@ gris oscuro dentro de la página blanca.
 - Fase F: medición de rendimiento comparada (arranque, memoria) y prueba
   de escalado DPI 125/150/200 %.
 
+## Scientific Ink — D03: refinamiento del workspace de producción (esta sesión)
+
+**Numeración de fases de diseño** (no existía en el repo; se fija aquí):
+D01 marca/paleta/tipografía (`d13e55e`), D02 iconos Phosphor (`4f4acb8`),
+**D03 workspace de producción** (esta entrega), **D04 pantalla de inicio
+y espacio Archivo estilo Office**, **D05 validación transversal**
+(escalado DPI 125/150/200 %, 1024×600, ergonomía de teclado completa,
+docs de diseño restantes). La marca, la paleta, la tipografía y la
+iconografía quedan **aceptadas y congeladas** por el usuario; D03 no las
+cambia.
+
+**Hecho en D03 (todo sobre la app real, no la galería)**:
+- **Jerarquía de superficies**: nuevo nivel `--surface-chrome` (fila de
+  pestañas del ribbon, tira de documentos, barra de estado) → cuerpo del
+  ribbon → paneles → área de trabajo → página. Cada nivel separado por
+  tono **y** borde de 1 px (en oscuro el tono solo no alcanza).
+- **Ribbon**: pestañas sobre cromo, cuerpo de comandos en superficie
+  propia con borde; pestaña activa seminegrita + subrayado de acento.
+  Corregido el icono de los desplegables del ribbon (contenedor de 16 px
+  con icono de 20 px se montaba sobre la etiqueta).
+- **Pestañas de documento**: sin barra de scroll; rueda del mouse
+  desplaza en horizontal; la activa siempre visible; menú "Todos los
+  documentos (N)" solo cuando hay desborde (verificado con 15–16
+  documentos); cerrar visible en la activa/hover y siempre por teclado;
+  ruta completa como tooltip.
+- **Inspector contextual**: secciones plegables (patrón disclosure,
+  `aria-expanded`) "Selección: …", "Documento", "Página". La sección de
+  selección cambia con el cursor: tabla (filas, columnas, celda activa),
+  ecuación (notación, fuente LaTeX), cálculo (expresión; unidades: "sin
+  unidades", que es lo cierto hoy en M08), título (nivel), lista, cita,
+  párrafo. Datos derivados del estado real de ProseMirror
+  (`documentInsights.ts`); nada nuevo se guarda.
+- **Editores numéricos compactos**: `NumericInput` con modo `compact`
+  (24 px), cifras tabulares, sin flechas de spinner, unidad dentro del
+  campo, y modo `readonly` para valores **derivados** (sin caja): así se
+  distingue editable de calculado. `Select` con chevron propio (no la
+  flecha nativa de WebView2) y `TextInput` compacto. `PropertyField` usa
+  `<label for>` real.
+- **Panel de navegación**: esquema real del documento (títulos 1–3, clic
+  lleva al título; el título donde está el cursor se marca con fondo,
+  línea de acento y `aria-current`), documentos abiertos y recientes en
+  secciones plegables consistentes con el inspector.
+- **Presentación del documento**: jerarquía de títulos de libro técnico
+  (1.6/1.25/1.1 em), tablas estilo booktabs (filetes horizontales, sin
+  verticales salvo al pasar el mouse), ecuaciones sin borde ni menú en
+  lectura (aparecen con hover/foco), ecuación en línea alineada a la base
+  sin abrir el interlineado (medido: 33 px → 21 px de alto; base a ~1 px
+  del texto en el binario nativo), región de cálculo integrada al texto
+  estilo Mathcad.
+- **Barra de estado**: palabras (reales, del documento) y formato de
+  página.
+- **Bugs reales corregidos**: (1) la celda seleccionada de tabla usaba
+  `--state-selected-bg` y en tema oscuro se pintaba gris oscuro sobre la
+  página blanca → token `--document-selection-bg`; (2) mismo problema en
+  el tirador de redimensionar columnas → `--document-accent`; (3) el
+  encabezado de sección del inspector chocaba en nombre accesible con el
+  botón "Cálculo" del ribbon (lo detectó `calculation.spec.ts`) →
+  "Selección: Cálculo".
+
+**Evidencia**: documento de prueba realista
+`app/tests/fixtures/circuito-rc.engnb` (práctica de laboratorio RC:
+ecuaciones en línea y en bloque, tabla de parámetros, cálculos, listas,
+cita). Capturas **del binario nativo de release** con el workspace
+completo: `docs/evidence/d03-before-{light,dark}.png` y
+`docs/evidence/d03-after-{light,dark}.png`, generadas con
+`app/scripts/native-workspace-screenshots.mjs` (restaura los recientes y
+el tema del usuario al terminar). Nota: en las capturas "antes" las
+ecuaciones muestran `au`/`racdv` por un error de escape en la primera
+versión del fixture (del fixture, no de la app; corregido antes de las
+capturas "después").
+
+**Rendimiento** (`tools/perf/measure-native.ps1`, mediana de 3 arranques
+en frío, mismo estado de disco): ver docs/PERFORMANCE_BUDGET.md §D03 —
+sin regresión medible.
+
+**Verificación**: 109/109 Playwright (axe en claro y oscuro incluido),
+svelte-check, ESLint, Prettier. Referencias visuales de la galería
+regeneradas tras revisar las imágenes (cambió el ribbon y los controles;
+la marca no).
+
+**Pendiente (no hecho; para D04/D05 o M05)**:
+- D04: pestaña Archivo / pantalla de inicio estilo Office (solo con
+  funciones reales: nuevo, abrir, recientes).
+- Zoom y ajuste al ancho (M05): a 1280 px con ambos paneles la página A4
+  no cabe y aparece scroll horizontal en el área de trabajo.
+- Ribbon contextual (Herramientas de tabla/ecuación) como pestaña propia:
+  hoy "Celdas" vive en Inicio.
+- D05: escalado DPI y 1024×600 en nativo; recorrido de teclado completo
+  documentado.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

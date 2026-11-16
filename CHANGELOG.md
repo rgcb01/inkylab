@@ -5,6 +5,7 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M04, M05, M06, M07 y M08 en curso (M00–M03 cerrados)
 
+- D03 workspace de produccion: jerarquia de superficies (nivel chrome), ribbon tipo Office, pestanas con desborde (sin scrollbar, menu Todos los documentos), inspector contextual con secciones plegables y editores numericos compactos (derivados de solo lectura), esquema real del documento en navegacion, palabras en la barra de estado, tablas booktabs, ecuaciones sin cromo en lectura y alineadas a la base. Corrige seleccion de celda y tirador de columna que en tema oscuro se pintaban oscuros sobre la pagina blanca. Scripts de medicion nativa (tools/perf) y de capturas nativas (app/scripts).
 - Iconos de interfaz migrados de Lucide a Phosphor detras de una abstraccion central (app/src/lib/icons): registro semantico, iconos decorativos aria-hidden por defecto, ribbon con iconos grandes 32 px Light y chicos 20 px Regular.
 - Scientific Ink (marca y UX, fases A-C): paleta autoritativa Paper & Ink / Graphite & Ink, tokens semanticos y cientificos, tokens de documento independientes del tema, fuentes locales IBM Plex Sans/Mono y STIX Two Text, assets de marca (pluma aprobada, imagotipos, iconos nativos), nombre visible "Scientific Ink", seccion de marca en la galeria. Corrige el campo de calculo que en tema oscuro se pintaba oscuro dentro de la pagina blanca.
 
