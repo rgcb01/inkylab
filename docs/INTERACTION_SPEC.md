@@ -27,6 +27,9 @@ página, el cursor está donde se dejó.
 | Ctrl+W | Cerrar documento |
 | Ctrl+Z / Ctrl+Mayús+Z | Deshacer / Rehacer |
 | Ctrl+B / Ctrl+I / Ctrl+U | Negrita / Cursiva / Subrayado |
+| Ctrl+Más / Ctrl+Menos | Acercar / Alejar (pasos de zoom) |
+| Ctrl+0 | Zoom al 100 % |
+| Ctrl+rueda | Zoom de 10 en 10 puntos |
 | Ctrl+K | Paleta de comandos |
 | F6 / Mayús+F6 | Zona siguiente / anterior |
 | Escape | Cierra la paleta, un menú o la vista Archivo |
@@ -72,6 +75,9 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
 
 - Ecuaciones y cálculos sin cromo en reposo; borde al pasar el puntero y
   borde de acento al enfocar.
+- **Insertar una ecuación** deja el cursor dentro de ella; las teclas
+  escritas antes de que MathLive esté listo se retienen y se reproducen,
+  no se pierden (`math-equation.spec.ts`).
 - Ecuación **vacía**: hueco punteado (#555f5a, 6.6:1 sobre blanco) para
   que nunca sea invisible (`math-equation.spec.ts`).
 - Selección de texto y de celdas con tokens `--document-*`, iguales en

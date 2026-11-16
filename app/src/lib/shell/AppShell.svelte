@@ -29,6 +29,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import type { RibbonGroupDef } from "$lib/ribbon/ribbonTypes";
   import { onDestroy } from "svelte";
+  import { viewMetrics, zoomWheel } from "./zoomState.svelte";
 
   registerAppCommands();
   // Antes de arrancar el autoguardado: si quedaron borradores de un cierre
@@ -160,6 +161,17 @@
           ],
         },
         {
+          id: "zoom",
+          label: "Zoom",
+          priority: 8,
+          commands: [
+            toRibbonCommand(doc("view.zoomIn")!),
+            toRibbonCommand(doc("view.zoomOut")!),
+            toRibbonCommand(doc("view.zoomReset")!),
+            toRibbonCommand(doc("view.fitWidth")!, { size: "large" }),
+          ],
+        },
+        {
           id: "appearance",
           label: "Apariencia",
           priority: 5,
@@ -194,6 +206,38 @@
     void workspace.active?.dirty;
     return !isCommandEnabled(cmd);
   }
+
+  // M05 — zoom: medir el área de trabajo (para "Ajustar al ancho") y
+  // Ctrl+rueda. Listener no pasivo a propósito: debe poder cancelar el
+  // zoom propio del navegador/WebView2 (Svelte registra `onwheel` como
+  // pasivo).
+  let workspaceEl: HTMLElement | undefined = $state();
+  $effect(() => {
+    const el = workspaceEl;
+    if (!el) return;
+    const measure = () => (viewMetrics.workspaceWidth = el.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    let pending = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !workspace.active) return;
+      e.preventDefault();
+      // Una muesca = 10 puntos; los touchpads envían deltas pequeños y se
+      // acumulan hasta completar una muesca.
+      pending += -e.deltaY;
+      const notches = Math.trunc(pending / 100);
+      if (notches !== 0) {
+        pending -= notches * 100;
+        zoomWheel(notches);
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("wheel", onWheel);
+    };
+  });
 
   let fileTabButton: HTMLButtonElement | undefined = $state();
   let wasBackstageOpen = false;
@@ -341,7 +385,7 @@
         <ResizeHandle bind:size={shellLayout.navPaneWidth} min={160} max={420} />
       {/if}
 
-      <main class="app-shell-workspace" class:home={!workspace.active}>
+      <main class="app-shell-workspace" class:home={!workspace.active} bind:this={workspaceEl}>
         {#if workspace.active}
           <DocumentEditor />
         {:else}

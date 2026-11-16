@@ -26,6 +26,7 @@ Implementación: `app/src/lib/ribbon/` (`CollapsibleRibbon`,
 | | Insertar (4) | Ecuación (grande), Ecuación en bloque, Tabla, Cálculo |
 | | Celdas (3) | Combinar celdas, Dividir celda |
 | Vista | Paneles (10) | Panel de navegación, Inspector de propiedades (alternan) |
+| | Zoom (8) | Acercar, Alejar, 100 %, Ajustar al ancho (grande, alterna) |
 | | Apariencia (5) | Tema claro/oscuro |
 
 "Guardado" no se llama "Archivo" para no chocar con la pestaña Archivo.

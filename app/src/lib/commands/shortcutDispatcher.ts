@@ -11,8 +11,25 @@ function normalize(shortcut: string): { ctrl: boolean; shift: boolean; alt: bool
   };
 }
 
+/** Teclas con nombre (el "+" no puede ir literal: separa partes). La tecla
+    "más" depende de la distribución (en español es "+", en inglés "=" con
+    o sin Mayús, y "+" en el teclado numérico): se acepta cualquiera y se
+    ignora Mayús. */
+const NAMED_KEYS: Record<string, string[]> = {
+  más: ["+", "="],
+  menos: ["-", "_"],
+};
+
 function matches(event: KeyboardEvent, shortcut: string): boolean {
   const s = normalize(shortcut);
+  const named = NAMED_KEYS[s.key];
+  if (named) {
+    return (
+      (event.ctrlKey || event.metaKey) === s.ctrl &&
+      event.altKey === s.alt &&
+      named.includes(event.key)
+    );
+  }
   return (
     (event.ctrlKey || event.metaKey) === s.ctrl &&
     event.shiftKey === s.shift &&

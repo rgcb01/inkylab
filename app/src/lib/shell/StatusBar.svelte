@@ -3,6 +3,7 @@
   import { activeEditorState } from "./activeEditorState.svelte";
   import { wordCount } from "./documentInsights";
   import { PAGE_SIZES, MARGIN_PRESETS } from "./pageFormat";
+  import ZoomControl from "./ZoomControl.svelte";
 
   const words = $derived.by(() => {
     void activeEditorState.version;
@@ -38,6 +39,10 @@
     {workspace.documents.length}
     {workspace.documents.length === 1 ? "documento abierto" : "documentos abiertos"}
   </span>
+  {#if workspace.active}
+    <span class="status-bar-sep" aria-hidden="true"></span>
+    <ZoomControl />
+  {/if}
 </footer>
 
 <style>

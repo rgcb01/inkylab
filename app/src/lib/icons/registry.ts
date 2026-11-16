@@ -24,6 +24,10 @@ import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import CaretUpIcon from "phosphor-svelte/lib/CaretUpIcon";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import CircleHalfIcon from "phosphor-svelte/lib/CircleHalfIcon";
+import MagnifyingGlassPlusIcon from "phosphor-svelte/lib/MagnifyingGlassPlusIcon";
+import MagnifyingGlassMinusIcon from "phosphor-svelte/lib/MagnifyingGlassMinusIcon";
+import ArrowsOutLineHorizontalIcon from "phosphor-svelte/lib/ArrowsOutLineHorizontalIcon";
+import FileIcon from "phosphor-svelte/lib/FileIcon";
 import ClipboardIcon from "phosphor-svelte/lib/ClipboardIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import FilePlusIcon from "phosphor-svelte/lib/FilePlusIcon";
@@ -101,6 +105,10 @@ export const iconRegistry = {
   toggleNavigationPane: SidebarSimpleIcon,
   toggleInspector: SidebarSimpleIcon,
   toggleTheme: CircleHalfIcon,
+  zoomIn: MagnifyingGlassPlusIcon,
+  zoomOut: MagnifyingGlassMinusIcon,
+  zoomReset: FileIcon,
+  fitWidth: ArrowsOutLineHorizontalIcon,
   search: MagnifyingGlassIcon,
   // Controles
   chevronDown: CaretDownIcon,

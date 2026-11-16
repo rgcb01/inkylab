@@ -41,6 +41,12 @@ export type OpenDocument = {
       crashRecovery.ts) y todavía sin guardar a mano. La vista
       "Recuperación" (D04) lista estos documentos; se apaga al guardarlo. */
   recovered?: boolean;
+  /** M05 — zoom de vista en % (por pestaña, solo en memoria: NO se
+      serializa, ver documentPayload.ts). `undefined` = 100 %. */
+  zoom?: number;
+  /** M05 — "Ajustar al ancho" activo: el zoom se recalcula con el ancho
+      del área de trabajo; cualquier zoom manual lo apaga. */
+  fitWidth?: boolean;
 };
 
 const EMPTY_DOCUMENT_CONTENT = "<p></p>";

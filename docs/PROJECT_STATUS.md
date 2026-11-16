@@ -1287,6 +1287,46 @@ D04 (`8f124bb`) aceptado. Cierra la fase de diseño D01–D05.
 **Siguiente**: M05 — zoom y ajustar al ancho (especificado en
 DOCUMENT_DESIGN.md), luego paginación real.
 
+## M05 — continuación: zoom de vista y ajustar al ancho (esta sesión)
+
+D05 (`dadad43`) aceptado; M05 retomado con el zoom especificado en
+DOCUMENT_DESIGN.md.
+
+**Hecho**:
+- Zoom de vista por pestaña (25–400 %) con CSS `zoom` sobre la página:
+  barra de estado (Alejar, deslizador, Acercar, porcentaje editable,
+  Ajustar al ancho), cinta (Vista → Zoom), paleta y atajos (Ctrl+Más
+  —"+" o "="—, Ctrl+Menos, Ctrl+0, Ctrl+rueda). Nunca cambia `pageSize`
+  ni `margins`, no se guarda en `.engnb` y no marca cambios.
+- Ajustar al ancho sin desplazamiento horizontal, recalculado al cambiar
+  ventana o paneles; un zoom manual lo apaga.
+- **Defecto grave corregido (desde M07)**: no se podía escribir con el
+  teclado en ninguna ecuación. ProseMirror pone `contenteditable="false"`
+  al `dom` de los nodos atómicos y MathLive 0.111 se vuelve de solo
+  lectura con ese atributo (reproducido en una página en blanco, sin la
+  app). Las pruebas de M07 solo asignaban `.value` por API y no lo
+  detectaban. Solución: contenedor propio en `mathNodeView.ts`.
+- Insertar una ecuación deja el cursor dentro; las teclas que llegan
+  antes de que MathLive esté listo se retienen y se reproducen con
+  `typedText` (en nativo se perdían las primeras: `v_C(t)` → `C(t)`).
+
+**Verificación**: 167/167 Playwright (13 nuevas en `zoom.spec.ts`: pasos,
+atajos de ambas distribuciones, porcentaje editable, Ctrl+rueda, ajustar
+al ancho con cambio de tamaño, por pestaña, clic/escritura/doble clic
+exactos al 50/150/200 %, ecuaciones con zoom; y escritura real en
+ecuaciones en línea y en bloque sin esperas, repetida 3 veces).
+svelte-check, ESLint y Prettier limpios. **Nativo**
+(`app/scripts/native-zoom-check.mjs`): 100 → 125 % con Ctrl+=,
+Ctrl+rueda, ajustar al ancho 92 % sin desplazamiento, escritura completa
+en una ecuación; el documento de prueba se cerró sin guardar y los 14
+borradores del usuario siguen intactos. Captura
+`docs/evidence/m05-native-fit-width.png`. Rendimiento:
+PERFORMANCE_BUDGET.md §M05.
+
+**Pendiente de M05**: paginación real (partir el contenido en páginas),
+encabezados y pies, saltos de página. Varias páginas lado a lado con
+zoom cuando exista paginación.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

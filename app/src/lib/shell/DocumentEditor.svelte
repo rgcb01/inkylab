@@ -2,6 +2,7 @@
   import { workspace } from "./workspaceState.svelte";
   import EditorInstance from "./EditorInstance.svelte";
   import { PAGE_SIZES, MARGIN_PRESETS } from "./pageFormat";
+  import { effectiveZoom } from "./zoomState.svelte";
 </script>
 
 <!--
@@ -10,6 +11,13 @@
   desmontados) — así cada documento conserva su propio historial de
   deshacer/rehacer real de ProseMirror mientras esté abierto, en vez de
   reiniciarse cada vez que se cambia de pestaña (ver docs/DOCUMENT_MODEL.md).
+
+  Zoom (M05): `zoom` de CSS sobre la página — solo la ESCALA con que se
+  pinta; las medidas en mm del estilo (y del modelo) no cambian. Se usa
+  `zoom` y no `transform: scale` porque `zoom` sí afecta al layout: el
+  área de trabajo desplaza exactamente la página escalada y el caret y la
+  selección de ProseMirror siguen alineados (zoom estandarizado de
+  Chromium ≥ 128, que es el motor de WebView2).
 
   Tamaño de página real (M05): cada "página" se renderiza con las medidas
   físicas reales en mm del formato elegido para ESE documento (ver
@@ -26,6 +34,8 @@
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
     style="width: {size.widthMm}mm; min-height: {size.heightMm}mm; --page-margin: {margin.mm}mm;"
+    style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
+    data-zoom={effectiveZoom(doc)}
   >
     <EditorInstance {doc} />
   </div>
@@ -151,9 +161,11 @@
 
   /* Ecuaciones reales (MathLive, M07) — ver mathNodeView.ts. El NodeView
      reemplaza por completo lo que `renderHTML` generaría para guardar
-     (`<div data-math-block>`) — mientras se edita, el DOM real es
-     directamente el `<math-field>` en la posición del nodo de bloque, sin
-     ningún div envolvente. La ecuación en línea (`math-inline-field`)
+     (`<div data-math-block>`) — mientras se edita, el DOM real es un
+     contenedor (`.math-node`, que ProseMirror marca contenteditable=false)
+     con el `<math-field>` dentro; el contenedor existe solo para que
+     MathLive no quede de solo lectura (ver mathNodeView.ts) y no tiene
+     estilo propio. La ecuación en línea (`math-inline-field`)
      hereda el tamaño de texto normal; la de bloque (`math-block-field`)
      ocupa su propia línea, centrada con `margin: auto` sobre un ancho
      intrínseco, con tipografía más grande — la convención visual habitual

@@ -236,6 +236,24 @@ Sin regresión fuera del ruido. El ajuste de la ventana al monitor
 (`fit_main_window_to_monitor`) corre una vez al arrancar y no cambia el
 tiempo hasta la ventana.
 
+## M05 — zoom de vista y escritura en ecuaciones
+
+Mismo método y estado de disco que §D04–§D05.
+
+| Métrica (mediana) | D05 | M05 (zoom) |
+|---|---|---|
+| Arranque hasta ventana con título | 62 ms | 54–55 ms |
+| Editor listo, desde lanzamiento | 655–663 ms | 683–687 ms |
+| Editor listo, desde la página | 305–313 ms | 322 ms |
+| Working set total | 410.0 MB | 412.0 MB |
+| Memoria privada total | 245.9 MB | 247.9 MB |
+| CPU en reposo (5 corridas) | 0.02 % | 0.06 % (igual que D04) |
+| JS del frontend (sin comprimir / gzip) | 1 600 804 B / 454 274 B | 1 617 685 B / 457 236 B |
+
+"Editor listo" +~25 ms y +2 MB: dentro de la variación entre sesiones de
+medición (D04 midió ~700 ms con casi el mismo código). JS +17 KB (+3 KB
+gzip): control de zoom, comandos y 4 iconos.
+
 ## Regla de oro
 
 El mismo archivo nativo debe abrir en todos los perfiles de hardware

@@ -54,28 +54,39 @@ Estado actual:
 | Artículo IEEE | planeada | Dos columnas, numeración de ecuaciones/figuras, bibliografía IEEE, validación contra la plantilla oficial |
 | Tesis universitaria | planeada | Paginación real (M05), índices automáticos, portada y reglas institucionales |
 
-## Zoom y ajuste al ancho (especificación futura, M05)
+## Zoom y ajuste al ancho (M05, implementado)
 
-No implementado todavía; esta sección fija el contrato para no resolverlo
-mal mientras tanto.
+Código: `app/src/lib/shell/zoom.ts` (reglas puras), `zoomState.svelte.ts`
+(estado), `ZoomControl.svelte` (barra de estado). Pruebas:
+`app/tests/e2e/zoom.spec.ts`; nativo: `app/scripts/native-zoom-check.mjs`.
 
 - **El zoom es de vista, nunca de formato**: cambia la escala con que se
-  pinta la página, no `pageSize` ni `margins`. Una página A4 sigue midiendo
-  210 × 297 mm en el modelo y al imprimir/exportar. Prohibido "hacer caber"
-  la página reduciendo márgenes o cambiando el tamaño de papel.
-- **Controles en la barra de estado** (lado derecho, como Word): botón
-  "−", control deslizante, botón "+", porcentaje editable (tecla Enter
-  aplica) y botón "Ajustar al ancho". Pasos: 50, 75, 90, 100, 110, 125,
-  150, 200 %; rango 25–400 %.
-- **Ajustar al ancho**: escala = (ancho visible del área de trabajo −
-  relleno) / ancho de la página en px a 96 ppp. Se recalcula al cambiar
-  el tamaño de la ventana o de los paneles mientras el modo esté activo;
-  cualquier zoom manual lo desactiva.
-- **Atajos**: Ctrl + rueda, Ctrl + "+" / "−", Ctrl + 0 = 100 %.
-- **Por documento**: cada pestaña recuerda su zoom; no se guarda en el
-  archivo `.engnb` (es preferencia de vista, no contenido).
-- **Accesibilidad**: el zoom de la página no sustituye al escalado de la
-  interfaz del sistema (DPI) ni al zoom de la UI; son independientes.
-- Hasta que exista, a 1280 px con ambos paneles abiertos una página A4 no
-  cabe y el área de trabajo muestra scroll horizontal (comportamiento
-  correcto: la página conserva su tamaño real).
+  pinta la página (propiedad CSS `zoom` sobre la página), no `pageSize`
+  ni `margins`. Una página A4 sigue midiendo 210 × 297 mm en el modelo, en
+  el inspector y al guardar. Prohibido "hacer caber" la página reduciendo
+  márgenes o cambiando el tamaño de papel.
+- Se usa `zoom` y no `transform: scale` porque `zoom` participa del
+  layout: el área de trabajo desplaza exactamente la página escalada, y
+  el clic, el cursor y la selección de ProseMirror y MathLive caen donde
+  se ve (probado al 50, 150 y 200 %).
+- **Controles en la barra de estado** (derecha, como Word): Alejar,
+  control deslizante, Acercar, porcentaje editable (Enter aplica, Escape
+  descarta, texto inválido no cambia nada) y "Ajustar al ancho"
+  (alternable). También en la cinta (Vista → Zoom) y en la paleta.
+- **Pasos** de Acercar/Alejar: 25, 33, 50, 67, 75, 90, 100, 110, 125, 150,
+  175, 200, 250, 300, 400 %. **Rango** 25–400 %; fuera de rango se limita.
+- **Ajustar al ancho**: zoom = (ancho interior del área de trabajo − 40 px
+  de relleno) / (ancho de la página a 96 ppp + borde), redondeado hacia
+  abajo para que nunca haya desplazamiento horizontal. Se recalcula al
+  cambiar el tamaño de la ventana o de los paneles (ResizeObserver);
+  cualquier zoom manual lo desactiva y se queda en el valor que mostraba.
+- **Atajos**: Ctrl+rueda (10 puntos por muesca; los touchpads acumulan),
+  Ctrl+Más (acepta "+" y "=", también del teclado numérico), Ctrl+Menos,
+  Ctrl+0 = 100 %. Ctrl+rueda cancela el zoom propio de WebView2.
+- **Por documento**: cada pestaña recuerda su zoom; **no** se guarda en el
+  archivo `.engnb` (`documentPayload.ts` serializa solo campos explícitos)
+  y no marca el documento como modificado.
+- **Accesibilidad**: el zoom de la página es independiente del escalado
+  del sistema (DPI) y del tamaño de la interfaz.
+- Sin documento abierto, los controles no aparecen y los comandos están
+  deshabilitados con su motivo.

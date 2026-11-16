@@ -1,6 +1,8 @@
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace } from "./workspaceState.svelte";
 import { shellLayout } from "./shellLayoutState.svelte";
+import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.svelte";
+import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
 import { activeEditorState } from "./activeEditorState.svelte";
 import { toggleTheme } from "../theme";
 import {
@@ -18,6 +20,73 @@ import { availableTemplates } from "./templates";
  * commandTypes.ts (ver docs/ARCHITECTURE.md, M02B → M03). Se registran una
  * sola vez al iniciar el shell (ver AppShell.svelte).
  */
+/**
+ * Inserta una ecuación y deja el cursor DENTRO de ella (como Word): antes
+ * quedaba fuera y había que hacer clic en el hueco vacío. La nueva se
+ * identifica comparando los `<math-field>` del documento antes y después
+ * (no depende de posiciones de ProseMirror ni del tipo inline/bloque).
+ */
+function insertAndFocusMath(
+  insert: (
+    chain: ReturnType<NonNullable<typeof activeEditorState.editor>["chain"]>,
+  ) => ReturnType<NonNullable<typeof activeEditorState.editor>["chain"]>,
+) {
+  const editor = activeEditorState.editor;
+  if (!editor) return;
+  const before = new Set(editor.view.dom.querySelectorAll("math-field"));
+  // Sin `.focus()` en la cadena: Tiptap lo aplica en el siguiente
+  // fotograma y le quitaría el foco a la ecuación recién creada. La
+  // selección se conserva en el estado aunque la página no tenga el foco.
+  editor.view.focus();
+  insert(editor.chain()).run();
+  const created = [...editor.view.dom.querySelectorAll<HTMLElement>("math-field")].find(
+    (el) => !before.has(el),
+  );
+  if (created) focusMathWhenReady(created);
+}
+
+/**
+ * MathLive prepara su campo de forma asíncrona: tras insertar, el foco
+ * tarda unos milisegundos en llegar a su campo interno y las teclas de ese
+ * intervalo se perdían (medido en la app nativa: al escribir `v_C(t)`
+ * justo tras insertar quedaba `C(t)`). Hasta que el foco está de verdad
+ * dentro, las teclas imprimibles se retienen y luego se reproducen con
+ * `typedText`, que las trata como tecleo real (atajos `^`, `_`, etc.).
+ */
+function focusMathWhenReady(mf: HTMLElement) {
+  // "Listo" = el foco está de verdad en el campo interno de MathLive (su
+  // `keyboard-sink`), no solo que el elemento exista.
+  const isReady = () =>
+    document.activeElement === mf &&
+    mf.shadowRoot?.activeElement?.getAttribute("part") === "keyboard-sink";
+  mf.focus();
+  if (isReady()) return;
+
+  let pending = "";
+  const hold = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pending += e.key;
+  };
+  window.addEventListener("keydown", hold, true);
+  const started = Date.now();
+  const tick = () => {
+    if (!mf.isConnected) return window.removeEventListener("keydown", hold, true);
+    if (!isReady()) mf.focus();
+    // Red de seguridad: nunca retener teclas más de medio segundo.
+    if (!isReady() && Date.now() - started < 500) return void setTimeout(tick, 16);
+    window.removeEventListener("keydown", hold, true);
+    if (pending) {
+      (mf as unknown as { executeCommand(cmd: [string, string]): boolean }).executeCommand([
+        "typedText",
+        pending,
+      ]);
+    }
+  };
+  setTimeout(tick, 0);
+}
+
 export function registerAppCommands() {
   commandRegistry.register({
     id: "doc.new",
@@ -126,6 +195,46 @@ export function registerAppCommands() {
     icon: "toggleInspector",
     checked: () => !shellLayout.inspectorCollapsed,
     execute: () => shellLayout.toggleInspector(),
+  });
+
+  // M05 — zoom de vista (docs/DOCUMENT_DESIGN.md §Zoom). Nunca cambia el
+  // formato de la página; por pestaña, no se guarda en el archivo.
+  const noDocReason = () => (workspace.active ? undefined : "No hay documento abierto");
+  commandRegistry.register({
+    id: "view.zoomIn",
+    label: "Acercar",
+    icon: "zoomIn",
+    shortcut: "Ctrl+Más",
+    isEnabled: () => !!workspace.active && effectiveZoom(workspace.active) < ZOOM_MAX,
+    disabledReason: () => noDocReason() ?? `Zoom máximo (${ZOOM_MAX} %)`,
+    execute: () => zoomStep(1),
+  });
+  commandRegistry.register({
+    id: "view.zoomOut",
+    label: "Alejar",
+    icon: "zoomOut",
+    shortcut: "Ctrl+Menos",
+    isEnabled: () => !!workspace.active && effectiveZoom(workspace.active) > ZOOM_MIN,
+    disabledReason: () => noDocReason() ?? `Zoom mínimo (${ZOOM_MIN} %)`,
+    execute: () => zoomStep(-1),
+  });
+  commandRegistry.register({
+    id: "view.zoomReset",
+    label: "100 %",
+    icon: "zoomReset",
+    shortcut: "Ctrl+0",
+    isEnabled: () => !!workspace.active,
+    disabledReason: noDocReason,
+    execute: () => setZoom(100),
+  });
+  commandRegistry.register({
+    id: "view.fitWidth",
+    label: "Ajustar al ancho",
+    icon: "fitWidth",
+    checked: () => !!workspace.active?.fitWidth,
+    isEnabled: () => !!workspace.active,
+    disabledReason: noDocReason,
+    execute: () => toggleFitWidth(),
   });
 
   commandRegistry.register({
@@ -251,7 +360,7 @@ export function registerAppCommands() {
     label: "Ecuación",
     icon: "equationInline",
     isEnabled: () => !!activeEditorState.editor,
-    execute: () => activeEditorState.editor?.chain().focus().insertMathInline().run(),
+    execute: () => insertAndFocusMath((chain) => chain.insertMathInline()),
   });
 
   commandRegistry.register({
@@ -259,7 +368,7 @@ export function registerAppCommands() {
     label: "Ecuación en bloque",
     icon: "equationBlock",
     isEnabled: () => !!activeEditorState.editor,
-    execute: () => activeEditorState.editor?.chain().focus().insertMathBlock().run(),
+    execute: () => insertAndFocusMath((chain) => chain.insertMathBlock()),
   });
 
   commandRegistry.register({

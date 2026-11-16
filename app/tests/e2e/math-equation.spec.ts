@@ -152,3 +152,30 @@ test("D05: una ecuación vacía sigue visible como hueco punteado al salir de el
   });
   await expect(mathField).not.toHaveClass(/\bempty\b/);
 });
+
+test("se puede escribir con el teclado en una ecuación recién insertada (en línea y en bloque)", async ({
+  page,
+}) => {
+  // Regresión: ProseMirror marcaba el <math-field> con contenteditable="false"
+  // y MathLive 0.111 lo trataba como de solo lectura — ninguna tecla entraba.
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  for (const [button, name] of [
+    ["Ecuación", "Ecuación"],
+    ["Ecuación en bloque", "Ecuación en bloque"],
+  ] as const) {
+    await clickRibbonCommand(page, button, "Insertar");
+    const field = page.locator(`.editor-slot.active math-field[aria-label="${name}"]`);
+    // Sin esperar a nada: las teclas que llegan antes de que MathLive esté
+    // montado se retienen y se reproducen (antes se perdían las primeras).
+    await page.keyboard.type("x^2");
+    await expect(field).toBeFocused();
+    await expect
+      .poll(() => field.evaluate((el) => (el as unknown as { value: string }).value))
+      .toBe("x^2");
+    // El documento guarda el LaTeX escrito.
+    await page.keyboard.press("Escape");
+    await page.locator(".editor-slot.active .tiptap").press("End");
+  }
+});

@@ -15,7 +15,7 @@ De arriba abajo:
 | Cinta | `CollapsibleRibbon` | Grupos de comandos de la pestaña activa (ver RIBBON_SPEC.md). |
 | Pestañas de documentos | `DocumentTabs` | Una por documento abierto; menú "Todos los documentos (N)" si no caben. Oculta sin documentos. |
 | Cuerpo | `AppShell` | Navegación (izq.) · página (centro) · inspector (der.). |
-| Barra de estado | `StatusBar` | Documento y estado, palabras, formato de página, documentos abiertos. |
+| Barra de estado | `StatusBar` | Documento y estado, palabras, formato de página, documentos abiertos, control de zoom. |
 
 Sin documentos abiertos, el cuerpo muestra la **pantalla de inicio** en vez
 de navegación + página + inspector (estarían vacíos).
@@ -60,13 +60,13 @@ cromo, nunca la página:
 - La cinta reduce grupos por prioridad (completo → compacto → menú
   desplegable) sin perder comandos (RIBBON_SPEC.md).
 - La página conserva sus mm reales; si no cabe, el área de trabajo se
-  desplaza. El zoom de vista está especificado en DOCUMENT_DESIGN.md
-  (pendiente, M05).
+  desplaza, o el usuario usa el zoom / "Ajustar al ancho" (de vista, no
+  de formato: DOCUMENT_DESIGN.md §Zoom).
 - Ventana mínima: 800 × 480 px lógicos. Si el tamaño inicial (1280 × 800)
   no cabe en el área de trabajo del monitor, la ventana se abre
   maximizada (`src-tauri/src/lib.rs`).
 
 ## Lo que no existe todavía (y no se simula)
 
-Imprimir, exportar, zoom, pestañas contextuales (Herramientas de tabla /
+Imprimir, exportar, pestañas contextuales (Herramientas de tabla /
 ecuación), paginación real, perfiles de publicación. Ninguno tiene botón.

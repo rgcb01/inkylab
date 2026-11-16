@@ -56,6 +56,6 @@ export const MathBlock = Node.create({
   },
 
   addNodeView() {
-    return createMathNodeView("math-block-field", "Ecuación en bloque");
+    return createMathNodeView("math-block-field", "Ecuación en bloque", true);
   },
 });

@@ -48,5 +48,6 @@ real y cómo se verifica.
   revisar.
 - **Tamaño de objetivo 2.5.8 (24 px)**: botones chicos de 24 px; los de
   fijar/quitar en Recientes cumplen, sin auditoría completa del resto.
-- **Zoom de página**: no existe todavía (M05); el texto del documento solo
-  crece con el escalado del sistema.
+- **Zoom de página** (M05): 25–400 % con teclado (Ctrl+Más/Menos/0),
+  ratón y control deslizante con `aria-valuetext`; independiente del
+  escalado del sistema.

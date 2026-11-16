@@ -10,10 +10,19 @@ import { MathfieldElement } from "./mathliveSetup";
  * toda la lógica de sincronización LaTeX↔nodo es idéntica, así que vive
  * una sola vez aquí en vez de duplicarse.
  */
-export function createMathNodeView(cssClass: string, ariaLabel: string) {
+export function createMathNodeView(cssClass: string, ariaLabel: string, block = false) {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
+    // Contenedor propio: ProseMirror marca con contenteditable="false" el
+    // `dom` de todo nodo sin contenido editable, y MathLive 0.111 se vuelve
+    // de SOLO LECTURA si su elemento tiene ese atributo (no se podía
+    // escribir en ninguna ecuación; probado en
+    // tests/e2e/math-equation.spec.ts). Con el contenedor, el atributo cae
+    // en el contenedor y el <math-field> queda editable.
+    const wrapper = document.createElement(block ? "div" : "span");
+    wrapper.className = block ? "math-node math-node-block" : "math-node";
     const mf = new MathfieldElement();
+    wrapper.appendChild(mf);
     mf.classList.add(cssClass);
     mf.setAttribute("aria-label", ariaLabel);
     mf.value = node.attrs.latex;
@@ -38,7 +47,7 @@ export function createMathNodeView(cssClass: string, ariaLabel: string) {
     mf.addEventListener("input", syncFromField);
 
     return {
-      dom: mf,
+      dom: wrapper,
       update(updatedNode: typeof node) {
         if (updatedNode.type.name !== node.type.name) return false;
         node = updatedNode;
