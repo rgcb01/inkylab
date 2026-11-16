@@ -14,6 +14,7 @@ import {
 import { requestCloseDocument } from "./closeFlow.svelte";
 import { backstage } from "./backstageState.svelte";
 import { availableTemplates } from "./templates";
+import { syncSelectionFromDOM } from "./PageBreakExtension";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -398,6 +399,25 @@ export function registerAppCommands() {
     icon: "splitCell",
     isEnabled: () => activeEditorState.editor?.can().splitCell() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().splitCell().run(),
+  });
+
+  commandRegistry.register({
+    id: "insert.pageBreak",
+    label: "Salto de página",
+    icon: "pageBreak",
+    shortcut: "Ctrl+Enter",
+    isEnabled: () => activeEditorState.editor?.can().setPageBreak() ?? false,
+    disabledReason: () =>
+      activeEditorState.editor
+        ? "Solo entre párrafos: no dentro de listas, tablas ni citas"
+        : "No hay documento abierto",
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      syncSelectionFromDOM(editor.view);
+      editor.view.focus();
+      editor.commands.setPageBreak();
+    },
   });
 
   commandRegistry.register({

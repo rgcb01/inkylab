@@ -23,6 +23,10 @@
   </span>
   {#if workspace.active}
     <span class="status-bar-sep" aria-hidden="true"></span>
+    <span class="status-bar-item" data-testid="page-indicator">
+      Página {workspace.active.currentPage ?? 1} de {workspace.active.pageCount ?? 1}
+    </span>
+    <span class="status-bar-sep" aria-hidden="true"></span>
     <span class="status-bar-item">
       {numberFormat.format(words)}
       {words === 1 ? "palabra" : "palabras"}

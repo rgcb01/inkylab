@@ -1,7 +1,7 @@
 <script lang="ts">
   import { workspace } from "./workspaceState.svelte";
   import EditorInstance from "./EditorInstance.svelte";
-  import { PAGE_SIZES, MARGIN_PRESETS } from "./pageFormat";
+  import { PAGE_SIZES, MARGIN_PRESETS, PAGE_GAP_PX } from "./pageFormat";
   import { effectiveZoom } from "./zoomState.svelte";
 </script>
 
@@ -21,22 +21,36 @@
 
   Tamaño de página real (M05): cada "página" se renderiza con las medidas
   físicas reales en mm del formato elegido para ESE documento (ver
-  pageFormat.ts) — no un ancho arbitrario en px igual para todos. El
-  contenido que excede una página todavía no se parte en páginas reales
-  (paginación real queda fuera de esta porción, ver docs/PROJECT_STATUS.md);
-  por ahora la página simplemente crece verticalmente más allá de su alto
-  nominal si el contenido no cabe.
+  pageFormat.ts) — no un ancho arbitrario en px igual para todos.
+
+  Paginación (M05): el slot ya no es la hoja; dibuja detrás una hoja por
+  página (`page-sheets`) y el editor, transparente, va encima. Los cortes
+  los decide pagination.ts empujando la unidad que no cabe al área útil de
+  la hoja siguiente (clase `page-start`).
 -->
 {#each workspace.documents as doc (doc.id)}
   {@const size = PAGE_SIZES[doc.pageSize]}
   {@const margin = MARGIN_PRESETS[doc.margins]}
+  {@const pages = doc.pageCount ?? 1}
   <div
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
-    style="width: {size.widthMm}mm; min-height: {size.heightMm}mm; --page-margin: {margin.mm}mm;"
+    style="width: {size.widthMm}mm; min-height: calc({pages} * {size.heightMm}mm + {pages -
+      1} * {PAGE_GAP_PX}px); --page-margin: {margin.mm}mm;"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
     data-zoom={effectiveZoom(doc)}
+    data-pages={pages}
   >
+    <!-- Hojas de papel detrás del texto (paginación de vista, pagination.ts):
+         decorativas para el lector de pantalla — el texto es uno solo. -->
+    <div class="page-sheets" aria-hidden="true">
+      {#each { length: pages }, i (i)}
+        <div
+          class="page-sheet"
+          style="top: calc({i} * ({size.heightMm}mm + {PAGE_GAP_PX}px)); height: {size.heightMm}mm;"
+        ></div>
+      {/each}
+    </div>
     <EditorInstance {doc} />
   </div>
 {/each}
@@ -52,9 +66,51 @@
        físico real — dos formatos de página distintos terminaban
        renderizando el mismo ancho visual, recortado al del contenedor. */
     flex-shrink: 0;
+    position: relative;
+  }
+  .page-sheets {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .page-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
     background: var(--document-page-bg);
     border: 1px solid var(--document-page-border);
     box-shadow: var(--document-page-shadow);
+  }
+  .editor-slot :global(.editor-instance) {
+    position: relative;
+  }
+  /* Corte de página: el relleno lleva el contenido de la unidad al área
+     útil de la hoja siguiente (pagination.ts). */
+  .editor-slot :global(.tiptap .page-start) {
+    padding-top: var(--page-break-pad) !important;
+  }
+  /* Salto de página manual: marca de formato en pantalla, como Word. */
+  .editor-slot :global(.tiptap .page-break) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0.25em 0;
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+    line-height: 1.4;
+    color: var(--document-text-secondary);
+    cursor: default;
+  }
+  .editor-slot :global(.tiptap .page-break::before),
+  .editor-slot :global(.tiptap .page-break::after) {
+    content: "";
+    flex: 1;
+    border-top: 1px dashed var(--document-text-secondary);
+  }
+  .editor-slot :global(.tiptap .page-break.ProseMirror-selectednode) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
   }
 
   /* El contenido editable es la "página" de papel: tipografía de

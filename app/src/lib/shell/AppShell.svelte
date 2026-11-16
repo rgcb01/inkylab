@@ -138,6 +138,7 @@
             toRibbonCommand(doc("insert.equationBlock")!),
             toRibbonCommand(doc("insert.table")!),
             toRibbonCommand(doc("insert.calculation")!),
+            toRibbonCommand(doc("insert.pageBreak")!),
           ],
         },
         {

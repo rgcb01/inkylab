@@ -27,6 +27,21 @@ export const MARGIN_PRESETS: Record<MarginsPreset, { label: string; mm: number }
   wide: { label: "Ancho (38.1 mm)", mm: 38.1 },
 };
 
+/** Separación entre hojas en pantalla (px CSS sin zoom; escala con él). */
+export const PAGE_GAP_PX = 16;
+const PX_PER_MM = 96 / 25.4;
+
+/** Geometría de página en px CSS sin zoom, para la paginación de vista. */
+export function pageGeometry(size: PageSize, margins: MarginsPreset) {
+  const s = PAGE_SIZES[size];
+  return {
+    pageHeightPx: s.heightMm * PX_PER_MM,
+    pageWidthPx: s.widthMm * PX_PER_MM,
+    marginPx: MARGIN_PRESETS[margins].mm * PX_PER_MM,
+    gapPx: PAGE_GAP_PX,
+  };
+}
+
 export function isPageSize(value: string): value is PageSize {
   return value === "a4" || value === "letter";
 }

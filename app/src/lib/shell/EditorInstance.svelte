@@ -8,6 +8,9 @@
   import { Calculation } from "./CalculationExtension";
   import { workspace, consumeFocusRequest, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
+  import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
+  import { Pagination, requestRelayout } from "./pagination";
+  import { pageGeometry } from "./pageFormat";
 
   /**
    * Una instancia de Tiptap por documento, que vive mientras el documento
@@ -38,6 +41,15 @@
         MathInline,
         MathBlock,
         Calculation,
+        PageBreak,
+        PageBreakKeymap,
+        Pagination.configure({
+          geometry: () => pageGeometry(doc.pageSize, doc.margins),
+          onLayout: ({ pageCount, currentPage }) => {
+            doc.pageCount = pageCount;
+            doc.currentPage = currentPage;
+          },
+        }),
       ],
       content: initialContent,
       editorProps: {
@@ -62,6 +74,13 @@
     // `requestAnimationFrame`. La vista Archivo no le roba este foco (ver
     // AppShell: solo devuelve el foco si nadie más lo tomó).
     if (consumeFocusRequest(doc.id) && workspace.activeId === doc.id) editor.view.focus();
+  });
+
+  // Formato de página cambiado en el inspector: recalcular los cortes.
+  $effect(() => {
+    void doc.pageSize;
+    void doc.margins;
+    if (editor) requestRelayout(editor.view);
   });
 
   $effect(() => {

@@ -43,6 +43,19 @@ en `crates/engineering-core/src/lib.rs`. Antes de esto, el esquema era:
 }
 ```
 
+### Salto de página dentro de `content` (M05, sin cambio de versión)
+
+El salto de página manual se guarda como un bloque más del HTML:
+`<div data-page-break="" class="page-break" role="separator"
+aria-label="Salto de página">Salto de página</div>` (al leer solo cuenta
+`div[data-page-break]`). Es aditivo, como las ecuaciones de M07: no cambia
+`schemaVersion`. Una versión anterior de la app no conoce el nodo; no se
+ha probado qué hace con él (lo esperable de ProseMirror es descartar el
+envoltorio y dejar el texto "Salto de página" como párrafo).
+
+La paginación en sí (dónde cae cada hoja) es de vista y **no** se guarda:
+se recalcula al abrir con el tamaño de página y los márgenes del archivo.
+
 ### Migración real versión 0 → 1
 
 `openDocumentFromDisk` (`persistence.ts`) rellena `pageSize`/`margins` con

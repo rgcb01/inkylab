@@ -48,6 +48,10 @@ real y cómo se verifica.
   revisar.
 - **Tamaño de objetivo 2.5.8 (24 px)**: botones chicos de 24 px; los de
   fijar/quitar en Recientes cumplen, sin auditoría completa del resto.
+- **Páginas** (M05): las hojas son decorativas (`aria-hidden`); el
+  lector de pantalla recibe un solo texto continuo, sin cortes. El salto
+  manual es `role="separator"` con nombre "Salto de página". "Página X de
+  N" está en la barra de estado como texto. Sin probar con NVDA/Narrador.
 - **Zoom de página** (M05): 25–400 % con teclado (Ctrl+Más/Menos/0),
   ratón y control deslizante con `aria-valuetext`; independiente del
   escalado del sistema.

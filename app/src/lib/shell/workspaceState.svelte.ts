@@ -47,6 +47,10 @@ export type OpenDocument = {
   /** M05 — "Ajustar al ancho" activo: el zoom se recalcula con el ancho
       del área de trabajo; cualquier zoom manual lo apaga. */
   fitWidth?: boolean;
+  /** M05 — paginación de vista (pagination.ts): páginas y página del
+      cursor. Solo en memoria, no se serializa. */
+  pageCount?: number;
+  currentPage?: number;
 };
 
 const EMPTY_DOCUMENT_CONTENT = "<p></p>";

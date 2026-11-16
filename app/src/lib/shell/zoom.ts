@@ -42,14 +42,15 @@ export function stepZoom(current: number, direction: 1 | -1): number {
  *   desplazamiento), en px CSS.
  * @param paddingPx relleno horizontal total del área de trabajo.
  * @param pageWidthMm ancho físico de la página.
- * @param borderPx borde total de la página (no escala con el modelo, sí
- *   con el zoom).
+ * @param borderPx borde que la hoja añade fuera de su ancho físico. Desde
+ *   la paginación las hojas tienen el borde por dentro (`box-sizing:
+ *   border-box`), así que vale 0.
  */
 export function fitWidthZoom(
   availablePx: number,
   paddingPx: number,
   pageWidthMm: number,
-  borderPx = 2,
+  borderPx = 0,
 ): number {
   const pagePx = pageWidthMm * PX_PER_MM + borderPx;
   if (availablePx <= 0 || pagePx <= 0) return ZOOM_DEFAULT;

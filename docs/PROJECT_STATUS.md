@@ -1327,6 +1327,59 @@ PERFORMANCE_BUDGET.md §M05.
 encabezados y pies, saltos de página. Varias páginas lado a lado con
 zoom cuando exista paginación.
 
+## M05 — continuación: paginación de vista y salto de página (esta sesión)
+
+Zoom (`d39d9d0`) aceptado; M05 sigue con la paginación
+(DOCUMENT_DESIGN.md §Paginación).
+
+**Hecho**:
+- **Hojas reales**: el contenido se reparte en hojas del tamaño del
+  formato (A4/Carta), una debajo de otra, con separación. Es de vista:
+  el documento sigue siendo un solo ProseMirror y no cambian contenido,
+  formato ni archivo (`pagination.ts`). Ningún bloque (ni elemento de
+  lista) queda cortado por el borde ni dentro de los márgenes, salvo uno
+  más alto que el área útil (límite documentado). Se recalcula al
+  escribir, al cambiar tamaño o márgenes y con el zoom.
+- **Salto de página manual** (`PageBreakExtension.ts`): Ctrl+Enter,
+  Inicio → Insertar y paleta, mismo comando del registro
+  (`insert.pageBreak`). Divide el párrafo como Word; deshabilitado con su
+  motivo dentro de listas, tablas y citas. Se guarda en el HTML como
+  `div[data-page-break]` (sin cambio de `schemaVersion`). Ctrl+Enter ya no
+  inserta además un salto de línea (atajo de HardBreak anulado).
+- **Barra de estado**: "Página X de N" según el cursor.
+- **Defecto encontrado y corregido**: un comando del registro ejecutado
+  justo tras una flecha (Ctrl+Enter sin pausa) actuaba en la posición
+  anterior del cursor, porque ProseMirror lee la selección en
+  `selectionchange`, una tarea después. El comando ahora lee la selección
+  del DOM antes de insertar (`syncSelectionFromDOM`). Otros comandos de
+  inserción (ecuación, cálculo, tabla) podrían tener la misma carrera;
+  no se ha comprobado.
+- Hallazgo (no es defecto de la app): ProseMirror deshace a propósito un
+  salto al inicio del documento en los 200 ms siguientes a enfocarse.
+  Solo lo alcanzaban las pruebas; documentado en `pagination.spec.ts`.
+- La hoja mide exactamente 210 mm con su borde por dentro (antes 210 mm +
+  2 px); "Ajustar al ancho" ya no suma ese borde.
+
+**Verificación**: 179/179 Playwright (12 nuevas en `pagination.spec.ts`:
+una hoja, reparto sin cortes de 70 párrafos y de una lista de 60
+elementos, cursor y "Página X de N", escritura al final, Ctrl+Enter al
+final y a mitad de párrafo, deshacer, deshabilitado en listas, salto
+leído del HTML, márgenes y tamaño, zoom 50/150 %, párrafo más alto que una
+hoja; repetidas 4 veces sin fallos). svelte-check, ESLint y Prettier
+limpios. **Nativo** (`app/scripts/native-pagination-check.mjs`): 5 hojas,
+0 bloques fuera del área útil (también tras el salto, al 50 % y con ~30
+hojas), "Página 6 de 6" tras Ctrl+Enter, 30 hojas paginadas en ~145 ms,
+0 tareas largas al escribir. Documentos de prueba cerrados sin guardar;
+los 14 borradores del usuario intactos. Capturas
+`docs/evidence/m05-native-pages.png` y `m05-native-page-break.png`.
+Rendimiento: PERFORMANCE_BUDGET.md §M05 — paginación.
+
+**Pendiente de M05**:
+- Partir por líneas un párrafo más alto que una hoja y por filas una
+  tabla larga; viudas/huérfanas; "conservar con el siguiente".
+- Encabezados, pies y numeración de páginas (campos nuevos en `.engnb`).
+- Varias hojas lado a lado; impresión / PDF.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

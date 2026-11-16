@@ -52,7 +52,7 @@ Estado actual:
 | Reporte de laboratorio | disponible | — |
 | Reporte técnico | disponible | — |
 | Artículo IEEE | planeada | Dos columnas, numeración de ecuaciones/figuras, bibliografía IEEE, validación contra la plantilla oficial |
-| Tesis universitaria | planeada | Paginación real (M05), índices automáticos, portada y reglas institucionales |
+| Tesis universitaria | planeada | Encabezados/pies y numeración de páginas (M05), índices automáticos, portada y reglas institucionales |
 
 ## Zoom y ajuste al ancho (M05, implementado)
 
@@ -76,7 +76,8 @@ Código: `app/src/lib/shell/zoom.ts` (reglas puras), `zoomState.svelte.ts`
 - **Pasos** de Acercar/Alejar: 25, 33, 50, 67, 75, 90, 100, 110, 125, 150,
   175, 200, 250, 300, 400 %. **Rango** 25–400 %; fuera de rango se limita.
 - **Ajustar al ancho**: zoom = (ancho interior del área de trabajo − 40 px
-  de relleno) / (ancho de la página a 96 ppp + borde), redondeado hacia
+  de relleno) / (ancho de la página a 96 ppp; el borde de la hoja va por
+  dentro desde la paginación), redondeado hacia
   abajo para que nunca haya desplazamiento horizontal. Se recalcula al
   cambiar el tamaño de la ventana o de los paneles (ResizeObserver);
   cualquier zoom manual lo desactiva y se queda en el valor que mostraba.
@@ -90,3 +91,45 @@ Código: `app/src/lib/shell/zoom.ts` (reglas puras), `zoomState.svelte.ts`
   del sistema (DPI) y del tamaño de la interfaz.
 - Sin documento abierto, los controles no aparecen y los comandos están
   deshabilitados con su motivo.
+
+## Paginación (M05, implementada — primera versión)
+
+Código: `app/src/lib/shell/pagination.ts` (regla de corte pura +
+extensión), `PageBreakExtension.ts` (salto manual), hojas en
+`DocumentEditor.svelte`. Pruebas: `app/tests/e2e/pagination.spec.ts`;
+nativo: `app/scripts/native-pagination-check.mjs`.
+
+- **De vista, como el zoom**: decide dónde empieza cada hoja; no cambia
+  el contenido, el formato, los márgenes ni el archivo. El documento sigue
+  siendo un solo texto continuo (selección, deshacer, copiar y buscar
+  atraviesan las hojas sin cortes).
+- **Hojas reales**: una por página, del tamaño del formato del documento
+  (A4 210 × 297 mm, Carta 215.9 × 279.4 mm), con borde por dentro de esa
+  medida y 16 px de separación (escala con el zoom).
+- **Regla de corte**: las unidades son los bloques de primer nivel
+  (párrafo, título, ecuación en bloque, cálculo, tabla, cita, salto) y,
+  en las listas, cada elemento de primer nivel. Si una unidad no cabe
+  entera en el área útil (entre el margen superior y el inferior) de su
+  hoja, empieza en el área útil de la siguiente. La primera unidad de una
+  hoja nunca se empuja (evita hojas vacías).
+- **Cómo se aplica**: relleno superior en la unidad que empieza hoja
+  (clase `page-start`, decoración de ProseMirror), no un elemento extra en
+  el documento. Se recalcula tras cada cambio, al cambiar formato o
+  márgenes, y cuando cambia el alto del contenido (fuentes, ecuaciones).
+- **Salto de página manual**: Ctrl+Enter, Inicio → Insertar → "Salto de
+  página", o la paleta. Lo que sigue empieza en la hoja siguiente. En medio
+  de un párrafo lo divide (como Word). Solo entre bloques de primer nivel:
+  dentro de listas, tablas o citas está deshabilitado con su motivo. En
+  pantalla: línea discontinua con la etiqueta "Salto de página".
+- **Barra de estado**: "Página X de N" (X = hoja del cursor).
+
+Límites conocidos (no se simulan):
+
+- Una unidad más alta que el área útil (un párrafo de más de una hoja, una
+  tabla larga) **no se parte** por líneas ni por filas: empieza en hoja
+  nueva y sobresale por el margen inferior. Partir por líneas/filas,
+  viudas/huérfanas y "conservar con el siguiente" quedan pendientes.
+- Sin encabezados ni pies de página ni numeración impresa: requieren
+  campos nuevos en el archivo (FILE_FORMAT.md) y se harán aparte.
+- Hojas una debajo de otra; varias hojas lado a lado, pendiente.
+- Sin impresión ni exportación a PDF.

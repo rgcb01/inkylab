@@ -29,6 +29,7 @@ página, el cursor está donde se dejó.
 | Ctrl+B / Ctrl+I / Ctrl+U | Negrita / Cursiva / Subrayado |
 | Ctrl+Más / Ctrl+Menos | Acercar / Alejar (pasos de zoom) |
 | Ctrl+0 | Zoom al 100 % |
+| Ctrl+Enter | Salto de página (no inserta salto de línea) |
 | Ctrl+rueda | Zoom de 10 en 10 puntos |
 | Ctrl+K | Paleta de comandos |
 | F6 / Mayús+F6 | Zona siguiente / anterior |
@@ -80,6 +81,13 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
   no se pierden (`math-equation.spec.ts`).
 - Ecuación **vacía**: hueco punteado (#555f5a, 6.6:1 sobre blanco) para
   que nunca sea invisible (`math-equation.spec.ts`).
+- **Páginas** (M05): el texto pasa de una hoja a la siguiente al escribir;
+  el cursor, la selección y las flechas atraviesan los cortes como texto
+  continuo. La barra de estado dice "Página X de N" según el cursor
+  (`pagination.spec.ts`).
+- **Salto de página**: Ctrl+Enter justo después de mover el cursor con
+  flechas actúa en la posición nueva (el comando lee la selección del
+  DOM antes de insertar; antes podía usar la anterior).
 - Selección de texto y de celdas con tokens `--document-*`, iguales en
   ambos temas de la interfaz (la página siempre es blanca).
 

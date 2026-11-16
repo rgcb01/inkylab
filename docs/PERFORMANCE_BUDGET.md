@@ -254,6 +254,37 @@ Mismo método y estado de disco que §D04–§D05.
 medición (D04 midió ~700 ms con casi el mismo código). JS +17 KB (+3 KB
 gzip): control de zoom, comandos y 4 iconos.
 
+## M05 — paginación de vista y salto de página
+
+Mismo método y estado de disco (14 borradores de recuperación abiertos al
+arrancar).
+
+| Métrica (mediana) | M05 (zoom) | M05 (paginación) |
+|---|---|---|
+| Arranque hasta ventana con título (5 corridas) | 54–55 ms | 50 ms |
+| Editor listo, desde lanzamiento | 683–687 ms | 621 ms |
+| Editor listo, desde la página | 322 ms | 288 ms |
+| Working set total | 412.0 MB | 411.6 MB |
+| Memoria privada total | 247.9 MB | 247.6 MB |
+| CPU en reposo (5 corridas) | 0.06 % | 0 % |
+| JS del frontend (sin comprimir / gzip) | 1 617 685 B / 457 236 B | 1 626 038 B / 459 826 B |
+
+Costo propio de paginar, en la app nativa
+(`app/scripts/native-pagination-check.mjs`):
+
+- Documento de ~30 hojas (400 párrafos) pegado de una vez: paginado en
+  ~145 ms (incluye el pegado).
+- Escribir con 30 ms entre teclas al final de un documento de 5 hojas y
+  al inicio del de 30 hojas (donde cada tecla obliga a revisar todos los
+  cortes): **0 tareas largas** (> 50 ms) en el hilo principal.
+- La medición lee la posición de cada bloque una vez por cuadro
+  (`requestAnimationFrame`, un solo recálculo de layout) y solo vuelve a
+  pintar si cambia algún corte.
+
+"Editor listo" −60 ms frente a la medición anterior: variación entre
+sesiones (no hay cambio de arranque en esta porción). JS +8 KB (+2.6 KB
+gzip).
+
 ## Regla de oro
 
 El mismo archivo nativo debe abrir en todos los perfiles de hardware

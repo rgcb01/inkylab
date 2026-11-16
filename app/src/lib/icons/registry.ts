@@ -28,6 +28,7 @@ import MagnifyingGlassPlusIcon from "phosphor-svelte/lib/MagnifyingGlassPlusIcon
 import MagnifyingGlassMinusIcon from "phosphor-svelte/lib/MagnifyingGlassMinusIcon";
 import ArrowsOutLineHorizontalIcon from "phosphor-svelte/lib/ArrowsOutLineHorizontalIcon";
 import FileIcon from "phosphor-svelte/lib/FileIcon";
+import ArrowLineDownIcon from "phosphor-svelte/lib/ArrowLineDownIcon";
 import ClipboardIcon from "phosphor-svelte/lib/ClipboardIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import FilePlusIcon from "phosphor-svelte/lib/FilePlusIcon";
@@ -99,6 +100,7 @@ export const iconRegistry = {
   equationBlock: FunctionIcon,
   table: TableIcon,
   calculation: CalculatorIcon,
+  pageBreak: ArrowLineDownIcon,
   mergeCells: SquaresFourIcon,
   splitCell: SquareSplitHorizontalIcon,
   // Vista / shell

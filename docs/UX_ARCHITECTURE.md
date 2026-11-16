@@ -15,15 +15,16 @@ De arriba abajo:
 | Cinta | `CollapsibleRibbon` | Grupos de comandos de la pestaña activa (ver RIBBON_SPEC.md). |
 | Pestañas de documentos | `DocumentTabs` | Una por documento abierto; menú "Todos los documentos (N)" si no caben. Oculta sin documentos. |
 | Cuerpo | `AppShell` | Navegación (izq.) · página (centro) · inspector (der.). |
-| Barra de estado | `StatusBar` | Documento y estado, palabras, formato de página, documentos abiertos, control de zoom. |
+| Barra de estado | `StatusBar` | Documento y estado, "Página X de N", palabras, formato de página, documentos abiertos, control de zoom. |
 
 Sin documentos abiertos, el cuerpo muestra la **pantalla de inicio** en vez
 de navegación + página + inspector (estarían vacíos).
 
 ## Vistas
 
-- **Edición** (por defecto con un documento): la página real, a tamaño
-  físico, sobre el área de trabajo.
+- **Edición** (por defecto con un documento): las hojas reales, a tamaño
+  físico, una debajo de otra sobre el área de trabajo (paginación de
+  vista, DOCUMENT_DESIGN.md §Paginación).
 - **Inicio**: mismo componente que la vista Archivo (`Backstage.svelte`),
   dentro del cuerpo. Crear (plantillas), abrir, recientes, recuperación,
   configuración, acerca de.
@@ -69,4 +70,5 @@ cromo, nunca la página:
 ## Lo que no existe todavía (y no se simula)
 
 Imprimir, exportar, pestañas contextuales (Herramientas de tabla /
-ecuación), paginación real, perfiles de publicación. Ninguno tiene botón.
+ecuación), encabezados y pies de página, numeración de páginas, perfiles
+de publicación. Ninguno tiene botón.

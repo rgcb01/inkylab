@@ -11,7 +11,7 @@ import { test, expect, type Page } from "@playwright/test";
  * el lugar correcto.
  */
 
-const A4_PX = Math.round((210 / 25.4) * 96) + 2; // 796 con el borde
+const A4_PX = Math.round((210 / 25.4) * 96); // 794: el borde de la hoja va por dentro
 
 /** Rectángulo en pantalla de una palabra concreta dentro de `selector`
     (no del bloque entero, que ocupa todo el ancho de la línea). */

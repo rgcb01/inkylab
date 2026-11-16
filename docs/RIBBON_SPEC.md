@@ -23,7 +23,7 @@ Implementación: `app/src/lib/ribbon/` (`CollapsibleRibbon`,
 | | Edición (9) | Deshacer, Rehacer |
 | | Fuente (8) | Negrita, Cursiva, Subrayado |
 | | Párrafo (7) | Párrafo, Título 1–3, lista con viñetas, lista numerada, cita |
-| | Insertar (4) | Ecuación (grande), Ecuación en bloque, Tabla, Cálculo |
+| | Insertar (4) | Ecuación (grande), Ecuación en bloque, Tabla, Cálculo, Salto de página (Ctrl+Enter) |
 | | Celdas (3) | Combinar celdas, Dividir celda |
 | Vista | Paneles (10) | Panel de navegación, Inspector de propiedades (alternan) |
 | | Zoom (8) | Acercar, Alejar, 100 %, Ajustar al ancho (grande, alterna) |

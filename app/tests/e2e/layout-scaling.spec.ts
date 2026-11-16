@@ -110,7 +110,7 @@ for (const c of cases) {
 
       // A4 = 210 mm a 96 px/pulgada (en px CSS, sin importar la escala).
       const width = await pageEl.evaluate((el) => el.getBoundingClientRect().width);
-      expect(Math.round(width)).toBe(Math.round((210 / 25.4) * 96) + 2); // + borde 1 px × 2
+      expect(Math.round(width)).toBe(Math.round((210 / 25.4) * 96)); // borde por dentro de la hoja
 
       await expect(page.getByRole("navigation", { name: "Navegación de documentos" })).toHaveCount(
         c.nav ? 1 : 0,
