@@ -75,11 +75,21 @@
     return activeEditorState.editor?.isActive("table") ?? false;
   });
   const ribbonTabs = $derived([
-    { id: "home", label: "Inicio" },
-    { id: "insert", label: "Insertar" },
-    { id: "view", label: "Vista" },
+    // Teclas de acceso (Alt + letra): A es la pestaña Archivo; 1–3, la
+    // barra de acceso rápido (ver RIBBON_SPEC.md §Teclas de acceso).
+    { id: "home", label: "Inicio", keytip: "I" },
+    { id: "insert", label: "Insertar", keytip: "N" },
+    { id: "view", label: "Vista", keytip: "V" },
     ...(inTable
-      ? [{ id: "table", label: "Tabla", contextual: true, contextLabel: "Herramientas de tabla" }]
+      ? [
+          {
+            id: "table",
+            label: "Tabla",
+            contextual: true,
+            contextLabel: "Herramientas de tabla",
+            keytip: "T",
+          },
+        ]
       : []),
   ]);
   $effect(() => {
@@ -416,18 +426,20 @@
           class="file-tab"
           bind:this={fileTabButton}
           aria-haspopup="dialog"
+          data-keytip="A"
           onclick={() => commandRegistry.get("app.fileView")?.execute()}>Archivo</button
         >
       {/snippet}
       {#snippet trailing()}
         <div class="quick-access" role="toolbar" aria-label="Barra de acceso rápido">
-          {#each quickAccess as qa (qa.id)}
+          {#each quickAccess as qa, i (qa.id)}
             {@const cmd = commandRegistry.get(qa.id)}
             {#if cmd}
               <IconButton
                 label={`${cmd.label} (acceso rápido)${cmd.shortcut ? ` — ${cmd.shortcut}` : ""}`}
                 size="sm"
                 disabled={quickAccessDisabled(cmd)}
+                keytip={String(i + 1)}
                 onclick={() => cmd.execute()}
               >
                 <Icon name={qa.icon} size={16} />

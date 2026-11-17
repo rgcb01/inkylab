@@ -5,11 +5,19 @@
   import RibbonGroupRenderer from "./RibbonGroupRenderer.svelte";
   import RibbonSeparator from "./RibbonSeparator.svelte";
   import type { RibbonGroupDef, RibbonGroupMode } from "./ribbonTypes";
+  import { assignKeytips, normalizeKeytipText } from "./keytips";
 
   /** `contextual`: pestaña que solo aparece en un contexto (p. ej. cursor
       en una tabla); `contextLabel` es su rótulo de grupo ("Herramientas de
       tabla"), como en Office. */
-  type Tab = { id: string; label: string; contextual?: boolean; contextLabel?: string };
+  type Tab = {
+    id: string;
+    label: string;
+    contextual?: boolean;
+    contextLabel?: string;
+    /** Tecla de acceso de la pestaña (Alt + esta tecla). */
+    keytip?: string;
+  };
 
   /**
    * Ribbon responsivo con overflow real (ver docs/DESIGN_SYSTEM.md, M02B):
@@ -138,6 +146,234 @@
     if (next) peek = false;
   }
 
+  // ── Teclas de acceso (keytips), como en Office ─────────────────────────
+  // Pulsar y soltar Alt (sin otra tecla en medio) muestra una letra sobre
+  // cada pestaña, la pestaña Archivo y la barra de acceso rápido; la letra
+  // de una pestaña la activa (y la despliega si la cinta está contraída) y
+  // muestra las letras de sus comandos; la de un comando lo ejecuta con el
+  // mismo clic que el ratón (mismo registro de comandos). Alt+letra va
+  // directo a la pestaña. Escape retrocede un nivel; Alt, un clic o
+  // cambiar de ventana las ocultan. El foco no se mueve: se sigue
+  // escribiendo donde se estaba. Ver docs/RIBBON_SPEC.md.
+  type KeytipLevel = "off" | "tabs" | "commands";
+  type Badge = { key: string; x: number; y: number; disabled: boolean };
+
+  const keytips = $derived(assignKeytips(groups));
+  let keytipLevel = $state<KeytipLevel>("off");
+  let typed = $state("");
+  let badges = $state<Badge[]>([]);
+  /** La cinta temporal la abrió una tecla de acceso: Escape la cierra. */
+  let peekByKeytip = false;
+  /** Alt pulsado sin ninguna otra tecla ni clic desde entonces. */
+  let altArmed = false;
+
+  function keytipTargets(level: KeytipLevel): HTMLElement[] {
+    const root = ribbonEl?.querySelector(level === "tabs" ? ".ribbon-tabstrip" : ".ribbon-content");
+    if (!root) return [];
+    return [...root.querySelectorAll<HTMLElement>("[data-keytip]")].filter(
+      (el) => el.getClientRects().length > 0,
+    );
+  }
+
+  function isDisabled(el: HTMLElement): boolean {
+    return el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";
+  }
+
+  function refreshBadges() {
+    if (keytipLevel === "off") {
+      badges = [];
+      return;
+    }
+    badges = keytipTargets(keytipLevel)
+      .filter((el) => el.dataset.keytip!.startsWith(typed))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        // Botón grande: en la esquina superior derecha del icono, para no
+        // tapar su etiqueta ni el nombre del grupo. Resto (pestañas,
+        // botones chicos): centrada sobre el borde inferior, como Office.
+        const icon = el.querySelector(".ribbon-button-icon, .ribbon-toggle-icon");
+        const large = r.height > 48 && icon;
+        const ir = large ? icon.getBoundingClientRect() : null;
+        return {
+          key: el.dataset.keytip!,
+          x: ir ? ir.right : r.left + r.width / 2,
+          y: ir ? ir.top + 2 : r.bottom - 2,
+          disabled: isDisabled(el),
+        };
+      });
+  }
+
+  // Las posiciones se miden después de pintar: al desplegar la cinta
+  // temporal, el ancho (y con él el modo de cada grupo) se conoce un
+  // cuadro más tarde.
+  $effect(() => {
+    void [keytipLevel, typed, active, peek, collapsed, modeByGroup, keytips];
+    if (keytipLevel === "off") {
+      badges = [];
+      return;
+    }
+    const id = requestAnimationFrame(refreshBadges);
+    return () => cancelAnimationFrame(id);
+  });
+
+  function showKeytips(level: Exclude<KeytipLevel, "off">) {
+    keytipLevel = level;
+    typed = "";
+  }
+
+  function hideKeytips(closePeek: boolean) {
+    keytipLevel = "off";
+    typed = "";
+    if (closePeek && peekByKeytip) peek = false;
+    peekByKeytip = false;
+  }
+
+  /** Con un diálogo modal abierto (paleta, vista Archivo) la cinta no
+      atiende teclas de acceso: el resto de la ventana está `inert`. */
+  function keytipsBlocked(): boolean {
+    return (
+      !ribbonEl || !!ribbonEl.closest("[inert]") || !!document.querySelector('[aria-modal="true"]')
+    );
+  }
+
+  function keytipChar(e: KeyboardEvent): string | null {
+    if (e.key.length !== 1) return null;
+    const c = normalizeKeytipText(e.key)[0];
+    return c && /[A-Z0-9]/.test(c) ? c : null;
+  }
+
+  /** Aplica una tecla en el nivel actual. Devuelve si la consumió. */
+  function applyKeytip(c: string): boolean {
+    const candidate = typed + c;
+    const targets = keytipTargets(keytipLevel);
+    const exact = targets.find((el) => el.dataset.keytip === candidate);
+    if (exact) {
+      activateKeytip(exact);
+      return true;
+    }
+    if (targets.some((el) => el.dataset.keytip!.startsWith(candidate))) {
+      typed = candidate;
+      return true;
+    }
+    return false;
+  }
+
+  function activateKeytip(el: HTMLElement) {
+    if (isDisabled(el)) return; // como en Office: no hace nada
+    const tabId = el.dataset.tabId;
+    if (tabId) {
+      active = tabId;
+      if (collapsed && !peek) {
+        peek = true;
+        peekByKeytip = true;
+      }
+      showKeytips("commands");
+      return;
+    }
+    // Comando, desplegable, grupo plegado, Archivo o acceso rápido: el
+    // mismo clic que con el ratón. La cinta temporal la cierra el propio
+    // clic (salvo si abre un menú, que debe seguir visible).
+    hideKeytips(false);
+    el.click();
+  }
+
+  function onGlobalKeydown(e: KeyboardEvent) {
+    if (e.key === "Alt") {
+      if (!e.repeat) altArmed = !e.ctrlKey && !e.metaKey && !e.shiftKey;
+      return;
+    }
+    altArmed = false;
+    if (keytipLevel !== "off") {
+      onKeytipKeydown(e);
+      return;
+    }
+    // Alt+letra directa (Alt+I = pestaña Inicio). AltGr (Ctrl+Alt, p. ej.
+    // la @ del teclado español) no cuenta, y dentro de una ecuación las
+    // combinaciones con Alt son de MathLive.
+    if (!e.altKey || e.ctrlKey || e.metaKey || keytipsBlocked()) return;
+    if ((e.target as Element | null)?.closest?.("math-field")) return;
+    const c = keytipChar(e);
+    if (!c) return;
+    keytipLevel = "tabs";
+    if (applyKeytip(c)) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else {
+      keytipLevel = "off";
+    }
+  }
+
+  function onKeytipKeydown(e: KeyboardEvent) {
+    if (["Shift", "Control", "Meta", "AltGraph"].includes(e.key)) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (keytipLevel === "commands") {
+        if (peekByKeytip) {
+          peek = false;
+          peekByKeytip = false;
+        }
+        showKeytips("tabs");
+      } else {
+        hideKeytips(true);
+      }
+      return;
+    }
+    if (e.key === "Backspace") {
+      e.preventDefault();
+      e.stopPropagation();
+      typed = typed.slice(0, -1);
+      return;
+    }
+    const c = e.ctrlKey || e.metaKey ? null : keytipChar(e);
+    if (c) {
+      // Una letra sin destino se descarta: no debe escribirse en la página.
+      e.preventDefault();
+      e.stopPropagation();
+      applyKeytip(c);
+      return;
+    }
+    // Cualquier otra tecla (flechas, Tab, F6, atajos) sale del modo y
+    // actúa con normalidad.
+    hideKeytips(true);
+  }
+
+  function onGlobalKeyup(e: KeyboardEvent) {
+    if (e.key !== "Alt") return;
+    const toggle = altArmed && !e.ctrlKey && !e.metaKey && !keytipsBlocked();
+    altArmed = false;
+    if (!toggle) return;
+    e.preventDefault();
+    if (keytipLevel === "off") showKeytips("tabs");
+    else hideKeytips(true);
+  }
+
+  $effect(() => {
+    const onPointerDown = () => {
+      altArmed = false;
+      if (keytipLevel !== "off") hideKeytips(false);
+    };
+    const onBlur = () => {
+      altArmed = false;
+      if (keytipLevel !== "off") hideKeytips(true);
+    };
+    const onResize = () => {
+      if (keytipLevel !== "off") requestAnimationFrame(refreshBadges);
+    };
+    window.addEventListener("keydown", onGlobalKeydown, true);
+    window.addEventListener("keyup", onGlobalKeyup, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("keydown", onGlobalKeydown, true);
+      window.removeEventListener("keyup", onGlobalKeyup, true);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("resize", onResize);
+    };
+  });
+
   function onKeydown(e: KeyboardEvent, index: number) {
     let target: number;
     if (e.key === "ArrowRight") target = (index + 1) % tabs.length;
@@ -176,6 +412,8 @@
           class:contextual={tab.contextual}
           tabindex={active === tab.id ? 0 : -1}
           title={tab.contextLabel}
+          data-keytip={tab.keytip}
+          data-tab-id={tab.id}
           onclick={() => onTabClick(tab.id)}
           onkeydown={(e) => onKeydown(e, index)}
         >
@@ -204,10 +442,26 @@
   {#if !collapsed || peek}
     <div class="ribbon-content" class:peek role="tabpanel" bind:clientWidth={containerWidth}>
       {#each groups as group, index (group.id)}
-        <RibbonGroupRenderer {group} mode={modeByGroup[group.id] ?? "full"} />
+        <RibbonGroupRenderer {group} mode={modeByGroup[group.id] ?? "full"} {keytips} />
         {#if index < groups.length - 1}
           <RibbonSeparator />
         {/if}
+      {/each}
+    </div>
+  {/if}
+
+  {#if badges.length > 0}
+    <!-- Decorativas para el árbol de accesibilidad: el nombre de cada
+         control no cambia al mostrarlas. -->
+    <div class="keytip-layer" aria-hidden="true" data-testid="keytips" data-level={keytipLevel}>
+      {#each badges as badge (badge.key)}
+        <span
+          class="keytip"
+          class:disabled={badge.disabled}
+          data-key={badge.key}
+          style:left="{badge.x}px"
+          style:top="{badge.y}px">{badge.key}</span
+        >
       {/each}
     </div>
   {/if}
@@ -311,6 +565,39 @@
     overflow: hidden;
     background: var(--surface-ribbon);
     border-top: 1px solid var(--border-default);
+  }
+  /* Teclas de acceso: recuadro invertido (texto del tema sobre fondo de
+     la cinta, >= 12:1 en ambos temas). Las de comandos deshabilitados
+     llevan borde discontinuo y texto secundario (>= 4.5:1), no solo un
+     tono más claro. */
+  .keytip-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: var(--z-tooltip);
+  }
+  .keytip {
+    position: fixed;
+    transform: translate(-50%, -50%);
+    min-width: 16px;
+    padding: 1px 4px;
+    border: 1px solid var(--text-primary);
+    border-radius: var(--radius-sm);
+    background: var(--text-primary);
+    color: var(--surface-ribbon);
+    font-family: var(--font-family-ui);
+    font-size: 11px;
+    font-weight: var(--font-weight-semibold);
+    line-height: 14px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  }
+  .keytip.disabled {
+    border-style: dashed;
+    border-color: var(--text-secondary);
+    background: var(--surface-overlay);
+    color: var(--text-secondary);
+    box-shadow: none;
   }
   .ribbon-measure {
     position: fixed;

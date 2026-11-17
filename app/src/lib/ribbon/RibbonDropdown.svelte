@@ -8,10 +8,12 @@
     label,
     items,
     icon,
+    keytip,
   }: {
     label: string;
     items: MenuItem[];
     icon?: Snippet;
+    keytip?: string;
   } = $props();
 </script>
 
@@ -24,6 +26,7 @@
       aria-expanded={open}
       aria-label={label}
       title={label}
+      data-keytip={keytip}
       onclick={toggle}
     >
       {#if icon}

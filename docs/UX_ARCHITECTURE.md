@@ -40,8 +40,8 @@ de navegación + página + inspector (estarían vacíos).
 Todo lo que el usuario puede hacer es un comando del registro
 (`commandRegistry`, definido en `appCommands.ts`): id estable, etiqueta,
 icono, atajo, `isEnabled` + `disabledReason`, `checked` si alterna.
-Cinta, barra de acceso rápido, vista Archivo, atajos de teclado y paleta
-leen ese registro; ninguna superficie tiene acciones propias. Un comando
+Cinta, barra de acceso rápido, vista Archivo, atajos de teclado, teclas
+de acceso (Alt) y paleta leen ese registro; ninguna superficie tiene acciones propias. Un comando
 que no puede ejecutarse aparece deshabilitado **con su motivo**, nunca
 oculto ni falso.
 

@@ -1413,7 +1413,36 @@ cerrados sin guardar; 14 borradores intactos. Capturas
 `docs/evidence/ribbon-native-{insert,table-tab,peek}.png`. Rendimiento:
 PERFORMANCE_BUDGET.md §Cinta.
 
-**Pendiente de la cinta**: sugerencias de teclas con Alt; pestaña de
+## Cinta: teclas de acceso con Alt (esta sesión)
+
+Último pendiente de la cinta pedido por el usuario ("Sigue", tras
+`4a63685`).
+
+**Hecho**: Alt muestra letras sobre pestañas (A Archivo, I Inicio,
+N Insertar, V Vista, T Tabla) y acceso rápido (1–3); la letra de una
+pestaña muestra las de sus comandos y la de un comando hace su mismo clic
+(registro de comandos). Alt+letra directo, Escape retrocede, el foco no se
+mueve, letras sin destino no se escriben, AltGr/diálogos/ecuaciones
+excluidos. Letras asignadas por datos (`app/src/lib/ribbon/keytips.ts`),
+prefiriendo la tecla del atajo (B/I/U, S, O, Z...). En botones grandes la
+letra va en la esquina del icono para no tapar la etiqueta (se vio tapando
+"Ecuación en bloque" en la primera captura nativa).
+
+**Verificación**: 200/200 Playwright (13 nuevas en `keytips.spec.ts`, con
+las de cinta y teclado repetidas 3 veces; axe con letras visibles en claro
+y oscuro). svelte-check, ESLint y Prettier limpios. **Nativo** con
+pulsaciones reales de Windows (`app/scripts/native-keytips-check.mjs` +
+`native-keys.ps1`, SendInput): Alt muestra 7 letras con el foco en la
+página, N → S inserta el salto, Alt+I → 2 aplica Título 2 y se sigue
+escribiendo, Alt + Escape no deja teclas atrapadas. Documento de prueba
+cerrado sin guardar; 14 borradores intactos. Capturas
+`docs/evidence/keytips-native-{tabs,insert,home}.png`. Rendimiento:
+PERFORMANCE_BUDGET.md §Cinta: teclas de acceso.
+
+**Sin verificar**: lector de pantalla (las letras no se anuncian);
+teclados no latinos (las letras se comparan con la tecla producida).
+
+**Pendiente de la cinta**: letras dentro de desplegables; pestaña de
 ecuación cuando existan comandos de ecuación; fila de encabezado y
 alineación en la pestaña Tabla. Pendiente de M05: encabezados, pies y
 numeración.

@@ -76,6 +76,38 @@ Escape (el foco vuelve a la pestaña), con un clic fuera, al pasar el foco
 fuera de la cinta, o pulsando otra vez la misma pestaña. Sigue sin
 contraerse sola en ventanas bajas.
 
+## Teclas de acceso (Alt)
+
+Como en Office. Pulsar y soltar **Alt** (sin otra tecla en medio) muestra
+una letra sobre cada pestaña: **A** Archivo, **I** Inicio, **N** Insertar,
+**V** Vista, **T** Tabla (solo si existe) y **1–3** la barra de acceso
+rápido (Guardar, Deshacer, Rehacer). La letra de una pestaña la activa —y
+la despliega superpuesta si la cinta está contraída— y muestra las letras
+de sus comandos; la de un comando hace exactamente lo mismo que su clic
+(mismo registro de comandos). **Alt+letra** va directo a la pestaña.
+
+- Letras de comandos: asignadas por datos (`app/src/lib/ribbon/keytips.ts`),
+  estables aunque un grupo se compacte o se pliegue. Preferencia: la tecla
+  de su atajo (Negrita, Ctrl+B → **B**; Guardar → **S**), los dígitos de
+  la etiqueta (Título 2 → **2**), las iniciales y el resto de letras. Un
+  grupo plegado en menú también tiene letra (abre el menú). Hasta 36
+  elementos por pestaña son de un carácter; con más, todos de dos.
+- Escape retrocede un nivel (comandos → pestañas → nada; recoge la cinta
+  temporal si la abrió una letra). Alt otra vez, un clic, cambiar de
+  ventana o cualquier tecla que no sea letra/dígito (flechas, Tab, F6)
+  las ocultan, y esa tecla actúa con normalidad. Una letra sin destino se
+  descarta: nunca se escribe en la página.
+- El foco no se mueve: tras el comando se sigue escribiendo donde se
+  estaba.
+- Comando deshabilitado: su letra se ve con borde discontinuo y no hace
+  nada.
+- No se activan con Ctrl+Alt (AltGr: la @ del teclado español), con un
+  diálogo modal abierto (paleta, vista Archivo) ni con Alt+letra dentro
+  de una ecuación (son de MathLive; Alt solo sí funciona).
+- Verificado en la app nativa con pulsaciones reales de Windows
+  (`app/scripts/native-keytips-check.mjs`, SendInput): el "modo menú" de
+  Win32 no se queda con ninguna tecla.
+
 ## Teclado
 
 Flechas izquierda/derecha, Inicio y Fin recorren las pestañas y **mueven el
@@ -86,7 +118,8 @@ INTERACTION_SPEC.md).
 
 ## Pendiente
 
-- Sugerencias de teclas (Alt + letra) estilo Office.
+- Letras anidadas dentro de los desplegables (hoy la letra abre el menú
+  y se sigue con flechas).
 - Pestaña contextual de ecuación cuando haya comandos de ecuación reales
   (p. ej. modo display, numeración).
 - Fila de encabezado alternable y alineación de celdas en la pestaña Tabla.

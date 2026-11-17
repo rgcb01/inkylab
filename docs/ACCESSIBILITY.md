@@ -53,6 +53,12 @@ real y cómo se verifica.
   barra de acento, no solo color. Con la cinta contraída, las pestañas
   exponen `aria-expanded`. axe sin violaciones con la pestaña contextual
   activa (`ribbon-tabs.spec.ts`).
+- **Teclas de acceso** (Alt): todo comando de la cinta se alcanza con
+  dos o tres teclas sin mover el foco. Las letras son decorativas
+  (`aria-hidden`; el nombre accesible de cada control no cambia) y no se
+  anuncian todavía al lector de pantalla. Contraste ≥ 12:1 (deshabilitadas:
+  borde discontinuo y texto secundario ≥ 4.5:1, no solo color); axe sin
+  violaciones con las letras visibles en ambos temas (`keytips.spec.ts`).
 - **Páginas** (M05): las hojas son decorativas (`aria-hidden`); el
   lector de pantalla recibe un solo texto continuo, sin cortes. El salto
   manual es `role="separator"` con nombre "Salto de página". "Página X de

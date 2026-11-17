@@ -300,6 +300,23 @@ gzip).
 JS +18 KB (+2.5 KB gzip): 4 iconos de filas/columnas y 7 comandos de
 tabla. +1.5 MB de memoria privada: dentro de la variación entre sesiones.
 
+## Cinta: teclas de acceso (Alt)
+
+| Métrica (mediana) | Cinta | Teclas de acceso |
+|---|---|---|
+| Arranque hasta ventana con título (3 corridas) | 52 ms | 51 ms |
+| Editor listo, desde lanzamiento | 609 ms | 620 ms |
+| Editor listo, desde la página | 282 ms | 291 ms |
+| Working set total | 412.2 MB | 410.2 MB |
+| Memoria privada total | 249.1 MB | 245.8 MB |
+| CPU en reposo | 0.02 % | 0 % |
+| JS del frontend (sin comprimir) | 1 644 301 B | 1 649 164 B |
+
+JS +4.9 KB. Sin trabajo en reposo: dos escuchas de teclado en la ventana
+que solo comparan la tecla; las letras se miden (una lectura de
+posiciones por control visible) solo mientras se muestran. Arranque
++11 ms: dentro de la variación entre corridas (609–629 ms).
+
 ## Regla de oro
 
 El mismo archivo nativo debe abrir en todos los perfiles de hardware

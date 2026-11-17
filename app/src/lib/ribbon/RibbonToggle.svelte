@@ -7,12 +7,14 @@
     size = "small",
     disabled = false,
     icon,
+    keytip,
   }: {
     label: string;
     pressed?: boolean;
     size?: "large" | "small";
     disabled?: boolean;
     icon: Snippet;
+    keytip?: string;
   } = $props();
 </script>
 
@@ -22,6 +24,7 @@
   aria-pressed={pressed}
   aria-label={label}
   title={label}
+  data-keytip={keytip}
   {disabled}
   onclick={() => (pressed = !pressed)}
 >

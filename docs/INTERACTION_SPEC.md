@@ -33,6 +33,7 @@ página, el cursor está donde se dejó.
 | Ctrl+rueda | Zoom de 10 en 10 puntos |
 | Ctrl+K | Paleta de comandos |
 | F6 / Mayús+F6 | Zona siguiente / anterior |
+| Alt (pulsar y soltar) / Alt+letra | Teclas de acceso de la cinta (RIBBON_SPEC.md §Teclas de acceso) |
 | Escape | Cierra la paleta, un menú o la vista Archivo |
 
 Los atajos se despachan desde el registro de comandos; con el editor
@@ -48,6 +49,11 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
 - Cinta contraída: Enter o clic en una pestaña la muestra superpuesta;
   Escape la cierra y devuelve el foco a la pestaña; ejecutar un comando o
   salir con el foco también la cierra (`ribbon-tabs.spec.ts`).
+- Teclas de acceso: Alt muestra las letras de las pestañas; la letra de
+  una pestaña muestra las de sus comandos; la de un comando lo ejecuta
+  sin mover el foco. Escape retrocede un nivel; otra tecla, un clic o
+  Alt otra vez las ocultan. Ctrl+Alt (AltGr) no las activa
+  (`keytips.spec.ts`).
 - Barra lateral de Inicio / Archivo: flechas ↑/↓ entre secciones, Enter
   abre la sección; Tab sigue funcionando.
 - Menús y desplegables: flechas, Enter, Escape (devuelve el foco al botón

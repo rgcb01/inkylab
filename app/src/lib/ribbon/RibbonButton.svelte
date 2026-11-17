@@ -9,6 +9,7 @@
     disabledReason,
     onclick,
     icon,
+    keytip,
   }: {
     label: string;
     shortcut?: string;
@@ -17,6 +18,8 @@
     disabledReason?: string;
     onclick?: () => void;
     icon: Snippet;
+    /** Tecla de acceso (Alt + pestaña + esta tecla); ver keytips.ts. */
+    keytip?: string;
   } = $props();
 
   const title = $derived(
@@ -30,6 +33,7 @@
   {disabled}
   {title}
   aria-label={label}
+  data-keytip={keytip}
   {onclick}
 >
   <span class="ribbon-button-icon">{@render icon()}</span>

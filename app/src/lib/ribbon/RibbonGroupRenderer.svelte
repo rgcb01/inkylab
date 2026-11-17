@@ -7,13 +7,18 @@
   import DropdownMenu from "../ui/DropdownMenu.svelte";
   import type { MenuItem } from "../ui/menu/menuTypes";
   import type { RibbonGroupDef, RibbonGroupMode } from "./ribbonTypes";
+  import { groupKeytipId } from "./keytips";
 
   let {
     group,
     mode,
+    keytips,
   }: {
     group: RibbonGroupDef;
     mode: RibbonGroupMode;
+    /** Teclas de acceso por id de comando/grupo (ver keytips.ts); la capa
+        de medición no las recibe. */
+    keytips?: Map<string, string>;
   } = $props();
 
   function toMenuItem(cmd: RibbonGroupDef["commands"][number]): MenuItem {
@@ -49,6 +54,7 @@
         aria-expanded={open}
         aria-label={group.label}
         title={group.label}
+        data-keytip={keytips?.get(groupKeytipId(group.id))}
         onclick={toggle}
       >
         <span class="ribbon-group-collapsed-label">{group.label}</span>
@@ -73,6 +79,7 @@
           shortcut={cmd.shortcut}
           onclick={cmd.onSelect}
           icon={cmdIcon}
+          keytip={keytips?.get(cmd.id)}
         />
       {:else if cmd.kind === "toggle"}
         <RibbonToggle
@@ -81,9 +88,15 @@
           disabled={cmd.disabled}
           bind:pressed={cmd.pressed}
           icon={cmdIcon}
+          keytip={keytips?.get(cmd.id)}
         />
       {:else}
-        <RibbonDropdown label={cmd.label} items={cmd.items} icon={cmdIcon} />
+        <RibbonDropdown
+          label={cmd.label}
+          items={cmd.items}
+          icon={cmdIcon}
+          keytip={keytips?.get(cmd.id)}
+        />
       {/if}
     {/each}
   </RibbonGroup>

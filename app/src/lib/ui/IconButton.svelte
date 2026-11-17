@@ -8,6 +8,7 @@
     size = "md",
     onclick,
     children,
+    keytip,
   }: {
     label: string;
     pressed?: boolean;
@@ -15,6 +16,8 @@
     size?: "sm" | "md" | "lg";
     onclick?: (e: MouseEvent) => void;
     children: Snippet;
+    /** Tecla de acceso de la cinta (barra de acceso rápido). */
+    keytip?: string;
   } = $props();
 </script>
 
@@ -24,6 +27,7 @@
   aria-label={label}
   title={label}
   aria-pressed={pressed}
+  data-keytip={keytip}
   {disabled}
   {onclick}
 >
