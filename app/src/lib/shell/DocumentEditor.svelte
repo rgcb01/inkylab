@@ -1,5 +1,19 @@
 <script lang="ts">
   import { renderCell } from "./headerFooter";
+  import { pageRule } from "./printPage";
+
+  // Regla @page con el tamaño del documento activo (print.css): así
+  // cualquier impresión usa el papel correcto, también Exportar a PDF.
+  $effect(() => {
+    const css = pageRule(workspace.active);
+    let el = document.getElementById("page-rule") as HTMLStyleElement | null;
+    if (!el) {
+      el = document.createElement("style");
+      el.id = "page-rule";
+      document.head.appendChild(el);
+    }
+    el.textContent = css;
+  });
   import { workspace } from "./workspaceState.svelte";
   import EditorInstance from "./EditorInstance.svelte";
   import { PAGE_SIZES, MARGIN_PRESETS, PAGE_GAP_PX } from "./pageFormat";
@@ -37,7 +51,7 @@
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
     style="width: {size.widthMm}mm; min-height: calc({pages} * {size.heightMm}mm + {pages -
-      1} * {PAGE_GAP_PX}px); --page-margin: {margin.mm}mm;"
+      1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px;"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
     data-zoom={effectiveZoom(doc)}
     data-pages={pages}
@@ -48,7 +62,7 @@
       {#each { length: pages }, i (i)}
         <div
           class="page-sheet"
-          style="top: calc({i} * ({size.heightMm}mm + {PAGE_GAP_PX}px)); height: {size.heightMm}mm;"
+          style="top: calc({i} * ({size.heightMm}mm + var(--sheet-gap))); height: {size.heightMm}mm;"
         >
           <!-- Encabezado y pie (headerFooter.ts) en los márgenes de cada
                hoja, con sus campos ya sustituidos. Ocupan solo el margen:

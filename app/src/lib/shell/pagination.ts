@@ -36,7 +36,11 @@ export type PageGeometry = {
   pageWidthPx: number;
 };
 
-export type PageBreak = { pos: number; pad: number };
+/** `startsPage`: la unidad pasa a la hoja siguiente (corte real). Falso
+    cuando solo se rellena hasta el margen superior de la hoja en la que ya
+    está (tras una unidad que sobresale). Al imprimir, solo los cortes
+    reales se vuelven saltos de página del papel (print.css). */
+export type PageBreak = { pos: number; pad: number; startsPage: boolean };
 
 export type LayoutUnit = {
   pos: number;
@@ -80,6 +84,7 @@ export function computePageLayout(units: LayoutUnit[], g: PageGeometry): PageLay
       firstOnPage = true;
     }
     let pad = 0;
+    let startsPage = false;
     if (top < contentTop(page) - EPS) {
       // Cayó en el margen superior (tras una unidad que sobresale).
       pad = contentTop(page) - top;
@@ -90,10 +95,11 @@ export function computePageLayout(units: LayoutUnit[], g: PageGeometry): PageLay
       if (u.forced || inBottomArea || (overflows && !firstOnPage)) {
         page += 1;
         pad = contentTop(page) - top;
+        startsPage = true;
       }
     }
     if (pad > 0) {
-      breaks.push({ pos: u.pos, pad });
+      breaks.push({ pos: u.pos, pad, startsPage });
       added += pad;
     }
     lastBottom = top + pad + height;
@@ -106,7 +112,10 @@ export function computePageLayout(units: LayoutUnit[], g: PageGeometry): PageLay
 function sameBreaks(a: PageBreak[], b: PageBreak[]): boolean {
   return (
     a.length === b.length &&
-    a.every((x, i) => x.pos === b[i].pos && Math.abs(x.pad - b[i].pad) < EPS)
+    a.every(
+      (x, i) =>
+        x.pos === b[i].pos && x.startsPage === b[i].startsPage && Math.abs(x.pad - b[i].pad) < EPS,
+    )
   );
 }
 
@@ -121,7 +130,7 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[]): DecorationSet {
     if (!node) continue;
     decos.push(
       Decoration.node(b.pos, b.pos + node.nodeSize, {
-        class: "page-start",
+        class: b.startsPage ? "page-start page-start-break" : "page-start",
         style: `--page-break-pad: ${b.pad.toFixed(2)}px`,
       }),
     );
@@ -226,7 +235,7 @@ export const Pagination = Extension.create<PaginationOptions>({
             if (!tr.docChanged) return value;
             // Hasta la próxima medición (un cuadro), cada corte sigue a su nodo.
             const breaks = value.breaks
-              .map((b) => ({ pos: tr.mapping.map(b.pos, 1), pad: b.pad }))
+              .map((b) => ({ ...b, pos: tr.mapping.map(b.pos, 1) }))
               .filter((b) => newState.doc.nodeAt(b.pos));
             return { breaks, decorations: buildDecorations(newState.doc, breaks) };
           },
@@ -249,6 +258,11 @@ export const Pagination = Extension.create<PaginationOptions>({
           const run = () => {
             frame = 0;
             if (view.isDestroyed) return;
+            // Nunca medir con estilos de impresión (print.css cambia los
+            // rellenos de corte por saltos de papel): reescribiría los cortes
+            // en mitad de una impresión. Al volver a pantalla, el
+            // ResizeObserver vuelve a programar una medición.
+            if (printing.matches) return;
             const current = paginationKey.getState(view.state)?.breaks ?? [];
             const layout = measure(view, options.geometry(), current);
             if (!layout) return;
@@ -269,6 +283,8 @@ export const Pagination = Extension.create<PaginationOptions>({
             if (!frame) frame = requestAnimationFrame(run);
           };
           relayoutHooks.set(view, schedule);
+          const printing = window.matchMedia("print");
+          printing.addEventListener("change", schedule);
           // Cambios de alto sin transacción: fuentes que terminan de cargar,
           // MathLive al montarse, pestaña que vuelve a mostrarse.
           const observer = new ResizeObserver(schedule);
@@ -282,6 +298,7 @@ export const Pagination = Extension.create<PaginationOptions>({
             },
             destroy() {
               observer.disconnect();
+              printing.removeEventListener("change", schedule);
               relayoutHooks.delete(view);
               if (frame) cancelAnimationFrame(frame);
             },

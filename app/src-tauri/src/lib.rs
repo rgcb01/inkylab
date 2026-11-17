@@ -16,6 +16,79 @@ fn evaluate_expression(expression: String) -> Result<f64, String> {
     engineering_core::expression::evaluate(&expression).map_err(|e| e.to_string())
 }
 
+// M05 — Exportar a PDF: imprime la vista actual (disposición de impresión
+// que el frontend prepara antes, ver printLayout.svelte.ts y print.css) a un
+// PDF vectorial con PrintToPdf de WebView2, al tamaño exacto del papel del
+// documento y sin márgenes ni encabezados del navegador (los del documento
+// ya están en cada hoja). Medidas en pulgadas, como pide la API.
+#[tauri::command]
+async fn export_pdf(
+    window: tauri::WebviewWindow,
+    path: String,
+    width_in: f64,
+    height_in: f64,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let (tx, rx) = std::sync::mpsc::channel::<Result<bool, String>>();
+        window
+            .with_webview(move |webview| {
+                let tx_err = tx.clone();
+                let started = (|| -> windows::core::Result<()> {
+                    use webview2_com::Microsoft::Web::WebView2::Win32::{
+                        ICoreWebView2_2, ICoreWebView2_7, ICoreWebView2Environment6,
+                    };
+                    use webview2_com::PrintToPdfCompletedHandler;
+                    use windows::core::{HSTRING, Interface};
+                    unsafe {
+                        let core = webview.controller().CoreWebView2()?;
+                        let core7: ICoreWebView2_7 = core.cast()?;
+                        let env: ICoreWebView2Environment6 =
+                            core.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
+                        let settings = env.CreatePrintSettings()?;
+                        settings.SetPageWidth(width_in)?;
+                        settings.SetPageHeight(height_in)?;
+                        settings.SetMarginTop(0.0)?;
+                        settings.SetMarginBottom(0.0)?;
+                        settings.SetMarginLeft(0.0)?;
+                        settings.SetMarginRight(0.0)?;
+                        settings.SetScaleFactor(1.0)?;
+                        settings.SetShouldPrintBackgrounds(true)?;
+                        settings.SetShouldPrintHeaderAndFooter(false)?;
+                        let handler = PrintToPdfCompletedHandler::create(Box::new(
+                            move |result, ok| {
+                                let _ = tx.send(result.map(|_| ok).map_err(|e| e.to_string()));
+                                Ok(())
+                            },
+                        ));
+                        core7.PrintToPdf(&HSTRING::from(path.as_str()), &settings, &handler)?;
+                    }
+                    Ok(())
+                })();
+                if let Err(e) = started {
+                    let _ = tx_err.send(Err(e.to_string()));
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        // El aviso de fin llega por el bucle de mensajes del hilo principal;
+        // aquí se espera fuera de él para no bloquearlo.
+        let result = tauri::async_runtime::spawn_blocking(move || rx.recv())
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|_| "WebView2 no respondió al exportar el PDF".to_string())?;
+        match result {
+            Ok(true) => Ok(()),
+            Ok(false) => Err("WebView2 no pudo escribir el PDF".to_string()),
+            Err(e) => Err(e),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, path, width_in, height_in);
+        Err("Exportar a PDF todavía solo está disponible en Windows".to_string())
+    }
+}
+
 // D05 — la ventana debe caber en la pantalla real. Su tamaño inicial
 // (1280×800) está en px lógicos: con 1920×1080 al 200 % la pantalla mide
 // 960×540 lógicos, y en una de 1024×600 al 100 % la barra de tareas y la
@@ -48,7 +121,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             file_schema_version,
-            evaluate_expression
+            evaluate_expression,
+            export_pdf
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

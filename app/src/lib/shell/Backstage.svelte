@@ -51,6 +51,13 @@
           { kind: "section", id: "info", label: "Información", icon: "documentInfo" },
           { kind: "command", commandId: "file.save", label: "Guardar", icon: "save" },
           { kind: "command", commandId: "file.saveAs", label: "Guardar como", icon: "saveAs" },
+          { kind: "command", commandId: "file.print", label: "Imprimir", icon: "print" },
+          {
+            kind: "command",
+            commandId: "file.exportPdf",
+            label: "Exportar a PDF",
+            icon: "exportPdf",
+          },
           { kind: "command", commandId: "doc.close", label: "Cerrar", icon: "close" },
         ] satisfies NavItem[])
       : []),

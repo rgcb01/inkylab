@@ -117,6 +117,32 @@ Código: `app/src/lib/shell/zoom.ts` (reglas puras), `zoomState.svelte.ts`
 - Pendiente: formato de número (romanos, inicio en otro número), texto
   con formato, encabezados distintos en páginas pares e impares.
 
+## Impresión y PDF (M05, implementados — versión básica)
+
+- **Imprimir** (Ctrl+P, vista Archivo, paleta): diálogo de impresión del
+  sistema (el de WebView2, con vista previa; también permite "Microsoft
+  Print to PDF"). **Exportar a PDF** (vista Archivo, paleta; solo en la
+  app de escritorio): elige la ruta y escribe un PDF vectorial con texto
+  seleccionable mediante `PrintToPdf` de WebView2 (comando Rust
+  `export_pdf`), al tamaño exacto del papel, sin márgenes ni
+  encabezados del navegador.
+- **Qué se imprime**: solo las hojas del documento activo, cada una en
+  una página de papel del tamaño del documento (regla `@page` con margen
+  0, `printPage.ts`), con su encabezado y pie; nada de la interfaz
+  (`app/src/lib/styles/print.css`). El documento no cambia.
+- **Cómo coinciden hojas y papel**: en pantalla, la paginación baja la
+  unidad que empieza hoja con un relleno calculado. Al imprimir, cada
+  corte real (`page-start-break`) es un salto de papel (`break-before:
+  page`) con solo el margen superior como relleno, y las hojas van sin
+  separación (`--sheet-gap: 0`). La paginación nunca mide con estilos de
+  impresión. Por eso funciona también con el Ctrl+P propio de WebView2.
+- **Defecto encontrado en la vista previa real** y corregido así: con el
+  relleno de pantalla, Chromium no lo partía entre páginas y movía el
+  párrafo entero: en la segunda hoja el texto quedaba ~22 mm más abajo.
+- Limitaciones: una unidad más alta que el área útil sigue sin partirse;
+  sin rango de páginas propio (lo ofrece el diálogo del sistema); el fondo
+  y los perfiles de publicación no existen todavía.
+
 ## Paginación (M05, implementada — primera versión)
 
 Código: `app/src/lib/shell/pagination.ts` (regla de corte pura +
@@ -155,4 +181,3 @@ Límites conocidos (no se simulan):
   nueva y sobresale por el margen inferior. Partir por líneas/filas,
   viudas/huérfanas y "conservar con el siguiente" quedan pendientes.
 - Hojas una debajo de otra; varias hojas lado a lado, pendiente.
-- Sin impresión ni exportación a PDF.

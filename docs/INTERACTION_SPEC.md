@@ -30,6 +30,7 @@ página, el cursor está donde se dejó.
 | Ctrl+Más / Ctrl+Menos | Acercar / Alejar (pasos de zoom) |
 | Ctrl+0 | Zoom al 100 % |
 | Ctrl+Enter | Salto de página (no inserta salto de línea) |
+| Ctrl+P | Imprimir (diálogo del sistema; reemplaza al Ctrl+P propio de WebView2) |
 | Ctrl+rueda | Zoom de 10 en 10 puntos |
 | Ctrl+K | Paleta de comandos |
 | F6 / Mayús+F6 | Zona siguiente / anterior |

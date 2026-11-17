@@ -69,7 +69,8 @@ cromo, nunca la página:
 
 ## Lo que no existe todavía (y no se simula)
 
-Imprimir, exportar, perfiles de publicación, portapapeles en la cinta, fuentes y alineación,
+Exportar a formatos distintos de PDF (Word, LaTeX, HTML…), perfiles de
+publicación, portapapeles en la cinta, fuentes y alineación,
 buscar/reemplazar, y las pestañas Dibujar, Diseño, Ingeniería, Datos,
 Simulación, Referencias y Revisar (contrato en RIBBON_SPEC.md §10).
 Ninguno tiene botón.

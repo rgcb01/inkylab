@@ -32,13 +32,14 @@ export const PAGE_GAP_PX = 16;
 const PX_PER_MM = 96 / 25.4;
 
 /** Geometría de página en px CSS sin zoom, para la paginación de vista. */
-export function pageGeometry(size: PageSize, margins: MarginsPreset) {
+/** `gapPx`: separación entre hojas; 0 en la disposición de impresión. */
+export function pageGeometry(size: PageSize, margins: MarginsPreset, gapPx = PAGE_GAP_PX) {
   const s = PAGE_SIZES[size];
   return {
     pageHeightPx: s.heightMm * PX_PER_MM,
     pageWidthPx: s.widthMm * PX_PER_MM,
     marginPx: MARGIN_PRESETS[margins].mm * PX_PER_MM,
-    gapPx: PAGE_GAP_PX,
+    gapPx,
   };
 }
 

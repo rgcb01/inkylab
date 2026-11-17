@@ -7,8 +7,8 @@
 <!-- Fallos reales de persistencia (ver notices.svelte.ts). role="alert" para
      que un lector de pantalla los anuncie al aparecer, no solo al visitarlos. -->
 {#each notices.items as notice (notice.id)}
-  <div class="notice notice-error" role="alert">
-    <Icon name="alert" size={16} />
+  <div class="notice notice-{notice.kind}" role={notice.kind === "error" ? "alert" : "status"}>
+    <Icon name={notice.kind === "error" ? "alert" : "check"} size={16} />
     <span class="notice-message">{notice.message}</span>
     <IconButton label="Descartar aviso" onclick={() => notices.dismiss(notice.id)}>
       <Icon name="close" size={14} />
@@ -28,6 +28,10 @@
   .notice-error {
     background: var(--surface-panel);
     color: var(--error-text);
+  }
+  .notice-info {
+    background: var(--surface-panel);
+    color: var(--success-text);
   }
   .notice-message {
     flex: 1;

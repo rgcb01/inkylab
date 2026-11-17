@@ -272,8 +272,9 @@ fondos decorativos sobre un contenteditable continuo.
   elementos; Tab sigue funcionando.
 - **Acciones de archivo** (Guardar, Guardar como, Cerrar) son los mismos
   comandos del registro que usan ribbon, atajos y paleta; deshabilitadas
-  con su motivo en `title`. Imprimir y exportar no aparecen porque no
-  existen.
+  con su motivo en `title`. Imprimir y Exportar a PDF (M05) también son
+  comandos del registro; otros formatos de exportación no aparecen porque
+  no existen.
 - **Plantillas**: miniatura = esquema real de la plantilla sobre página
   blanca (no ilustración). Solo plantillas `available` (ver
   DOCUMENT_DESIGN.md).

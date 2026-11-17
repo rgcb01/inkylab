@@ -30,6 +30,9 @@ import {
   removePageNumbers,
 } from "./headerFooter";
 import { inspectorRequest } from "./inspectorRequest.svelte";
+import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { invoke } from "@tauri-apps/api/core";
+import { notices, describeError } from "./notices.svelte";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -565,6 +568,81 @@ export function registerAppCommands() {
 
   registerRibbonRefinementCommands();
   registerHeaderFooterCommands();
+  registerPrintCommands();
+}
+
+/**
+ * Imprimir y Exportar a PDF (M05, docs/DOCUMENT_DESIGN.md §Impresión y
+ * PDF). Los dos imprimen la vista con el medio `print` (print.css): cada
+ * hoja en su página de papel, con su encabezado y pie, y nada más de la
+ * interfaz. El documento no cambia.
+ */
+function registerPrintCommands() {
+  const noDoc = () => (workspace.active ? undefined : "No hay documento abierto");
+  let busy = false;
+
+  commandRegistry.register({
+    id: "file.print",
+    label: "Imprimir",
+    icon: "print",
+    shortcut: "Ctrl+P",
+    description: "Diálogo de impresión del sistema; también permite guardar como PDF.",
+    isEnabled: () => !!workspace.active && !busy,
+    disabledReason: noDoc,
+    execute: async () => {
+      if (!workspace.active || busy) return;
+      busy = true;
+      try {
+        window.print();
+      } finally {
+        busy = false;
+      }
+    },
+  });
+
+  commandRegistry.register({
+    id: "file.exportPdf",
+    label: "Exportar a PDF",
+    icon: "exportPdf",
+    description: "PDF vectorial con las hojas del documento, a su tamaño de papel.",
+    isEnabled: () => !!workspace.active && isPersistenceAvailable() && !busy,
+    disabledReason: () =>
+      !workspace.active
+        ? "No hay documento abierto"
+        : !isPersistenceAvailable()
+          ? "Solo disponible en la aplicación de escritorio"
+          : undefined,
+    execute: async () => {
+      const doc = workspace.active;
+      if (!doc || busy || !isPersistenceAvailable()) return;
+      let path: string | null;
+      try {
+        path = await saveDialog({
+          defaultPath: `${doc.title}.pdf`,
+          filters: [{ name: "Documento PDF", extensions: ["pdf"] }],
+        });
+      } catch (e) {
+        notices.reportError(`No se pudo abrir el diálogo de exportación: ${describeError(e)}`);
+        return;
+      }
+      if (!path) return;
+      if (!path.toLowerCase().endsWith(".pdf")) path += ".pdf";
+      busy = true;
+      const size = PAGE_SIZES[doc.pageSize];
+      try {
+        await invoke("export_pdf", {
+          path,
+          widthIn: size.widthMm / 25.4,
+          heightIn: size.heightMm / 25.4,
+        });
+        notices.reportInfo(`PDF exportado: ${path}`);
+      } catch (e) {
+        notices.reportError(`No se pudo exportar «${doc.title}» a PDF: ${describeError(e)}`);
+      } finally {
+        busy = false;
+      }
+    },
+  });
 }
 
 /**

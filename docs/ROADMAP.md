@@ -73,7 +73,8 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
 
 1. ~~M05: encabezados, pies y numeración~~ — hecho (esquema 2,
    DOCUMENT_DESIGN.md §Encabezados y pies).
-2. M05: impresión / PDF básico sin alterar el documento.
+2. ~~M05: impresión / PDF básico~~ — hecho (DOCUMENT_DESIGN.md
+   §Impresión y PDF).
 3. Accesibilidad temprana: capa de traducción (inglés), `forced-colors`,
    prueba con NVDA/Narrador.
 4. ADR-0008 aceptado → páginas conceptuales y cuaderno con capítulos

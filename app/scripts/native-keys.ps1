@@ -6,7 +6,7 @@
 #
 # Uso: powershell -File scripts/native-keys.ps1 "ALT" "N" "S"
 #   Cada argumento es una pulsación; "ALT+I" mantiene Alt mientras pulsa I.
-#   Nombres: letras, dígitos, ALT, ESC, CTRL.
+#   Nombres: letras, dígitos, ALT, ESC, ENTER, CTRL.
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Keys)
 
 Add-Type @"
@@ -40,6 +40,7 @@ function Vk([string]$name) {
   switch ($name) {
     "ALT" { return 0x12 }
     "ESC" { return 0x1B }
+    "ENTER" { return 0x0D }
     "CTRL" { return 0x11 }
     default { return [int][char]$name.ToUpper() }
   }

@@ -1582,6 +1582,58 @@ recuperación, no por "Guardar como").
 
 **Siguiente** (backlog): impresión / PDF básico.
 
+## M05 — impresión y exportar a PDF (esta sesión)
+
+Punto 2 del backlog (pedido: "Dale").
+
+**Hecho**: Imprimir (Ctrl+P, vista Archivo, paleta) con el diálogo del
+sistema de WebView2, y Exportar a PDF (vista Archivo, paleta; solo
+escritorio) con `PrintToPdf` de WebView2 desde un comando Rust nuevo
+(`export_pdf`, dependencias `webview2-com` 0.39 y `windows` 0.62, las
+mismas versiones que ya usa Tauri; API comprobada en la documentación de
+Tauri y en los bindings). Solo se imprimen las hojas del documento activo,
+cada una en su página de papel con su encabezado y pie (`print.css`, regla
+`@page` por documento). Avisos informativos nuevos (además de los de
+error) para confirmar la exportación.
+
+**Defectos encontrados y corregidos**:
+- Con el relleno de pantalla, Chromium no lo partía entre páginas y movía
+  el párrafo entero: en la vista previa real de WebView2 la hoja 2 tenía el
+  texto ~22 mm más abajo. Ahora los cortes reales son saltos de papel con
+  solo el margen como relleno, y las hojas van sin separación en impresión.
+  Se descartó el primer enfoque (recalcular la paginación sin separación
+  antes de imprimir), que no lo resolvía.
+- La paginación medía con estilos de impresión al cambiar de medio y
+  reescribía los cortes (prueba intermitente); ahora nunca mide con el
+  medio `print`.
+- La regla de impresión perdía por especificidad frente a la de pantalla.
+
+**Verificación**: 245/245 Playwright (8 en `print.spec.ts`, repetidas 5
+veces; incluye un PDF real de Chromium con tantas páginas como hojas y
+tamaño A4). **Nativo** (`native-print-check.mjs`, con pulsaciones y rueda
+reales): Exportar a PDF por el diálogo real de Windows → PDF de 3
+páginas A4 para 3 hojas; Ctrl+P → vista previa de WebView2 "Total: 3
+hojas de papel", con encabezado, título, ecuación y «Página 1 de 3», y el
+paso a la hoja 2 con el texto en su margen; Escape cierra y la vista
+vuelve a tener separación. Documentos de prueba cerrados sin guardar; 14
+borradores del usuario intactos. Capturas solo de la ventana de la app:
+`docs/evidence/m05-native-print-preview*.png`; PDF de muestra
+`docs/evidence/m05-native-export.pdf`.
+
+**Incidencias de la verificación**: las dos primeras corridas escribían la
+ruta carácter a carácter y el autocompletado del diálogo se comía letras;
+quedaron dos diálogos "Guardar como" abiertos que se cerraron a mano
+(por su título). Ahora la ruta se pega (restaurando el portapapeles). Una
+captura de pantalla completa de esas corridas mostró otras ventanas del
+usuario: no se guardó en el repositorio y las capturas pasan a ser solo de
+la ventana de la app (`native-window-capture.ps1`).
+
+**Sin verificar**: impresión en una impresora física; lector de pantalla;
+el PDF se comprobó por páginas y tamaño, no abriéndolo en un visor.
+
+**Siguiente** (backlog): accesibilidad temprana (traducción al inglés,
+`forced-colors`, lector de pantalla).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

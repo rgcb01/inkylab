@@ -82,6 +82,8 @@ import LayoutIcon from "phosphor-svelte/lib/LayoutIcon";
 import AlignTopIcon from "phosphor-svelte/lib/AlignTopIcon";
 import AlignBottomIcon from "phosphor-svelte/lib/AlignBottomIcon";
 import HashIcon from "phosphor-svelte/lib/HashIcon";
+import PrinterIcon from "phosphor-svelte/lib/PrinterIcon";
+import FilePdfIcon from "phosphor-svelte/lib/FilePdfIcon";
 
 export type IconComponent = Component<IconComponentProps>;
 
@@ -91,6 +93,8 @@ export const iconRegistry = {
   openDocument: FolderOpenIcon,
   save: FloppyDiskIcon,
   saveAs: FloppyDiskBackIcon,
+  print: PrinterIcon,
+  exportPdf: FilePdfIcon,
   close: XIcon,
   delete: TrashIcon,
   // Edición

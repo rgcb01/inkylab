@@ -1,0 +1,82 @@
+/*
+ * Impresión y PDF (M05, docs/DOCUMENT_DESIGN.md §Impresión y PDF): solo se
+ * imprimen las hojas del documento activo, cada una en su página de papel,
+ * con su encabezado y pie. El tamaño del papel lo da la regla @page que
+ * escribe DocumentEditor.svelte (printPage.ts).
+ *
+ * En pantalla, la paginación (pagination.ts) baja cada unidad que empieza
+ * hoja con un `padding-top` calculado. Al imprimir eso no sirve: Chromium
+ * no parte un relleno entre dos páginas y movía el párrafo entero, relleno
+ * incluido (en la segunda hoja el texto quedaba ~22 mm más abajo; visto en
+ * la vista previa real de WebView2). Por eso aquí cada corte real
+ * (`page-start-break`) es un salto de página del papel y su relleno es
+ * solo el margen superior; las hojas van sin separación.
+ */
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  /* Todo lo que no es (ni contiene) el documento activo desaparece. */
+  body :not(:has(.editor-slot.active)):not(.editor-slot.active):not(.editor-slot.active *) {
+    display: none !important;
+  }
+
+  /* Los contenedores del documento dejan de ser paneles con scroll:
+     bloques normales sin relleno, para que la primera hoja empiece en el
+     borde de la primera página. */
+  body :has(.editor-slot.active) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    transform: none !important;
+  }
+
+  .editor-slot.active {
+    zoom: 1 !important;
+    margin: 0 !important;
+    --sheet-gap: 0px !important;
+  }
+  /* Más específica que la regla de pantalla de DocumentEditor.svelte
+     (.editor-slot.svelte-… .tiptap .page-start, también !important), que se
+     carga después: con igual especificidad ganaba ella. */
+  .editor-slot.active .tiptap .page-start.page-start-break {
+    break-before: page;
+    padding-top: var(--page-margin) !important;
+  }
+
+  /* La hoja es el papel: sin borde ni sombra. */
+  .page-sheet {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Marcas de pantalla que no son contenido: el rótulo del salto de
+     página (se conserva su alto, que la paginación midió), selecciones y
+     el hueco punteado de una ecuación vacía. */
+  .page-break {
+    visibility: hidden !important;
+  }
+  .ProseMirror-selectednode,
+  math-field {
+    outline: none !important;
+  }
+  math-field.empty {
+    border-color: transparent !important;
+  }
+  .column-resize-handle {
+    display: none !important;
+  }
+}

@@ -196,8 +196,11 @@ test.describe("Vista Archivo (D04)", () => {
     await expect(save).toBeDisabled();
     await expect(save).toHaveAttribute("title", "Solo disponible en la aplicación de escritorio");
     await expect(fileView(page).getByRole("button", { name: "Guardar como" })).toBeDisabled();
-    // No se simula nada que no exista: ni imprimir ni exportar.
-    await expect(fileView(page).getByRole("button", { name: /Imprimir|Exportar/ })).toHaveCount(0);
+    // Imprimir y Exportar a PDF existen desde M05 (print.spec.ts); otros
+    // formatos de exportación todavía no, y no se simulan.
+    await expect(
+      fileView(page).getByRole("button", { name: /Exportar a (Word|LaTeX|HTML)/ }),
+    ).toHaveCount(0);
   });
 
   test("Cerrar desde Archivo con cambios sin guardar pide confirmación; Cancelar conserva", async ({

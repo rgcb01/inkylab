@@ -7,7 +7,9 @@
  * (ver NoticeBar.svelte) hasta que el usuario la descarta.
  */
 
-export type Notice = { id: number; message: string };
+/** `info`: confirmación de una acción (p. ej. PDF exportado); `error`:
+    un fallo que el usuario debe ver. */
+export type Notice = { id: number; message: string; kind: "error" | "info" };
 
 let nextId = 1;
 
@@ -18,7 +20,12 @@ function createNotices() {
     // El autoguardado reintenta cada 15s: sin esto, el mismo fallo se
     // apilaría una vez por ciclo.
     if (items.some((n) => n.message === message)) return;
-    items.push({ id: nextId++, message });
+    items.push({ id: nextId++, message, kind: "error" });
+  }
+
+  function reportInfo(message: string) {
+    if (items.some((n) => n.message === message)) return;
+    items.push({ id: nextId++, message, kind: "info" });
   }
 
   function dismiss(id: number) {
@@ -31,6 +38,7 @@ function createNotices() {
       return items;
     },
     reportError,
+    reportInfo,
     dismiss,
   };
 }

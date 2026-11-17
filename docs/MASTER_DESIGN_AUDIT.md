@@ -68,7 +68,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Migraciones versionadas | Parcial | Una real (versión 0 → 1); `schemaVersion` sale del core de Rust. |
 | Carpeta de proyecto + paquete portátil | No iniciado | ADR-0008 (propuesto). |
 | Referencias rotas | No aplica aún | No hay referencias entre archivos. |
-| PDF / impresión | No iniciado | Brecha prioritaria según el propio documento (§07). |
+| PDF / impresión | Hecho (básico) | Imprimir (Ctrl+P) y Exportar a PDF vectorial al tamaño del papel, con encabezados y pies (DOCUMENT_DESIGN.md §Impresión y PDF). |
 | Otros exportadores | No iniciado | |
 | InkVersion, comentarios, permisos | No iniciado | Solo autoguardado y borradores. |
 
@@ -107,7 +107,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Ecuaciones, variables y unidades básicas | Parcial (ecuaciones sí; variables y unidades no) |
 | Cálculos vivos, alcances y diagnósticos | No iniciado (solo aritmética) |
 | Tablas, gráficas y diagramas esenciales | Parcial (tablas sí) |
-| PDF/impresión | No iniciado |
+| PDF/impresión | Hecho (básico) |
 | Inglés/español, temas, teclado y zoom | Parcial (español, temas, teclado y zoom; sin inglés) |
 
 ## Brechas que el documento manda cerrar antes de motores especializados
