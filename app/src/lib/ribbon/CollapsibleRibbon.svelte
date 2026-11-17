@@ -442,6 +442,8 @@
           class:contextual={tab.contextual}
           tabindex={active === tab.id ? 0 : -1}
           title={tab.contextLabel}
+          id="ribbon-tab-{tab.id}"
+          aria-controls={!collapsed || peek ? "ribbon-panel" : undefined}
           data-keytip={tab.keytip}
           data-tab-id={tab.id}
           onclick={() => onTabClick(tab.id)}
@@ -481,6 +483,8 @@
       class:peek
       class:simplified={displayMode === "simplified" && !peek}
       role="tabpanel"
+      id="ribbon-panel"
+      aria-labelledby="ribbon-tab-{active}"
       bind:clientWidth={containerWidth}
     >
       {#each groups as group, index (group.id)}

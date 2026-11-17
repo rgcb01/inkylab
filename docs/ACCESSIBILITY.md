@@ -13,6 +13,8 @@ real y cómo se verifica.
 | Tamaños y escalado (reflow) | 10 tamaños efectivos, escala 1–2 | `layout-scaling.spec.ts` |
 | Escalado en la app real | WebView2 al 100/125/150/200 % | `app/scripts/native-dpi-check.mjs` |
 | Contraste de tokens | cálculo de razón WCAG | DESIGN_SYSTEM.md, BRAND_GUIDELINES.md |
+| Alto contraste de Windows | `forced-colors` emulado (oscuro y claro): los estados deben usar Highlight | `forced-colors.spec.ts`; nativo con CDP en `app/scripts/native-a11y-check.mjs` |
+| Lo que recibe un lector de pantalla en la app real | Árbol de UI Automation de WebView2 (nombres, tipos y estados) | `app/scripts/native-uia-dump.ps1`, `native-a11y-check.mjs`; nombres en `accessible-names.spec.ts` |
 
 ## Lo que se cumple (verificado)
 
@@ -45,12 +47,29 @@ real y cómo se verifica.
   inglesa; corregido en la auditoría del documento maestro, con prueba en
   `accessibility.spec.ts`). No hay todavía traducción al inglés ni idioma
   del documento separado del de la interfaz.
-- **Lector de pantalla**: no se ha probado con NVDA ni Narrador sobre la
-  app nativa; solo el árbol de accesibilidad vía axe/Playwright.
-- **Ecuaciones**: MathLive expone texto hablado propio; no se ha
-  validado con lector de pantalla.
-- **Contraste de alto contraste de Windows** (`forced-colors`): sin
-  revisar.
+- **Lector de pantalla**: verificado el árbol de **UI Automation** de la
+  app nativa (lo que consumen NVDA, Narrador y JAWS): pestañas con
+  selección, alternadores con estado, campos y desplegables con nombre,
+  encabezados y pies no repetidos. **No** se ha escuchado con NVDA ni
+  Narrador (activar Narrador cambia el sistema del usuario).
+- **Ecuaciones**: MathLive 0.111.4 nombraba el campo con marcas SSML
+  (`Ecuación: <mark name="…"/>`) y sin el contenido. Ahora el nombre se
+  calcula del LaTeX ("Ecuación: 'capital F' over 'capital A'") y se
+  mantiene al escribir y al enfocar (`mathNodeView.ts`). Limitación: las
+  reglas habladas de MathLive están en inglés.
+- **Alto contraste de Windows** (`forced-colors`): el sistema quita
+  fondos y sombras; pestaña activa, comandos pulsados, estilo actual,
+  sección actual, título actual del esquema y documento activo se dibujan
+  ahora desde sus atributos ARIA con los colores del sistema
+  (`app/src/lib/styles/forced-colors.css`). Verificado emulado en
+  Chromium y en el WebView2 real; no con el alto contraste de Windows
+  activado de verdad.
+- **Nombres añadidos** (encontrados en el árbol de UI Automation): el
+  panel de comandos de la cinta se llama como su pestaña; las asas de los
+  paneles ("Ancho del inspector", "Ancho del panel de navegación") tienen
+  valor en px; la barra de estado es "Barra de estado". El asa del
+  inspector iba al revés (arrastrar a la izquierda lo estrechaba; con
+  flechas, igual): corregido.
 - **Tamaño de objetivo 2.5.8 (24 px)**: botones chicos de 24 px; los de
   fijar/quitar en Recientes cumplen, sin auditoría completa del resto.
 - **Cinta**: la pestaña contextual "Tabla" lleva su rótulo "Herramientas

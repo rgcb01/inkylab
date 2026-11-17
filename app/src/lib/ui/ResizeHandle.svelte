@@ -9,12 +9,23 @@
     min = 120,
     max = 480,
     orientation = "vertical",
+    label,
+    reverse = false,
   }: {
     size?: number;
     min?: number;
     max?: number;
     orientation?: "vertical" | "horizontal";
+    /** Nombre accesible (p. ej. "Ancho del inspector"): sin él, el lector
+        de pantalla anunciaba un separador sin nombre. */
+    label: string;
+    /** El panel está DESPUÉS del asa (a la derecha o abajo): arrastrar o
+        pulsar hacia el panel lo achica. Sin esto, el asa del inspector
+        iba al revés (arrastrar a la izquierda lo estrechaba). */
+    reverse?: boolean;
   } = $props();
+
+  const sign = $derived(reverse ? -1 : 1);
 
   let dragging = false;
   let startPos = 0;
@@ -30,7 +41,7 @@
   function onPointerMove(e: PointerEvent) {
     if (!dragging) return;
     const pos = orientation === "vertical" ? e.clientX : e.clientY;
-    const delta = pos - startPos;
+    const delta = (pos - startPos) * sign;
     size = Math.min(max, Math.max(min, startSize + delta));
   }
 
@@ -42,10 +53,12 @@
     const step = e.shiftKey ? 20 : 4;
     const increaseKey = orientation === "vertical" ? "ArrowRight" : "ArrowDown";
     const decreaseKey = orientation === "vertical" ? "ArrowLeft" : "ArrowUp";
-    if (e.key === increaseKey) {
+    // Las flechas mueven el asa (y con ella el borde del panel).
+    const towardKey = (e.key === increaseKey ? 1 : e.key === decreaseKey ? -1 : 0) * sign;
+    if (towardKey > 0) {
       size = Math.min(max, size + step);
       e.preventDefault();
-    } else if (e.key === decreaseKey) {
+    } else if (towardKey < 0) {
       size = Math.max(min, size - step);
       e.preventDefault();
     }
@@ -65,6 +78,8 @@
   aria-valuenow={size}
   aria-valuemin={min}
   aria-valuemax={max}
+  aria-valuetext={`${Math.round(size)} px`}
+  aria-label={label}
   tabindex="0"
   onpointerdown={onPointerDown}
   onpointermove={onPointerMove}

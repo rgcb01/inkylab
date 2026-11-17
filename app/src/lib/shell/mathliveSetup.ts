@@ -1,4 +1,4 @@
-import { MathfieldElement } from "mathlive";
+import { MathfieldElement, convertLatexToSpeakableText } from "mathlive";
 
 /**
  * Configuración global de MathLive (M07, primera porción — ver
@@ -24,4 +24,4 @@ import { MathfieldElement } from "mathlive";
 MathfieldElement.fontsDirectory = "/mathlive-fonts";
 MathfieldElement.soundsDirectory = null;
 
-export { MathfieldElement };
+export { MathfieldElement, convertLatexToSpeakableText };

@@ -1,5 +1,55 @@
 import type { NodeViewRendererProps } from "@tiptap/core";
-import { MathfieldElement } from "./mathliveSetup";
+import { MathfieldElement, convertLatexToSpeakableText } from "./mathliveSetup";
+
+/**
+ * Nombre accesible de una ecuación: "Ecuación: <lo que dice>". MathLive
+ * 0.111.4 pone en el campo que recibe el foco un nombre con marcas SSML
+ * (`<mark name="…"/>`) aunque no se pida marcado, y no lo actualiza al
+ * escribir: un lector de pantalla oía la marca, no la ecuación
+ * (encontrado en el árbol de UI Automation de la app nativa). Se calcula
+ * aquí desde el LaTeX y se vuelve a poner si MathLive lo sobrescribe.
+ * Limitación: las reglas habladas de MathLive están en inglés.
+ */
+function spokenName(base: string, latex: string): string {
+  const spoken = latex.trim()
+    ? convertLatexToSpeakableText(latex)
+        .replace(/<[^>]*>/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+    : "";
+  return spoken ? `${base}: ${spoken}` : `${base} vacía`;
+}
+
+function keepAccessibleName(mf: HTMLElement, base: string) {
+  const apply = () => {
+    const sink = mf.shadowRoot?.querySelector('[part="keyboard-sink"]');
+    if (!sink) return;
+    const name = spokenName(base, (mf as unknown as { value: string }).value);
+    if (sink.getAttribute("aria-label") !== name) sink.setAttribute("aria-label", name);
+  };
+  let observer: MutationObserver | undefined;
+  const watch = () => {
+    if (observer || !mf.shadowRoot) return;
+    observer = new MutationObserver(apply);
+    observer.observe(mf.shadowRoot, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-label"],
+    });
+    apply();
+  };
+  mf.addEventListener("mount", watch);
+  mf.addEventListener("input", apply);
+  queueMicrotask(watch);
+  return {
+    apply,
+    disconnect: () => {
+      observer?.disconnect();
+      mf.removeEventListener("mount", watch);
+      mf.removeEventListener("input", apply);
+    },
+  };
+}
 
 /**
  * Fábrica compartida del `NodeView` de un campo de matemáticas real
@@ -45,6 +95,7 @@ export function createMathNodeView(cssClass: string, ariaLabel: string, block = 
       );
     };
     mf.addEventListener("input", syncFromField);
+    const accessibleName = keepAccessibleName(mf, ariaLabel);
 
     return {
       dom: wrapper,
@@ -53,10 +104,12 @@ export function createMathNodeView(cssClass: string, ariaLabel: string, block = 
         node = updatedNode;
         if (mf.value !== node.attrs.latex) mf.value = node.attrs.latex;
         markEmpty();
+        accessibleName.apply();
         return true;
       },
       destroy() {
         mf.removeEventListener("input", syncFromField);
+        accessibleName.disconnect();
       },
       // MathLive maneja su propio teclado/caret dentro del campo — dejar
       // que ProseMirror intercepte esos eventos rompería la edición de

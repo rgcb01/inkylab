@@ -277,7 +277,12 @@
            con los botones "small" ahora solo-icono, el ribbon real ya no
            necesita tanto ancho, así que forzar el overflow de prueba
            (ribbon-overflow.spec.ts) requiere poder angostar más. -->
-      <ResizeHandle bind:size={ribbonDemoWidth} min={160} max={1000} />
+      <ResizeHandle
+        bind:size={ribbonDemoWidth}
+        min={160}
+        max={1000}
+        label="Ancho de la cinta de demostración"
+      />
     </div>
   </section>
 
@@ -416,7 +421,7 @@
           {/each}
         </div>
       </ScrollArea>
-      <ResizeHandle size={240} min={160} max={400} />
+      <ResizeHandle size={240} min={160} max={400} label="Ancho del panel de ejemplo" />
     </div>
   </section>
 

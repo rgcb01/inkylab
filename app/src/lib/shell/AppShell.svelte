@@ -317,7 +317,12 @@
         <div class="app-shell-pane" style:width="{shellLayout.navPaneWidth}px">
           <NavigationPane />
         </div>
-        <ResizeHandle bind:size={shellLayout.navPaneWidth} min={160} max={420} />
+        <ResizeHandle
+          bind:size={shellLayout.navPaneWidth}
+          min={160}
+          max={420}
+          label="Ancho del panel de navegación"
+        />
       {/if}
 
       <main class="app-shell-workspace" class:home={!workspace.active} bind:this={workspaceEl}>
@@ -332,7 +337,13 @@
       </main>
 
       {#if !shellLayout.inspectorCollapsed && workspace.active}
-        <ResizeHandle bind:size={shellLayout.inspectorWidth} min={200} max={420} />
+        <ResizeHandle
+          bind:size={shellLayout.inspectorWidth}
+          min={200}
+          max={420}
+          reverse
+          label="Ancho del inspector"
+        />
         <div class="app-shell-pane" style:width="{shellLayout.inspectorWidth}px">
           <PropertiesInspector />
         </div>

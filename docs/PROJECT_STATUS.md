@@ -1634,6 +1634,45 @@ el PDF se comprobó por páginas y tamaño, no abriéndolo en un visor.
 **Siguiente** (backlog): accesibilidad temprana (traducción al inglés,
 `forced-colors`, lector de pantalla).
 
+## Accesibilidad temprana: alto contraste y árbol de UI Automation (esta sesión)
+
+Punto 3 del backlog (pedido: "Sí, accesibilidad"). Primera parte; la
+traducción al inglés va aparte.
+
+**Alto contraste de Windows** (`forced-colors`): emulado, la pestaña
+activa, Negrita pulsada, el estilo actual y los filetes desaparecían (el
+sistema quita fondos y sombras). Ahora `forced-colors.css` dibuja esos
+estados desde sus atributos ARIA (`aria-pressed`, `aria-selected`,
+`aria-current`) con Highlight/HighlightText. La primera versión de la
+prueba comparaba "distinto" y pasaba sin la corrección (transparente frente
+a Canvas); ahora exige el color Highlight y falla sin la corrección (10/10).
+
+**Árbol de UI Automation** de la app nativa (`native-uia-dump.ps1`):
+correcto en lo general; defectos corregidos: la ecuación se anunciaba como
+`Ecuación: <mark name="…"/>` sin contenido (fallo de MathLive 0.111.4;
+ahora el nombre sale del LaTeX y se mantiene); panel de la cinta, asas de
+paneles y barra de estado sin nombre; el asa del inspector funcionaba al
+revés con ratón y teclado.
+
+**Verificación**: 259/259 Playwright (`forced-colors.spec.ts` 10,
+`accessible-names.spec.ts` 4, repetidas 3 veces). **Nativo**
+(`native-a11y-check.mjs`): 0 marcas SSML en el árbol, ecuación "Ecuación:
+'capital F' over 'capital A'", panel, asas y barra de estado con nombre;
+alto contraste emulado en el WebView2 real con Negrita y la pestaña activa
+en Highlight (captura `docs/evidence/a11y-native-forced-colors.png`).
+
+**Sin verificar**: escucha real con NVDA o Narrador; el alto contraste de
+Windows activado de verdad (solo emulado: activarlo cambia ajustes del
+sistema del usuario).
+
+**Hallazgo sobre los borradores (para decidir)**: al empezar esta sesión
+quedaban 2 borradores en disco, no 14. La app llevaba 11 h abierta desde la
+última verificación y uno de los borradores tenía texto nuevo escrito en
+ese intervalo; ningún script de esta sesión cerró documentos. Al revisar el
+código: si un borrador no se puede leer al arrancar, `crashRecovery.ts` lo
+**borra**; contradice la regla de no borrar nunca datos de recuperación.
+Propuesta: apartarlo a `recovery/unreadable/` y avisar.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

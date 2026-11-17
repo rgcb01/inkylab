@@ -82,8 +82,8 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Idioma declarado | **Corregido en esta auditoría** | `app.html` decía `lang="en"` con toda la interfaz en español: un lector de pantalla la leía con voz inglesa. Ahora `lang="es"`, con prueba. |
 | Inglés + español, traducciones comunitarias | No iniciado | Textos en español escritos en el código; no hay capa de traducción. |
 | Idioma del documento separado del de la interfaz | No iniciado | El documento hereda el idioma de la interfaz. |
-| Alto contraste de Windows (`forced-colors`) | No iniciado | ACCESSIBILITY.md §Limitaciones. |
-| Lector de pantalla | No verificado | Sin pruebas con NVDA ni Narrador. |
+| Alto contraste de Windows (`forced-colors`) | Hecho | Estados por ARIA con colores del sistema; emulado en Chromium y WebView2 (ACCESSIBILITY.md). |
+| Lector de pantalla | Parcial | Árbol de UI Automation nativo verificado y corregido (ecuaciones, nombres); sin escucha real con NVDA/Narrador. |
 | Windows | Hecho | Verificación nativa (WebView2) en cada porción. |
 | Linux, macOS, tablet, teléfono | No iniciado | La compilación web se usa solo para pruebas. |
 

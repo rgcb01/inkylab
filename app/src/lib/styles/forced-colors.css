@@ -1,0 +1,50 @@
+/*
+ * Alto contraste de Windows (`forced-colors: active`), docs/ACCESSIBILITY.md
+ * §Alto contraste.
+ *
+ * En ese modo el sistema sustituye nuestros colores por los suyos y quita
+ * fondos y sombras. Lo que la interfaz marcaba solo con un fondo o una
+ * sombra (pestaña activa, comando pulsado, estilo actual, sección actual)
+ * desaparecía. Aquí esos estados se dibujan a partir de los MISMOS
+ * atributos ARIA que lee el lector de pantalla, con los colores del sistema
+ * (Highlight / HighlightText): lo que se anuncia y lo que se ve coinciden
+ * siempre, en cualquier tema de contraste del usuario.
+ *
+ * `forced-color-adjust: none` solo donde hace falta pintar con colores del
+ * sistema; nunca colores propios.
+ */
+@media (forced-colors: active) {
+  /* Comando alternado activo (Negrita con el cursor en negrita, panel
+     visible, estilo actual de la galería, fijado en recientes…). */
+  button[aria-pressed="true"],
+  /* Pestaña seleccionada (cinta y pestañas genéricas). */
+  [role="tab"][aria-selected="true"],
+  /* Sección actual de la vista Archivo / Inicio y título actual del
+     esquema. */
+  [aria-current="page"],
+  [aria-current="location"] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+    border-color: HighlightText !important;
+  }
+
+  /* Pestaña de documento activa: es un grupo de botones con aria-pressed
+     (ver DESIGN_SYSTEM.md §Pestañas sin tablist); su marco también. */
+  .document-tab-wrapper.active {
+    forced-color-adjust: none;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Filetes entre grupos de la cinta (eran un fondo de 1 px). */
+  .ribbon-separator {
+    forced-color-adjust: none;
+    background: CanvasText !important;
+  }
+
+  /* El foco siempre visible con el color de selección del sistema. */
+  :focus-visible {
+    outline-color: Highlight !important;
+  }
+}

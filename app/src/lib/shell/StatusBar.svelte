@@ -13,7 +13,9 @@
   const numberFormat = new Intl.NumberFormat("es");
 </script>
 
-<footer class="status-bar">
+<!-- div con rol explícito: un <footer> dentro del shell no es un landmark
+     (el árbol de UI Automation lo mostraba como grupo sin nombre). -->
+<div class="status-bar" role="contentinfo" aria-label="Barra de estado">
   <span class="status-bar-item">
     {#if workspace.active}
       {workspace.active.title}{workspace.active.dirty ? " — cambios sin guardar" : ""}
@@ -47,7 +49,7 @@
     <span class="status-bar-sep" aria-hidden="true"></span>
     <ZoomControl />
   {/if}
-</footer>
+</div>
 
 <style>
   .status-bar {
