@@ -128,6 +128,15 @@ export const es = {
   },
 
   notice: {
+    unreadableDrafts: (n: number, folder: string) =>
+      (n === 1
+        ? "Un borrador de recuperación no se pudo leer al arrancar. No se borró: se apartó en "
+        : `${n} borradores de recuperación no se pudieron leer al arrancar. No se borraron: se apartaron en `) +
+      `${folder}.`,
+    unreadableDraftsStuck: (n: number) =>
+      n === 1
+        ? "Un borrador de recuperación no se pudo leer ni apartar; se deja donde está y se reintentará al próximo arranque."
+        : `${n} borradores de recuperación no se pudieron leer ni apartar; se dejan donde están y se reintentará al próximo arranque.`,
     exportDialogFailed: (e: string) => `No se pudo abrir el diálogo de exportación: ${e}`,
     pdfExported: (path: string) => `PDF exportado: ${path}`,
     pdfFailed: (title: string, e: string) => `No se pudo exportar «${title}» a PDF: ${e}`,

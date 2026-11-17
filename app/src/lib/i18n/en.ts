@@ -123,6 +123,15 @@ export const en: Messages = {
   },
 
   notice: {
+    unreadableDrafts: (n: number, folder: string) =>
+      (n === 1
+        ? "A recovery draft could not be read at startup. It was not deleted: "
+        : `${n} recovery drafts could not be read at startup. They were not deleted: `) +
+      `moved to ${folder}.`,
+    unreadableDraftsStuck: (n: number) =>
+      n === 1
+        ? "A recovery draft could not be read or moved; it stays where it is and will be retried at the next startup."
+        : `${n} recovery drafts could not be read or moved; they stay where they are and will be retried at the next startup.`,
     exportDialogFailed: (e: string) => `Could not open the export dialog: ${e}`,
     pdfExported: (path: string) => `PDF exported: ${path}`,
     pdfFailed: (title: string, e: string) => `Could not export “${title}” to PDF: ${e}`,

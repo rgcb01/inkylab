@@ -1003,8 +1003,8 @@ cada uno con pruebas de regresión que **fallan sobre el código anterior**
   carrera de escritura (cubiertos solo con el IPC simulado).
 - **Hallazgos de la auditoría que siguen abiertos** (no críticos): `inf`/
   `NaN` se muestran como "null"; mensajes de diagnóstico con formato
-  `Debug`; borradores no atómicos y descartados en silencio si están
-  corruptos; sin chequeo de `schemaVersion` futuro; nodos desconocidos
+  `Debug`; borradores no atómicos ~~y descartados en silencio si están
+  corruptos~~ (ahora se apartan, ver "Borradores ilegibles"); sin chequeo de `schemaVersion` futuro; nodos desconocidos
   descartados (contra ADR-0002); migración en TS en vez de Rust; `csp:
   null` y `fs:scope` con `$HOME/**`+`allow-remove`; CI escucha `main` pero
   la rama es `master`; `CONTRIBUTING.md` cita `npm run test` (no existe).
@@ -1712,6 +1712,27 @@ usuario estaba usando.
 
 **Sin traducir a propósito**: contenido y títulos de documentos; la página
 de desarrollo `/gallery`; las reglas habladas de MathLive (solo inglés).
+
+## Borradores ilegibles: se apartan, nunca se borran (esta sesión)
+
+Pedido: "Yes, move them aside" (propuesta de la sesión de accesibilidad).
+`crashRecovery.ts` borraba en silencio un borrador que no podía leer al
+arrancar, contra la regla de no borrar nunca datos de recuperación. Ahora
+lo mueve a `recovery/unreadable/` con prefijo de fecha y avisa con la ruta
+(es/en); si no puede moverlo, lo deja y avisa (FILE_FORMAT.md).
+
+**Verificación**: 264/264 Playwright (prueba nueva en `home-file.spec.ts`
+con el IPC simulado: un borrador bueno se reabre, el roto se mueve con
+`rename` a `recovery/unreadable/…-roto.engnb`, cero llamadas a `remove`).
+**Nativo** (`app/scripts/native-unreadable-draft-check.mjs`): con un
+borrador roto propio, la app real mostró el aviso con la ruta completa, el
+archivo quedó en `unreadable/` con el contenido intacto y el borrador del
+usuario se reabrió; después se borró solo el archivo de prueba. El borrador
+del usuario es idéntico byte a byte a la copia tomada antes de reiniciar la
+app.
+
+**Sin cambiar**: la Recuperación de la vista Archivo no lista los
+apartados (solo el aviso al arrancar los menciona).
 
 ## Cómo reanudar
 

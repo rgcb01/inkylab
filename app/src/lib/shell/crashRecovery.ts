@@ -4,10 +4,13 @@ import {
   readTextFile,
   writeTextFile,
   remove,
+  rename,
   exists,
   BaseDirectory,
 } from "@tauri-apps/plugin-fs";
 import { isTauri } from "@tauri-apps/api/core";
+import { appLocalDataDir, join } from "@tauri-apps/api/path";
+import { m } from "../i18n/index.svelte";
 import { notices } from "./notices.svelte";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import {
@@ -33,6 +36,8 @@ import {
  */
 
 const RECOVERY_DIR = "recovery";
+/** Borradores que no se pudieron leer: apartados, nunca borrados. */
+export const UNREADABLE_DIR = `${RECOVERY_DIR}/unreadable`;
 
 function recoveryPath(id: string): string {
   return `${RECOVERY_DIR}/${id}.engnb`;
@@ -60,19 +65,48 @@ export async function clearRecoveryDraft(id: string): Promise<void> {
 }
 
 /**
+ * Aparta un borrador ilegible a `recovery/unreadable/` con un sufijo de
+ * fecha (nunca reemplaza a otro apartado antes). Devuelve si se pudo.
+ */
+async function moveAside(name: string): Promise<boolean> {
+  try {
+    await mkdir(UNREADABLE_DIR, { baseDir: BaseDirectory.AppLocalData, recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    await rename(`${RECOVERY_DIR}/${name}`, `${UNREADABLE_DIR}/${stamp}-${name}`, {
+      oldPathBaseDir: BaseDirectory.AppLocalData,
+      newPathBaseDir: BaseDirectory.AppLocalData,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function unreadableFolderForDisplay(): Promise<string> {
+  try {
+    return await join(await appLocalDataDir(), RECOVERY_DIR, "unreadable");
+  } catch {
+    return UNREADABLE_DIR;
+  }
+}
+
+/**
  * Se llama una vez al arrancar la app (ver AppShell.svelte): busca
  * borradores de recuperación reales en disco y los reabre como documentos.
- * Un borrador corrupto/ilegible se descarta silenciosamente (se borra, no
- * bloquea el arranque) en vez de lanzar una excepción no manejada — es un
- * archivo interno de la app, no algo que el usuario pueda reparar a mano.
- * Devuelve cuántos documentos se recuperaron (0 fuera de Tauri o sin
- * borradores pendientes).
+ * Un borrador ilegible (JSON roto, esquema imposible…) no bloquea el
+ * arranque y **nunca se borra**: puede contener el único rastro del trabajo
+ * del usuario. Se aparta a `recovery/unreadable/` y se avisa con la ruta;
+ * si ni siquiera se puede apartar, se deja donde está (se reintenta al
+ * próximo arranque) y también se avisa. Devuelve cuántos documentos se
+ * recuperaron (0 fuera de Tauri o sin borradores pendientes).
  */
 export async function recoverUnsavedDocuments(): Promise<number> {
   if (!isTauri()) return 0;
   await ensureRecoveryDir();
   const entries = await readDir(RECOVERY_DIR, { baseDir: BaseDirectory.AppLocalData });
   let recovered = 0;
+  let movedAside = 0;
+  let stuck = 0;
   for (const entry of entries) {
     if (!entry.isFile || !entry.name.endsWith(".engnb")) continue;
     const path = `${RECOVERY_DIR}/${entry.name}`;
@@ -91,8 +125,12 @@ export async function recoverUnsavedDocuments(): Promise<number> {
       if (fields.newerSchema) notices.reportError(newerSchemaMessage(fields.title));
       recovered++;
     } catch {
-      await remove(path, { baseDir: BaseDirectory.AppLocalData }).catch(() => {});
+      if (await moveAside(entry.name)) movedAside++;
+      else stuck++;
     }
   }
+  if (movedAside > 0)
+    notices.reportError(m.notice.unreadableDrafts(movedAside, await unreadableFolderForDisplay()));
+  if (stuck > 0) notices.reportError(m.notice.unreadableDraftsStuck(stuck));
   return recovered;
 }

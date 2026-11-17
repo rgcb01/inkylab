@@ -131,6 +131,13 @@ que un archivo real. Al arrancar la app, cualquier borrador se reabre como
 documento real (sin `filePath` todavía). El borrador se borra al guardar el
 documento de verdad o al cerrarlo explícitamente sin guardar.
 
+Un borrador que no se puede leer al arrancar (JSON roto, campos imposibles)
+**nunca se borra**: se mueve a `$APPLOCALDATA/recovery/unreadable/` con un
+prefijo de fecha (`2026-11-17T20-05-35-593Z-<nombre>.engnb`, nunca reemplaza
+a otro) y un aviso da la ruta completa. Si ni siquiera se puede mover, se
+deja donde está, se avisa y se reintenta al próximo arranque. La app no
+vuelve a leer `unreadable/`: el contenido queda para recuperarlo a mano.
+
 ### Defectos reales encontrados y corregidos durante la verificación nativa
 
 La verificación contra el binario empaquetado (no solo Playwright contra

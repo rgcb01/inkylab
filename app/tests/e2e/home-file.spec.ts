@@ -64,6 +64,12 @@ async function installTauriMock(page: Page, fs: FsMock) {
             const name = String(args.path).replace("recovery/", "");
             return enc(fsInit.drafts[name] ?? "");
           }
+          case "plugin:fs|rename":
+          case "plugin:fs|remove": {
+            const calls = (w.__fsCalls ??= []) as unknown[];
+            calls.push({ cmd, ...args });
+            return null;
+          }
           default:
             return null;
         }
@@ -367,3 +373,38 @@ async function seedRecentsAndTheme(page: Page, theme: "light" | "dark") {
   await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 }
+
+test.describe("Recuperación: borradores ilegibles", () => {
+  test("un borrador ilegible se aparta a recovery/unreadable y se avisa; nunca se borra", async ({
+    page,
+  }) => {
+    await installTauriMock(page, {
+      existing: [],
+      drafts: {
+        "bueno.engnb": JSON.stringify({
+          schemaVersion: 1,
+          id: "bueno",
+          title: "Borrador bueno",
+          content: "<p>hola</p>",
+          pageSize: "a4",
+          margins: "normal",
+        }),
+        "roto.engnb": "{ esto no es JSON",
+      },
+    });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Borrador bueno", exact: true })).toBeVisible();
+    await expect(
+      page.getByText(/Un borrador de recuperación no se pudo leer al arrancar/),
+    ).toBeVisible();
+    await expect(page.getByText(/No se borró: se apartó en/)).toBeVisible();
+    const calls = await page.evaluate(
+      () => (window as unknown as { __fsCalls?: Record<string, unknown>[] }).__fsCalls ?? [],
+    );
+    expect(calls.filter((c) => c.cmd === "plugin:fs|remove")).toEqual([]);
+    const moves = calls.filter((c) => c.cmd === "plugin:fs|rename");
+    expect(moves).toHaveLength(1);
+    expect(moves[0].oldPath).toBe("recovery/roto.engnb");
+    expect(String(moves[0].newPath)).toMatch(/^recovery\/unreadable\/.+-roto\.engnb$/);
+  });
+});
