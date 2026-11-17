@@ -2,6 +2,7 @@ import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import { saveDocument, isPersistenceAvailable } from "./persistence";
 import { clearRecoveryDraft, saveRecoveryDraft } from "./crashRecovery";
 import { notices, describeError } from "./notices.svelte";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Cierre de documentos sin pérdida de datos (auditoría, crítico 2).
@@ -43,9 +44,7 @@ function finalizeClose(doc: OpenDocument) {
   // recuperación; cerrarlo (ya confirmado o sin cambios) lo descarta.
   if (!doc.filePath) {
     clearRecoveryDraft(doc.id).catch((e: unknown) =>
-      notices.reportError(
-        `No se pudo borrar la copia de recuperación de «${doc.title}»: ${describeError(e)}`,
-      ),
+      notices.reportError(m.notice.recoveryDeleteFailed(doc.title, describeError(e))),
     );
   }
 }
@@ -109,9 +108,7 @@ export async function flushAllBeforeExit(): Promise<boolean> {
           await saveRecoveryDraft(doc);
           return true;
         } catch (e) {
-          notices.reportError(
-            `No se pudo escribir la copia de recuperación de «${doc.title}»: ${describeError(e)}`,
-          );
+          notices.reportError(m.notice.recoveryWriteFailed(doc.title, describeError(e)));
           return false;
         }
       }),

@@ -9,6 +9,7 @@ import {
 } from "./pageFormat";
 import type { OpenDocument } from "./workspaceState.svelte";
 import { normalizeHeaderFooter, type HeaderFooter } from "./headerFooter";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Forma compartida del contenido de un archivo `.engnb` (ver
@@ -94,8 +95,5 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
 /** Aviso para un archivo de un esquema más nuevo: se abre igual, pero
     guardarlo con esta versión podría descartar lo que no conoce. */
 export function newerSchemaMessage(name: string): string {
-  return (
-    `${name} se creó con una versión más nueva de Scientific Ink. ` +
-    "Se abrió, pero si lo guardas con esta versión podrían perderse datos que esta no conoce."
-  );
+  return m.notice.newerSchema(name);
 }

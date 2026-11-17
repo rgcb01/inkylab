@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import { Icon } from "../icons";
   import { SvelteSet } from "svelte/reactivity";
 
@@ -85,7 +86,7 @@
           type="button"
           class="tree-toggle"
           class:expanded={expanded.has(row.node.id)}
-          aria-label={expanded.has(row.node.id) ? "Contraer" : "Expandir"}
+          aria-label={expanded.has(row.node.id) ? m.common.collapse : m.common.expand}
           onclick={(e) => {
             e.stopPropagation();
             toggle(row.node.id);

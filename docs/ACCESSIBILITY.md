@@ -45,8 +45,13 @@ real y cómo se verifica.
 - **Idioma**: el documento HTML declara `lang="es"` (antes `en`, con
   toda la interfaz en español: un lector de pantalla la leía con voz
   inglesa; corregido en la auditoría del documento maestro, con prueba en
-  `accessibility.spec.ts`). No hay todavía traducción al inglés ni idioma
-  del documento separado del de la interfaz.
+  `accessibility.spec.ts`). Interfaz en español o inglés (ADR-0009,
+  Configuración › Idioma de la interfaz): `lang` cambia con el idioma y
+  los nombres accesibles también (incluidas las ecuaciones ya creadas);
+  verificado en el árbol de UI Automation nativo en inglés. Pendiente: un
+  idioma del documento separado del de la interfaz. WebView2 añade
+  "contenido web" al nombre de su panel en el idioma de Windows (no es
+  texto de la app).
 - **Lector de pantalla**: verificado el árbol de **UI Automation** de la
   app nativa (lo que consumen NVDA, Narrador y JAWS): pestañas con
   selección, alternadores con estado, campos y desplegables con nombre,

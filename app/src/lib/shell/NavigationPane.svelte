@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import TreeView, { type TreeNodeData } from "$lib/ui/TreeView.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
   import { Icon } from "../icons";
@@ -13,7 +14,7 @@
   const nodes = $derived<TreeNodeData[]>([
     {
       id: "root",
-      label: "Documentos abiertos",
+      label: m.nav.openDocuments,
       children: workspace.documents.map((d) => ({ id: d.id, label: d.title })),
     },
   ]);
@@ -73,11 +74,11 @@
   }
 </script>
 
-<nav class="nav-pane" aria-label="Navegación de documentos">
-  <header class="nav-pane-header">Navegación</header>
+<nav class="nav-pane" aria-label={m.nav.region}>
+  <header class="nav-pane-header">{m.nav.title}</header>
 
   {#if workspace.active}
-    <InspectorSection title="Esquema" bind:open={openOutline}>
+    <InspectorSection title={m.nav.outline} bind:open={openOutline}>
       {#if outline.length > 0}
         <ul class="outline-list">
           {#each outline as entry (entry.pos)}
@@ -94,9 +95,7 @@
           {/each}
         </ul>
       {:else}
-        <p class="nav-pane-empty">
-          Sin títulos todavía. Los títulos (Título 1–3) aparecen aquí como esquema.
-        </p>
+        <p class="nav-pane-empty">{m.nav.outlineEmpty}</p>
       {/if}
     </InspectorSection>
   {/if}
@@ -105,14 +104,14 @@
     {#if workspace.documents.length > 0}
       <TreeView {nodes} bind:selected />
     {:else}
-      <p class="nav-pane-empty">No hay documentos abiertos. Usa "Nuevo documento" para empezar.</p>
+      <p class="nav-pane-empty">{m.nav.noDocuments}</p>
     {/if}
   </div>
 
   {#if recentFiles.length > 0}
-    <InspectorSection title="Recientes" bind:open={openRecents}>
+    <InspectorSection title={m.nav.recents} bind:open={openRecents}>
       {#snippet actions()}
-        <IconButton label="Limpiar lista de recientes" size="sm" onclick={clearRecents}>
+        <IconButton label={m.nav.clearRecents} size="sm" onclick={clearRecents}>
           <Icon name="delete" size={14} />
         </IconButton>
       {/snippet}

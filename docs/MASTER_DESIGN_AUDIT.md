@@ -108,7 +108,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Cálculos vivos, alcances y diagnósticos | No iniciado (solo aritmética) |
 | Tablas, gráficas y diagramas esenciales | Parcial (tablas sí) |
 | PDF/impresión | Hecho (básico) |
-| Inglés/español, temas, teclado y zoom | Parcial (español, temas, teclado y zoom; sin inglés) |
+| Inglés/español, temas, teclado y zoom | Hecho (ADR-0009: diccionario tipado; falta idioma del documento separado) |
 
 ## Brechas que el documento manda cerrar antes de motores especializados
 
@@ -118,7 +118,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 3. **Persistencia**: el modelo de proyecto/cuaderno (ADR-0008) antes de que
    crezca el contenido; detección de referencias rotas cuando existan
    referencias.
-4. **Accesibilidad temprana**: capa de traducción (inglés), `forced-colors`,
-   prueba con lector de pantalla.
+4. **Accesibilidad temprana**: ~~capa de traducción (inglés)~~ (ADR-0009),
+   ~~`forced-colors`~~; falta la prueba con lector de pantalla.
 5. Después: **M08–M09** con el modelo de ADR-0007 (variables, alcances,
    unidades, grafo).

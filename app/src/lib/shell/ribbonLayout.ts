@@ -4,6 +4,7 @@ import type { RibbonGroupDef, RibbonGalleryCommand } from "../ribbon/ribbonTypes
 import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapters";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Configuración DECLARATIVA de la cinta de producción (R01, ver
@@ -59,17 +60,17 @@ const mathGallery = (groupId: string): ItemSpec => {
   };
 };
 
-const symbolMenus: ItemSpec[] = [
+const symbolMenus = (): ItemSpec[] => [
   {
     menu: "math.menu.greek",
-    label: "Letras griegas",
+    label: m.ribbon.menus.greek,
     icon: "equationInline",
     preview: "math:greek",
     commands: GREEK_LETTERS.map((s) => `math.symbol.${s.id}`),
   },
   {
     menu: "math.menu.operators",
-    label: "Operadores",
+    label: m.ribbon.menus.operators,
     icon: "equationInline",
     preview: "math:ops",
     commands: OPERATORS.map((s) => `math.symbol.${s.id}`),
@@ -77,274 +78,287 @@ const symbolMenus: ItemSpec[] = [
 ];
 
 /** Galerías de notación compartidas por Matemáticas y la contextual. */
-const notationGroups: GroupSpec[] = [
-  { id: "structures", label: "Estructuras", priority: 9, items: [mathGallery("structures")] },
-  { id: "calculus", label: "Cálculo infinitesimal", priority: 8, items: [mathGallery("calculus")] },
-  { id: "algebra", label: "Álgebra lineal", priority: 7, items: [mathGallery("algebra")] },
-  { id: "symbols", label: "Símbolos", priority: 6, items: symbolMenus },
+const notationGroups = (): GroupSpec[] => [
+  {
+    id: "structures",
+    label: m.ribbon.groups.structures,
+    priority: 9,
+    items: [mathGallery("structures")],
+  },
+  {
+    id: "calculus",
+    label: m.ribbon.groups.calculus,
+    priority: 8,
+    items: [mathGallery("calculus")],
+  },
+  { id: "algebra", label: m.ribbon.groups.algebra, priority: 7, items: [mathGallery("algebra")] },
+  { id: "symbols", label: m.ribbon.groups.symbols, priority: 6, items: symbolMenus() },
 ];
 
-export const RIBBON_TABS: TabSpec[] = [
-  {
-    id: "home",
-    label: "Inicio",
-    keytip: "I",
-    groups: [
-      {
-        id: "undo",
-        label: "Deshacer",
-        priority: 9,
-        items: [{ command: "edit.undo" }, { command: "edit.redo" }],
-      },
-      {
-        id: "font",
-        label: "Fuente",
-        priority: 10,
-        items: [
-          { command: "format.bold" },
-          { command: "format.italic" },
-          { command: "format.underline" },
-          { command: "format.strike" },
-          { command: "format.clearFormatting" },
-        ],
-      },
-      {
-        id: "paragraph",
-        label: "Párrafo",
-        priority: 8,
-        items: [{ command: "format.bulletList" }, { command: "format.orderedList" }],
-      },
-      {
-        id: "styles",
-        label: "Estilos",
-        priority: 7,
-        items: [
-          {
-            gallery: "home.styles",
-            label: "Estilos",
-            icon: "paragraph",
-            layout: "slip",
-            items: [
-              { command: "format.paragraph", preview: "style:paragraph" },
-              { command: "format.heading1", preview: "style:heading1" },
-              { command: "format.heading2", preview: "style:heading2" },
-              { command: "format.heading3", preview: "style:heading3" },
-              { command: "format.blockquote", preview: "style:blockquote" },
-            ],
-          },
-        ],
-      },
-      {
-        id: "editing",
-        label: "Edición",
-        priority: 5,
-        items: [{ command: "edit.selectAll", size: "large" }],
-      },
-    ],
-  },
-  {
-    id: "insert",
-    label: "Insertar",
-    keytip: "N",
-    groups: [
-      {
-        id: "pages",
-        label: "Páginas",
-        priority: 7,
-        items: [{ command: "insert.pageBreak", size: "large" }],
-      },
-      {
-        id: "tables",
-        label: "Tablas",
-        priority: 9,
-        items: [{ command: "insert.table", size: "large" }],
-      },
-      {
-        id: "text",
-        label: "Texto",
-        priority: 6,
-        items: [{ command: "insert.horizontalRule", size: "large" }],
-      },
-      {
-        id: "science",
-        label: "Contenido científico",
-        priority: 10,
-        items: [
-          { command: "insert.equation", size: "large" },
-          { command: "insert.equationBlock", size: "large" },
-          { command: "insert.calculation", size: "large" },
-        ],
-      },
-      {
-        id: "header-footer",
-        label: "Encabezado y pie",
-        priority: 5,
-        items: [
-          { command: "insert.header", size: "large" },
-          { command: "insert.footer", size: "large" },
-          {
-            menu: "insert.pageNumber",
-            label: "Número de página",
-            icon: "pageNumber",
-            size: "large",
-            commands: [
-              ...PAGE_NUMBER_PRESETS.map((p) => `insert.pageNumber.${p.id}`),
-              "insert.pageNumber.remove",
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "layout",
-    label: "Disposición",
-    keytip: "D",
-    groups: [
-      {
-        id: "page-setup",
-        label: "Configurar página",
-        priority: 10,
-        items: [
-          {
-            menu: "layout.size",
-            label: "Tamaño",
-            icon: "pageSize",
-            size: "large",
-            commands: ["layout.pageSize.a4", "layout.pageSize.letter"],
-          },
-          {
-            menu: "layout.margins",
-            label: "Márgenes",
-            icon: "margins",
-            size: "large",
-            commands: ["layout.margins.narrow", "layout.margins.normal", "layout.margins.wide"],
-          },
-        ],
-      },
-      {
-        id: "breaks",
-        label: "Saltos",
-        priority: 8,
-        items: [{ command: "insert.pageBreak", size: "large" }],
-      },
-    ],
-  },
-  {
-    id: "math",
-    label: "Matemáticas",
-    keytip: "M",
-    groups: [
-      {
-        id: "equation",
-        label: "Ecuación",
-        priority: 10,
-        items: [
-          { command: "insert.equation", size: "large" },
-          { command: "insert.equationBlock", size: "large" },
-        ],
-      },
-      ...notationGroups,
-      {
-        // Matemática de cómputo, separada de la de presentación.
-        id: "compute",
-        label: "Cómputo",
-        priority: 5,
-        items: [{ command: "insert.calculation", size: "large" }],
-      },
-    ],
-  },
-  {
-    id: "view",
-    label: "Vista",
-    keytip: "V",
-    groups: [
-      {
-        id: "panels",
-        label: "Paneles",
-        priority: 10,
-        items: [{ command: "view.toggleNavPane" }, { command: "view.toggleInspector" }],
-      },
-      {
-        id: "zoom",
-        label: "Zoom",
-        priority: 8,
-        items: [
-          { command: "view.zoomIn" },
-          { command: "view.zoomOut" },
-          { command: "view.zoomReset" },
-          { command: "view.fitWidth", size: "large" },
-        ],
-      },
-      {
-        id: "appearance",
-        label: "Apariencia",
-        priority: 5,
-        items: [{ command: "view.toggleTheme" }],
-      },
-    ],
-  },
-  {
-    id: "table",
-    label: "Tabla",
-    keytip: "T",
-    contextLabel: "Herramientas de tabla",
-    groups: [
-      {
-        id: "table-rows-cols",
-        label: "Filas y columnas",
-        priority: 10,
-        items: [
-          { command: "table.addRowBefore" },
-          { command: "table.addRowAfter" },
-          { command: "table.addColumnBefore" },
-          { command: "table.addColumnAfter" },
-        ],
-      },
-      {
-        id: "table-merge",
-        label: "Combinar",
-        priority: 9,
-        items: [
-          { command: "table.mergeCells", size: "large" },
-          { command: "table.splitCell", size: "large" },
-        ],
-      },
-      {
-        id: "table-delete",
-        label: "Eliminar",
-        priority: 8,
-        items: [
-          {
-            menu: "table.delete",
-            label: "Eliminar",
-            icon: "delete",
-            size: "large",
-            commands: ["table.deleteRow", "table.deleteColumn", "table.deleteTable"],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "equation",
-    label: "Ecuación",
-    keytip: "E",
-    contextLabel: "Herramientas de ecuación",
-    groups: [
-      {
-        id: "display",
-        label: "Presentación",
-        priority: 10,
-        items: [
-          { command: "math.display.inline", size: "large" },
-          { command: "math.display.block", size: "large" },
-        ],
-      },
-      ...notationGroups,
-    ],
-  },
-];
+/** Configuración en el idioma actual: AppShell la recalcula al cambiarlo. */
+export function ribbonTabs(): TabSpec[] {
+  return [
+    {
+      id: "home",
+      label: m.ribbon.tabs.home,
+      keytip: m.ribbon.keytips.home,
+      groups: [
+        {
+          id: "undo",
+          label: m.ribbon.groups.undo,
+          priority: 9,
+          items: [{ command: "edit.undo" }, { command: "edit.redo" }],
+        },
+        {
+          id: "font",
+          label: m.ribbon.groups.font,
+          priority: 10,
+          items: [
+            { command: "format.bold" },
+            { command: "format.italic" },
+            { command: "format.underline" },
+            { command: "format.strike" },
+            { command: "format.clearFormatting" },
+          ],
+        },
+        {
+          id: "paragraph",
+          label: m.ribbon.groups.paragraph,
+          priority: 8,
+          items: [{ command: "format.bulletList" }, { command: "format.orderedList" }],
+        },
+        {
+          id: "styles",
+          label: m.ribbon.groups.styles,
+          priority: 7,
+          items: [
+            {
+              gallery: "home.styles",
+              label: m.ribbon.groups.styles,
+              icon: "paragraph",
+              layout: "slip",
+              items: [
+                { command: "format.paragraph", preview: "style:paragraph" },
+                { command: "format.heading1", preview: "style:heading1" },
+                { command: "format.heading2", preview: "style:heading2" },
+                { command: "format.heading3", preview: "style:heading3" },
+                { command: "format.blockquote", preview: "style:blockquote" },
+              ],
+            },
+          ],
+        },
+        {
+          id: "editing",
+          label: m.ribbon.groups.editing,
+          priority: 5,
+          items: [{ command: "edit.selectAll", size: "large" }],
+        },
+      ],
+    },
+    {
+      id: "insert",
+      label: m.ribbon.tabs.insert,
+      keytip: m.ribbon.keytips.insert,
+      groups: [
+        {
+          id: "pages",
+          label: m.ribbon.groups.pages,
+          priority: 7,
+          items: [{ command: "insert.pageBreak", size: "large" }],
+        },
+        {
+          id: "tables",
+          label: m.ribbon.groups.tables,
+          priority: 9,
+          items: [{ command: "insert.table", size: "large" }],
+        },
+        {
+          id: "text",
+          label: m.ribbon.groups.text,
+          priority: 6,
+          items: [{ command: "insert.horizontalRule", size: "large" }],
+        },
+        {
+          id: "science",
+          label: m.ribbon.groups.science,
+          priority: 10,
+          items: [
+            { command: "insert.equation", size: "large" },
+            { command: "insert.equationBlock", size: "large" },
+            { command: "insert.calculation", size: "large" },
+          ],
+        },
+        {
+          id: "header-footer",
+          label: m.ribbon.groups.headerFooter,
+          priority: 5,
+          items: [
+            { command: "insert.header", size: "large" },
+            { command: "insert.footer", size: "large" },
+            {
+              menu: "insert.pageNumber",
+              label: m.ribbon.menus.pageNumber,
+              icon: "pageNumber",
+              size: "large",
+              commands: [
+                ...PAGE_NUMBER_PRESETS.map((p) => `insert.pageNumber.${p.id}`),
+                "insert.pageNumber.remove",
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "layout",
+      label: m.ribbon.tabs.layout,
+      keytip: m.ribbon.keytips.layout,
+      groups: [
+        {
+          id: "page-setup",
+          label: m.ribbon.groups.pageSetup,
+          priority: 10,
+          items: [
+            {
+              menu: "layout.size",
+              label: m.ribbon.menus.size,
+              icon: "pageSize",
+              size: "large",
+              commands: ["layout.pageSize.a4", "layout.pageSize.letter"],
+            },
+            {
+              menu: "layout.margins",
+              label: m.ribbon.menus.margins,
+              icon: "margins",
+              size: "large",
+              commands: ["layout.margins.narrow", "layout.margins.normal", "layout.margins.wide"],
+            },
+          ],
+        },
+        {
+          id: "breaks",
+          label: m.ribbon.groups.breaks,
+          priority: 8,
+          items: [{ command: "insert.pageBreak", size: "large" }],
+        },
+      ],
+    },
+    {
+      id: "math",
+      label: m.ribbon.tabs.math,
+      keytip: m.ribbon.keytips.math,
+      groups: [
+        {
+          id: "equation",
+          label: m.ribbon.groups.equation,
+          priority: 10,
+          items: [
+            { command: "insert.equation", size: "large" },
+            { command: "insert.equationBlock", size: "large" },
+          ],
+        },
+        ...notationGroups(),
+        {
+          // Matemática de cómputo, separada de la de presentación.
+          id: "compute",
+          label: m.ribbon.groups.compute,
+          priority: 5,
+          items: [{ command: "insert.calculation", size: "large" }],
+        },
+      ],
+    },
+    {
+      id: "view",
+      label: m.ribbon.tabs.view,
+      keytip: m.ribbon.keytips.view,
+      groups: [
+        {
+          id: "panels",
+          label: m.ribbon.groups.panels,
+          priority: 10,
+          items: [{ command: "view.toggleNavPane" }, { command: "view.toggleInspector" }],
+        },
+        {
+          id: "zoom",
+          label: m.ribbon.groups.zoom,
+          priority: 8,
+          items: [
+            { command: "view.zoomIn" },
+            { command: "view.zoomOut" },
+            { command: "view.zoomReset" },
+            { command: "view.fitWidth", size: "large" },
+          ],
+        },
+        {
+          id: "appearance",
+          label: m.ribbon.groups.appearance,
+          priority: 5,
+          items: [{ command: "view.toggleTheme" }],
+        },
+      ],
+    },
+    {
+      id: "table",
+      label: m.ribbon.tabs.table,
+      keytip: m.ribbon.keytips.table,
+      contextLabel: m.ribbon.contexts.table,
+      groups: [
+        {
+          id: "table-rows-cols",
+          label: m.ribbon.groups.rowsColumns,
+          priority: 10,
+          items: [
+            { command: "table.addRowBefore" },
+            { command: "table.addRowAfter" },
+            { command: "table.addColumnBefore" },
+            { command: "table.addColumnAfter" },
+          ],
+        },
+        {
+          id: "table-merge",
+          label: m.ribbon.groups.merge,
+          priority: 9,
+          items: [
+            { command: "table.mergeCells", size: "large" },
+            { command: "table.splitCell", size: "large" },
+          ],
+        },
+        {
+          id: "table-delete",
+          label: m.ribbon.groups.delete,
+          priority: 8,
+          items: [
+            {
+              menu: "table.delete",
+              label: m.ribbon.menus.delete,
+              icon: "delete",
+              size: "large",
+              commands: ["table.deleteRow", "table.deleteColumn", "table.deleteTable"],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "equation",
+      label: m.ribbon.tabs.equation,
+      keytip: m.ribbon.keytips.equation,
+      contextLabel: m.ribbon.contexts.equation,
+      groups: [
+        {
+          id: "display",
+          label: m.ribbon.groups.display,
+          priority: 10,
+          items: [
+            { command: "math.display.inline", size: "large" },
+            { command: "math.display.block", size: "large" },
+          ],
+        },
+        ...notationGroups(),
+      ],
+    },
+  ];
+}
 
 /** Construye los grupos de una pestaña a partir del registro. Un comando
     que no existe en el registro es un error de configuración: falla en

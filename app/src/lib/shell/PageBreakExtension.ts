@@ -1,6 +1,7 @@
 import { Extension, Node, mergeAttributes, type Command } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Salto de página manual (M05). Nodo de bloque atómico que se guarda como
@@ -105,9 +106,9 @@ export const PageBreak = Node.create({
         "data-page-break": "",
         class: "page-break",
         role: "separator",
-        "aria-label": "Salto de página",
+        "aria-label": m.document.pageBreak,
       }),
-      "Salto de página",
+      m.document.pageBreak,
     ];
   },
 

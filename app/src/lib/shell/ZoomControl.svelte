@@ -5,6 +5,7 @@
   el formato de la página.
 -->
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
   import { Icon } from "../icons";
   import { workspace } from "./workspaceState.svelte";
@@ -47,9 +48,9 @@
   }
 </script>
 
-<div class="zoom-control" role="group" aria-label="Zoom">
+<div class="zoom-control" role="group" aria-label={m.zoom.group}>
   <IconButton
-    label="Alejar (Ctrl+Menos)"
+    label={m.zoom.zoomOut}
     size="sm"
     disabled={!enabled("view.zoomOut")}
     onclick={() => run("view.zoomOut")}
@@ -63,12 +64,12 @@
     max={ZOOM_MAX}
     step="1"
     value={zoom}
-    aria-label="Zoom"
+    aria-label={m.zoom.group}
     aria-valuetext={`${zoom} %`}
     oninput={(e) => setZoom(Number((e.currentTarget as HTMLInputElement).value))}
   />
   <IconButton
-    label="Acercar (Ctrl+Más)"
+    label={m.zoom.zoomIn}
     size="sm"
     disabled={!enabled("view.zoomIn")}
     onclick={() => run("view.zoomIn")}
@@ -79,7 +80,7 @@
     class="zoom-value"
     type="text"
     inputmode="numeric"
-    aria-label="Porcentaje de zoom"
+    aria-label={m.zoom.percent}
     value={shown}
     onfocus={(e) => {
       const input = e.currentTarget as HTMLInputElement;
@@ -90,7 +91,7 @@
     onkeydown={onInputKeydown}
     onblur={commitDraft}
   />
-  <IconButton label="Ajustar al ancho" size="sm" pressed={fit} onclick={() => run("view.fitWidth")}>
+  <IconButton label={m.zoom.fitWidth} size="sm" pressed={fit} onclick={() => run("view.fitWidth")}>
     <Icon name="fitWidth" size={14} />
   </IconButton>
 </div>

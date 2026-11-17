@@ -1,3 +1,4 @@
+import { m } from "../i18n/index.svelte";
 /**
  * Registro de plantillas de documento (D04) — contrato en
  * docs/DOCUMENT_DESIGN.md §Plantillas.
@@ -28,85 +29,54 @@ export type DocumentTemplate = {
   requires?: string;
 };
 
-const hint = (text: string) => `<p><em>${text}</em></p>`;
+/** Clave de cada plantilla en el diccionario (`m.templates`). */
+const KEYS = {
+  blank: "blank",
+  "engineering-notebook": "notebook",
+  "lab-report": "lab",
+  "technical-report": "report",
+  "ieee-article": "ieee",
+  "university-thesis": "thesis",
+} as const;
+
+/**
+ * Nombre, descripción, contenido inicial y requisitos salen del idioma de la
+ * interfaz al leerlos (ADR-0009): una plantilla nueva se crea en el idioma
+ * actual. El contenido de un documento ya creado no cambia de idioma.
+ */
+function template(id: keyof typeof KEYS, status: TemplateStatus): DocumentTemplate {
+  const t = () =>
+    m.templates[KEYS[id]] as {
+      name: string;
+      description: string;
+      content?: string;
+      requires?: string;
+    };
+  return {
+    id,
+    status,
+    get name() {
+      return t().name;
+    },
+    get description() {
+      return t().description;
+    },
+    get content() {
+      return id === "blank" ? "<p></p>" : t().content;
+    },
+    get requires() {
+      return t().requires;
+    },
+  };
+}
 
 export const documentTemplates: DocumentTemplate[] = [
-  {
-    id: "blank",
-    name: "Documento en blanco",
-    description: "Página vacía con el formato por defecto (A4, márgenes normales).",
-    status: "available",
-    content: "<p></p>",
-  },
-  {
-    id: "engineering-notebook",
-    name: "Cuaderno de ingeniería",
-    description: "Objetivo, datos y supuestos, cálculos, resultados y conclusiones.",
-    status: "available",
-    content:
-      "<h1>Título del cálculo</h1>" +
-      hint("Proyecto · Autor · Fecha") +
-      "<h2>1. Objetivo</h2>" +
-      hint("Qué se quiere determinar y con qué criterio de aceptación.") +
-      "<h2>2. Datos y supuestos</h2>" +
-      "<ul><li><p>Dato o supuesto, con su fuente.</p></li></ul>" +
-      "<h2>3. Cálculos</h2>" +
-      hint("Ecuaciones y bloques de cálculo (Insertar → Ecuación / Cálculo).") +
-      "<h2>4. Resultados</h2>" +
-      "<h2>5. Conclusiones</h2>",
-  },
-  {
-    id: "lab-report",
-    name: "Reporte de laboratorio",
-    description: "Objetivo, marco teórico, materiales, procedimiento, resultados y análisis.",
-    status: "available",
-    content:
-      "<h1>Título de la práctica</h1>" +
-      hint("Asignatura · Equipo · Fecha") +
-      "<h2>1. Objetivo</h2>" +
-      "<h2>2. Marco teórico</h2>" +
-      "<h2>3. Materiales y equipo</h2>" +
-      "<table><tbody>" +
-      "<tr><th><p>Elemento</p></th><th><p>Especificación</p></th><th><p>Cantidad</p></th></tr>" +
-      "<tr><td><p></p></td><td><p></p></td><td><p></p></td></tr>" +
-      "</tbody></table>" +
-      "<h2>4. Procedimiento</h2>" +
-      "<ol><li><p>Primer paso.</p></li></ol>" +
-      "<h2>5. Resultados</h2>" +
-      "<h2>6. Análisis</h2>" +
-      "<h2>7. Conclusiones</h2>",
-  },
-  {
-    id: "technical-report",
-    name: "Reporte técnico",
-    description: "Resumen ejecutivo, alcance, desarrollo, resultados y recomendaciones.",
-    status: "available",
-    content:
-      "<h1>Título del reporte</h1>" +
-      hint("Organización · Autor · Versión · Fecha") +
-      "<h2>Resumen ejecutivo</h2>" +
-      "<h2>1. Introducción</h2>" +
-      "<h2>2. Alcance</h2>" +
-      "<h2>3. Desarrollo</h2>" +
-      "<h2>4. Resultados</h2>" +
-      "<h2>5. Recomendaciones</h2>" +
-      "<h2>Referencias</h2>",
-  },
-  {
-    id: "ieee-article",
-    name: "Artículo IEEE",
-    description: "Artículo de conferencia o revista.",
-    status: "planned",
-    requires:
-      "Dos columnas, numeración de ecuaciones y figuras, bibliografía IEEE y validación contra la plantilla oficial (perfiles de publicación).",
-  },
-  {
-    id: "university-thesis",
-    name: "Tesis universitaria",
-    description: "Tesis con portada, índices y capítulos.",
-    status: "planned",
-    requires: "Paginación real (M05), índices automáticos, portada y reglas institucionales.",
-  },
+  template("blank", "available"),
+  template("engineering-notebook", "available"),
+  template("lab-report", "available"),
+  template("technical-report", "available"),
+  template("ieee-article", "planned"),
+  template("university-thesis", "planned"),
 ];
 
 export const availableTemplates = documentTemplates.filter((t) => t.status === "available");

@@ -14,6 +14,7 @@ import {
 import { requestCloseDocument } from "./closeFlow.svelte";
 import { backstage } from "./backstageState.svelte";
 import { availableTemplates } from "./templates";
+import { m } from "../i18n/index.svelte";
 import { syncSelectionFromDOM } from "./PageBreakExtension";
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
@@ -152,7 +153,7 @@ function focusMathWhenReady(mf: HTMLElement, onReady?: (mf: MathField) => void) 
 export function registerAppCommands() {
   commandRegistry.register({
     id: "doc.new",
-    label: "Nuevo documento",
+    label: () => m.cmd.newDocument,
     icon: "newDocument",
     shortcut: "Ctrl+N",
     execute: () => workspace.newDocument(),
@@ -165,7 +166,7 @@ export function registerAppCommands() {
     if (template.id === "blank") continue;
     commandRegistry.register({
       id: `doc.newFromTemplate.${template.id}`,
-      label: `Nuevo: ${template.name}`,
+      label: () => m.cmd.newFromTemplate(template.name),
       icon: "newDocument",
       execute: () => {
         workspace.newDocument({ content: template.content });
@@ -177,7 +178,7 @@ export function registerAppCommands() {
   // Vista Archivo (D04): el mismo registro que ribbon, atajos y paleta.
   commandRegistry.register({
     id: "app.fileView",
-    label: "Archivo",
+    label: () => m.cmd.fileView,
     icon: "fileView",
     // Sin documentos, el inicio ya ocupa el área de trabajo: solo se lleva
     // a su sección principal (no se superpone una segunda copia).
@@ -189,11 +190,11 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "doc.close",
-    label: "Cerrar documento",
+    label: () => m.cmd.closeDocument,
     icon: "close",
     shortcut: "Ctrl+W",
     isEnabled: () => !!workspace.active,
-    disabledReason: () => (workspace.active ? undefined : "No hay ningún documento abierto"),
+    disabledReason: () => (workspace.active ? undefined : m.common.noDocumentAny),
     // Pide confirmación si hay cambios sin guardar (ver closeFlow.svelte.ts).
     execute: () => {
       if (workspace.active) requestCloseDocument(workspace.active.id);
@@ -202,13 +203,13 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "file.save",
-    label: "Guardar",
+    label: () => m.cmd.save,
     icon: "save",
     shortcut: "Ctrl+S",
     isEnabled: () => !!workspace.active && isPersistenceAvailable(),
     disabledReason: () => {
-      if (!workspace.active) return "No hay ningún documento abierto";
-      if (!isPersistenceAvailable()) return "Solo disponible en la aplicación de escritorio";
+      if (!workspace.active) return m.common.noDocumentAny;
+      if (!isPersistenceAvailable()) return m.common.desktopOnly;
       return undefined;
     },
     execute: () => {
@@ -218,13 +219,13 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "file.saveAs",
-    label: "Guardar como",
+    label: () => m.cmd.saveAs,
     icon: "saveAs",
     shortcut: "Ctrl+Shift+S",
     isEnabled: () => !!workspace.active && isPersistenceAvailable(),
     disabledReason: () => {
-      if (!workspace.active) return "No hay ningún documento abierto";
-      if (!isPersistenceAvailable()) return "Solo disponible en la aplicación de escritorio";
+      if (!workspace.active) return m.common.noDocumentAny;
+      if (!isPersistenceAvailable()) return m.common.desktopOnly;
       return undefined;
     },
     execute: () => {
@@ -234,18 +235,17 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "file.open",
-    label: "Abrir",
+    label: () => m.cmd.open,
     icon: "openDocument",
     shortcut: "Ctrl+O",
     isEnabled: () => isPersistenceAvailable(),
-    disabledReason: () =>
-      isPersistenceAvailable() ? undefined : "Solo disponible en la aplicación de escritorio",
+    disabledReason: () => (isPersistenceAvailable() ? undefined : m.common.desktopOnly),
     execute: () => void openDocumentFromDisk(),
   });
 
   commandRegistry.register({
     id: "view.toggleNavPane",
-    label: "Panel de navegación",
+    label: () => m.cmd.navPane,
     icon: "toggleNavigationPane",
     checked: () => !shellLayout.navPaneCollapsed,
     execute: () => shellLayout.toggleNavPane(),
@@ -253,7 +253,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "view.toggleInspector",
-    label: "Inspector de propiedades",
+    label: () => m.cmd.inspector,
     icon: "toggleInspector",
     checked: () => !shellLayout.inspectorCollapsed,
     execute: () => shellLayout.toggleInspector(),
@@ -261,28 +261,28 @@ export function registerAppCommands() {
 
   // M05 — zoom de vista (docs/DOCUMENT_DESIGN.md §Zoom). Nunca cambia el
   // formato de la página; por pestaña, no se guarda en el archivo.
-  const noDocReason = () => (workspace.active ? undefined : "No hay documento abierto");
+  const noDocReason = () => (workspace.active ? undefined : m.common.noDocument);
   commandRegistry.register({
     id: "view.zoomIn",
-    label: "Acercar",
+    label: () => m.cmd.zoomIn,
     icon: "zoomIn",
     shortcut: "Ctrl+Más",
     isEnabled: () => !!workspace.active && effectiveZoom(workspace.active) < ZOOM_MAX,
-    disabledReason: () => noDocReason() ?? `Zoom máximo (${ZOOM_MAX} %)`,
+    disabledReason: () => noDocReason() ?? m.reason.zoomMax(ZOOM_MAX),
     execute: () => zoomStep(1),
   });
   commandRegistry.register({
     id: "view.zoomOut",
-    label: "Alejar",
+    label: () => m.cmd.zoomOut,
     icon: "zoomOut",
     shortcut: "Ctrl+Menos",
     isEnabled: () => !!workspace.active && effectiveZoom(workspace.active) > ZOOM_MIN,
-    disabledReason: () => noDocReason() ?? `Zoom mínimo (${ZOOM_MIN} %)`,
+    disabledReason: () => noDocReason() ?? m.reason.zoomMin(ZOOM_MIN),
     execute: () => zoomStep(-1),
   });
   commandRegistry.register({
     id: "view.zoomReset",
-    label: "100 %",
+    label: () => m.cmd.zoomReset,
     icon: "zoomReset",
     shortcut: "Ctrl+0",
     isEnabled: () => !!workspace.active,
@@ -291,7 +291,7 @@ export function registerAppCommands() {
   });
   commandRegistry.register({
     id: "view.fitWidth",
-    label: "Ajustar al ancho",
+    label: () => m.cmd.fitWidth,
     icon: "fitWidth",
     checked: () => !!workspace.active?.fitWidth,
     isEnabled: () => !!workspace.active,
@@ -301,14 +301,14 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "view.toggleTheme",
-    label: "Alternar tema claro/oscuro",
+    label: () => m.cmd.toggleTheme,
     icon: "toggleTheme",
     execute: () => toggleTheme(),
   });
 
   commandRegistry.register({
     id: "format.bold",
-    label: "Negrita",
+    label: () => m.cmd.bold,
     icon: "bold",
     shortcut: "Ctrl+B",
     isEnabled: () => !!activeEditorState.editor,
@@ -318,7 +318,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.italic",
-    label: "Cursiva",
+    label: () => m.cmd.italic,
     icon: "italic",
     shortcut: "Ctrl+I",
     isEnabled: () => !!activeEditorState.editor,
@@ -328,7 +328,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.underline",
-    label: "Subrayado",
+    label: () => m.cmd.underline,
     icon: "underline",
     shortcut: "Ctrl+U",
     isEnabled: () => !!activeEditorState.editor,
@@ -338,7 +338,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "edit.undo",
-    label: "Deshacer",
+    label: () => m.cmd.undo,
     icon: "undo",
     shortcut: "Ctrl+Z",
     isEnabled: () => activeEditorState.editor?.can().undo() ?? false,
@@ -347,7 +347,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "edit.redo",
-    label: "Rehacer",
+    label: () => m.cmd.redo,
     icon: "redo",
     shortcut: "Ctrl+Shift+Z",
     isEnabled: () => activeEditorState.editor?.can().redo() ?? false,
@@ -356,7 +356,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.paragraph",
-    label: "Párrafo",
+    label: () => m.cmd.paragraph,
     icon: "paragraph",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("paragraph") ?? false,
@@ -365,7 +365,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.heading1",
-    label: "Título 1",
+    label: () => m.cmd.heading1,
     icon: "heading1",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("heading", { level: 1 }) ?? false,
@@ -374,7 +374,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.heading2",
-    label: "Título 2",
+    label: () => m.cmd.heading2,
     icon: "heading2",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("heading", { level: 2 }) ?? false,
@@ -383,7 +383,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.heading3",
-    label: "Título 3",
+    label: () => m.cmd.heading3,
     icon: "heading3",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("heading", { level: 3 }) ?? false,
@@ -392,7 +392,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.bulletList",
-    label: "Lista con viñetas",
+    label: () => m.cmd.bulletList,
     icon: "bulletList",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("bulletList") ?? false,
@@ -401,7 +401,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.orderedList",
-    label: "Lista numerada",
+    label: () => m.cmd.orderedList,
     icon: "orderedList",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("orderedList") ?? false,
@@ -410,7 +410,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "format.blockquote",
-    label: "Cita",
+    label: () => m.cmd.blockquote,
     icon: "blockquote",
     isEnabled: () => !!activeEditorState.editor,
     checked: () => activeEditorState.editor?.isActive("blockquote") ?? false,
@@ -419,7 +419,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "insert.equation",
-    label: "Ecuación",
+    label: () => m.cmd.equation,
     icon: "equationInline",
     isEnabled: () => !!activeEditorState.editor,
     execute: () => insertAndFocusMath((chain) => chain.insertMathInline()),
@@ -427,7 +427,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "insert.equationBlock",
-    label: "Ecuación en bloque",
+    label: () => m.cmd.equationBlock,
     icon: "equationBlock",
     isEnabled: () => !!activeEditorState.editor,
     execute: () => insertAndFocusMath((chain) => chain.insertMathBlock()),
@@ -435,7 +435,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "insert.table",
-    label: "Tabla",
+    label: () => m.cmd.table,
     icon: "table",
     isEnabled: () => !!activeEditorState.editor,
     execute: () =>
@@ -448,7 +448,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "table.mergeCells",
-    label: "Combinar celdas",
+    label: () => m.cmd.mergeCells,
     icon: "mergeCells",
     isEnabled: () => activeEditorState.editor?.can().mergeCells() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().mergeCells().run(),
@@ -456,7 +456,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "table.splitCell",
-    label: "Dividir celda",
+    label: () => m.cmd.splitCell,
     icon: "splitCell",
     isEnabled: () => activeEditorState.editor?.can().splitCell() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().splitCell().run(),
@@ -464,14 +464,12 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "insert.pageBreak",
-    label: "Salto de página",
+    label: () => m.cmd.pageBreak,
     icon: "pageBreak",
     shortcut: "Ctrl+Enter",
     isEnabled: () => activeEditorState.editor?.can().setPageBreak() ?? false,
     disabledReason: () =>
-      activeEditorState.editor
-        ? "Solo entre párrafos: no dentro de listas, tablas ni citas"
-        : "No hay documento abierto",
+      activeEditorState.editor ? m.reason.pageBreakPlace : m.common.noDocument,
     execute: () => {
       const editor = activeEditorState.editor;
       if (!editor) return;
@@ -486,7 +484,7 @@ export function registerAppCommands() {
   // selección actual (`can()`), con su motivo si no.
   const tableCommand = (
     id: string,
-    label: string,
+    label: () => string,
     icon: IconName,
     run: (c: ChainedCommands) => ChainedCommands,
     can: (e: Editor) => boolean,
@@ -501,8 +499,8 @@ export function registerAppCommands() {
       },
       disabledReason: () =>
         activeEditorState.editor?.isActive("table")
-          ? "No se puede con la selección actual"
-          : "El cursor no está en una tabla",
+          ? m.reason.notWithSelection
+          : m.reason.notInTable,
       execute: () => {
         const e = activeEditorState.editor;
         if (e) run(e.chain().focus()).run();
@@ -510,49 +508,49 @@ export function registerAppCommands() {
     });
   tableCommand(
     "table.addRowBefore",
-    "Insertar fila arriba",
+    () => m.cmd.addRowBefore,
     "rowAbove",
     (c) => c.addRowBefore(),
     (e) => e.can().addRowBefore(),
   );
   tableCommand(
     "table.addRowAfter",
-    "Insertar fila debajo",
+    () => m.cmd.addRowAfter,
     "rowBelow",
     (c) => c.addRowAfter(),
     (e) => e.can().addRowAfter(),
   );
   tableCommand(
     "table.addColumnBefore",
-    "Insertar columna a la izquierda",
+    () => m.cmd.addColumnBefore,
     "columnLeft",
     (c) => c.addColumnBefore(),
     (e) => e.can().addColumnBefore(),
   );
   tableCommand(
     "table.addColumnAfter",
-    "Insertar columna a la derecha",
+    () => m.cmd.addColumnAfter,
     "columnRight",
     (c) => c.addColumnAfter(),
     (e) => e.can().addColumnAfter(),
   );
   tableCommand(
     "table.deleteRow",
-    "Eliminar fila",
+    () => m.cmd.deleteRow,
     "delete",
     (c) => c.deleteRow(),
     (e) => e.can().deleteRow(),
   );
   tableCommand(
     "table.deleteColumn",
-    "Eliminar columna",
+    () => m.cmd.deleteColumn,
     "delete",
     (c) => c.deleteColumn(),
     (e) => e.can().deleteColumn(),
   );
   tableCommand(
     "table.deleteTable",
-    "Eliminar tabla",
+    () => m.cmd.deleteTable,
     "delete",
     (c) => c.deleteTable(),
     (e) => e.can().deleteTable(),
@@ -560,7 +558,7 @@ export function registerAppCommands() {
 
   commandRegistry.register({
     id: "insert.calculation",
-    label: "Cálculo",
+    label: () => m.cmd.calculation,
     icon: "calculation",
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertCalculation().run(),
@@ -578,15 +576,15 @@ export function registerAppCommands() {
  * interfaz. El documento no cambia.
  */
 function registerPrintCommands() {
-  const noDoc = () => (workspace.active ? undefined : "No hay documento abierto");
+  const noDoc = () => (workspace.active ? undefined : m.common.noDocument);
   let busy = false;
 
   commandRegistry.register({
     id: "file.print",
-    label: "Imprimir",
+    label: () => m.cmd.print,
     icon: "print",
     shortcut: "Ctrl+P",
-    description: "Diálogo de impresión del sistema; también permite guardar como PDF.",
+    description: () => m.desc.print,
     isEnabled: () => !!workspace.active && !busy,
     disabledReason: noDoc,
     execute: async () => {
@@ -602,15 +600,15 @@ function registerPrintCommands() {
 
   commandRegistry.register({
     id: "file.exportPdf",
-    label: "Exportar a PDF",
+    label: () => m.cmd.exportPdf,
     icon: "exportPdf",
-    description: "PDF vectorial con las hojas del documento, a su tamaño de papel.",
+    description: () => m.desc.exportPdf,
     isEnabled: () => !!workspace.active && isPersistenceAvailable() && !busy,
     disabledReason: () =>
       !workspace.active
-        ? "No hay documento abierto"
+        ? m.common.noDocument
         : !isPersistenceAvailable()
-          ? "Solo disponible en la aplicación de escritorio"
+          ? m.common.desktopOnly
           : undefined,
     execute: async () => {
       const doc = workspace.active;
@@ -619,10 +617,10 @@ function registerPrintCommands() {
       try {
         path = await saveDialog({
           defaultPath: `${doc.title}.pdf`,
-          filters: [{ name: "Documento PDF", extensions: ["pdf"] }],
+          filters: [{ name: m.common.pdfFilter, extensions: ["pdf"] }],
         });
       } catch (e) {
-        notices.reportError(`No se pudo abrir el diálogo de exportación: ${describeError(e)}`);
+        notices.reportError(m.notice.exportDialogFailed(describeError(e)));
         return;
       }
       if (!path) return;
@@ -635,9 +633,9 @@ function registerPrintCommands() {
           widthIn: size.widthMm / 25.4,
           heightIn: size.heightMm / 25.4,
         });
-        notices.reportInfo(`PDF exportado: ${path}`);
+        notices.reportInfo(m.notice.pdfExported(path));
       } catch (e) {
-        notices.reportError(`No se pudo exportar «${doc.title}» a PDF: ${describeError(e)}`);
+        notices.reportError(m.notice.pdfFailed(doc.title, describeError(e)));
       } finally {
         busy = false;
       }
@@ -651,7 +649,7 @@ function registerPrintCommands() {
  * nombre accesible); el número de página tiene posiciones predefinidas.
  */
 function registerHeaderFooterCommands() {
-  const noDoc = () => "No hay documento abierto";
+  const noDoc = () => m.common.noDocument;
   const editBand = (band: "header" | "footer") => () => {
     // Visible aunque la ventana sea estrecha: el usuario lo pidió.
     shellLayout.inspectorCollapsed = false;
@@ -659,18 +657,18 @@ function registerHeaderFooterCommands() {
   };
   commandRegistry.register({
     id: "insert.header",
-    label: "Encabezado",
+    label: () => m.cmd.header,
     icon: "pageHeader",
-    description: "Texto en el margen superior de cada hoja (se edita en el inspector).",
+    description: () => m.desc.header,
     isEnabled: () => !!workspace.active,
     disabledReason: noDoc,
     execute: editBand("header"),
   });
   commandRegistry.register({
     id: "insert.footer",
-    label: "Pie de página",
+    label: () => m.cmd.footer,
     icon: "pageFooter",
-    description: "Texto en el margen inferior de cada hoja (se edita en el inspector).",
+    description: () => m.desc.footer,
     isEnabled: () => !!workspace.active,
     disabledReason: noDoc,
     execute: editBand("footer"),
@@ -678,7 +676,7 @@ function registerHeaderFooterCommands() {
   for (const preset of PAGE_NUMBER_PRESETS) {
     commandRegistry.register({
       id: `insert.pageNumber.${preset.id}`,
-      label: `Número de página: ${preset.label}`,
+      label: () => m.cmd.pageNumber(preset.label),
       icon: "pageNumber",
       isEnabled: () => !!workspace.active,
       disabledReason: noDoc,
@@ -693,11 +691,10 @@ function registerHeaderFooterCommands() {
   }
   commandRegistry.register({
     id: "insert.pageNumber.remove",
-    label: "Quitar números de página",
+    label: () => m.cmd.removePageNumbers,
     icon: "pageNumber",
     isEnabled: () => !!workspace.active && hasPageNumbers(workspace.active.headerFooter),
-    disabledReason: () =>
-      workspace.active ? "El documento no tiene números de página" : "No hay documento abierto",
+    disabledReason: () => (workspace.active ? m.reason.noPageNumbers : m.common.noDocument),
     execute: () => {
       const doc = workspace.active;
       if (!doc) return;
@@ -718,18 +715,18 @@ function registerRibbonRefinementCommands() {
   // ── Fuente ────────────────────────────────────────────────────────────
   commandRegistry.register({
     id: "format.strike",
-    label: "Tachado",
+    label: () => m.cmd.strike,
     icon: "strike",
-    description: "Traza una línea sobre el texto seleccionado.",
+    description: () => m.desc.strike,
     isEnabled: editorOpen,
     checked: () => activeEditorState.editor?.isActive("strike") ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleStrike().run(),
   });
   commandRegistry.register({
     id: "format.clearFormatting",
-    label: "Borrar formato",
+    label: () => m.cmd.clearFormatting,
     icon: "clearFormatting",
-    description: "Quita negrita, cursiva y demás marcas, y vuelve el bloque a párrafo normal.",
+    description: () => m.desc.clearFormatting,
     isEnabled: editorOpen,
     execute: () => activeEditorState.editor?.chain().focus().unsetAllMarks().clearNodes().run(),
   });
@@ -737,12 +734,12 @@ function registerRibbonRefinementCommands() {
   // ── Edición ───────────────────────────────────────────────────────────
   commandRegistry.register({
     id: "edit.selectAll",
-    label: "Seleccionar todo",
+    label: () => m.cmd.selectAll,
     icon: "selectAll",
     // Sin `shortcut` a propósito: el despachador global también actuaría
     // con el foco en un campo de texto del inspector. Ctrl+A ya lo maneja
     // el propio editor.
-    description: "Selecciona todo el documento (Ctrl+A en la página).",
+    description: () => m.desc.selectAll,
     isEnabled: editorOpen,
     execute: () => activeEditorState.editor?.chain().focus().selectAll().run(),
   });
@@ -750,12 +747,11 @@ function registerRibbonRefinementCommands() {
   // ── Insertar ──────────────────────────────────────────────────────────
   commandRegistry.register({
     id: "insert.horizontalRule",
-    label: "Línea horizontal",
+    label: () => m.cmd.horizontalRule,
     icon: "horizontalRule",
-    description: "Separador horizontal entre bloques.",
+    description: () => m.desc.horizontalRule,
     isEnabled: () => activeEditorState.editor?.can().setHorizontalRule() ?? false,
-    disabledReason: () =>
-      activeEditorState.editor ? "No se puede en esta posición" : "No hay documento abierto",
+    disabledReason: () => (activeEditorState.editor ? m.reason.notHere : m.common.noDocument),
     execute: () => activeEditorState.editor?.chain().focus().setHorizontalRule().run(),
   });
 
@@ -767,7 +763,7 @@ function registerRibbonRefinementCommands() {
   ][]) {
     commandRegistry.register({
       id: `layout.pageSize.${value}`,
-      label: `${def.label} (${def.widthMm} × ${def.heightMm} mm)`,
+      label: () => m.cmd.pageSize(def.label, def.widthMm, def.heightMm),
       icon: "pageSize",
       isEnabled: () => !!workspace.active,
       checked: () => workspace.active?.pageSize === value,
@@ -785,7 +781,7 @@ function registerRibbonRefinementCommands() {
   ][]) {
     commandRegistry.register({
       id: `layout.margins.${value}`,
-      label: `Márgenes: ${def.label}`,
+      label: () => m.cmd.margins(def.label),
       icon: "margins",
       isEnabled: () => !!workspace.active,
       checked: () => workspace.active?.margins === value,
@@ -803,9 +799,9 @@ function registerRibbonRefinementCommands() {
     for (const t of group.templates) {
       commandRegistry.register({
         id: `math.insert.${t.id}`,
-        label: t.label,
+        label: () => t.label,
         icon: "equationInline",
-        description: "Se inserta en la ecuación en edición, o en una ecuación nueva.",
+        description: () => m.desc.mathInsert,
         isEnabled: editorOpen,
         execute: () => insertMath(t.latex),
       });
@@ -814,7 +810,7 @@ function registerRibbonRefinementCommands() {
   for (const sym of [...GREEK_LETTERS, ...OPERATORS]) {
     commandRegistry.register({
       id: `math.symbol.${sym.id}`,
-      label: `${sym.glyph} (${sym.name})`,
+      label: () => m.cmd.symbol(sym.glyph, sym.name),
       icon: "equationInline",
       isEnabled: editorOpen,
       execute: () => insertMath(sym.latex),
@@ -823,12 +819,12 @@ function registerRibbonRefinementCommands() {
 
   // ── Ecuación actual: en línea / en bloque ─────────────────────────────
   const noEquation = () =>
-    activeEditorState.editor ? "El cursor no está en una ecuación" : "No hay documento abierto";
+    activeEditorState.editor ? m.reason.notInEquation : m.common.noDocument;
   commandRegistry.register({
     id: "math.display.inline",
-    label: "En línea",
+    label: () => m.cmd.displayInline,
     icon: "equationInline",
-    description: "La ecuación va dentro del párrafo, con el texto.",
+    description: () => m.desc.displayInline,
     isEnabled: () => !!activeEditorState.editor && !!mathContext.field,
     disabledReason: noEquation,
     checked: () => !!mathContext.field && !mathContext.isBlock,
@@ -836,9 +832,9 @@ function registerRibbonRefinementCommands() {
   });
   commandRegistry.register({
     id: "math.display.block",
-    label: "En bloque",
+    label: () => m.cmd.displayBlock,
     icon: "equationBlock",
-    description: "La ecuación va sola en su propia línea, centrada.",
+    description: () => m.desc.displayBlock,
     isEnabled: () => !!activeEditorState.editor && !!mathContext.field,
     disabledReason: noEquation,
     checked: () => mathContext.isBlock,
@@ -847,9 +843,9 @@ function registerRibbonRefinementCommands() {
 
   // ── Presentación de la cinta (preferencia de la app, no del documento)
   const modes = [
-    ["classic", "Cinta clásica", "Comandos grandes con su nombre y rótulos de grupo."],
-    ["simplified", "Cinta simplificada", "Una sola fila de comandos compactos."],
-    ["collapsed", "Cinta contraída", "Solo las pestañas; al pulsar una se muestra encima."],
+    ["classic", () => m.cmd.ribbonClassic, () => m.desc.ribbonClassic],
+    ["simplified", () => m.cmd.ribbonSimplified, () => m.desc.ribbonSimplified],
+    ["collapsed", () => m.cmd.ribbonCollapsed, () => m.desc.ribbonCollapsed],
   ] as const;
   for (const [mode, label, description] of modes) {
     commandRegistry.register({
@@ -863,7 +859,7 @@ function registerRibbonRefinementCommands() {
   }
   commandRegistry.register({
     id: "view.ribbon.toggleCollapsed",
-    label: "Contraer o expandir la cinta",
+    label: () => m.cmd.ribbonToggle,
     icon: "ribbonDisplay",
     shortcut: "Ctrl+F1",
     execute: () => ribbonPrefs.toggleCollapsed(),

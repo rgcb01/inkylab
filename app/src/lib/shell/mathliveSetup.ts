@@ -1,4 +1,5 @@
 import { MathfieldElement, convertLatexToSpeakableText } from "mathlive";
+import { i18n } from "../i18n/index.svelte";
 
 /**
  * Configuración global de MathLive (M07, primera porción — ver
@@ -23,5 +24,12 @@ import { MathfieldElement, convertLatexToSpeakableText } from "mathlive";
  */
 MathfieldElement.fontsDirectory = "/mathlive-fonts";
 MathfieldElement.soundsDirectory = null;
+
+// Menús y teclado virtual de MathLive en el idioma de la interfaz, no en el
+// del sistema (ADR-0009). Afecta a los menús que se abran desde ahora.
+MathfieldElement.locale = i18n.locale;
+i18n.onChange(() => {
+  MathfieldElement.locale = i18n.locale;
+});
 
 export { MathfieldElement, convertLatexToSpeakableText };

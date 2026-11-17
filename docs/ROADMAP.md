@@ -75,8 +75,8 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    DOCUMENT_DESIGN.md §Encabezados y pies).
 2. ~~M05: impresión / PDF básico~~ — hecho (DOCUMENT_DESIGN.md
    §Impresión y PDF).
-3. Accesibilidad temprana: ~~`forced-colors`~~ y ~~árbol de UI
-   Automation~~ hechos; pendientes la capa de traducción (inglés) y la
+3. Accesibilidad temprana: ~~`forced-colors`~~, ~~árbol de UI
+   Automation~~ y ~~interfaz en inglés (ADR-0009)~~ hechos; pendiente la
    escucha real con NVDA/Narrador.
 4. ADR-0008 aceptado → páginas conceptuales y cuaderno con capítulos
    (`schemaVersion` 3 con migración).

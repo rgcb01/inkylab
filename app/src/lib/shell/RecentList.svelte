@@ -10,6 +10,7 @@
   Quitar edita solo la lista: el archivo real no se toca.
 -->
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import { onDestroy } from "svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
   import { Icon } from "../icons";
@@ -54,7 +55,9 @@
   const shown = $derived(limit ? files.slice(0, limit) : files);
   const uid = Math.random().toString(36).slice(2, 8);
   const canOpen = isPersistenceAvailable();
-  const dateFormat = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
+  const dateFormat = $derived(
+    new Intl.DateTimeFormat(m.meta.intl, { dateStyle: "medium", timeStyle: "short" }),
+  );
 
   async function open(file: RecentFile) {
     const doc = await openRecentFile(file.path);
@@ -64,7 +67,7 @@
 </script>
 
 {#if shown.length === 0}
-  <p class="recent-empty">Todavía no hay documentos recientes.</p>
+  <p class="recent-empty">{m.recent.empty}</p>
 {:else}
   <ul class="recent-list" class:compact={variant === "compact"}>
     {#each shown as file, i (file.path)}
@@ -77,9 +80,9 @@
           aria-describedby={variant === "full" ? `recent-meta-${i}-${uid}` : undefined}
           disabled={!canOpen || missing}
           title={!canOpen
-            ? "Solo disponible en la aplicación de escritorio"
+            ? m.common.desktopOnly
             : missing
-              ? `No se encontró ${file.path}`
+              ? m.recent.notFoundPath(file.path)
               : file.path}
           onclick={() => open(file)}
         >
@@ -99,13 +102,14 @@
           <span class="recent-meta" id={`recent-meta-${i}-${uid}`}>
             <span class="visually-hidden">{parts.folder},</span>
             {#if missing}
-              <span class="recent-missing"><Icon name="alert" size={14} /> No encontrado</span>
+              <span class="recent-missing"><Icon name="alert" size={14} /> {m.recent.notFound}</span
+              >
             {:else}
               {dateFormat.format(file.lastOpened)}
             {/if}
           </span>
           <IconButton
-            label={file.pinned ? `Desfijar "${file.title}"` : `Fijar "${file.title}"`}
+            label={file.pinned ? m.recent.unpin(file.title) : m.recent.pin(file.title)}
             pressed={!!file.pinned}
             size="sm"
             onclick={() => setRecentFilePinned(file.path, !file.pinned)}
@@ -115,7 +119,7 @@
           </IconButton>
         {/if}
         <IconButton
-          label={`Quitar "${file.title}" de recientes`}
+          label={m.recent.remove(file.title)}
           size="sm"
           onclick={() => removeRecentFile(file.path)}
         >

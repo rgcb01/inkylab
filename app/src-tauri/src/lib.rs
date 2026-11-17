@@ -12,8 +12,11 @@ fn file_schema_version() -> u32 {
 // TypeScript"). Sin variables ni unidades todavía — ver
 // `crates/engineering-core/src/expression.rs`.
 #[tauri::command]
-fn evaluate_expression(expression: String) -> Result<f64, String> {
-    engineering_core::expression::evaluate(&expression).map_err(|e| e.to_string())
+fn evaluate_expression(expression: String, locale: Option<String>) -> Result<f64, String> {
+    use engineering_core::expression::{Lang, evaluate};
+    // Mensaje en el idioma de la interfaz (ADR-0009); sin él, español.
+    let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
+    evaluate(&expression).map_err(|e| e.message(lang))
 }
 
 // M05 — Exportar a PDF: imprime la vista actual (disposición de impresión
@@ -55,12 +58,11 @@ async fn export_pdf(
                         settings.SetScaleFactor(1.0)?;
                         settings.SetShouldPrintBackgrounds(true)?;
                         settings.SetShouldPrintHeaderAndFooter(false)?;
-                        let handler = PrintToPdfCompletedHandler::create(Box::new(
-                            move |result, ok| {
+                        let handler =
+                            PrintToPdfCompletedHandler::create(Box::new(move |result, ok| {
                                 let _ = tx.send(result.map(|_| ok).map_err(|e| e.to_string()));
                                 Ok(())
-                            },
-                        ));
+                            }));
                         core7.PrintToPdf(&HSTRING::from(path.as_str()), &settings, &handler)?;
                     }
                     Ok(())

@@ -15,6 +15,7 @@ import {
   type PageSize,
   type MarginsPreset,
 } from "./pageFormat";
+import { m } from "../i18n/index.svelte";
 
 export type OpenDocument = {
   id: string;
@@ -83,7 +84,7 @@ function createWorkspaceState() {
   function newDocument(options: { content?: string } = {}): OpenDocument {
     const doc: OpenDocument = {
       id: crypto.randomUUID(),
-      title: `Sin título ${nextUntitledNumber++}`,
+      title: m.common.untitled(nextUntitledNumber++),
       dirty: false,
       content: options.content ?? EMPTY_DOCUMENT_CONTENT,
       pageSize: DEFAULT_PAGE_SIZE,

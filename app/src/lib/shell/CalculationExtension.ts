@@ -1,6 +1,7 @@
 import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
 import { evaluateExpression } from "./evaluateExpression";
 import { insertBlockAtom } from "./insertBlockAtom";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Nodo de cálculo (M08, primera porción real — ver
@@ -32,8 +33,8 @@ function createCalculationNodeView() {
     const input = document.createElement("input");
     input.type = "text";
     input.className = "calculation-expression";
-    input.setAttribute("aria-label", "Expresión");
-    input.placeholder = "p. ej. (10 - 2 * 3) / 2";
+    input.setAttribute("aria-label", m.math.expression);
+    input.placeholder = m.math.expressionPlaceholder;
     input.value = node.attrs.expression;
 
     const equals = document.createElement("span");

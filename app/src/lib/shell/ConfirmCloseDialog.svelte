@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import Dialog from "$lib/ui/Dialog.svelte";
   import Button from "$lib/ui/Button.svelte";
   import {
@@ -14,13 +15,13 @@
   let open = $derived(!!closeFlow.pending);
 </script>
 
-<Dialog bind:open title="¿Guardar los cambios?" onclose={() => cancelClose()}>
+<Dialog bind:open title={m.closeDialog.title} onclose={() => cancelClose()}>
   {#if closeFlow.pending}
     <p class="confirm-close-text">
-      «{closeFlow.pending.title}» tiene cambios sin guardar. Si no los guardas, se perderán.
+      {m.closeDialog.text(closeFlow.pending.title)}
     </p>
     {#if !canSaveOnClose()}
-      <p class="confirm-close-note">Guardar solo está disponible en la aplicación de escritorio.</p>
+      <p class="confirm-close-note">{m.closeDialog.desktopOnly}</p>
     {/if}
     <div class="confirm-close-actions">
       <Button
@@ -28,10 +29,12 @@
         disabled={!canSaveOnClose() || closeFlow.saving}
         onclick={() => void confirmCloseWithSave()}
       >
-        Guardar
+        {m.common.save}
       </Button>
-      <Button disabled={closeFlow.saving} onclick={() => confirmCloseDiscard()}>No guardar</Button>
-      <Button disabled={closeFlow.saving} onclick={() => cancelClose()}>Cancelar</Button>
+      <Button disabled={closeFlow.saving} onclick={() => confirmCloseDiscard()}
+        >{m.common.dontSave}</Button
+      >
+      <Button disabled={closeFlow.saving} onclick={() => cancelClose()}>{m.common.cancel}</Button>
     </div>
   {/if}
 </Dialog>

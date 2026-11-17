@@ -1,0 +1,556 @@
+import type { Messages } from "./index.svelte";
+
+/** User interface text in English. Same keys and signatures as `es.ts`. */
+export const en: Messages = {
+  meta: { language: "English", htmlLang: "en", intl: "en" },
+
+  common: {
+    close: "Close",
+    cancel: "Cancel",
+    save: "Save",
+    dontSave: "Don't save",
+    expand: "Expand",
+    collapse: "Collapse",
+    moreOptions: "More options",
+    dismissNotice: "Dismiss notice",
+    noDocument: "No document is open",
+    noDocumentAny: "No document is open",
+    desktopOnly: "Only available in the desktop app",
+    desktopOnlySentence: "Only available in the desktop app.",
+    unsavedChanges: "Unsaved changes",
+    noChanges: "No changes",
+    notOnDisk: "Not saved to disk",
+    untitled: (n: number) => `Untitled ${n}`,
+    pdfFilter: "PDF document",
+    keyNames: { Más: "Plus", Menos: "Minus" },
+  },
+
+  app: {
+    closeBlocked:
+      "The app did not close because some changes could not be saved (see the notices). " +
+      "Close again to quit anyway.",
+  },
+
+  cmd: {
+    newDocument: "New document",
+    newFromTemplate: (name: string) => `New: ${name}`,
+    fileView: "File",
+    closeDocument: "Close document",
+    save: "Save",
+    saveAs: "Save as",
+    open: "Open",
+    navPane: "Navigation pane",
+    inspector: "Properties inspector",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    zoomReset: "100%",
+    fitWidth: "Fit to width",
+    toggleTheme: "Switch light/dark theme",
+    bold: "Bold",
+    italic: "Italic",
+    underline: "Underline",
+    strike: "Strikethrough",
+    clearFormatting: "Clear formatting",
+    undo: "Undo",
+    redo: "Redo",
+    selectAll: "Select all",
+    paragraph: "Paragraph",
+    heading1: "Heading 1",
+    heading2: "Heading 2",
+    heading3: "Heading 3",
+    bulletList: "Bulleted list",
+    orderedList: "Numbered list",
+    blockquote: "Quote",
+    equation: "Equation",
+    equationBlock: "Display equation",
+    table: "Table",
+    calculation: "Calculation",
+    pageBreak: "Page break",
+    horizontalRule: "Horizontal line",
+    mergeCells: "Merge cells",
+    splitCell: "Split cell",
+    addRowBefore: "Insert row above",
+    addRowAfter: "Insert row below",
+    addColumnBefore: "Insert column to the left",
+    addColumnAfter: "Insert column to the right",
+    deleteRow: "Delete row",
+    deleteColumn: "Delete column",
+    deleteTable: "Delete table",
+    print: "Print",
+    exportPdf: "Export to PDF",
+    header: "Header",
+    footer: "Footer",
+    pageNumber: (position: string) => `Page number: ${position}`,
+    removePageNumbers: "Remove page numbers",
+    pageSize: (label: string, w: number, h: number) => `${label} (${w} × ${h} mm)`,
+    margins: (label: string) => `Margins: ${label}`,
+    symbol: (glyph: string, name: string) => `${glyph} (${name})`,
+    displayInline: "Inline",
+    displayBlock: "Display",
+    ribbonClassic: "Classic ribbon",
+    ribbonSimplified: "Simplified ribbon",
+    ribbonCollapsed: "Collapsed ribbon",
+    ribbonToggle: "Collapse or expand the ribbon",
+  },
+
+  desc: {
+    print: "System print dialog; it can also save as PDF.",
+    exportPdf: "Vector PDF of the document's sheets, at their paper size.",
+    header: "Text in the top margin of every sheet (edited in the inspector).",
+    footer: "Text in the bottom margin of every sheet (edited in the inspector).",
+    strike: "Draws a line through the selected text.",
+    clearFormatting:
+      "Removes bold, italic and other marks, and turns the block into a plain paragraph.",
+    selectAll: "Selects the whole document (Ctrl+A on the page).",
+    horizontalRule: "Horizontal separator between blocks.",
+    mathInsert: "Inserted into the equation being edited, or into a new equation.",
+    displayInline: "The equation sits inside the paragraph, with the text.",
+    displayBlock: "The equation sits alone on its own centred line.",
+    ribbonClassic: "Large commands with their names, and group labels.",
+    ribbonSimplified: "A single row of compact commands.",
+    ribbonCollapsed: "Tabs only; clicking one shows the ribbon on top.",
+  },
+
+  reason: {
+    zoomMax: (n: number) => `Maximum zoom (${n}%)`,
+    zoomMin: (n: number) => `Minimum zoom (${n}%)`,
+    pageBreakPlace: "Only between paragraphs: not inside lists, tables or quotes",
+    notInTable: "The cursor is not in a table",
+    notWithSelection: "Not possible with the current selection",
+    notHere: "Not possible at this position",
+    noPageNumbers: "The document has no page numbers",
+    notInEquation: "The cursor is not in an equation",
+  },
+
+  notice: {
+    exportDialogFailed: (e: string) => `Could not open the export dialog: ${e}`,
+    pdfExported: (path: string) => `PDF exported: ${path}`,
+    pdfFailed: (title: string, e: string) => `Could not export “${title}” to PDF: ${e}`,
+    saveFailed: (title: string, path: string, e: string) =>
+      `Could not save “${title}” to ${path}: ${e}`,
+    saveDialogFailed: (e: string) => `Could not open the save dialog: ${e}`,
+    openFailed: (path: string, e: string) => `Could not open ${path}: ${e}`,
+    notFound: (path: string) =>
+      `${path} was not found. It may have been moved or the drive may not be connected; ` +
+      `you can remove it from Recent (the file is not deleted).`,
+    openDialogFailed: (e: string) => `Could not open the open dialog: ${e}`,
+    recoveryDeleteFailed: (title: string, e: string) =>
+      `Could not delete the recovery copy of “${title}”: ${e}`,
+    recoveryWriteFailed: (title: string, e: string) =>
+      `Could not write the recovery copy of “${title}”: ${e}`,
+    newerSchema: (name: string) =>
+      `${name} was created with a newer version of Scientific Ink. ` +
+      "It was opened, but saving it with this version could lose data this version does not know about.",
+  },
+
+  ribbon: {
+    region: "Ribbon",
+    displayOptions: "Ribbon display options",
+    displayOptionsTitle: "Ribbon display options (Ctrl+F1 collapses or expands)",
+    quickAccessBar: "Quick access toolbar",
+    quickAccess: (label: string, shortcut?: string) =>
+      `${label} (quick access)${shortcut ? ` — ${shortcut}` : ""}`,
+    keytips: {
+      file: "F",
+      home: "H",
+      insert: "N",
+      layout: "L",
+      math: "M",
+      view: "W",
+      table: "T",
+      equation: "E",
+    },
+    tabs: {
+      home: "Home",
+      insert: "Insert",
+      layout: "Layout",
+      math: "Mathematics",
+      view: "View",
+      table: "Table",
+      equation: "Equation",
+    },
+    contexts: { table: "Table tools", equation: "Equation tools" },
+    groups: {
+      undo: "Undo",
+      font: "Font",
+      paragraph: "Paragraph",
+      styles: "Styles",
+      editing: "Editing",
+      pages: "Pages",
+      tables: "Tables",
+      text: "Text",
+      science: "Scientific content",
+      headerFooter: "Header & footer",
+      pageSetup: "Page setup",
+      breaks: "Breaks",
+      equation: "Equation",
+      structures: "Structures",
+      calculus: "Calculus",
+      algebra: "Linear algebra",
+      symbols: "Symbols",
+      compute: "Computation",
+      panels: "Panes",
+      zoom: "Zoom",
+      appearance: "Appearance",
+      rowsColumns: "Rows & columns",
+      merge: "Merge",
+      delete: "Delete",
+      display: "Display",
+    },
+    menus: {
+      pageNumber: "Page number",
+      size: "Size",
+      margins: "Margins",
+      delete: "Delete",
+      greek: "Greek letters",
+      operators: "Operators",
+    },
+  },
+
+  math: {
+    structures: {
+      frac: "Fraction",
+      sup: "Superscript",
+      sub: "Subscript",
+      sqrt: "Square root",
+      root: "Nth root",
+      paren: "Parentheses",
+      abs: "Absolute value",
+      cases: "Cases",
+      deriv: "Derivative",
+      partial: "Partial derivative",
+      int: "Integral",
+      defint: "Definite integral",
+      iint: "Double integral",
+      oint: "Contour integral",
+      lim: "Limit",
+      sum: "Summation",
+      prod: "Product",
+      vec: "Vector",
+      matrix: "2 × 2 matrix",
+      det: "2 × 2 determinant",
+      colvec: "Column vector",
+    },
+    symbols: {
+      alpha: "alpha",
+      beta: "beta",
+      gamma: "gamma",
+      delta: "delta",
+      epsilon: "epsilon",
+      theta: "theta",
+      lambda: "lambda",
+      mu: "mu",
+      pi: "pi",
+      rho: "rho",
+      sigma: "sigma",
+      tau: "tau",
+      phi: "phi",
+      omega: "omega",
+      Gamma: "capital Gamma",
+      Delta: "capital Delta",
+      Sigma: "capital Sigma",
+      Omega: "capital Omega",
+      pm: "plus/minus",
+      times: "times",
+      cdot: "dot product",
+      div: "division",
+      le: "less than or equal",
+      ge: "greater than or equal",
+      ne: "not equal",
+      approx: "approximately",
+      propto: "proportional to",
+      infty: "infinity",
+      partial: "partial",
+      nabla: "nabla",
+      to: "tends to",
+      in: "element of",
+    },
+    equationName: "Equation",
+    equationBlockName: "Display equation",
+    emptySuffix: "empty",
+    expression: "Expression",
+    expressionPlaceholder: "e.g. (10 - 2 * 3) / 2",
+    evaluationDesktopOnly: "Evaluation is only available in the desktop app",
+  },
+
+  document: {
+    pageBreak: "Page break",
+    label: (title: string) => `Document: ${title}`,
+  },
+
+  page: {
+    sizes: { a4: "A4", letter: "Letter" },
+    margins: { narrow: "Narrow (12.7 mm)", normal: "Normal (25.4 mm)", wide: "Wide (38.1 mm)" },
+    pageNumberPositions: {
+      "top-right": "Top, right",
+      "bottom-center": "Bottom, centred",
+      "bottom-right": "Bottom, right",
+      "bottom-center-of": "Bottom, centred: “Page X of N”",
+    },
+    pageOfPages: "Page {page} of {pages}",
+    pageField: "{page}",
+  },
+
+  status: {
+    bar: "Status bar",
+    noActive: "No active document",
+    unsavedSuffix: " — unsaved changes",
+    pageOf: (x: number, n: number) => `Page ${x} of ${n}`,
+    words: (n: number, formatted: string) => `${formatted} ${n === 1 ? "word" : "words"}`,
+    pageFormat: (size: string, mm: number) => `${size} · margins ${mm} mm`,
+    openDocuments: (n: number) => `${n} ${n === 1 ? "open document" : "open documents"}`,
+  },
+
+  zoom: {
+    group: "Zoom",
+    zoomOut: "Zoom out (Ctrl+Minus)",
+    zoomIn: "Zoom in (Ctrl+Plus)",
+    percent: "Zoom percentage",
+    fitWidth: "Fit to width",
+  },
+
+  tabs: {
+    openDocuments: "Open documents",
+    unsavedTitle: (title: string) => `${title} (unsaved)`,
+    close: (title: string) => `Close ${title}`,
+    none: "No open documents",
+    all: (n: number) => `All documents (${n})`,
+    allTitle: "All documents",
+  },
+
+  nav: {
+    region: "Document navigation",
+    title: "Navigation",
+    outline: "Outline",
+    emptyHeading: "(empty heading)",
+    outlineEmpty: "No headings yet. Headings (Heading 1–3) appear here as an outline.",
+    openDocuments: "Open documents",
+    noDocuments: 'No open documents. Use "New document" to start.',
+    recents: "Recent",
+    clearRecents: "Clear recent list",
+    resizeNav: "Navigation pane width",
+    resizeInspector: "Inspector width",
+  },
+
+  inspector: {
+    region: "Document properties",
+    title: "Properties",
+    selection: (kind: string) => `Selection: ${kind}`,
+    kinds: {
+      table: "Table",
+      mathInline: "Inline equation",
+      mathBlock: "Display equation",
+      calculation: "Calculation",
+      heading: "Heading",
+      listItem: "List item",
+      blockquote: "Quote",
+      paragraph: "Paragraph",
+    },
+    rows: "Rows",
+    columns: "Columns",
+    activeCell: "Active cell",
+    cellAt: (row: number, col: number) => `Row ${row}, column ${col}`,
+    notation: "Notation",
+    source: "Source",
+    expression: "Expression",
+    units: "Units",
+    noUnits: "No units (plain arithmetic)",
+    level: "Level",
+    headingLevel: "Heading level",
+    listType: "Type",
+    numbered: "Numbered",
+    bulleted: "Bulleted",
+    style: "Style",
+    quote: "Quote",
+    normalText: "Normal text",
+    document: "Document",
+    docTitle: "Title",
+    state: "Status",
+    words: "Words",
+    location: "Location",
+    identifier: "Identifier",
+    page: "Page",
+    pageSize: "Page size",
+    margins: "Margins",
+    width: "Width",
+    height: "Height",
+    textWidth: "Text width",
+    headerFooter: "Header & footer",
+    header: "Header",
+    footer: "Footer",
+    left: "Left",
+    center: "Centre",
+    right: "Right",
+    cellName: (band: string, slot: string) => `${band}, ${slot.toLowerCase()}`,
+    differentFirstPage: "Different first page (no header or footer)",
+    fieldNames: { page: "{page}", pages: "{pages}", title: "{title}" },
+    fieldsHintBefore: "Fields:",
+    fieldsHintAfter: "are replaced on each sheet.",
+    and: "and",
+    noActive: "No active document.",
+  },
+
+  backstage: {
+    file: "File",
+    home: "Home",
+    sections: "Sections",
+    back: "Back to document",
+    nav: {
+      home: "Home",
+      new: "New",
+      open: "Open",
+      recent: "Recent",
+      info: "Info",
+      save: "Save",
+      saveAs: "Save as",
+      print: "Print",
+      exportPdf: "Export to PDF",
+      close: "Close",
+      recovery: "Recovery",
+      settings: "Settings",
+      about: "About",
+    },
+    noDocument: "No document is open.",
+    seeAll: "See all",
+    templatesNote:
+      "Templates create the section structure; none claims to meet a publication format. " +
+      "Templates such as an IEEE article or a thesis will be enabled when validated " +
+      "publication profiles exist.",
+    browse: "Browse…",
+    recentNote:
+      "Pinned documents come first. Removing a document from the list does not delete the file.",
+    info: {
+      title: "Title",
+      location: "Location",
+      state: "Status",
+      words: "Words",
+      page: "Page",
+      pageFormat: (size: string, mm: number) => `${size} · margins ${mm} mm`,
+      origin: "Origin",
+      recovered: "Recovered from a draft; save it to keep it as a file.",
+    },
+    recoveryNote: (s: number) =>
+      `Documents that were never saved by hand are backed up every ${s} s in a private ` +
+      "folder of the app and reopened at startup. The draft is kept until you save the " +
+      "document or close it choosing not to save.",
+    recoveryDesktopOnly: "Recovery only works in the desktop app.",
+    noRecovered: "No documents were recovered in this session.",
+    goToDocument: "Go to document",
+    saveAsEllipsis: "Save as…",
+    theme: "App theme",
+    themeLight: "Light (Paper & Ink)",
+    themeDark: "Dark (Graphite & Ink)",
+    themeNote:
+      "The document page is shown white in both themes; the theme does not change the document.",
+    language: "Interface language",
+    languageNote:
+      "Changes the app's text, not the content of your documents. New templates are created in this language.",
+    recents: "Recent documents",
+    clearRecents: "Clear recent list",
+    recentsCount: (n: number) => `${n} in the list. No file is deleted.`,
+    saving: "Saving",
+    savingNote: (s: number) =>
+      `Autosave every ${s} s: documents with a file are saved to their file; the others, ` +
+      "as a recovery draft. Everything stays on this computer.",
+    aboutTagline: "Scientific engineering notebook",
+    version: "Version",
+    devVersion: "Development (browser)",
+    data: "Data",
+    dataText: "Local: no account, no required cloud, no telemetry.",
+    fonts: "Typefaces",
+    fontsText: "IBM Plex Sans and Plex Mono, STIX Two Text (SIL Open Font License 1.1)",
+    icons: "Icons",
+    iconsText: "Phosphor Icons (MIT)",
+    components: "Components",
+    componentsText: "Tauri, Svelte, Tiptap/ProseMirror, MathLive (MIT/Apache 2.0 licences)",
+  },
+
+  recent: {
+    empty: "No recent documents yet.",
+    notFoundPath: (path: string) => `${path} was not found`,
+    notFound: "Not found",
+    pin: (title: string) => `Pin "${title}"`,
+    unpin: (title: string) => `Unpin "${title}"`,
+    remove: (title: string) => `Remove "${title}" from recent`,
+  },
+
+  closeDialog: {
+    title: "Save changes?",
+    text: (title: string) =>
+      `“${title}” has unsaved changes. If you don't save them, they will be lost.`,
+    desktopOnly: "Saving is only available in the desktop app.",
+  },
+
+  palette: {
+    close: "Close command palette",
+    title: "Command palette",
+    placeholder: "Type a command…",
+    empty: "No results",
+  },
+
+  templates: {
+    blank: {
+      name: "Blank document",
+      description: "Empty page with the default format (A4, normal margins).",
+    },
+    notebook: {
+      name: "Engineering notebook",
+      description: "Objective, data and assumptions, calculations, results and conclusions.",
+      content:
+        "<h1>Calculation title</h1>" +
+        "<p><em>Project · Author · Date</em></p>" +
+        "<h2>1. Objective</h2>" +
+        "<p><em>What is to be determined, and with which acceptance criterion.</em></p>" +
+        "<h2>2. Data and assumptions</h2>" +
+        "<ul><li><p>Data or assumption, with its source.</p></li></ul>" +
+        "<h2>3. Calculations</h2>" +
+        "<p><em>Equations and calculation blocks (Insert → Equation / Calculation).</em></p>" +
+        "<h2>4. Results</h2>" +
+        "<h2>5. Conclusions</h2>",
+    },
+    lab: {
+      name: "Lab report",
+      description: "Objective, background, materials, procedure, results and analysis.",
+      content:
+        "<h1>Experiment title</h1>" +
+        "<p><em>Course · Team · Date</em></p>" +
+        "<h2>1. Objective</h2>" +
+        "<h2>2. Background</h2>" +
+        "<h2>3. Materials and equipment</h2>" +
+        "<table><tbody>" +
+        "<tr><th><p>Item</p></th><th><p>Specification</p></th><th><p>Quantity</p></th></tr>" +
+        "<tr><td><p></p></td><td><p></p></td><td><p></p></td></tr>" +
+        "</tbody></table>" +
+        "<h2>4. Procedure</h2>" +
+        "<ol><li><p>First step.</p></li></ol>" +
+        "<h2>5. Results</h2>" +
+        "<h2>6. Analysis</h2>" +
+        "<h2>7. Conclusions</h2>",
+    },
+    report: {
+      name: "Technical report",
+      description: "Executive summary, scope, development, results and recommendations.",
+      content:
+        "<h1>Report title</h1>" +
+        "<p><em>Organisation · Author · Version · Date</em></p>" +
+        "<h2>Executive summary</h2>" +
+        "<h2>1. Introduction</h2>" +
+        "<h2>2. Scope</h2>" +
+        "<h2>3. Development</h2>" +
+        "<h2>4. Results</h2>" +
+        "<h2>5. Recommendations</h2>" +
+        "<h2>References</h2>",
+    },
+    ieee: {
+      name: "IEEE article",
+      description: "Conference or journal article.",
+      requires:
+        "Two columns, equation and figure numbering, IEEE bibliography and validation against the official template (publication profiles).",
+    },
+    thesis: {
+      name: "University thesis",
+      description: "Thesis with cover page, indexes and chapters.",
+      requires: "Real pagination (M05), automatic indexes, cover page and institutional rules.",
+    },
+  },
+};

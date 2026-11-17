@@ -59,11 +59,20 @@ export type Command = {
 };
 
 /**
+ * Lo que se registra: como un Command, pero nombre y descripción pueden
+ * ser funciones que leen los textos del idioma actual (ADR-0009).
+ */
+export type CommandDefinition = Omit<Command, "label" | "description"> & {
+  label: string | (() => string);
+  description?: string | (() => string);
+};
+
+/**
  * Forma mínima de un registro, para cuando se implemente en M03. No se
  * instancia nada de esto todavía.
  */
 export type CommandRegistry = {
-  register: (command: Command) => void;
+  register: (command: CommandDefinition) => void;
   unregister: (id: CommandId) => void;
   get: (id: CommandId) => Command | undefined;
   list: () => Command[];

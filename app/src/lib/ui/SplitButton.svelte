@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import { Icon } from "../icons";
   import DropdownMenu from "./DropdownMenu.svelte";
   import type { MenuItem } from "./menu/menuTypes";
@@ -28,7 +29,7 @@
         {disabled}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Más opciones"
+        aria-label={m.common.moreOptions}
         onclick={toggle}
       >
         <Icon name="chevronDown" size={14} />

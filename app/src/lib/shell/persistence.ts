@@ -11,6 +11,7 @@ import {
   newerSchemaMessage,
   type DocumentFilePayload,
 } from "./documentPayload";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Persistencia local real (M06, ver ADR-0002 y docs/FILE_FORMAT.md):
@@ -92,7 +93,7 @@ export async function saveDocument(doc: OpenDocument): Promise<boolean> {
     await enqueueWrite(doc.id, () => writeAndMarkClean(path, doc, doc.title));
     return true;
   } catch (e) {
-    notices.reportError(`No se pudo guardar «${doc.title}» en ${path}: ${describeError(e)}`);
+    notices.reportError(m.notice.saveFailed(doc.title, path, describeError(e)));
     return false;
   }
 }
@@ -106,7 +107,7 @@ export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
       defaultPath: `${doc.title}.${FILE_EXTENSION}`,
     });
   } catch (e) {
-    notices.reportError(`No se pudo abrir el diálogo de guardado: ${describeError(e)}`);
+    notices.reportError(m.notice.saveDialogFailed(describeError(e)));
     return false;
   }
   if (!path) return false;
@@ -119,7 +120,7 @@ export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
   try {
     await enqueueWrite(doc.id, () => writeAndMarkClean(target, doc, newTitle));
   } catch (e) {
-    notices.reportError(`No se pudo guardar «${newTitle}» en ${target}: ${describeError(e)}`);
+    notices.reportError(m.notice.saveFailed(newTitle, target, describeError(e)));
     return false;
   }
   doc.title = newTitle;
@@ -149,14 +150,11 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
   try {
     found = await exists(path);
   } catch (e) {
-    notices.reportError(`No se pudo abrir ${path}: ${describeError(e)}`);
+    notices.reportError(m.notice.openFailed(path, describeError(e)));
     return undefined;
   }
   if (!found) {
-    notices.reportError(
-      `No se encontró ${path}. Puede que se haya movido o que la unidad no esté conectada; ` +
-        `puedes quitarlo de Recientes (el archivo no se borra).`,
-    );
+    notices.reportError(m.notice.notFound(path));
     return undefined;
   }
   let fields: ReturnType<typeof migratePayloadFields>;
@@ -165,7 +163,7 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
     const parsed = JSON.parse(raw) as DocumentFilePayload;
     fields = migratePayloadFields(parsed);
   } catch (e) {
-    notices.reportError(`No se pudo abrir ${path}: ${describeError(e)}`);
+    notices.reportError(m.notice.openFailed(path, describeError(e)));
     return undefined;
   }
   const doc = workspace.openFromFile({
@@ -187,7 +185,7 @@ export async function openDocumentFromDisk(): Promise<OpenDocument | undefined> 
   try {
     picked = await open({ multiple: false, filters: [FILE_FILTER] });
   } catch (e) {
-    notices.reportError(`No se pudo abrir el diálogo de apertura: ${describeError(e)}`);
+    notices.reportError(m.notice.openDialogFailed(describeError(e)));
     return undefined;
   }
   if (!picked || Array.isArray(picked)) return undefined;

@@ -90,7 +90,8 @@ async function fileViewButton(page: Page, name: string) {
 
 /** La interfaz ya montó (pestañas de la cinta y registro de comandos). */
 export async function waitForShell(page: Page) {
-  await expect(page.getByRole("tab", { name: "Inicio", exact: true })).toBeVisible();
+  // En cualquiera de los dos idiomas de la interfaz (ADR-0009).
+  await expect(page.getByRole("tab", { name: /^(Inicio|Home)$/ })).toBeVisible();
 }
 
 /**

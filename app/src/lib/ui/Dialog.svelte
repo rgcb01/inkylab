@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import type { Snippet } from "svelte";
   import { Icon } from "../icons";
   import IconButton from "./IconButton.svelte";
@@ -34,7 +35,7 @@
 <dialog bind:this={dialogEl} class="dialog" onclose={handleClose} aria-labelledby="dialog-title">
   <header class="dialog-header">
     <h2 id="dialog-title" class="dialog-title">{title}</h2>
-    <IconButton label="Cerrar" onclick={handleClose}>
+    <IconButton label={m.common.close} onclick={handleClose}>
       <Icon name="close" size={16} />
     </IconButton>
   </header>

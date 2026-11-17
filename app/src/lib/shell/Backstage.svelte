@@ -9,6 +9,7 @@
   hay imprimir ni exportar porque la app todavía no los tiene.
 -->
 <script lang="ts">
+  import { m, i18n, LOCALES, messagesFor, type Locale } from "$lib/i18n/index.svelte";
   import { onMount, tick } from "svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { Icon, type IconName } from "../icons";
@@ -42,31 +43,36 @@
   const recoveredDocs = $derived(workspace.documents.filter((d) => d.recovered && !d.filePath));
 
   const primaryItems = $derived<NavItem[]>([
-    { kind: "section", id: "home", label: "Inicio", icon: "home" },
-    { kind: "section", id: "new", label: "Nuevo", icon: "newDocument" },
-    { kind: "section", id: "open", label: "Abrir", icon: "openDocument" },
-    { kind: "section", id: "recent", label: "Recientes", icon: "recent" },
+    { kind: "section", id: "home", label: m.backstage.nav.home, icon: "home" },
+    { kind: "section", id: "new", label: m.backstage.nav.new, icon: "newDocument" },
+    { kind: "section", id: "open", label: m.backstage.nav.open, icon: "openDocument" },
+    { kind: "section", id: "recent", label: m.backstage.nav.recent, icon: "recent" },
     ...(mode === "file" && hasDoc
       ? ([
-          { kind: "section", id: "info", label: "Información", icon: "documentInfo" },
-          { kind: "command", commandId: "file.save", label: "Guardar", icon: "save" },
-          { kind: "command", commandId: "file.saveAs", label: "Guardar como", icon: "saveAs" },
-          { kind: "command", commandId: "file.print", label: "Imprimir", icon: "print" },
+          { kind: "section", id: "info", label: m.backstage.nav.info, icon: "documentInfo" },
+          { kind: "command", commandId: "file.save", label: m.backstage.nav.save, icon: "save" },
+          {
+            kind: "command",
+            commandId: "file.saveAs",
+            label: m.backstage.nav.saveAs,
+            icon: "saveAs",
+          },
+          { kind: "command", commandId: "file.print", label: m.backstage.nav.print, icon: "print" },
           {
             kind: "command",
             commandId: "file.exportPdf",
-            label: "Exportar a PDF",
+            label: m.backstage.nav.exportPdf,
             icon: "exportPdf",
           },
-          { kind: "command", commandId: "doc.close", label: "Cerrar", icon: "close" },
+          { kind: "command", commandId: "doc.close", label: m.backstage.nav.close, icon: "close" },
         ] satisfies NavItem[])
       : []),
-    { kind: "section", id: "recovery", label: "Recuperación", icon: "recovery" },
+    { kind: "section", id: "recovery", label: m.backstage.nav.recovery, icon: "recovery" },
   ]);
-  const secondaryItems: NavItem[] = [
-    { kind: "section", id: "settings", label: "Configuración", icon: "settings" },
-    { kind: "section", id: "about", label: "Acerca de", icon: "about" },
-  ];
+  const secondaryItems = $derived<NavItem[]>([
+    { kind: "section", id: "settings", label: m.backstage.nav.settings, icon: "settings" },
+    { kind: "section", id: "about", label: m.backstage.nav.about, icon: "about" },
+  ]);
 
   // La sección "info" no existe sin documento (p. ej. tras cerrar el último).
   const section = $derived<BackstageSection>(
@@ -114,6 +120,11 @@
   $effect(() => {
     if (theme !== getTheme()) setTheme(theme);
   });
+  // Idioma de la interfaz (ADR-0009): se aplica al instante y se recuerda.
+  let language = $state<Locale>(i18n.locale);
+  $effect(() => {
+    i18n.locale = language;
+  });
   let recentCount = $state(getRecentFiles().length);
   const stopRecents = onRecentFilesChange(() => (recentCount = getRecentFiles().length));
   $effect(() => stopRecents);
@@ -130,7 +141,7 @@
     void activeEditorState.version;
     return activeEditorState.editor ? wordCount(activeEditorState.editor) : 0;
   });
-  const numberFormat = new Intl.NumberFormat("es");
+  const numberFormat = $derived(new Intl.NumberFormat(m.meta.intl));
 </script>
 
 <svelte:window onkeydown={onWindowKeydown} />
@@ -140,10 +151,10 @@
   class:overlay={mode === "file"}
   role={mode === "file" ? "dialog" : "region"}
   aria-modal={mode === "file" ? "true" : undefined}
-  aria-label={mode === "file" ? "Archivo" : "Inicio"}
+  aria-label={mode === "file" ? m.backstage.file : m.backstage.home}
   data-home-ready={mode === "home" && backstage.startupRecoveryDone ? "" : undefined}
 >
-  <nav class="bs-nav" aria-label="Secciones" bind:this={navEl}>
+  <nav class="bs-nav" aria-label={m.backstage.sections} bind:this={navEl}>
     <div class="bs-brand">
       <svg class="bs-quill" viewBox="0 0 92 100" aria-hidden="true">
         <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="92" height="100">
@@ -169,7 +180,7 @@
         onkeydown={onNavKeydown}
       >
         <Icon name="arrowLeft" size={20} />
-        <span>Volver al documento</span>
+        <span>{m.backstage.back}</span>
       </button>
     {/if}
 
@@ -215,85 +226,77 @@
   <div class="bs-main">
     {#if section === "home"}
       <header class="bs-header">
-        <h1>Inicio</h1>
-        {#if !hasDoc}<p class="bs-status">No hay ningún documento abierto.</p>{/if}
+        <h1>{m.backstage.nav.home}</h1>
+        {#if !hasDoc}<p class="bs-status">{m.backstage.noDocument}</p>{/if}
       </header>
       <section class="bs-block" aria-labelledby="bs-home-new">
-        <h2 id="bs-home-new">Nuevo</h2>
+        <h2 id="bs-home-new">{m.backstage.nav.new}</h2>
         <TemplateGallery />
       </section>
       <section class="bs-block" aria-labelledby="bs-home-recent">
         <div class="bs-block-head">
-          <h2 id="bs-home-recent">Recientes</h2>
+          <h2 id="bs-home-recent">{m.backstage.nav.recent}</h2>
           <button type="button" class="bs-link" onclick={() => (backstage.section = "recent")}
-            >Ver todos</button
+            >{m.backstage.seeAll}</button
           >
         </div>
         <RecentList limit={8} onOpened={() => backstage.close()} />
       </section>
     {:else if section === "new"}
-      <header class="bs-header"><h1>Nuevo</h1></header>
+      <header class="bs-header"><h1>{m.backstage.nav.new}</h1></header>
       <TemplateGallery />
-      <p class="bs-note">
-        Las plantillas crean la estructura de secciones; ninguna afirma cumplir un formato de
-        publicación. Plantillas como artículo IEEE o tesis se habilitarán cuando existan los
-        perfiles de publicación validados.
-      </p>
+      <p class="bs-note">{m.backstage.templatesNote}</p>
     {:else if section === "open"}
-      <header class="bs-header"><h1>Abrir</h1></header>
+      <header class="bs-header"><h1>{m.backstage.nav.open}</h1></header>
       <div class="bs-actions">
         <Button
           variant="primary"
           disabled={!commandEnabled("file.open")}
-          onclick={() => runCommand("file.open")}>Examinar…</Button
+          onclick={() => runCommand("file.open")}>{m.backstage.browse}</Button
         >
         {#if !isPersistenceAvailable()}
-          <span class="bs-note">Solo disponible en la aplicación de escritorio.</span>
+          <span class="bs-note">{m.common.desktopOnlySentence}</span>
         {/if}
       </div>
       <section class="bs-block" aria-labelledby="bs-open-recent">
-        <h2 id="bs-open-recent">Recientes</h2>
+        <h2 id="bs-open-recent">{m.backstage.nav.recent}</h2>
         <RecentList onOpened={() => backstage.close()} />
       </section>
     {:else if section === "recent"}
-      <header class="bs-header"><h1>Recientes</h1></header>
-      <p class="bs-note">
-        Los documentos fijados aparecen primero. Quitar un documento de la lista no borra el
-        archivo.
-      </p>
+      <header class="bs-header"><h1>{m.backstage.nav.recent}</h1></header>
+      <p class="bs-note">{m.backstage.recentNote}</p>
       <RecentList onOpened={() => backstage.close()} />
     {:else if section === "info" && workspace.active}
       {@const doc = workspace.active}
-      <header class="bs-header"><h1>Información</h1></header>
+      <header class="bs-header"><h1>{m.backstage.nav.info}</h1></header>
       <dl class="bs-props">
-        <dt>Título</dt>
+        <dt>{m.backstage.info.title}</dt>
         <dd>{doc.title}</dd>
-        <dt>Ubicación</dt>
-        <dd class:mono={!!doc.filePath}>{doc.filePath ?? "Sin guardar en disco"}</dd>
-        <dt>Estado</dt>
-        <dd>{doc.dirty ? "Cambios sin guardar" : "Sin cambios"}</dd>
-        <dt>Palabras</dt>
+        <dt>{m.backstage.info.location}</dt>
+        <dd class:mono={!!doc.filePath}>{doc.filePath ?? m.common.notOnDisk}</dd>
+        <dt>{m.backstage.info.state}</dt>
+        <dd>{doc.dirty ? m.common.unsavedChanges : m.common.noChanges}</dd>
+        <dt>{m.backstage.info.words}</dt>
         <dd>{numberFormat.format(words)}</dd>
-        <dt>Página</dt>
+        <dt>{m.backstage.info.page}</dt>
         <dd>
-          {PAGE_SIZES[doc.pageSize].label} · márgenes {MARGIN_PRESETS[doc.margins].mm} mm
+          {m.backstage.info.pageFormat(
+            PAGE_SIZES[doc.pageSize].label,
+            MARGIN_PRESETS[doc.margins].mm,
+          )}
         </dd>
         {#if doc.recovered && !doc.filePath}
-          <dt>Origen</dt>
-          <dd>Recuperado de un borrador; guárdalo para conservarlo como archivo.</dd>
+          <dt>{m.backstage.info.origin}</dt>
+          <dd>{m.backstage.info.recovered}</dd>
         {/if}
       </dl>
     {:else if section === "recovery"}
-      <header class="bs-header"><h1>Recuperación</h1></header>
-      <p class="bs-note">
-        Los documentos que nunca se guardaron a mano se respaldan cada {AUTOSAVE_INTERVAL_MS / 1000} s
-        en una carpeta privada de la aplicación y se reabren al iniciar. El borrador se conserva hasta
-        que guardes el documento o lo cierres eligiendo no guardar.
-      </p>
+      <header class="bs-header"><h1>{m.backstage.nav.recovery}</h1></header>
+      <p class="bs-note">{m.backstage.recoveryNote(AUTOSAVE_INTERVAL_MS / 1000)}</p>
       {#if !isTauri()}
-        <p class="bs-note">La recuperación solo funciona en la aplicación de escritorio.</p>
+        <p class="bs-note">{m.backstage.recoveryDesktopOnly}</p>
       {:else if recoveredDocs.length === 0}
-        <p class="bs-status">No hay documentos recuperados en esta sesión.</p>
+        <p class="bs-status">{m.backstage.noRecovered}</p>
       {:else}
         <ul class="bs-recovery">
           {#each recoveredDocs as doc (doc.id)}
@@ -304,55 +307,67 @@
                 onclick={() => {
                   workspace.setActive(doc.id);
                   backstage.close();
-                }}>Ir al documento</Button
+                }}>{m.backstage.goToDocument}</Button
               >
               <Button variant="primary" onclick={() => void saveDocumentAs(doc)}
-                >Guardar como…</Button
+                >{m.backstage.saveAsEllipsis}</Button
               >
             </li>
           {/each}
         </ul>
       {/if}
     {:else if section === "settings"}
-      <header class="bs-header"><h1>Configuración</h1></header>
+      <header class="bs-header"><h1>{m.backstage.nav.settings}</h1></header>
       <fieldset class="bs-fieldset">
-        <legend>Tema de la aplicación</legend>
+        <legend>{m.backstage.language}</legend>
+        <div class="bs-radios">
+          <!-- Cada idioma con su propio nombre (y su lang), como en Windows. -->
+          {#each LOCALES as l (l)}
+            <span lang={messagesFor(l).meta.htmlLang}>
+              <RadioButton
+                name="bs-language"
+                value={l}
+                label={messagesFor(l).meta.language}
+                bind:group={language}
+              />
+            </span>
+          {/each}
+        </div>
+        <p class="bs-note">{m.backstage.languageNote}</p>
+      </fieldset>
+      <fieldset class="bs-fieldset">
+        <legend>{m.backstage.theme}</legend>
         <div class="bs-radios">
           <RadioButton
             name="bs-theme"
             value="light"
-            label="Claro (Paper & Ink)"
+            label={m.backstage.themeLight}
             bind:group={theme}
           />
           <RadioButton
             name="bs-theme"
             value="dark"
-            label="Oscuro (Graphite & Ink)"
+            label={m.backstage.themeDark}
             bind:group={theme}
           />
         </div>
-        <p class="bs-note">
-          La página del documento se muestra blanca en ambos temas; el tema no cambia el documento.
-        </p>
+        <p class="bs-note">{m.backstage.themeNote}</p>
       </fieldset>
       <fieldset class="bs-fieldset">
-        <legend>Documentos recientes</legend>
+        <legend>{m.backstage.recents}</legend>
         <div class="bs-actions">
           <Button variant="default" disabled={recentCount === 0} onclick={() => clearRecentFiles()}
-            >Vaciar lista de recientes</Button
+            >{m.backstage.clearRecents}</Button
           >
-          <span class="bs-note">{recentCount} en la lista. No se borra ningún archivo.</span>
+          <span class="bs-note">{m.backstage.recentsCount(recentCount)}</span>
         </div>
       </fieldset>
       <fieldset class="bs-fieldset">
-        <legend>Guardado</legend>
-        <p class="bs-note">
-          Autoguardado cada {AUTOSAVE_INTERVAL_MS / 1000} s: los documentos con archivo se guardan en
-          su archivo; los demás, como borrador de recuperación. Todo queda en este equipo.
-        </p>
+        <legend>{m.backstage.saving}</legend>
+        <p class="bs-note">{m.backstage.savingNote(AUTOSAVE_INTERVAL_MS / 1000)}</p>
       </fieldset>
     {:else if section === "about"}
-      <header class="bs-header"><h1>Acerca de</h1></header>
+      <header class="bs-header"><h1>{m.backstage.nav.about}</h1></header>
       <div class="bs-about-brand">
         <svg class="bs-about-quill" viewBox="0 0 92 100" aria-hidden="true">
           <path d={QUILL_BODY} fill="currentColor" />
@@ -366,20 +381,20 @@
         </svg>
         <div>
           <p class="bs-about-name">Scientific Ink</p>
-          <p class="bs-note">Cuaderno científico de ingeniería</p>
+          <p class="bs-note">{m.backstage.aboutTagline}</p>
         </div>
       </div>
       <dl class="bs-props">
-        <dt>Versión</dt>
-        <dd>{appVersion ?? "Desarrollo (navegador)"}</dd>
-        <dt>Datos</dt>
-        <dd>Local: sin cuenta, sin nube obligatoria, sin telemetría.</dd>
-        <dt>Tipografías</dt>
-        <dd>IBM Plex Sans y Plex Mono, STIX Two Text (SIL Open Font License 1.1)</dd>
-        <dt>Iconos</dt>
-        <dd>Phosphor Icons (MIT)</dd>
-        <dt>Componentes</dt>
-        <dd>Tauri, Svelte, Tiptap/ProseMirror, MathLive (licencias MIT/Apache 2.0)</dd>
+        <dt>{m.backstage.version}</dt>
+        <dd>{appVersion ?? m.backstage.devVersion}</dd>
+        <dt>{m.backstage.data}</dt>
+        <dd>{m.backstage.dataText}</dd>
+        <dt>{m.backstage.fonts}</dt>
+        <dd>{m.backstage.fontsText}</dd>
+        <dt>{m.backstage.icons}</dt>
+        <dd>{m.backstage.iconsText}</dd>
+        <dt>{m.backstage.components}</dt>
+        <dd>{m.backstage.componentsText}</dd>
       </dl>
     {/if}
   </div>

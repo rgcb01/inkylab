@@ -1,3 +1,4 @@
+import { m } from "../i18n/index.svelte";
 /**
  * Encabezados, pies y numeración de páginas (M05, docs/DOCUMENT_DESIGN.md
  * §Encabezados y pies).
@@ -57,7 +58,9 @@ export function normalizeHeaderFooter(raw: unknown): HeaderFooter {
   return hf;
 }
 
-const FIELD = /\{\s*(p[aá]ginas|p[aá]gina|t[ií]tulo)\s*\}/gi;
+/** Campos en español (con o sin tilde) y en inglés: un documento creado en
+    un idioma se dibuja igual con la interfaz en el otro. */
+const FIELD = /\{\s*(p[aá]ginas|p[aá]gina|t[ií]tulo|pages|page|title)\s*\}/gi;
 
 /** Sustituye los campos de una celda para una hoja concreta. */
 export function renderCell(
@@ -66,51 +69,41 @@ export function renderCell(
 ): string {
   return text.replace(FIELD, (_, name: string) => {
     const n = name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-    if (n === "paginas") return String(ctx.pages);
-    if (n === "pagina") return String(ctx.page);
+    if (n === "paginas" || n === "pages") return String(ctx.pages);
+    if (n === "pagina" || n === "page") return String(ctx.page);
     return ctx.title;
   });
 }
 
-const hasPageNumber = (text: string) => /\{\s*p[aá]gina\s*\}/i.test(text);
+const hasPageNumber = (text: string) => /\{\s*(p[aá]gina|page)\s*\}/i.test(text);
+
+/** Posiciones de número de página que ofrece la cinta (como Word). */
+type PresetDef = {
+  id: "top-right" | "bottom-center" | "bottom-right" | "bottom-center-of";
+  band: HeaderFooterBand;
+  slot: HeaderFooterSlot;
+  /** "number": solo el número; "of": «Página X de N». */
+  kind: "number" | "of";
+};
+const preset = (d: PresetDef) => ({
+  ...d,
+  /** Rótulo en el idioma actual. */
+  get label() {
+    return m.page.pageNumberPositions[d.id];
+  },
+  /** Texto que se escribe en la celda (campos en el idioma actual). */
+  get text() {
+    return d.kind === "of" ? m.page.pageOfPages : m.page.pageField;
+  },
+});
 
 /** Posiciones de número de página que ofrece la cinta (como Word). */
 export const PAGE_NUMBER_PRESETS = [
-  {
-    id: "top-right",
-    label: "Arriba, a la derecha",
-    band: "header",
-    slot: "right",
-    text: "{página}",
-  },
-  {
-    id: "bottom-center",
-    label: "Abajo, centrado",
-    band: "footer",
-    slot: "center",
-    text: "{página}",
-  },
-  {
-    id: "bottom-right",
-    label: "Abajo, a la derecha",
-    band: "footer",
-    slot: "right",
-    text: "{página}",
-  },
-  {
-    id: "bottom-center-of",
-    label: "Abajo, centrado: «Página X de N»",
-    band: "footer",
-    slot: "center",
-    text: "Página {página} de {páginas}",
-  },
-] as const satisfies readonly {
-  id: string;
-  label: string;
-  band: HeaderFooterBand;
-  slot: HeaderFooterSlot;
-  text: string;
-}[];
+  preset({ id: "top-right", band: "header", slot: "right", kind: "number" }),
+  preset({ id: "bottom-center", band: "footer", slot: "center", kind: "number" }),
+  preset({ id: "bottom-right", band: "footer", slot: "right", kind: "number" }),
+  preset({ id: "bottom-center-of", band: "footer", slot: "center", kind: "of" }),
+];
 
 export type PageNumberPreset = (typeof PAGE_NUMBER_PRESETS)[number];
 

@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { createMathNodeView } from "./mathNodeView";
 import { insertBlockAtom } from "./insertBlockAtom";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Nodo de ecuación en bloque (M07, continuación — ver
@@ -56,6 +57,6 @@ export const MathBlock = Node.create({
   },
 
   addNodeView() {
-    return createMathNodeView("math-block-field", "Ecuación en bloque", true);
+    return createMathNodeView("math-block-field", () => m.math.equationBlockName, true);
   },
 });

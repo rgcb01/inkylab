@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import type { Snippet } from "svelte";
   import { Icon } from "../icons";
   import DropdownMenu from "../ui/DropdownMenu.svelte";
@@ -425,7 +426,7 @@
   class:peeking={peek}
   class:collapsed
   role="region"
-  aria-label="Cinta de opciones"
+  aria-label={m.ribbon.region}
   bind:this={ribbonEl}
 >
   <div class="ribbon-tabstrip">
@@ -466,8 +467,8 @@
             class="ribbon-display-button"
             aria-haspopup="menu"
             aria-expanded={open}
-            aria-label="Opciones de presentación de la cinta"
-            title="Opciones de presentación de la cinta (Ctrl+F1 contrae o expande)"
+            aria-label={m.ribbon.displayOptions}
+            title={m.ribbon.displayOptionsTitle}
             onclick={toggle}
           >
             <Icon name={collapsed ? "chevronDown" : "chevronUp"} size={14} />

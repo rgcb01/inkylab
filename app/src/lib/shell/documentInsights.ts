@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Lecturas derivadas del documento activo para el shell (D03): contexto de
@@ -81,7 +82,7 @@ export function documentOutline(editor: Editor): OutlineEntry[] {
     if (node.type.name === "heading") {
       entries.push({
         level: Number(node.attrs.level ?? 1),
-        text: node.textContent.trim() || "(título vacío)",
+        text: node.textContent.trim() || m.nav.emptyHeading,
         pos,
       });
       return false;

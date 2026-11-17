@@ -1673,6 +1673,46 @@ código: si un borrador no se puede leer al arrancar, `crashRecovery.ts` lo
 **borra**; contradice la regla de no borrar nunca datos de recuperación.
 Propuesta: apartarlo a `recovery/unreadable/` y avisar.
 
+## Interfaz en inglés (esta sesión)
+
+Pedido: "Sí, inglés" (diccionario propio tipado). ADR-0009.
+
+**Qué hay**: Configuración › Idioma de la interfaz (Español / English,
+cada uno en su idioma), se aplica al instante y se recuerda. Diccionarios
+`app/src/lib/i18n/es.ts` (fuente) y `en.ts` (tipado contra él: una clave
+que falte no compila). Traducidos: cinta (pestañas, grupos, galerías,
+menús, teclas de acceso — en inglés F, H, N, L, M, W, T, E), comandos y
+sus descripciones y motivos de deshabilitado, paleta, vista Archivo e
+Inicio, inspector, navegación, pestañas, barra de estado, zoom, diálogos,
+avisos, plantillas, nombres accesibles (también de ecuaciones ya creadas),
+menús de MathLive y los diagnósticos del núcleo Rust
+(`EvalError::message(Lang)`, comando `evaluate_expression` con `locale`).
+Los campos de encabezado y pie se reconocen en ambos idiomas.
+
+**Verificación**: svelte-check 0/0, eslint limpio, 263/263 Playwright
+(`i18n.spec.ts` nuevo: idioma por defecto, cambio, persistencia, vuelta a
+español y barrido de fugas en Inicio, cinta, contextuales, paleta y vista
+Archivo; encontró dos fugas reales — nombres de estructuras matemáticas y
+letras griegas — corregidas), 19/19 Rust en `engineering-core`, clippy
+limpio. **Nativo** (`app/scripts/native-i18n-check.mjs`): `lang="en"`,
+cinta Home/Insert/Layout/Mathematics/View, barra "Page 1 of 1", editor
+"Document: Untitled 2", título de ventana en inglés, `1/0` → "Division by
+zero" desde Rust; árbol de UI Automation en inglés sin textos de la app en
+español (captura `docs/screenshots/i18n-native-english.png`). Después se
+cerraron los documentos de prueba y la app quedó otra vez en español; el
+borrador del usuario quedó intacto.
+
+**Corrección de privacidad**: `native-window-capture.ps1` copiaba la región
+de la pantalla; con la ventana minimizada o tapada capturó otra aplicación
+del usuario (la imagen se borró sin guardarse en el repositorio). Ahora usa
+`PrintWindow` (la ventana se dibuja a sí misma) y se niega a capturar una
+ventana minimizada. Verificado el rechazo; la captura positiva con
+`PrintWindow` no se probó para no restaurar la ventana sobre lo que el
+usuario estaba usando.
+
+**Sin traducir a propósito**: contenido y títulos de documentos; la página
+de desarrollo `/gallery`; las reglas habladas de MathLive (solo inglés).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

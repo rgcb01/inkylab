@@ -1,5 +1,6 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { createMathNodeView } from "./mathNodeView";
+import { m } from "../i18n/index.svelte";
 
 /**
  * Nodo de ecuación en línea (M07, primera porción — ver
@@ -62,6 +63,6 @@ export const MathInline = Node.create({
   },
 
   addNodeView() {
-    return createMathNodeView("math-inline-field", "Ecuación");
+    return createMathNodeView("math-inline-field", () => m.math.equationName);
   },
 });

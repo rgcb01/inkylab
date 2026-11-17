@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { m, i18n } from "../i18n/index.svelte";
 
 /**
  * Primera porción real de M08 (motor de expresiones científicas): evalúa
@@ -21,10 +22,10 @@ export function isEvaluationAvailable(): boolean {
 
 export async function evaluateExpression(expression: string): Promise<EvaluationOutcome> {
   if (!isEvaluationAvailable()) {
-    return { ok: false, error: "Evaluación solo disponible en la aplicación de escritorio" };
+    return { ok: false, error: m.math.evaluationDesktopOnly };
   }
   try {
-    const value = await invoke<number>("evaluate_expression", { expression });
+    const value = await invoke<number>("evaluate_expression", { expression, locale: i18n.locale });
     return { ok: true, value };
   } catch (e) {
     return { ok: false, error: String(e) };

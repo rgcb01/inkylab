@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import { Icon } from "../icons";
 
   export type Command = { id: string; label: string; run: () => void };
@@ -56,25 +57,15 @@
 
 {#if open}
   <div class="palette-scrim">
-    <button
-      type="button"
-      class="palette-scrim-close"
-      aria-label="Cerrar paleta de comandos"
-      onclick={close}
+    <button type="button" class="palette-scrim-close" aria-label={m.palette.close} onclick={close}
     ></button>
-    <div
-      class="palette"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Paleta de comandos"
-      tabindex="-1"
-    >
+    <div class="palette" role="dialog" aria-modal="true" aria-label={m.palette.title} tabindex="-1">
       <div class="palette-input-row">
         <Icon name="search" size={16} />
         <input
           bind:this={inputEl}
           type="text"
-          placeholder="Escribe un comando…"
+          placeholder={m.palette.placeholder}
           bind:value={query}
           onkeydown={onKeydown}
           role="combobox"
@@ -100,7 +91,7 @@
           </li>
         {/each}
         {#if filtered.length === 0}
-          <li class="palette-empty">Sin resultados</li>
+          <li class="palette-empty">{m.palette.empty}</li>
         {/if}
       </ul>
     </div>

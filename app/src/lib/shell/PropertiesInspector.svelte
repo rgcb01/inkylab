@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
   import Select from "$lib/ui/Select.svelte";
@@ -14,14 +15,18 @@
   import { inspectorRequest } from "./inspectorRequest.svelte";
   import type { OpenDocument } from "./workspaceState.svelte";
 
-  const pageSizeOptions = Object.entries(PAGE_SIZES).map(([value, def]) => ({
-    value,
-    label: def.label,
-  }));
-  const marginsOptions = Object.entries(MARGIN_PRESETS).map(([value, def]) => ({
-    value,
-    label: def.label,
-  }));
+  const pageSizeOptions = $derived.by(() =>
+    Object.entries(PAGE_SIZES).map(([value, def]) => ({
+      value,
+      label: def.label,
+    })),
+  );
+  const marginsOptions = $derived.by(() =>
+    Object.entries(MARGIN_PRESETS).map(([value, def]) => ({
+      value,
+      label: def.label,
+    })),
+  );
 
   // Contexto real de la selección del editor activo (D03). `version` sube
   // en cada transacción, incluidos cambios de selección.
@@ -36,16 +41,7 @@
     return editor ? wordCount(editor) : 0;
   });
 
-  const selectionTitle: Record<SelectionContext["kind"], string> = {
-    table: "Tabla",
-    mathInline: "Ecuación en línea",
-    mathBlock: "Ecuación en bloque",
-    calculation: "Cálculo",
-    heading: "Título",
-    listItem: "Elemento de lista",
-    blockquote: "Cita",
-    paragraph: "Párrafo",
-  };
+  const selectionTitle = $derived(m.inspector.kinds as Record<SelectionContext["kind"], string>);
 
   const fmt = (mm: number) => Math.round(mm * 10) / 10;
   let openDoc = $state(true);
@@ -55,15 +51,15 @@
 
   // Encabezado y pie (M05): cada celda se guarda en el documento y lo
   // marca como cambiado; el dibujo en las hojas es inmediato.
-  const BANDS: { band: HeaderFooterBand; label: string }[] = [
-    { band: "header", label: "Encabezado" },
-    { band: "footer", label: "Pie de página" },
-  ];
-  const SLOTS: { slot: HeaderFooterSlot; label: string }[] = [
-    { slot: "left", label: "Izquierda" },
-    { slot: "center", label: "Centro" },
-    { slot: "right", label: "Derecha" },
-  ];
+  const BANDS = $derived<{ band: HeaderFooterBand; label: string }[]>([
+    { band: "header", label: m.inspector.header },
+    { band: "footer", label: m.inspector.footer },
+  ]);
+  const SLOTS = $derived<{ slot: HeaderFooterSlot; label: string }[]>([
+    { slot: "left", label: m.inspector.left },
+    { slot: "center", label: m.inspector.center },
+    { slot: "right", label: m.inspector.right },
+  ]);
   function setCell(
     doc: OpenDocument,
     band: HeaderFooterBand,
@@ -91,83 +87,100 @@
   });
 </script>
 
-<aside class="inspector" aria-label="Propiedades del documento">
-  <header class="inspector-header">Propiedades</header>
+<aside class="inspector" aria-label={m.inspector.region}>
+  <header class="inspector-header">{m.inspector.title}</header>
   {#if workspace.active}
     {@const doc = workspace.active}
     {@const size = PAGE_SIZES[doc.pageSize]}
     {@const margin = MARGIN_PRESETS[doc.margins].mm}
 
     {#if selection}
-      <InspectorSection title={`Selección: ${selectionTitle[selection.kind]}`} bind:open={openSel}>
+      <InspectorSection
+        title={m.inspector.selection(selectionTitle[selection.kind])}
+        bind:open={openSel}
+      >
         {#if selection.kind === "table"}
-          <PropertyField label="Filas">
-            <NumericInput value={selection.rows} readonly compact ariaLabel="Filas" />
+          <PropertyField label={m.inspector.rows}>
+            <NumericInput value={selection.rows} readonly compact ariaLabel={m.inspector.rows} />
           </PropertyField>
-          <PropertyField label="Columnas">
-            <NumericInput value={selection.columns} readonly compact ariaLabel="Columnas" />
+          <PropertyField label={m.inspector.columns}>
+            <NumericInput
+              value={selection.columns}
+              readonly
+              compact
+              ariaLabel={m.inspector.columns}
+            />
           </PropertyField>
-          <PropertyField label="Celda activa">
-            <span class="inspector-value">Fila {selection.row}, columna {selection.column}</span>
+          <PropertyField label={m.inspector.activeCell}>
+            <span class="inspector-value"
+              >{m.inspector.cellAt(selection.row, selection.column)}</span
+            >
           </PropertyField>
         {:else if selection.kind === "mathInline" || selection.kind === "mathBlock"}
-          <PropertyField label="Notación">
+          <PropertyField label={m.inspector.notation}>
             <span class="inspector-value">LaTeX</span>
           </PropertyField>
-          <PropertyField label="Fuente">
+          <PropertyField label={m.inspector.source}>
             <code class="inspector-code" title={selection.latex}>{selection.latex || "—"}</code>
           </PropertyField>
         {:else if selection.kind === "calculation"}
-          <PropertyField label="Expresión">
+          <PropertyField label={m.inspector.expression}>
             <code class="inspector-code" title={selection.expression}
               >{selection.expression || "—"}</code
             >
           </PropertyField>
-          <PropertyField label="Unidades">
-            <span class="inspector-value muted">Sin unidades (aritmética pura)</span>
+          <PropertyField label={m.inspector.units}>
+            <span class="inspector-value muted">{m.inspector.noUnits}</span>
           </PropertyField>
         {:else if selection.kind === "heading"}
-          <PropertyField label="Nivel">
-            <NumericInput value={selection.level} readonly compact ariaLabel="Nivel de título" />
+          <PropertyField label={m.inspector.level}>
+            <NumericInput
+              value={selection.level}
+              readonly
+              compact
+              ariaLabel={m.inspector.headingLevel}
+            />
           </PropertyField>
         {:else if selection.kind === "listItem"}
-          <PropertyField label="Tipo">
-            <span class="inspector-value">{selection.ordered ? "Numerada" : "Con viñetas"}</span>
+          <PropertyField label={m.inspector.listType}>
+            <span class="inspector-value"
+              >{selection.ordered ? m.inspector.numbered : m.inspector.bulleted}</span
+            >
           </PropertyField>
         {:else}
-          <PropertyField label="Estilo">
+          <PropertyField label={m.inspector.style}>
             <span class="inspector-value"
-              >{selection.kind === "blockquote" ? "Cita" : "Texto normal"}</span
+              >{selection.kind === "blockquote" ? m.inspector.quote : m.inspector.normalText}</span
             >
           </PropertyField>
         {/if}
       </InspectorSection>
     {/if}
 
-    <InspectorSection title="Documento" bind:open={openDoc}>
-      <PropertyField label="Título" for="inspector-title">
+    <InspectorSection title={m.inspector.document} bind:open={openDoc}>
+      <PropertyField label={m.inspector.docTitle} for="inspector-title">
         <TextInput id="inspector-title" bind:value={doc.title} compact />
       </PropertyField>
-      <PropertyField label="Estado">
+      <PropertyField label={m.inspector.state}>
         <span class="inspector-value" class:dirty={doc.dirty}
-          >{doc.dirty ? "Cambios sin guardar" : "Sin cambios"}</span
+          >{doc.dirty ? m.common.unsavedChanges : m.common.noChanges}</span
         >
       </PropertyField>
-      <PropertyField label="Palabras">
-        <NumericInput value={words} readonly compact ariaLabel="Palabras" />
+      <PropertyField label={m.inspector.words}>
+        <NumericInput value={words} readonly compact ariaLabel={m.inspector.words} />
       </PropertyField>
-      <PropertyField label="Ubicación">
+      <PropertyField label={m.inspector.location}>
         <span class="inspector-value muted" title={doc.filePath ?? ""}
-          >{doc.filePath ?? "Sin guardar en disco"}</span
+          >{doc.filePath ?? m.common.notOnDisk}</span
         >
       </PropertyField>
-      <PropertyField label="Identificador">
+      <PropertyField label={m.inspector.identifier}>
         <code class="inspector-code">{doc.id.slice(0, 8)}</code>
       </PropertyField>
     </InspectorSection>
 
-    <InspectorSection title="Página" bind:open={openPage}>
-      <PropertyField label="Tamaño de página" for="inspector-page-size">
+    <InspectorSection title={m.inspector.page} bind:open={openPage}>
+      <PropertyField label={m.inspector.pageSize} for="inspector-page-size">
         <Select
           id="inspector-page-size"
           compact
@@ -182,7 +195,7 @@
           }}
         />
       </PropertyField>
-      <PropertyField label="Márgenes" for="inspector-margins">
+      <PropertyField label={m.inspector.margins} for="inspector-margins">
         <Select
           id="inspector-margins"
           compact
@@ -198,24 +211,36 @@
         />
       </PropertyField>
       <!-- Derivados del formato: solo lectura, sin caja de edición. -->
-      <PropertyField label="Ancho">
-        <NumericInput value={fmt(size.widthMm)} unit="mm" readonly compact ariaLabel="Ancho" />
+      <PropertyField label={m.inspector.width}>
+        <NumericInput
+          value={fmt(size.widthMm)}
+          unit="mm"
+          readonly
+          compact
+          ariaLabel={m.inspector.width}
+        />
       </PropertyField>
-      <PropertyField label="Alto">
-        <NumericInput value={fmt(size.heightMm)} unit="mm" readonly compact ariaLabel="Alto" />
+      <PropertyField label={m.inspector.height}>
+        <NumericInput
+          value={fmt(size.heightMm)}
+          unit="mm"
+          readonly
+          compact
+          ariaLabel={m.inspector.height}
+        />
       </PropertyField>
-      <PropertyField label="Ancho de texto">
+      <PropertyField label={m.inspector.textWidth}>
         <NumericInput
           value={fmt(size.widthMm - 2 * margin)}
           unit="mm"
           readonly
           compact
-          ariaLabel="Ancho de texto"
+          ariaLabel={m.inspector.textWidth}
         />
       </PropertyField>
     </InspectorSection>
 
-    <InspectorSection title="Encabezado y pie de página" bind:open={openHeaderFooter}>
+    <InspectorSection title={m.inspector.headerFooter} bind:open={openHeaderFooter}>
       {#each BANDS as b (b.band)}
         <p class="inspector-subhead">{b.label}</p>
         {#each SLOTS as s (s.slot)}
@@ -224,7 +249,7 @@
             <TextInput
               {id}
               compact
-              ariaLabel={`${b.label}, ${s.label.toLowerCase()}`}
+              ariaLabel={m.inspector.cellName(b.label, s.label)}
               bind:value={
                 () => doc.headerFooter[b.band][s.slot], (v) => setCell(doc, b.band, s.slot, v)
               }
@@ -234,19 +259,22 @@
       {/each}
       <div class="inspector-check">
         <Checkbox
-          label="Primera página diferente (sin encabezado ni pie)"
+          label={m.inspector.differentFirstPage}
           bind:checked={
             () => doc.headerFooter.differentFirstPage, (v) => setDifferentFirstPage(doc, v)
           }
         />
       </div>
       <p class="inspector-hint">
-        Campos: <code>{"{página}"}</code>, <code>{"{páginas}"}</code> y
-        <code>{"{título}"}</code> se reemplazan en cada hoja.
+        {m.inspector.fieldsHintBefore} <code>{m.inspector.fieldNames.page}</code>,
+        <code>{m.inspector.fieldNames.pages}</code>
+        {m.inspector.and}
+        <code>{m.inspector.fieldNames.title}</code>
+        {m.inspector.fieldsHintAfter}
       </p>
     </InspectorSection>
   {:else}
-    <p class="inspector-empty">Sin documento activo.</p>
+    <p class="inspector-empty">{m.inspector.noActive}</p>
   {/if}
 </aside>
 

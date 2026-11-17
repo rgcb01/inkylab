@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { displayShortcut } from "$lib/i18n/shortcut";
+  import { m } from "$lib/i18n/index.svelte";
   import CollapsibleRibbon from "$lib/ribbon/CollapsibleRibbon.svelte";
   import ResizeHandle from "$lib/ui/ResizeHandle.svelte";
   import CommandPalette from "$lib/ui/CommandPalette.svelte";
@@ -14,7 +16,7 @@
   import { dispatchShortcut } from "../commands/shortcutDispatcher";
   import { registerAppCommands } from "./appCommands";
   import { toMenuItem, toPaletteCommands } from "./commandAdapters";
-  import { RIBBON_TABS, buildRibbonGroups } from "./ribbonLayout";
+  import { ribbonTabs as ribbonTabSpecs, buildRibbonGroups } from "./ribbonLayout";
   import { mathContext, trackMathContext } from "./mathContext.svelte";
   import { ribbonPrefs } from "./ribbonPrefs.svelte";
   import { startAutosave, stopAutosave } from "./autosave";
@@ -60,10 +62,7 @@
       if (!ok && !closeBlockedOnce) {
         closeBlockedOnce = true;
         event.preventDefault();
-        notices.reportError(
-          "No se cerró la aplicación porque algunos cambios no se pudieron guardar (ver avisos). " +
-            "Vuelve a cerrar para salir de todos modos.",
-        );
+        notices.reportError(m.app.closeBlocked);
       }
     });
   }
@@ -85,13 +84,15 @@
     equation: () => inEquation,
   };
   const ribbonTabs = $derived(
-    RIBBON_TABS.filter((t) => !t.contextLabel || contextualVisible[t.id]?.()).map((t) => ({
-      id: t.id,
-      label: t.label,
-      keytip: t.keytip,
-      contextual: !!t.contextLabel,
-      contextLabel: t.contextLabel,
-    })),
+    ribbonTabSpecs()
+      .filter((t) => !t.contextLabel || contextualVisible[t.id]?.())
+      .map((t) => ({
+        id: t.id,
+        label: t.label,
+        keytip: t.keytip,
+        contextual: !!t.contextLabel,
+        contextLabel: t.contextLabel,
+      })),
   );
   $effect(() => {
     if (!ribbonTabs.some((t) => t.id === ribbonTab)) ribbonTab = "home";
@@ -103,7 +104,7 @@
   // commandAdapters.ts), sin rehacer la cinta en cada tecla.
   const groupsByTab = $derived(
     Object.fromEntries(
-      RIBBON_TABS.map((t) => [t.id, buildRibbonGroups(t, (id) => commandRegistry.get(id))]),
+      ribbonTabSpecs().map((t) => [t.id, buildRibbonGroups(t, (id) => commandRegistry.get(id))]),
     ) as Record<string, RibbonGroupDef[]>,
   );
 
@@ -280,17 +281,17 @@
           class="file-tab"
           bind:this={fileTabButton}
           aria-haspopup="dialog"
-          data-keytip="A"
-          onclick={() => commandRegistry.get("app.fileView")?.execute()}>Archivo</button
+          data-keytip={m.ribbon.keytips.file}
+          onclick={() => commandRegistry.get("app.fileView")?.execute()}>{m.backstage.file}</button
         >
       {/snippet}
       {#snippet trailing()}
-        <div class="quick-access" role="toolbar" aria-label="Barra de acceso rápido">
+        <div class="quick-access" role="toolbar" aria-label={m.ribbon.quickAccessBar}>
           {#each quickAccess as qa, i (qa.id)}
             {@const cmd = commandRegistry.get(qa.id)}
             {#if cmd}
               <IconButton
-                label={`${cmd.label} (acceso rápido)${cmd.shortcut ? ` — ${cmd.shortcut}` : ""}`}
+                label={m.ribbon.quickAccess(cmd.label, displayShortcut(cmd.shortcut))}
                 size="sm"
                 disabled={quickAccessDisabled(cmd)}
                 keytip={String(i + 1)}
@@ -321,7 +322,7 @@
           bind:size={shellLayout.navPaneWidth}
           min={160}
           max={420}
-          label="Ancho del panel de navegación"
+          label={m.nav.resizeNav}
         />
       {/if}
 
@@ -342,7 +343,7 @@
           min={200}
           max={420}
           reverse
-          label="Ancho del inspector"
+          label={m.nav.resizeInspector}
         />
         <div class="app-shell-pane" style:width="{shellLayout.inspectorWidth}px">
           <PropertiesInspector />

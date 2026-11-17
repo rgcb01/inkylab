@@ -1,3 +1,5 @@
+import { m } from "../i18n/index.svelte";
+
 /**
  * Estructuras y símbolos de la pestaña Matemáticas (y de la contextual
  * "Herramientas de ecuación"). Cada estructura es una plantilla LaTeX de
@@ -23,21 +25,29 @@ export type MathTemplateGroup = {
   templates: MathTemplate[];
 };
 
-export const MATH_STRUCTURES: MathTemplateGroup[] = [
+type Raw<T> = Omit<T, "label">;
+type RawGroup = Omit<MathTemplateGroup, "label" | "templates"> & { templates: Raw<MathTemplate>[] };
+
+/** Añade un nombre que se lee del idioma actual cada vez (ADR-0009). */
+function withLabel<T extends object>(obj: T, label: () => string): T & { label: string } {
+  return Object.defineProperty(obj, "label", { enumerable: true, get: label }) as T & {
+    label: string;
+  };
+}
+
+const RAW_STRUCTURES: RawGroup[] = [
   {
     id: "structures",
-    label: "Estructuras",
     templates: [
-      { id: "frac", label: "Fracción", latex: "\\frac{#@}{#?}", preview: "frac" },
-      { id: "sup", label: "Superíndice", latex: "#@^{#?}", preview: "sup" },
-      { id: "sub", label: "Subíndice", latex: "#@_{#?}", preview: "sub" },
-      { id: "sqrt", label: "Raíz cuadrada", latex: "\\sqrt{#@}", preview: "sqrt" },
-      { id: "root", label: "Raíz n-ésima", latex: "\\sqrt[#?]{#@}", preview: "root" },
-      { id: "paren", label: "Paréntesis", latex: "\\left(#@\\right)", preview: "paren" },
-      { id: "abs", label: "Valor absoluto", latex: "\\left|#@\\right|", preview: "abs" },
+      { id: "frac", latex: "\\frac{#@}{#?}", preview: "frac" },
+      { id: "sup", latex: "#@^{#?}", preview: "sup" },
+      { id: "sub", latex: "#@_{#?}", preview: "sub" },
+      { id: "sqrt", latex: "\\sqrt{#@}", preview: "sqrt" },
+      { id: "root", latex: "\\sqrt[#?]{#@}", preview: "root" },
+      { id: "paren", latex: "\\left(#@\\right)", preview: "paren" },
+      { id: "abs", latex: "\\left|#@\\right|", preview: "abs" },
       {
         id: "cases",
-        label: "Casos",
         latex: "\\begin{cases}#? & #? \\\\ #? & #?\\end{cases}",
         preview: "cases",
       },
@@ -45,64 +55,54 @@ export const MATH_STRUCTURES: MathTemplateGroup[] = [
   },
   {
     id: "calculus",
-    label: "Cálculo infinitesimal",
     templates: [
       {
         id: "deriv",
-        label: "Derivada",
         latex: "\\frac{\\mathrm{d}#?}{\\mathrm{d}#?}",
         preview: "deriv",
       },
       {
         id: "partial",
-        label: "Derivada parcial",
         latex: "\\frac{\\partial #?}{\\partial #?}",
         preview: "partial",
       },
-      { id: "int", label: "Integral", latex: "\\int #@\\,\\mathrm{d}#?", preview: "int" },
+      { id: "int", latex: "\\int #@\\,\\mathrm{d}#?", preview: "int" },
       {
         id: "defint",
-        label: "Integral definida",
         latex: "\\int_{#?}^{#?} #@\\,\\mathrm{d}#?",
         preview: "defint",
       },
       {
         id: "iint",
-        label: "Integral doble",
         latex: "\\iint_{#?} #@\\,\\mathrm{d}A",
         preview: "iint",
       },
       {
         id: "oint",
-        label: "Integral de contorno",
         latex: "\\oint_{#?} #@\\,\\mathrm{d}s",
         preview: "oint",
       },
-      { id: "lim", label: "Límite", latex: "\\lim_{#?\\to #?} #@", preview: "lim" },
-      { id: "sum", label: "Sumatoria", latex: "\\sum_{#?}^{#?} #@", preview: "sum" },
-      { id: "prod", label: "Productoria", latex: "\\prod_{#?}^{#?} #@", preview: "prod" },
+      { id: "lim", latex: "\\lim_{#?\\to #?} #@", preview: "lim" },
+      { id: "sum", latex: "\\sum_{#?}^{#?} #@", preview: "sum" },
+      { id: "prod", latex: "\\prod_{#?}^{#?} #@", preview: "prod" },
     ],
   },
   {
     id: "algebra",
-    label: "Álgebra lineal",
     templates: [
-      { id: "vec", label: "Vector", latex: "\\vec{#@}", preview: "vec" },
+      { id: "vec", latex: "\\vec{#@}", preview: "vec" },
       {
         id: "matrix",
-        label: "Matriz 2 × 2",
         latex: "\\begin{pmatrix}#? & #? \\\\ #? & #?\\end{pmatrix}",
         preview: "matrix",
       },
       {
         id: "det",
-        label: "Determinante 2 × 2",
         latex: "\\begin{vmatrix}#? & #? \\\\ #? & #?\\end{vmatrix}",
         preview: "det",
       },
       {
         id: "colvec",
-        label: "Vector columna",
         latex: "\\begin{pmatrix}#? \\\\ #? \\\\ #?\\end{pmatrix}",
         preview: "colvec",
       },
@@ -110,7 +110,27 @@ export const MATH_STRUCTURES: MathTemplateGroup[] = [
   },
 ];
 
+export const MATH_STRUCTURES: MathTemplateGroup[] = RAW_STRUCTURES.map((g) =>
+  withLabel(
+    {
+      ...g,
+      templates: g.templates.map((t) =>
+        withLabel(t, () => m.math.structures[t.id as keyof typeof m.math.structures]),
+      ),
+    },
+    () => m.ribbon.groups[g.id as keyof typeof m.ribbon.groups],
+  ),
+);
+
 export type MathSymbol = { id: string; glyph: string; name: string; latex: string };
+
+/** Nombre del símbolo en el idioma actual. */
+function symbol(id: string, glyph: string, latex: string): MathSymbol {
+  return Object.defineProperty({ id, glyph, latex } as MathSymbol, "name", {
+    enumerable: true,
+    get: () => m.math.symbols[id as keyof typeof m.math.symbols],
+  });
+}
 
 export const GREEK_LETTERS: MathSymbol[] = [
   ["alpha", "α", "alfa"],
@@ -131,7 +151,7 @@ export const GREEK_LETTERS: MathSymbol[] = [
   ["Delta", "Δ", "Delta mayúscula"],
   ["Sigma", "Σ", "Sigma mayúscula"],
   ["Omega", "Ω", "Omega mayúscula"],
-].map(([id, glyph, name]) => ({ id, glyph, name, latex: `\\${id}` }));
+].map(([id, glyph]) => symbol(id, glyph, `\\${id}`));
 
 export const OPERATORS: MathSymbol[] = [
   ["pm", "±", "más/menos", "\\pm"],
@@ -148,4 +168,4 @@ export const OPERATORS: MathSymbol[] = [
   ["nabla", "∇", "nabla", "\\nabla"],
   ["to", "→", "tiende a", "\\to"],
   ["in", "∈", "pertenece a", "\\in"],
-].map(([id, glyph, name, latex]) => ({ id, glyph, name, latex }));
+].map(([id, glyph, , latex]) => symbol(id, glyph, latex));

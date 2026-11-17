@@ -1,5 +1,6 @@
 import type { NodeViewRendererProps } from "@tiptap/core";
 import { MathfieldElement, convertLatexToSpeakableText } from "./mathliveSetup";
+import { m, i18n } from "../i18n/index.svelte";
 
 /**
  * Nombre accesible de una ecuación: "Ecuación: <lo que dice>". MathLive
@@ -17,14 +18,14 @@ function spokenName(base: string, latex: string): string {
         .replace(/\s+/g, " ")
         .trim()
     : "";
-  return spoken ? `${base}: ${spoken}` : `${base} vacía`;
+  return spoken ? `${base}: ${spoken}` : `${base} ${m.math.emptySuffix}`;
 }
 
-function keepAccessibleName(mf: HTMLElement, base: string) {
+function keepAccessibleName(mf: HTMLElement, base: () => string) {
   const apply = () => {
     const sink = mf.shadowRoot?.querySelector('[part="keyboard-sink"]');
     if (!sink) return;
-    const name = spokenName(base, (mf as unknown as { value: string }).value);
+    const name = spokenName(base(), (mf as unknown as { value: string }).value);
     if (sink.getAttribute("aria-label") !== name) sink.setAttribute("aria-label", name);
   };
   let observer: MutationObserver | undefined;
@@ -41,12 +42,18 @@ function keepAccessibleName(mf: HTMLElement, base: string) {
   mf.addEventListener("mount", watch);
   mf.addEventListener("input", apply);
   queueMicrotask(watch);
+  // Cambio de idioma: renombrar también las ecuaciones ya creadas.
+  const offLocale = i18n.onChange(() => {
+    mf.setAttribute("aria-label", base());
+    apply();
+  });
   return {
     apply,
     disconnect: () => {
       observer?.disconnect();
       mf.removeEventListener("mount", watch);
       mf.removeEventListener("input", apply);
+      offLocale();
     },
   };
 }
@@ -60,7 +67,7 @@ function keepAccessibleName(mf: HTMLElement, base: string) {
  * toda la lógica de sincronización LaTeX↔nodo es idéntica, así que vive
  * una sola vez aquí en vez de duplicarse.
  */
-export function createMathNodeView(cssClass: string, ariaLabel: string, block = false) {
+export function createMathNodeView(cssClass: string, ariaLabel: () => string, block = false) {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
     // Contenedor propio: ProseMirror marca con contenteditable="false" el
@@ -74,7 +81,7 @@ export function createMathNodeView(cssClass: string, ariaLabel: string, block = 
     const mf = new MathfieldElement();
     wrapper.appendChild(mf);
     mf.classList.add(cssClass);
-    mf.setAttribute("aria-label", ariaLabel);
+    mf.setAttribute("aria-label", ariaLabel());
     mf.value = node.attrs.latex;
     // D05: una ecuación vacía no tiene cromo en reposo (D03) y quedaba
     // invisible (4 px de ancho). La clase `empty` la dibuja como un hueco

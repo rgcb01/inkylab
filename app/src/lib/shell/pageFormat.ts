@@ -1,3 +1,4 @@
+import { m } from "../i18n/index.svelte";
 /**
  * Formato de página real (M05, primera porción — ver docs/ROADMAP.md).
  *
@@ -17,14 +18,41 @@ export const DEFAULT_PAGE_SIZE: PageSize = "a4";
 export const DEFAULT_MARGINS: MarginsPreset = "normal";
 
 export const PAGE_SIZES: Record<PageSize, { label: string; widthMm: number; heightMm: number }> = {
-  a4: { label: "A4", widthMm: 210, heightMm: 297 },
-  letter: { label: "Carta (Letter)", widthMm: 215.9, heightMm: 279.4 },
+  a4: {
+    get label() {
+      return m.page.sizes.a4;
+    },
+    widthMm: 210,
+    heightMm: 297,
+  },
+  letter: {
+    get label() {
+      return m.page.sizes.letter;
+    },
+    widthMm: 215.9,
+    heightMm: 279.4,
+  },
 };
 
 export const MARGIN_PRESETS: Record<MarginsPreset, { label: string; mm: number }> = {
-  narrow: { label: "Estrecho (12.7 mm)", mm: 12.7 },
-  normal: { label: "Normal (25.4 mm)", mm: 25.4 },
-  wide: { label: "Ancho (38.1 mm)", mm: 38.1 },
+  narrow: {
+    get label() {
+      return m.page.margins.narrow;
+    },
+    mm: 12.7,
+  },
+  normal: {
+    get label() {
+      return m.page.margins.normal;
+    },
+    mm: 25.4,
+  },
+  wide: {
+    get label() {
+      return m.page.margins.wide;
+    },
+    mm: 38.1,
+  },
 };
 
 /** Separación entre hojas en pantalla (px CSS sin zoom; escala con él). */

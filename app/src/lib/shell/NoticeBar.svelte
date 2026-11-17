@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import { Icon } from "../icons";
   import IconButton from "$lib/ui/IconButton.svelte";
   import { notices } from "./notices.svelte";
@@ -10,7 +11,7 @@
   <div class="notice notice-{notice.kind}" role={notice.kind === "error" ? "alert" : "status"}>
     <Icon name={notice.kind === "error" ? "alert" : "check"} size={16} />
     <span class="notice-message">{notice.message}</span>
-    <IconButton label="Descartar aviso" onclick={() => notices.dismiss(notice.id)}>
+    <IconButton label={m.common.dismissNotice} onclick={() => notices.dismiss(notice.id)}>
       <Icon name="close" size={14} />
     </IconButton>
   </div>

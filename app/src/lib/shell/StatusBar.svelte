@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import { workspace } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { wordCount } from "./documentInsights";
@@ -10,40 +11,39 @@
     const editor = activeEditorState.editor;
     return editor ? wordCount(editor) : 0;
   });
-  const numberFormat = new Intl.NumberFormat("es");
+  const numberFormat = $derived(new Intl.NumberFormat(m.meta.intl));
 </script>
 
 <!-- div con rol explícito: un <footer> dentro del shell no es un landmark
      (el árbol de UI Automation lo mostraba como grupo sin nombre). -->
-<div class="status-bar" role="contentinfo" aria-label="Barra de estado">
+<div class="status-bar" role="contentinfo" aria-label={m.status.bar}>
   <span class="status-bar-item">
     {#if workspace.active}
-      {workspace.active.title}{workspace.active.dirty ? " — cambios sin guardar" : ""}
+      {workspace.active.title}{workspace.active.dirty ? m.status.unsavedSuffix : ""}
     {:else}
-      Sin documento activo
+      {m.status.noActive}
     {/if}
   </span>
   {#if workspace.active}
     <span class="status-bar-sep" aria-hidden="true"></span>
     <span class="status-bar-item" data-testid="page-indicator">
-      Página {workspace.active.currentPage ?? 1} de {workspace.active.pageCount ?? 1}
+      {m.status.pageOf(workspace.active.currentPage ?? 1, workspace.active.pageCount ?? 1)}
     </span>
     <span class="status-bar-sep" aria-hidden="true"></span>
     <span class="status-bar-item">
-      {numberFormat.format(words)}
-      {words === 1 ? "palabra" : "palabras"}
+      {m.status.words(words, numberFormat.format(words))}
     </span>
     <span class="status-bar-sep" aria-hidden="true"></span>
     <span class="status-bar-item">
-      {PAGE_SIZES[workspace.active.pageSize].label} · márgenes {MARGIN_PRESETS[
-        workspace.active.margins
-      ].mm} mm
+      {m.status.pageFormat(
+        PAGE_SIZES[workspace.active.pageSize].label,
+        MARGIN_PRESETS[workspace.active.margins].mm,
+      )}
     </span>
   {/if}
   <span class="status-bar-spacer"></span>
   <span class="status-bar-item">
-    {workspace.documents.length}
-    {workspace.documents.length === 1 ? "documento abierto" : "documentos abiertos"}
+    {m.status.openDocuments(workspace.documents.length)}
   </span>
   {#if workspace.active}
     <span class="status-bar-sep" aria-hidden="true"></span>

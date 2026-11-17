@@ -11,6 +11,7 @@
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
   import { Pagination, requestRelayout } from "./pagination";
   import { pageGeometry } from "./pageFormat";
+  import { m } from "$lib/i18n/index.svelte";
 
   /**
    * Una instancia de Tiptap por documento, que vive mientras el documento
@@ -53,9 +54,9 @@
       ],
       content: initialContent,
       editorProps: {
-        attributes: {
-          "aria-label": `Documento: ${doc.title}`,
-        },
+        // Función: ProseMirror la reevalúa en cada actualización de la vista,
+        // así que nunca vuelve a un nombre viejo.
+        attributes: () => ({ "aria-label": m.document.label(doc.title) }),
       },
       onTransaction: ({ editor, transaction }) => {
         if (transaction.docChanged) {
@@ -74,6 +75,12 @@
     // `requestAnimationFrame`. La vista Archivo no le roba este foco (ver
     // AppShell: solo devuelve el foco si nadie más lo tomó).
     if (consumeFocusRequest(doc.id) && workspace.activeId === doc.id) editor.view.focus();
+  });
+
+  // Título o idioma cambiados sin editar: renombrar el editor ya creado.
+  $effect(() => {
+    const name = m.document.label(doc.title);
+    if (element) editor?.view.dom.setAttribute("aria-label", name);
   });
 
   // Formato de página cambiado en el inspector: recalcular los cortes.

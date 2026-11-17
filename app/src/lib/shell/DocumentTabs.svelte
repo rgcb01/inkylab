@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from "$lib/i18n/index.svelte";
   import { Icon } from "../icons";
   import DropdownMenu from "../ui/DropdownMenu.svelte";
   import type { MenuItem } from "../ui/menu/menuTypes";
@@ -62,7 +63,7 @@
   const allDocsItems = $derived<MenuItem[]>(
     workspace.documents.map((d) => ({
       id: d.id,
-      label: d.dirty ? `${d.title} (sin guardar)` : d.title,
+      label: d.dirty ? m.tabs.unsavedTitle(d.title) : d.title,
       checked: d.id === workspace.activeId,
       onSelect: () => workspace.setActive(d.id),
     })),
@@ -83,7 +84,7 @@
   <div
     class="document-tabs"
     role="group"
-    aria-label={workspace.documents.length > 0 ? "Documentos abiertos" : undefined}
+    aria-label={workspace.documents.length > 0 ? m.tabs.openDocuments : undefined}
     bind:this={scroller}
     onwheel={onWheel}
   >
@@ -108,13 +109,15 @@
                  es accesible por texto en PropertiesInspector ("Estado:
                  Cambios sin guardar"). Sin esto, el carácter se cuela en el
                  nombre accesible del botón de la pestaña. -->
-            <span class="document-tab-dirty" title="Cambios sin guardar" aria-hidden="true">●</span>
+            <span class="document-tab-dirty" title={m.common.unsavedChanges} aria-hidden="true"
+              >●</span
+            >
           {/if}
         </button>
         <button
           type="button"
           class="document-tab-close"
-          aria-label="Cerrar {doc.title}"
+          aria-label={m.tabs.close(doc.title)}
           onclick={() => requestCloseDocument(doc.id)}
         >
           <Icon name="close" size={12} />
@@ -122,7 +125,7 @@
       </div>
     {/each}
     {#if workspace.documents.length === 0}
-      <span class="document-tabs-empty">Sin documentos abiertos</span>
+      <span class="document-tabs-empty">{m.tabs.none}</span>
     {/if}
   </div>
   {#if overflowing}
@@ -133,8 +136,8 @@
           class="document-tabs-overflow"
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label="Todos los documentos ({workspace.documents.length})"
-          title="Todos los documentos"
+          aria-label={m.tabs.all(workspace.documents.length)}
+          title={m.tabs.allTitle}
           onclick={toggle}
         >
           <span class="document-tabs-count">{workspace.documents.length}</span>

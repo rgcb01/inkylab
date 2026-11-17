@@ -34,22 +34,67 @@ pub enum EvalError {
 /// en debug (~1 000 niveles medidos en Windows).
 pub const MAX_NESTING_DEPTH: usize = 256;
 
+/// Idioma del mensaje de diagnóstico (ADR-0009). El error en sí no cambia;
+/// solo su texto para la persona que lo lee.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lang {
+    #[default]
+    Es,
+    En,
+}
+
+impl Lang {
+    /// Etiqueta BCP 47 de la interfaz ("es", "en", "en-US"…). Cualquier
+    /// etiqueta inglesa da inglés; el resto, español (el idioma por defecto).
+    pub fn from_tag(tag: &str) -> Lang {
+        let primary = tag.split(['-', '_']).next().unwrap_or("");
+        if primary.eq_ignore_ascii_case("en") {
+            Lang::En
+        } else {
+            Lang::Es
+        }
+    }
+}
+
+impl EvalError {
+    /// Mensaje para mostrar en la interfaz, en el idioma pedido.
+    pub fn message(&self, lang: Lang) -> String {
+        match (lang, self) {
+            (Lang::Es, EvalError::EmptyExpression) => "La expresión está vacía".into(),
+            (Lang::En, EvalError::EmptyExpression) => "The expression is empty".into(),
+            (Lang::Es, EvalError::UnexpectedCharacter(c)) => format!("Carácter inesperado: '{c}'"),
+            (Lang::En, EvalError::UnexpectedCharacter(c)) => format!("Unexpected character: '{c}'"),
+            (Lang::Es, EvalError::UnexpectedEndOfInput) => {
+                "La expresión termina de forma incompleta".into()
+            }
+            (Lang::En, EvalError::UnexpectedEndOfInput) => "The expression is incomplete".into(),
+            (Lang::Es, EvalError::ExpectedClosingParen) => {
+                "Falta un paréntesis de cierre ')'".into()
+            }
+            (Lang::En, EvalError::ExpectedClosingParen) => {
+                "A closing parenthesis ')' is missing".into()
+            }
+            (Lang::Es, EvalError::TrailingInput(rest)) => {
+                format!("Texto inesperado al final: '{rest}'")
+            }
+            (Lang::En, EvalError::TrailingInput(rest)) => {
+                format!("Unexpected text at the end: '{rest}'")
+            }
+            (Lang::Es, EvalError::DivisionByZero) => "División por cero".into(),
+            (Lang::En, EvalError::DivisionByZero) => "Division by zero".into(),
+            (Lang::Es, EvalError::NestingTooDeep) => {
+                format!("La expresión anida demasiados niveles (máximo {MAX_NESTING_DEPTH})")
+            }
+            (Lang::En, EvalError::NestingTooDeep) => {
+                format!("The expression is nested too deeply (maximum {MAX_NESTING_DEPTH})")
+            }
+        }
+    }
+}
+
 impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            EvalError::EmptyExpression => write!(f, "La expresión está vacía"),
-            EvalError::UnexpectedCharacter(c) => write!(f, "Carácter inesperado: '{c}'"),
-            EvalError::UnexpectedEndOfInput => {
-                write!(f, "La expresión termina de forma incompleta")
-            }
-            EvalError::ExpectedClosingParen => write!(f, "Falta un paréntesis de cierre ')'"),
-            EvalError::TrailingInput(rest) => write!(f, "Texto inesperado al final: '{rest}'"),
-            EvalError::DivisionByZero => write!(f, "División por cero"),
-            EvalError::NestingTooDeep => write!(
-                f,
-                "La expresión anida demasiados niveles (máximo {MAX_NESTING_DEPTH})"
-            ),
-        }
+        f.write_str(&self.message(Lang::default()))
     }
 }
 
@@ -372,6 +417,40 @@ mod tests {
         assert_eq!(
             evaluate("1/0").unwrap_err().to_string(),
             "División por cero"
+        );
+    }
+
+    #[test]
+    fn lang_from_tag_accepts_regional_english_and_defaults_to_spanish() {
+        assert_eq!(Lang::from_tag("en"), Lang::En);
+        assert_eq!(Lang::from_tag("en-US"), Lang::En);
+        assert_eq!(Lang::from_tag("EN_gb"), Lang::En);
+        assert_eq!(Lang::from_tag("es"), Lang::Es);
+        assert_eq!(Lang::from_tag(""), Lang::Es);
+        assert_eq!(Lang::from_tag("fr"), Lang::Es);
+    }
+
+    #[test]
+    fn every_error_has_a_distinct_english_message() {
+        let errors = [
+            EvalError::EmptyExpression,
+            EvalError::UnexpectedCharacter('x'),
+            EvalError::UnexpectedEndOfInput,
+            EvalError::ExpectedClosingParen,
+            EvalError::TrailingInput(")".into()),
+            EvalError::DivisionByZero,
+            EvalError::NestingTooDeep,
+        ];
+        for e in &errors {
+            let es = e.message(Lang::Es);
+            let en = e.message(Lang::En);
+            assert_ne!(es, en, "{e:?} sin traducir");
+            assert_eq!(es, e.to_string(), "Display sigue en español");
+            assert!(en.is_ascii(), "mensaje inglés con texto español: {en}");
+        }
+        assert_eq!(
+            evaluate("1/0").unwrap_err().message(Lang::En),
+            "Division by zero"
         );
     }
 }

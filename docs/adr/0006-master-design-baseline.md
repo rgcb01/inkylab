@@ -48,7 +48,7 @@ sobreescribir el trabajo existente.
   primer servicio científico compartido: unidades y grafo), no como una
   reestructuración aparte.
 - **Capa de traducción** (inglés + español): elegir el mecanismo antes de
-  que crezca el número de textos.
+  que crezca el número de textos. → Resuelto en ADR-0009.
 
 ## Consecuencias
 
