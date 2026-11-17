@@ -40,6 +40,11 @@ real y cómo se verifica.
 
 ## Limitaciones conocidas
 
+- **Idioma**: el documento HTML declara `lang="es"` (antes `en`, con
+  toda la interfaz en español: un lector de pantalla la leía con voz
+  inglesa; corregido en la auditoría del documento maestro, con prueba en
+  `accessibility.spec.ts`). No hay todavía traducción al inglés ni idioma
+  del documento separado del de la interfaz.
 - **Lector de pantalla**: no se ha probado con NVDA ni Narrador sobre la
   app nativa; solo el árbol de accesibilidad vía axe/Playwright.
 - **Ecuaciones**: MathLive expone texto hablado propio; no se ha

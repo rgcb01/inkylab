@@ -1,0 +1,124 @@
+# Auditoría del repositorio frente al documento maestro v1.0
+
+Fecha: 2026-11-16. HEAD auditado: `e7f716c` (29 commits locales, sin
+publicar). Contraste entre [MASTER_DESIGN.md](MASTER_DESIGN.md) y el
+código real; cada fila cita su evidencia. Estados: **Hecho** (implementado
+y probado), **Parcial**, **No iniciado**, **Discrepancia** (el código hace
+otra cosa que el documento: requiere decisión, no se cambió en silencio).
+
+## Corrección del "estado conocido, no auditado"
+
+| El documento decía | Estado verificado |
+|---|---|
+| M00/M01, M02, M03 y trabajo M04 | M00–M03 cerrados; M04, M05, M06, M07 y M08 con primera porción real cada uno (PROJECT_STATUS.md). |
+| 109 pruebas en D03 | **229** pruebas Playwright en 25 archivos, todas pasando (2026-11-16, tras esta auditoría), más pruebas Rust del core. |
+| Working set ~398 MB, privada ~226 MB | Working set **~420 MB**, memoria privada **~256 MB** en reposo (PERFORMANCE_BUDGET.md §Cinta: refinamiento). Medición comparable ya definida: `tools/perf/measure-native.ps1` (3 corridas, árbol de procesos completo, mediana). El objetivo de 200 MB sigue sin cumplirse; la mayor parte es el piso de WebView2 (procesos browser y GPU). |
+| ¿M05 ya comenzó? | Sí: tamaño y márgenes reales, paginación de vista en hojas reales, salto de página manual, zoom 25–400 % y ajustar al ancho. Faltan encabezados, pies, numeración e impresión/PDF. |
+
+## 01 · Identidad y experiencia común
+
+| Dirección | Estado | Evidencia / nota |
+|---|---|---|
+| Pluma de ave, Scientific Editorial | Hecho | BRAND_GUIDELINES.md, `tools/brand/`. |
+| Lema «The open scientific suite» | Hecho (docs) | BRAND_GUIDELINES.md actualizado en esta auditoría; el anterior pasa a descriptor. |
+| STIX Two Text / Plex Sans / Plex Mono | Hecho | `app/src/lib/styles/fonts.ts`. |
+| STIX Two Math para notación | Discrepancia aceptada | MathLive usa sus fuentes KaTeX y no admite una fuente OpenType MATH ("cuando sea compatible": no lo es hoy). |
+| Tokens de color | Parcial / Discrepancia | Coinciden: superficie app, bordes, texto, acento, selección, secundario, latón, workspace oscuro. **Difieren**: paneles claro (`#F0EFEA` frente a `#EAE8E1`), workspace claro (`#E4E2DA` frente a `#EAE8E1`), paneles oscuro (`#252B2C` frente a `#292F30`). No se cambiaron: la jerarquía actual separa panel y workspace por tono, y en el documento ambos son `#EAE8E1`. Pendiente de decisión (ADR-0006 §Pendientes). |
+| Familia InkX, logos por app | No iniciado | Solo existe una aplicación. |
+| Ribbon: tamaños, Phosphor 32/20/16, muestras originales | Hecho | RIBBON_SPEC.md §1, §8. |
+| Pestañas de la suite | Parcial | En producción: Archivo, Inicio, Insertar, Disposición, Matemáticas, Vista + contextuales Tabla y Ecuación. Las demás no tienen funcionalidad (RIBBON_SPEC.md §10). |
+| Clásico / simplificado / colapsado | Hecho | `ribbon-home.spec.ts`. |
+| Densidad táctil | No iniciado | Preparada en tokens; sin modo táctil. |
+| Registro central, estados accesibles, preservación de selección | Hecho | `appCommands.ts`, `ribbon-home.spec.ts`. |
+| Atajos configurables | No iniciado | Atajos fijos en el registro. |
+| Inicio: recientes, crear, abrir | Hecho | `Backstage.svelte`, `home-file.spec.ts`. |
+| Inicio: importar, apps instaladas, gestión | No iniciado | No hay importadores ni otras apps. |
+
+## 02 · Cuadernos, objetos y lenguaje científico
+
+| Dirección | Estado | Evidencia / nota |
+|---|---|---|
+| Documento independiente | Hecho | Un `.engnb` = un documento de flujo continuo. |
+| Cuaderno / capítulos / proyecto compuesto | No iniciado | ADR-0008 (propuesto). |
+| Configuración por página (tamaño, orientación, fondo, retícula, columnas) | Parcial | Tamaño y márgenes **por documento**, no por página; sin orientación, fondo, retícula ni columnas. |
+| Páginas conceptuales frente a físicas | Parcial | Solo existen páginas **físicas generadas** por la paginación de vista (no se guardan; DOCUMENT_DESIGN.md §Paginación). El salto de página manual es la única marca explícita. La relación queda definida en ADR-0008 antes de tocar el modelo. |
+| Regiones libres y anotaciones | No iniciado | |
+| Selección/edición anidada de bloques | Parcial | Ecuaciones, cálculos y tablas son nodos con edición interior; sin arrastrar para reordenar ni subbloques. |
+| Inspector contextual | Parcial | Muestra documento, página y tipo de selección; sin propiedades científicas, dependencias ni geometría. |
+| Propiedades tipadas con unidades | No iniciado | M08. |
+| Perfiles visuales, paletas científicas | No iniciado | Contrato en SCIENTIFIC_VISUAL_LANGUAGE.md. |
+| Bibliotecas de recursos | No iniciado | |
+
+## 03 · Matemáticas y cálculos vivos
+
+| Dirección | Estado | Evidencia / nota |
+|---|---|---|
+| Notación de presentación | Hecho | Ecuaciones en línea y en bloque (MathLive, ADR-0004), estructuras y símbolos desde la cinta. |
+| Expresión evaluable | Parcial | Evaluador aritmético en Rust (`expression.rs`, ADR-0005) y bloque de cálculo. |
+| Variables, alcances global/público/privado | No iniciado | ADR-0007 (propuesto). |
+| Grafo reactivo, estados pendiente/obsoleto/válido/inválido | No iniciado | Tokens `--sci-*` de estados ya existen en la interfaz. ADR-0007. |
+| Unidades y dimensiones | No iniciado | ADR-0007. |
+| Diagnósticos | Parcial | El cálculo muestra errores de sintaxis y "no disponible fuera de escritorio". |
+
+## 04 · Proyectos, portabilidad e InkVersion
+
+| Dirección | Estado | Evidencia / nota |
+|---|---|---|
+| `.engnb`, guardado atómico, autoguardado, recuperación | Hecho | FILE_FORMAT.md, `persistence.ts`, `crashRecovery.ts`. |
+| Migraciones versionadas | Parcial | Una real (versión 0 → 1); `schemaVersion` sale del core de Rust. |
+| Carpeta de proyecto + paquete portátil | No iniciado | ADR-0008 (propuesto). |
+| Referencias rotas | No aplica aún | No hay referencias entre archivos. |
+| PDF / impresión | No iniciado | Brecha prioritaria según el propio documento (§07). |
+| Otros exportadores | No iniciado | |
+| InkVersion, comentarios, permisos | No iniciado | Solo autoguardado y borradores. |
+
+## 05 · Tinta, accesibilidad y dispositivos
+
+| Dirección | Estado | Evidencia / nota |
+|---|---|---|
+| Ink Engine | No iniciado | Contrato de cinta Dibujar en RIBBON_SPEC.md §10. |
+| Teclado, foco visible, F6, reducción de movimiento, reflow | Hecho | ACCESSIBILITY.md, `keyboard-walkthrough.spec.ts`, `layout-scaling.spec.ts`. |
+| Contraste WCAG AA (axe) | Hecho | axe en claro y oscuro en todas las vistas principales. |
+| Idioma declarado | **Corregido en esta auditoría** | `app.html` decía `lang="en"` con toda la interfaz en español: un lector de pantalla la leía con voz inglesa. Ahora `lang="es"`, con prueba. |
+| Inglés + español, traducciones comunitarias | No iniciado | Textos en español escritos en el código; no hay capa de traducción. |
+| Idioma del documento separado del de la interfaz | No iniciado | El documento hereda el idioma de la interfaz. |
+| Alto contraste de Windows (`forced-colors`) | No iniciado | ACCESSIBILITY.md §Limitaciones. |
+| Lector de pantalla | No verificado | Sin pruebas con NVDA ni Narrador. |
+| Windows | Hecho | Verificación nativa (WebView2) en cada porción. |
+| Linux, macOS, tablet, teléfono | No iniciado | La compilación web se usa solo para pruebas. |
+
+## 06 · Suite modular y comunidad
+
+| Dirección | Estado | Evidencia / nota |
+|---|---|---|
+| Tauri + Svelte + Rust | Hecho | ADR-0001. |
+| Core separado (proyectos, identidades, persistencia) | Parcial | Un solo crate `engineering-core` (versión de esquema y expresiones); la persistencia vive en TypeScript (`persistence.ts`) porque solo escribe el JSON del documento. |
+| Contratos mínimos de módulos | No iniciado | El documento pide prepararlos desde ahora; ADR-0006 §Pendientes. |
+| Ink Manager, Workshop, SDK | No iniciado | |
+| Adaptadores a motores abiertos | No iniciado | |
+
+## 08 · InkNote inicial: posición frente al alcance esencial
+
+| Esencial | Estado |
+|---|---|
+| Editor estable, estilos y bloques básicos | Parcial (sin fuentes, alineación ni buscar) |
+| Cuadernos, capítulos y páginas personalizables | No iniciado |
+| Guardar/abrir `.engnb` y recuperar borradores | Hecho |
+| Ecuaciones, variables y unidades básicas | Parcial (ecuaciones sí; variables y unidades no) |
+| Cálculos vivos, alcances y diagnósticos | No iniciado (solo aritmética) |
+| Tablas, gráficas y diagramas esenciales | Parcial (tablas sí) |
+| PDF/impresión | No iniciado |
+| Inglés/español, temas, teclado y zoom | Parcial (español, temas, teclado y zoom; sin inglés) |
+
+## Brechas que el documento manda cerrar antes de motores especializados
+
+1. **Paginación**: encabezados, pies y numeración; partir párrafos y tablas
+   largos entre hojas.
+2. **Impresión / PDF básico** (también pedido "desde etapas tempranas").
+3. **Persistencia**: el modelo de proyecto/cuaderno (ADR-0008) antes de que
+   crezca el contenido; detección de referencias rotas cuando existan
+   referencias.
+4. **Accesibilidad temprana**: capa de traducción (inglés), `forced-colors`,
+   prueba con lector de pantalla.
+5. Después: **M08–M09** con el modelo de ADR-0007 (variables, alcances,
+   unidades, grafo).

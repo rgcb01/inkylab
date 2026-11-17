@@ -1,0 +1,54 @@
+# ADR-0008: Proyecto, cuaderno y relación entre páginas conceptuales y físicas
+
+## Estado
+
+Propuesto (2026-11-16). Debe aceptarse antes de cambiar el modelo de
+documento o el formato `.engnb`.
+
+## Contexto
+
+Documento maestro §02 y §04: jerarquía opcional proyecto → cuadernos →
+capítulos → páginas → regiones → bloques; páginas configurables una a una;
+formato híbrido (carpeta de trabajo + paquete portátil); compatibilidad con
+`.engnb`. Además pide **definir la relación entre páginas conceptuales y
+físicas antes de cambiar el modelo existente**.
+
+Hoy: un `.engnb` es un JSON (`schemaVersion` 1) con `id`, `title`,
+`content` (HTML de Tiptap), `pageSize` y `margins` por documento. Las
+páginas físicas las genera la paginación de vista y no se guardan; el salto
+de página manual es un nodo del contenido.
+
+## Decisión propuesta
+
+1. **Dos clases de página**:
+   - **Física**: resultado de paginar (dónde cae cada hoja). Nunca se
+     guarda; se recalcula con el formato vigente. Es lo que hay hoy.
+   - **Conceptual**: un objeto del modelo con identidad propia, que
+     **puede** fijar su propio formato (tamaño, orientación, márgenes,
+     fondo, retícula, columnas) y empieza siempre una hoja física nueva.
+     Una página conceptual puede ocupar varias hojas físicas; un documento
+     sin páginas conceptuales es una sola página conceptual implícita
+     (compatibilidad total con los archivos actuales).
+   - El salto de página manual sigue siendo solo un corte físico, sin
+     identidad ni formato propio.
+2. **Herencia de formato**: aplicación → cuaderno → sección → página →
+   región → objeto; cada nivel guarda solo sus overrides explícitos.
+3. **Cuaderno**: secuencia ordenada de capítulos y páginas conceptuales; un
+   documento actual es un cuaderno de un capítulo implícito.
+4. **Formato**: `.engnb` sigue siendo el archivo de un documento o
+   cuaderno, con migración versionada (`schemaVersion` 2 al introducir
+   páginas conceptuales). El **proyecto** es una carpeta con manifiesto
+   (`manifest.json`), lockfile de bibliotecas y subcarpetas (`notebooks/`,
+   `models/`, `datasets/`, `simulations/`, `publications/`, `assets/`,
+   `references/`) que contiene `.engnb`; el **paquete** es esa carpeta
+   comprimida. Nombre de extensión del proyecto (`.siproj`) pendiente.
+5. Guardado atómico, recuperación y migraciones siguen las reglas de M06.
+
+## Consecuencias
+
+- La paginación de vista actual no cambia: solo aprende a empezar hoja en
+  cada página conceptual y a usar su formato.
+- Encabezados, pies y numeración (siguiente porción de M05) se definen ya
+  como propiedades heredables (cuaderno/sección/página), para no tener que
+  migrarlos después.
+- Nada de esto cambia el formato hasta que se acepte.

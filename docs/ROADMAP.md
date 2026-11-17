@@ -35,6 +35,53 @@ justificación aquí y/o en un ADR.
 | M25 | Hardening de release | Seguridad, accesibilidad, recuperación, empaquetado, instalación, migración, documentación, RCs |
 | M26 | Versión 1.0 | Release solo tras implementar, verificar y documentar el alcance funcional acordado |
 
+## Agrupación de entregas (documento maestro v1.0, ADR-0006)
+
+No renumera los milestones: los ordena en entregas con una puerta de salida
+cada una. Un milestone no se da por completado sin evidencia actual del
+código y sus pruebas.
+
+| Hitos | Entregable y puerta de salida |
+|---|---|
+| M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. |
+| M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. |
+| M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). |
+| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. |
+| M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. |
+| M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. |
+| M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. |
+| M21–M23 | Extensiones, CLI/headless y multiplataforma. SDK y paquetes versionados. |
+| M24–M26 | Rendimiento, release y 1.0. Aceptación, migración y distribución reproducible. |
+
+Ajustes adoptados: los contratos mínimos de módulos y la separación del
+Core se preparan desde ya (con el primer servicio compartido de ADR-0007),
+aunque M16 siga siendo la implementación modular avanzada; **PDF básico y
+accesibilidad (incluida la traducción al inglés) entran temprano**; la
+publicación avanzada queda en M18.
+
+## InkNote inicial (primera entrega pública útil)
+
+Distinta de M26/1.0. Alcance esencial: editor estable con estilos y bloques
+básicos; cuadernos, capítulos y páginas personalizables (ADR-0008);
+`.engnb` con recuperación; ecuaciones, variables y unidades básicas;
+cálculos vivos con alcances y diagnósticos (ADR-0007); tablas, gráficas y
+diagramas esenciales; PDF/impresión; inglés/español, temas, teclado y zoom.
+Criterios de aceptación en MASTER_DESIGN.md §08. Posición actual frente a
+este alcance: MASTER_DESIGN_AUDIT.md §08.
+
+### Backlog ordenado (2026-11-16)
+
+1. M05: encabezados, pies y numeración, como propiedades heredables
+   (ADR-0008).
+2. M05: impresión / PDF básico sin alterar el documento.
+3. Accesibilidad temprana: capa de traducción (inglés), `forced-colors`,
+   prueba con NVDA/Narrador.
+4. ADR-0008 aceptado → páginas conceptuales y cuaderno con capítulos
+   (`schemaVersion` 2 con migración).
+5. M08–M09 con ADR-0007: variables, unidades, alcances, grafo y
+   diagnósticos; contratos mínimos del Core.
+6. M05: partir párrafos y tablas largos entre hojas; líneas sueltas.
+
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.
 

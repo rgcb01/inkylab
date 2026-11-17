@@ -1,6 +1,7 @@
 # Scientific Ink — guía de marca
 
-Lenguaje de diseño: **Scientific Editorial**. Lema: *Write, calculate,
+Lenguaje de diseño: **Scientific Editorial**. Lema de producto: *The
+open scientific suite* (documento maestro v1.0, ADR-0006). Descriptor: *Write, calculate,
 design and publish.* Personalidad: precisa, sobria, académica, atemporal.
 
 El tablero de marca conceptual (imagen de referencia del usuario) es

@@ -1522,6 +1522,36 @@ nueva y dentro de una existente).
 **Siguiente**: encabezados, pies y numeración de páginas (M05), que
 añadirían su grupo a Insertar y Disposición.
 
+## Documento maestro v1.0: adopción y auditoría (esta sesión)
+
+El usuario aportó el *Master Design Document v1.0* (suite InkX, InkNote
+como primera app, cálculo vivo con alcances, proyecto híbrido, alcance de
+InkNote inicial). Hecho, sin código salvo una corrección:
+
+- Guardado en `docs/MASTER_DESIGN.md`; auditoría sección por sección en
+  `docs/MASTER_DESIGN_AUDIT.md` (qué existe, qué no, discrepancias), que
+  corrige su "estado conocido" (229 pruebas, ~256 MB privada, M05 iniciado).
+- ADR-0006 (aceptado): el documento es la línea base de dirección;
+  precedencia; roadmap conservado; InkNote inicial; pendientes de decisión
+  (nombre InkNote frente a "Scientific Ink" y su migración de datos, tres
+  tokens de superficie, contratos del Core, capa de traducción).
+- ADR-0007 (propuesto): cálculo vivo en Rust, identidades por ID, alcances
+  separados de mutabilidad, grafo con estados, unidades SI.
+- ADR-0008 (propuesto): páginas físicas (de vista, no se guardan) frente a
+  conceptuales (objeto con formato propio), herencia de formato, cuaderno,
+  proyecto carpeta + paquete, `.engnb` con migración.
+- ROADMAP.md: agrupación de entregas, InkNote inicial y backlog ordenado.
+  BRAND_GUIDELINES.md: lema «The open scientific suite».
+- **Defecto corregido**: `app.html` declaraba `lang="en"` con la interfaz
+  en español; ahora `es`, con prueba.
+
+**Verificación**: 229/229 Playwright (la nueva prueba de idioma incluida);
+cambio de código de una línea.
+
+**Siguiente**: backlog de ROADMAP.md, punto 1 (encabezados, pies y
+numeración heredables), salvo que el usuario decida otro orden o resuelva
+antes los pendientes de ADR-0006.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

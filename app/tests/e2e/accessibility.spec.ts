@@ -179,3 +179,10 @@ test.describe("Shell de la aplicación (M03)", () => {
     });
   }
 });
+
+test("el documento HTML declara el idioma de la interfaz (español)", async ({ page }) => {
+  // Antes decía lang="en": un lector de pantalla leía la interfaz en
+  // español con voz inglesa (auditoría del documento maestro, 2026-11-16).
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+});

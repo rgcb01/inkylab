@@ -89,4 +89,6 @@ Además: `frontend-design`, `webapp-testing`, y las skills de Superpowers
 - [docs/TESTING.md](docs/TESTING.md) — estrategia de pruebas.
 - [docs/SECURITY.md](docs/SECURITY.md) — seguridad y confiabilidad.
 - [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) — estado actual, bloqueos, próxima tarea.
+- [docs/MASTER_DESIGN.md](docs/MASTER_DESIGN.md) — documento maestro v1.0 (dirección de producto, ADR-0006).
+- [docs/MASTER_DESIGN_AUDIT.md](docs/MASTER_DESIGN_AUDIT.md) — qué del documento maestro existe en el código.
 - [docs/adr/](docs/adr/) — decisiones de arquitectura registradas.
