@@ -8,6 +8,7 @@ import {
   type MarginsPreset,
 } from "./pageFormat";
 import type { OpenDocument } from "./workspaceState.svelte";
+import { normalizeHeaderFooter, type HeaderFooter } from "./headerFooter";
 
 /**
  * Forma compartida del contenido de un archivo `.engnb` (ver
@@ -25,6 +26,9 @@ export type DocumentFilePayload = {
       versión 0 — ver la migración en `migratePayloadFields`. */
   pageSize?: string;
   margins?: string;
+  /** Añadido en el esquema 2 (M05: encabezados, pies y numeración).
+      Ausente en archivos de los esquemas 0 y 1 → sin encabezado ni pie. */
+  headerFooter?: unknown;
 };
 
 export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentFilePayload> {
@@ -35,6 +39,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
     content: doc.content,
     pageSize: doc.pageSize,
     margins: doc.margins,
+    headerFooter: doc.headerFooter,
   };
 }
 
@@ -43,11 +48,22 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
  * versión 0 no tienen `pageSize`/`margins` — se rellenan con los valores
  * por defecto en vez de fallar o dejarlos `undefined`.
  */
+/**
+ * Versión de esquema que este frontend sabe leer y escribir por completo.
+ * Debe coincidir con `FILE_SCHEMA_VERSION` del core de Rust (lo comprueba
+ * `persistence.spec.ts` en la app nativa vía `file_schema_version`).
+ */
+export const KNOWN_SCHEMA_VERSION = 2;
+
 export function migratePayloadFields(parsed: DocumentFilePayload): {
   title: string;
   content: string;
   pageSize: PageSize;
   margins: MarginsPreset;
+  headerFooter: HeaderFooter;
+  /** El archivo es de un esquema más nuevo que el de esta app: puede
+      traer datos que esta versión no conoce y perdería al guardar. */
+  newerSchema: boolean;
 } {
   // Un JSON válido que no es un documento (p. ej. otro archivo renombrado
   // a .engnb) debe rechazarse con un motivo visible, no abrirse con
@@ -64,5 +80,22 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
     parsed.pageSize && isPageSize(parsed.pageSize) ? parsed.pageSize : DEFAULT_PAGE_SIZE;
   const margins =
     parsed.margins && isMarginsPreset(parsed.margins) ? parsed.margins : DEFAULT_MARGINS;
-  return { title: parsed.title, content: parsed.content, pageSize, margins };
+  return {
+    title: parsed.title,
+    content: parsed.content,
+    pageSize,
+    margins,
+    headerFooter: normalizeHeaderFooter(parsed.headerFooter),
+    newerSchema:
+      typeof parsed.schemaVersion === "number" && parsed.schemaVersion > KNOWN_SCHEMA_VERSION,
+  };
+}
+
+/** Aviso para un archivo de un esquema más nuevo: se abre igual, pero
+    guardarlo con esta versión podría descartar lo que no conoce. */
+export function newerSchemaMessage(name: string): string {
+  return (
+    `${name} se creó con una versión más nueva de Scientific Ink. ` +
+    "Se abrió, pero si lo guardas con esta versión podrían perderse datos que esta no conoce."
+  );
 }

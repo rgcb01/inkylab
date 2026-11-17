@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { renderCell } from "./headerFooter";
   import { workspace } from "./workspaceState.svelte";
   import EditorInstance from "./EditorInstance.svelte";
   import { PAGE_SIZES, MARGIN_PRESETS, PAGE_GAP_PX } from "./pageFormat";
@@ -48,7 +49,29 @@
         <div
           class="page-sheet"
           style="top: calc({i} * ({size.heightMm}mm + {PAGE_GAP_PX}px)); height: {size.heightMm}mm;"
-        ></div>
+        >
+          <!-- Encabezado y pie (headerFooter.ts) en los márgenes de cada
+               hoja, con sus campos ya sustituidos. Ocupan solo el margen:
+               nunca mueven el texto ni cambian la paginación. -->
+          {#if !(i === 0 && doc.headerFooter.differentFirstPage)}
+            {#each ["header", "footer"] as const as band (band)}
+              {@const cells = doc.headerFooter[band]}
+              {#if cells.left || cells.center || cells.right}
+                <div class="page-band page-{band}" data-page={i + 1}>
+                  {#each ["left", "center", "right"] as const as slot (slot)}
+                    <span class="page-cell {slot}"
+                      >{renderCell(cells[slot], {
+                        page: i + 1,
+                        pages,
+                        title: doc.title,
+                      })}</span
+                    >
+                  {/each}
+                </div>
+              {/if}
+            {/each}
+          {/if}
+        </div>
       {/each}
     </div>
     <EditorInstance {doc} />
@@ -81,6 +104,45 @@
     background: var(--document-page-bg);
     border: 1px solid var(--document-page-border);
     box-shadow: var(--document-page-shadow);
+  }
+  /* Encabezado y pie: una línea en el margen superior / inferior, a la
+     mitad de su alto, con el ancho del área de texto. Tipografía del
+     documento en tamaño de nota y tinta secundaria (como un folio de
+     libro). */
+  .page-band {
+    position: absolute;
+    left: var(--page-margin);
+    right: var(--page-margin);
+    height: var(--page-margin);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 4mm;
+    font-family: var(--font-family-document);
+    font-size: 9pt;
+    line-height: 1.2;
+    color: var(--document-text-secondary);
+  }
+  .page-header {
+    top: 0;
+  }
+  .page-footer {
+    bottom: 0;
+  }
+  .page-cell {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .page-cell.left {
+    text-align: left;
+  }
+  .page-cell.center {
+    text-align: center;
+  }
+  .page-cell.right {
+    text-align: right;
   }
   .editor-slot :global(.editor-instance) {
     position: relative;

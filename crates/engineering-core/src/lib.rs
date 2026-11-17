@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 1;
+pub const FILE_SCHEMA_VERSION: u32 = 2;
 
 pub mod expression;
 
@@ -37,7 +37,7 @@ mod tests {
         // versión 0 siguen abriendo bien vía migración en
         // `persistence.ts::openDocumentFromDisk` (rellenan valores por
         // defecto), probado en `app/tests/e2e/persistence.spec.ts`.
-        assert_eq!(FILE_SCHEMA_VERSION, 1);
+        assert_eq!(FILE_SCHEMA_VERSION, 2);
     }
 
     #[test]

@@ -13,7 +13,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | M00/M01, M02, M03 y trabajo M04 | M00–M03 cerrados; M04, M05, M06, M07 y M08 con primera porción real cada uno (PROJECT_STATUS.md). |
 | 109 pruebas en D03 | **229** pruebas Playwright en 25 archivos, todas pasando (2026-11-16, tras esta auditoría), más pruebas Rust del core. |
 | Working set ~398 MB, privada ~226 MB | Working set **~420 MB**, memoria privada **~256 MB** en reposo (PERFORMANCE_BUDGET.md §Cinta: refinamiento). Medición comparable ya definida: `tools/perf/measure-native.ps1` (3 corridas, árbol de procesos completo, mediana). El objetivo de 200 MB sigue sin cumplirse; la mayor parte es el piso de WebView2 (procesos browser y GPU). |
-| ¿M05 ya comenzó? | Sí: tamaño y márgenes reales, paginación de vista en hojas reales, salto de página manual, zoom 25–400 % y ajustar al ancho. Faltan encabezados, pies, numeración e impresión/PDF. |
+| ¿M05 ya comenzó? | Sí: tamaño y márgenes reales, paginación de vista en hojas reales, salto de página manual, zoom 25–400 % y ajustar al ancho. Faltan encabezados, pies, numeración e impresión/PDF. **Actualización**: encabezados, pies y numeración hechos (esquema 2). |
 
 ## 01 · Identidad y experiencia común
 
@@ -112,8 +112,8 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 
 ## Brechas que el documento manda cerrar antes de motores especializados
 
-1. **Paginación**: encabezados, pies y numeración; partir párrafos y tablas
-   largos entre hojas.
+1. **Paginación**: ~~encabezados, pies y numeración~~ (hecho); partir
+   párrafos y tablas largos entre hojas.
 2. **Impresión / PDF básico** (también pedido "desde etapas tempranas").
 3. **Persistencia**: el modelo de proyecto/cuaderno (ADR-0008) antes de que
    crezca el contenido; detección de referencias rotas cuando existan

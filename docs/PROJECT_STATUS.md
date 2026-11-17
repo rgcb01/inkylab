@@ -1552,6 +1552,36 @@ cambio de código de una línea.
 numeración heredables), salvo que el usuario decida otro orden o resuelva
 antes los pendientes de ADR-0006.
 
+## M05 — encabezados, pies y numeración de páginas (esta sesión)
+
+Punto 1 del backlog (pedido: "Dale").
+
+**Hecho**: un encabezado y un pie por documento, con celdas izquierda,
+centro y derecha y los campos `{página}`, `{páginas}` y `{título}`,
+dibujados en el margen de cada hoja (no mueven el texto ni cambian la
+paginación); "Primera página diferente". Insertar › Encabezado y pie:
+Encabezado y Pie de página abren el inspector (aunque esté oculto por el
+ancho) y enfocan el campo; Número de página con 4 posiciones y Quitar (sin
+dos números a la vez). Formato: **esquema 2** (`headerFooter`), migración
+1 → 2 sin pérdidas, y aviso nuevo al abrir un archivo de un esquema más
+nuevo. Modelado como propiedad heredable (ADR-0008, que ahora reserva el
+esquema 3 para páginas conceptuales).
+
+**Verificación**: 237/237 Playwright (8 nuevas en `header-footer.spec.ts`,
+repetidas 3 veces), 17/17 Rust (versión de esquema 2). svelte-check, ESLint
+y Prettier limpios. **Nativo** (`native-header-footer-check.mjs`): un
+borrador real del esquema 1 abre sin encabezado; uno del esquema 3 abre con
+su encabezado y el aviso; el autoguardado escribe `schemaVersion` 2 con
+`headerFooter`; los tres documentos de prueba se cerraron sin guardar y sus
+borradores se borraron; **14 borradores del usuario intactos**. Captura
+`docs/evidence/m05-native-header-footer.png`.
+
+**Sin verificar**: lector de pantalla; guardar y reabrir con el diálogo de
+archivo (se verificó el mismo `DocumentFilePayload` por el borrador de
+recuperación, no por "Guardar como").
+
+**Siguiente** (backlog): impresión / PDF básico.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

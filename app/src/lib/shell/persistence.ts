@@ -8,6 +8,7 @@ import { notices, describeError } from "./notices.svelte";
 import {
   buildDocumentPayload,
   migratePayloadFields,
+  newerSchemaMessage,
   type DocumentFilePayload,
 } from "./documentPayload";
 
@@ -173,7 +174,9 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
     filePath: path,
     pageSize: fields.pageSize,
     margins: fields.margins,
+    headerFooter: fields.headerFooter,
   });
+  if (fields.newerSchema) notices.reportError(newerSchemaMessage(path));
   recordRecentFile(path, doc.title);
   return doc;
 }

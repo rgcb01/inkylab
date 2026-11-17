@@ -8,10 +8,12 @@ import {
   BaseDirectory,
 } from "@tauri-apps/plugin-fs";
 import { isTauri } from "@tauri-apps/api/core";
+import { notices } from "./notices.svelte";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import {
   buildDocumentPayload,
   migratePayloadFields,
+  newerSchemaMessage,
   type DocumentFilePayload,
 } from "./documentPayload";
 
@@ -84,7 +86,9 @@ export async function recoverUnsavedDocuments(): Promise<number> {
         content: fields.content,
         pageSize: fields.pageSize,
         margins: fields.margins,
+        headerFooter: fields.headerFooter,
       });
+      if (fields.newerSchema) notices.reportError(newerSchemaMessage(fields.title));
       recovered++;
     } catch {
       await remove(path, { baseDir: BaseDirectory.AppLocalData }).catch(() => {});

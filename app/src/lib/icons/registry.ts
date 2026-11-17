@@ -79,6 +79,9 @@ import MinusIcon from "phosphor-svelte/lib/MinusIcon";
 import FrameCornersIcon from "phosphor-svelte/lib/FrameCornersIcon";
 import RulerIcon from "phosphor-svelte/lib/RulerIcon";
 import LayoutIcon from "phosphor-svelte/lib/LayoutIcon";
+import AlignTopIcon from "phosphor-svelte/lib/AlignTopIcon";
+import AlignBottomIcon from "phosphor-svelte/lib/AlignBottomIcon";
+import HashIcon from "phosphor-svelte/lib/HashIcon";
 
 export type IconComponent = Component<IconComponentProps>;
 
@@ -116,6 +119,9 @@ export const iconRegistry = {
   calculation: CalculatorIcon,
   pageBreak: ArrowLineDownIcon,
   horizontalRule: MinusIcon,
+  pageHeader: AlignTopIcon,
+  pageFooter: AlignBottomIcon,
+  pageNumber: HashIcon,
   pageSize: FrameCornersIcon,
   margins: RulerIcon,
   rowAbove: RowsPlusTopIcon,

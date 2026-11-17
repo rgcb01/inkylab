@@ -74,6 +74,12 @@ real y cómo se verifica.
   comandos no roban el foco con el ratón; con teclado nada cambia.
   Limitación: las galerías se recorren con Tab ficha a ficha (no con
   flechas como un `listbox`); sin probar con NVDA/Narrador.
+- **Encabezados y pies** (M05): se dibujan dentro de las hojas
+  (`aria-hidden`), así que el lector de pantalla no los repite en cada
+  hoja; su texto se lee y se edita en el inspector, con nombres "Encabezado,
+  izquierda", etc. (2.5.3: contienen la etiqueta visible). axe sin
+  violaciones con encabezado, pie e inspector abiertos, en claro y oscuro
+  (`header-footer.spec.ts`).
 - **Páginas** (M05): las hojas son decorativas (`aria-hidden`); el
   lector de pantalla recibe un solo texto continuo, sin cortes. El salto
   manual es `role="separator"` con nombre "Salto de página". "Página X de

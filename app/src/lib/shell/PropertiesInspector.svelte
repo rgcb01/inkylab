@@ -8,6 +8,11 @@
   import { activeEditorState } from "./activeEditorState.svelte";
   import { describeSelection, wordCount, type SelectionContext } from "./documentInsights";
   import { PAGE_SIZES, MARGIN_PRESETS, isPageSize, isMarginsPreset } from "./pageFormat";
+  import Checkbox from "$lib/ui/Checkbox.svelte";
+  import { tick } from "svelte";
+  import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
+  import { inspectorRequest } from "./inspectorRequest.svelte";
+  import type { OpenDocument } from "./workspaceState.svelte";
 
   const pageSizeOptions = Object.entries(PAGE_SIZES).map(([value, def]) => ({
     value,
@@ -46,6 +51,44 @@
   let openDoc = $state(true);
   let openPage = $state(true);
   let openSel = $state(true);
+  let openHeaderFooter = $state(false);
+
+  // Encabezado y pie (M05): cada celda se guarda en el documento y lo
+  // marca como cambiado; el dibujo en las hojas es inmediato.
+  const BANDS: { band: HeaderFooterBand; label: string }[] = [
+    { band: "header", label: "Encabezado" },
+    { band: "footer", label: "Pie de página" },
+  ];
+  const SLOTS: { slot: HeaderFooterSlot; label: string }[] = [
+    { slot: "left", label: "Izquierda" },
+    { slot: "center", label: "Centro" },
+    { slot: "right", label: "Derecha" },
+  ];
+  function setCell(
+    doc: OpenDocument,
+    band: HeaderFooterBand,
+    slot: HeaderFooterSlot,
+    value: string,
+  ) {
+    const v = value.slice(0, MAX_CELL_LENGTH);
+    if (doc.headerFooter[band][slot] === v) return;
+    doc.headerFooter[band][slot] = v;
+    workspace.markChanged(doc);
+  }
+  function setDifferentFirstPage(doc: OpenDocument, value: boolean) {
+    if (doc.headerFooter.differentFirstPage === value) return;
+    doc.headerFooter.differentFirstPage = value;
+    workspace.markChanged(doc);
+  }
+
+  // Comandos de la cinta (Insertar › Encabezado / Pie de página) piden el
+  // foco en un campo: abrir la sección y enfocarlo cuando ya esté pintado.
+  $effect(() => {
+    const r = inspectorRequest.current;
+    if (!r) return;
+    openHeaderFooter = true;
+    void tick().then(() => document.getElementById(r.fieldId)?.focus());
+  });
 </script>
 
 <aside class="inspector" aria-label="Propiedades del documento">
@@ -171,6 +214,37 @@
         />
       </PropertyField>
     </InspectorSection>
+
+    <InspectorSection title="Encabezado y pie de página" bind:open={openHeaderFooter}>
+      {#each BANDS as b (b.band)}
+        <p class="inspector-subhead">{b.label}</p>
+        {#each SLOTS as s (s.slot)}
+          {@const id = `inspector-${b.band}-${s.slot}`}
+          <PropertyField label={s.label} for={id}>
+            <TextInput
+              {id}
+              compact
+              ariaLabel={`${b.label}, ${s.label.toLowerCase()}`}
+              bind:value={
+                () => doc.headerFooter[b.band][s.slot], (v) => setCell(doc, b.band, s.slot, v)
+              }
+            />
+          </PropertyField>
+        {/each}
+      {/each}
+      <div class="inspector-check">
+        <Checkbox
+          label="Primera página diferente (sin encabezado ni pie)"
+          bind:checked={
+            () => doc.headerFooter.differentFirstPage, (v) => setDifferentFirstPage(doc, v)
+          }
+        />
+      </div>
+      <p class="inspector-hint">
+        Campos: <code>{"{página}"}</code>, <code>{"{páginas}"}</code> y
+        <code>{"{título}"}</code> se reemplazan en cada hoja.
+      </p>
+    </InspectorSection>
   {:else}
     <p class="inspector-empty">Sin documento activo.</p>
   {/if}
@@ -195,6 +269,25 @@
     font-weight: var(--font-weight-semibold);
     border-bottom: 1px solid var(--border-subtle);
     flex-shrink: 0;
+  }
+  .inspector-subhead {
+    margin: var(--space-2) 0 var(--space-1);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-primary);
+  }
+  .inspector-check {
+    margin: var(--space-3) 0 var(--space-2);
+    font-size: var(--font-size-sm);
+  }
+  .inspector-hint {
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-xs);
+    line-height: var(--line-height-normal);
+    color: var(--text-secondary);
+  }
+  .inspector-hint code {
+    font-family: var(--font-family-mono);
   }
   .inspector-value {
     font-size: var(--font-size-sm);

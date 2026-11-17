@@ -92,6 +92,31 @@ Código: `app/src/lib/shell/zoom.ts` (reglas puras), `zoomState.svelte.ts`
 - Sin documento abierto, los controles no aparecen y los comandos están
   deshabilitados con su motivo.
 
+## Encabezados y pies (M05, implementados)
+
+- Un **encabezado** y un **pie** por documento, cada uno con tres celdas
+  (izquierda, centro, derecha) de texto plano, dibujados en el margen
+  superior e inferior de **cada hoja**, centrados en la altura del margen y
+  con el ancho del área de texto. Tipografía del documento a 9 pt, tinta
+  secundaria. Una celda demasiado larga se recorta con "…".
+- **Campos**: `{página}`, `{páginas}`, `{título}` (el título del
+  documento).
+- **Número de página** (Insertar › Número de página): Arriba a la
+  derecha, Abajo centrado, Abajo a la derecha, Abajo centrado «Página X de
+  N», o Quitar. Elegir una posición quita la anterior: nunca dos números
+  por hoja.
+- **Primera página diferente**: la primera hoja no lleva encabezado ni pie
+  (portada).
+- Viven en el margen: **no mueven el texto ni cambian la paginación**
+  (`header-footer.spec.ts`). Si el margen es Estrecho (12.7 mm) caben
+  igual: una línea de 9 pt mide ~4 mm.
+- Se editan en el inspector (sección "Encabezado y pie de página");
+  Insertar › Encabezado / Pie de página lo abren y enfocan el campo.
+- Por ADR-0008 son propiedades **heredables**: hoy del documento; con
+  páginas conceptuales, cada página o sección podrá sobrescribirlas.
+- Pendiente: formato de número (romanos, inicio en otro número), texto
+  con formato, encabezados distintos en páginas pares e impares.
+
 ## Paginación (M05, implementada — primera versión)
 
 Código: `app/src/lib/shell/pagination.ts` (regla de corte pura +
@@ -129,7 +154,5 @@ Límites conocidos (no se simulan):
   tabla larga) **no se parte** por líneas ni por filas: empieza en hoja
   nueva y sobresale por el margen inferior. Partir por líneas/filas,
   viudas/huérfanas y "conservar con el siguiente" quedan pendientes.
-- Sin encabezados ni pies de página ni numeración impresa: requieren
-  campos nuevos en el archivo (FILE_FORMAT.md) y se harán aparte.
 - Hojas una debajo de otra; varias hojas lado a lado, pendiente.
 - Sin impresión ni exportación a PDF.

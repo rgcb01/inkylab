@@ -71,13 +71,13 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
 
 ### Backlog ordenado (2026-11-16)
 
-1. M05: encabezados, pies y numeración, como propiedades heredables
-   (ADR-0008).
+1. ~~M05: encabezados, pies y numeración~~ — hecho (esquema 2,
+   DOCUMENT_DESIGN.md §Encabezados y pies).
 2. M05: impresión / PDF básico sin alterar el documento.
 3. Accesibilidad temprana: capa de traducción (inglés), `forced-colors`,
    prueba con NVDA/Narrador.
 4. ADR-0008 aceptado → páginas conceptuales y cuaderno con capítulos
-   (`schemaVersion` 2 con migración).
+   (`schemaVersion` 3 con migración).
 5. M08–M09 con ADR-0007: variables, unidades, alcances, grafo y
    diagnósticos; contratos mínimos del Core.
 6. M05: partir párrafos y tablas largos entre hojas; líneas sueltas.

@@ -8,6 +8,7 @@
  * verdad, no un placeholder.
  */
 
+import { emptyHeaderFooter, type HeaderFooter } from "./headerFooter";
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_MARGINS,
@@ -30,6 +31,9 @@ export type OpenDocument = {
       archivo es de un esquema anterior sin estos campos). */
   pageSize: PageSize;
   margins: MarginsPreset;
+  /** Encabezado, pie y numeración (M05, headerFooter.ts). Se guarda en el
+      archivo (esquema 2). */
+  headerFooter: HeaderFooter;
   /** Contador monótono de cambios reales (ver `markChanged`). Un guardado
       captura la revisión al empezar y solo marca el documento como limpio
       si sigue siendo la misma al terminar — si el usuario editó mientras
@@ -84,6 +88,7 @@ function createWorkspaceState() {
       content: options.content ?? EMPTY_DOCUMENT_CONTENT,
       pageSize: DEFAULT_PAGE_SIZE,
       margins: DEFAULT_MARGINS,
+      headerFooter: emptyHeaderFooter(),
       revision: 0,
     };
     documents.push(doc);
@@ -98,6 +103,7 @@ function createWorkspaceState() {
     filePath: string;
     pageSize: PageSize;
     margins: MarginsPreset;
+    headerFooter: HeaderFooter;
   }): OpenDocument {
     const existing = documents.find((d) => d.filePath === data.filePath);
     if (existing) {
@@ -112,6 +118,7 @@ function createWorkspaceState() {
       filePath: data.filePath,
       pageSize: data.pageSize,
       margins: data.margins,
+      headerFooter: data.headerFooter,
       revision: 0,
     };
     documents.push(doc);
@@ -136,6 +143,7 @@ function createWorkspaceState() {
     content: string;
     pageSize: PageSize;
     margins: MarginsPreset;
+    headerFooter: HeaderFooter;
   }): OpenDocument {
     const doc: OpenDocument = {
       id: data.id,
@@ -144,6 +152,7 @@ function createWorkspaceState() {
       content: data.content,
       pageSize: data.pageSize,
       margins: data.margins,
+      headerFooter: data.headerFooter,
       revision: 0,
       recovered: true,
     };

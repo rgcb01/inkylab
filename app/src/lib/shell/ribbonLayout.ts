@@ -3,6 +3,7 @@ import type { IconName } from "../icons";
 import type { RibbonGroupDef, RibbonGalleryCommand } from "../ribbon/ribbonTypes";
 import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapters";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
+import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 
 /**
  * Configuración DECLARATIVA de la cinta de producción (R01, ver
@@ -172,6 +173,25 @@ export const RIBBON_TABS: TabSpec[] = [
           { command: "insert.equation", size: "large" },
           { command: "insert.equationBlock", size: "large" },
           { command: "insert.calculation", size: "large" },
+        ],
+      },
+      {
+        id: "header-footer",
+        label: "Encabezado y pie",
+        priority: 5,
+        items: [
+          { command: "insert.header", size: "large" },
+          { command: "insert.footer", size: "large" },
+          {
+            menu: "insert.pageNumber",
+            label: "Número de página",
+            icon: "pageNumber",
+            size: "large",
+            commands: [
+              ...PAGE_NUMBER_PRESETS.map((p) => `insert.pageNumber.${p.id}`),
+              "insert.pageNumber.remove",
+            ],
+          },
         ],
       },
     ],

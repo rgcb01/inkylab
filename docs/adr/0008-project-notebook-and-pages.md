@@ -13,8 +13,8 @@ formato híbrido (carpeta de trabajo + paquete portátil); compatibilidad con
 `.engnb`. Además pide **definir la relación entre páginas conceptuales y
 físicas antes de cambiar el modelo existente**.
 
-Hoy: un `.engnb` es un JSON (`schemaVersion` 1) con `id`, `title`,
-`content` (HTML de Tiptap), `pageSize` y `margins` por documento. Las
+Hoy: un `.engnb` es un JSON (`schemaVersion` 2) con `id`, `title`,
+`content` (HTML de Tiptap), `pageSize`, `margins` y `headerFooter` por documento. Las
 páginas físicas las genera la paginación de vista y no se guardan; el salto
 de página manual es un nodo del contenido.
 
@@ -36,8 +36,8 @@ de página manual es un nodo del contenido.
 3. **Cuaderno**: secuencia ordenada de capítulos y páginas conceptuales; un
    documento actual es un cuaderno de un capítulo implícito.
 4. **Formato**: `.engnb` sigue siendo el archivo de un documento o
-   cuaderno, con migración versionada (`schemaVersion` 2 al introducir
-   páginas conceptuales). El **proyecto** es una carpeta con manifiesto
+   cuaderno, con migración versionada (`schemaVersion` 3 al introducir
+   páginas conceptuales; el 2 ya lo usan los encabezados y pies). El **proyecto** es una carpeta con manifiesto
    (`manifest.json`), lockfile de bibliotecas y subcarpetas (`notebooks/`,
    `models/`, `datasets/`, `simulations/`, `publications/`, `assets/`,
    `references/`) que contiene `.engnb`; el **paquete** es esa carpeta
@@ -48,7 +48,8 @@ de página manual es un nodo del contenido.
 
 - La paginación de vista actual no cambia: solo aprende a empezar hoja en
   cada página conceptual y a usar su formato.
-- Encabezados, pies y numeración (siguiente porción de M05) se definen ya
-  como propiedades heredables (cuaderno/sección/página), para no tener que
-  migrarlos después.
+- Encabezados, pies y numeración (implementados en M05, esquema 2) se
+  guardan hoy en el documento como un objeto `headerFooter` autocontenido,
+  pensado para colgar luego de cuaderno, sección o página sin cambiar su
+  forma: la herencia solo decidirá qué objeto aplica a cada hoja.
 - Nada de esto cambia el formato hasta que se acepte.

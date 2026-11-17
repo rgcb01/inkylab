@@ -17,18 +17,42 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 1, desde M05)
+### Esquema actual (versión 2, desde M05: encabezados y pies)
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "<uuid del documento>",
   "title": "<nombre, sin extensión>",
   "content": "<HTML de Tiptap>",
   "pageSize": "a4 | letter",
-  "margins": "narrow | normal | wide"
+  "margins": "narrow | normal | wide",
+  "headerFooter": {
+    "header": { "left": "", "center": "", "right": "" },
+    "footer": { "left": "", "center": "Página {página} de {páginas}", "right": "" },
+    "differentFirstPage": false
+  }
 }
 ```
+
+`headerFooter` (versión 2): texto plano por celda (máx. 200 caracteres),
+con los campos `{página}`, `{páginas}` y `{título}` (también sin tilde),
+que se sustituyen al dibujar cada hoja; el archivo guarda el texto con los
+campos, no los números. **Migración 1 → 2**: un archivo sin el campo (o con
+el campo mal formado) abre sin encabezado ni pie; nunca falla
+(`normalizeHeaderFooter`). Verificado en la app nativa con un borrador real
+del esquema 1 (`app/scripts/native-header-footer-check.mjs`).
+
+**Archivo de un esquema más nuevo** (desde esta versión): se abre igual y
+se muestra el aviso "se creó con una versión más nueva… si lo guardas con
+esta versión podrían perderse datos que esta no conoce". Verificado en
+nativo con un borrador de esquema 3. `KNOWN_SCHEMA_VERSION` del frontend
+(`documentPayload.ts`) y `FILE_SCHEMA_VERSION` del core (Rust) deben
+coincidir.
+
+### Esquema 1 (M05, tamaño y márgenes)
+
+Igual que el 2 sin `headerFooter`.
 
 `pageSize`/`margins` se agregaron en M05 (formato de página real, ver
 `app/src/lib/shell/pageFormat.ts`) — subieron `FILE_SCHEMA_VERSION` de 0 a 1

@@ -22,6 +22,14 @@ import { MARGIN_PRESETS, PAGE_SIZES, type MarginsPreset, type PageSize } from ".
 import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
+import {
+  PAGE_NUMBER_PRESETS,
+  applyPageNumberPreset,
+  hasPageNumbers,
+  isPresetActive,
+  removePageNumbers,
+} from "./headerFooter";
+import { inspectorRequest } from "./inspectorRequest.svelte";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -556,6 +564,69 @@ export function registerAppCommands() {
   });
 
   registerRibbonRefinementCommands();
+  registerHeaderFooterCommands();
+}
+
+/**
+ * Encabezado, pie y número de página (M05, headerFooter.ts). Encabezado y
+ * Pie de página llevan al inspector (donde se escribe el texto, con
+ * nombre accesible); el número de página tiene posiciones predefinidas.
+ */
+function registerHeaderFooterCommands() {
+  const noDoc = () => "No hay documento abierto";
+  const editBand = (band: "header" | "footer") => () => {
+    // Visible aunque la ventana sea estrecha: el usuario lo pidió.
+    shellLayout.inspectorCollapsed = false;
+    inspectorRequest.focus(`inspector-${band}-center`);
+  };
+  commandRegistry.register({
+    id: "insert.header",
+    label: "Encabezado",
+    icon: "pageHeader",
+    description: "Texto en el margen superior de cada hoja (se edita en el inspector).",
+    isEnabled: () => !!workspace.active,
+    disabledReason: noDoc,
+    execute: editBand("header"),
+  });
+  commandRegistry.register({
+    id: "insert.footer",
+    label: "Pie de página",
+    icon: "pageFooter",
+    description: "Texto en el margen inferior de cada hoja (se edita en el inspector).",
+    isEnabled: () => !!workspace.active,
+    disabledReason: noDoc,
+    execute: editBand("footer"),
+  });
+  for (const preset of PAGE_NUMBER_PRESETS) {
+    commandRegistry.register({
+      id: `insert.pageNumber.${preset.id}`,
+      label: `Número de página: ${preset.label}`,
+      icon: "pageNumber",
+      isEnabled: () => !!workspace.active,
+      disabledReason: noDoc,
+      checked: () => !!workspace.active && isPresetActive(workspace.active.headerFooter, preset),
+      execute: () => {
+        const doc = workspace.active;
+        if (!doc || isPresetActive(doc.headerFooter, preset)) return;
+        applyPageNumberPreset(doc.headerFooter, preset);
+        workspace.markChanged(doc);
+      },
+    });
+  }
+  commandRegistry.register({
+    id: "insert.pageNumber.remove",
+    label: "Quitar números de página",
+    icon: "pageNumber",
+    isEnabled: () => !!workspace.active && hasPageNumbers(workspace.active.headerFooter),
+    disabledReason: () =>
+      workspace.active ? "El documento no tiene números de página" : "No hay documento abierto",
+    execute: () => {
+      const doc = workspace.active;
+      if (!doc) return;
+      removePageNumbers(doc.headerFooter);
+      workspace.markChanged(doc);
+    },
+  });
 }
 
 /**
