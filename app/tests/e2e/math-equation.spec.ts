@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
+import { clickRibbonCommand, ribbonCommandLocator, newDocument } from "./ribbonTestUtils";
 
 /**
  * M07 — autoría matemática, primera porción (ver MathInlineExtension.ts y
@@ -21,7 +21,7 @@ test.describe("Ecuaciones en línea (M07)", () => {
 
   test("insertar una ecuación crea un <math-field> real en el documento", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickRibbonCommand(page, "Ecuación", "Insertar");
@@ -32,7 +32,7 @@ test.describe("Ecuaciones en línea (M07)", () => {
 
   test("escribir en el campo de matemáticas marca el documento como sucio", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickRibbonCommand(page, "Ecuación", "Insertar");
@@ -53,13 +53,13 @@ test.describe("Ecuaciones en línea (M07)", () => {
 
   test("cada documento conserva su propia ecuación independientemente", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor1 = page.locator(".editor-slot.active .tiptap");
     await editor1.click();
     await clickRibbonCommand(page, "Ecuación", "Insertar");
     await expect(editor1.locator("math-field")).toHaveCount(1);
 
-    await clickRibbonCommand(page, "Nuevo documento", "Documento"); // está en Inicio
+    await newDocument(page);
     const editor2 = page.locator(".editor-slot.active .tiptap");
     await expect(editor2.locator("math-field")).toHaveCount(0);
   });
@@ -72,7 +72,7 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
@@ -87,7 +87,7 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
 
   test("escribir en la ecuación de bloque marca el documento como sucio", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
@@ -119,7 +119,7 @@ test.describe("Ecuaciones en bloque (M07, continuación)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
 
@@ -135,7 +135,7 @@ test("D05: una ecuación vacía sigue visible como hueco punteado al salir de el
 }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
   const editor = page.locator(".editor-slot.active .tiptap");
   await editor.click();
   await clickRibbonCommand(page, "Ecuación", "Insertar");
@@ -160,7 +160,7 @@ test("se puede escribir con el teclado en una ecuación recién insertada (en l�
   // y MathLive 0.111 lo trataba como de solo lectura — ninguna tecla entraba.
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
   for (const [button, name] of [
     ["Ecuación", "Ecuación"],
     ["Ecuación en bloque", "Ecuación en bloque"],

@@ -1,6 +1,13 @@
 import type { IconName } from "../icons";
 import type { MenuItem } from "../ui/menu/menuTypes";
 
+/**
+ * Datos de la cinta. Los estados (`disabled`, `pressed`, `checked`…) pueden
+ * ser getters: la cinta los lee en cada render y Svelte rastrea lo que el
+ * getter lea, así un cambio de selección solo actualiza los botones
+ * afectados en vez de reconstruir la cinta entera (ver
+ * shell/commandAdapters.ts).
+ */
 type RibbonCommandBase = {
   id: string;
   label: string;
@@ -12,6 +19,8 @@ type RibbonCommandBase = {
   disabled?: boolean;
   disabledReason?: string;
   shortcut?: string;
+  /** Frase para el tooltip (nombre + descripción + atajo). */
+  description?: string;
 };
 
 export type RibbonButtonCommand = RibbonCommandBase & {
@@ -27,9 +36,39 @@ export type RibbonToggleCommand = RibbonCommandBase & {
 export type RibbonDropdownCommand = RibbonCommandBase & {
   kind: "dropdown";
   items: MenuItem[];
+  /** Muestra en lugar del icono (p. ej. `math:greek` → α β θ). */
+  preview?: string;
 };
 
-export type RibbonCommand = RibbonButtonCommand | RibbonToggleCommand | RibbonDropdownCommand;
+/**
+ * Elemento de una galería: una muestra visual del resultado (un estilo de
+ * párrafo con su tipografía real, una estructura matemática con notación
+ * real), no un icono. `preview` es la clave de la muestra en
+ * `$lib/previews` (sistema B, docs/SCIENTIFIC_VISUAL_LANGUAGE.md).
+ */
+export type RibbonGalleryItem = {
+  id: string;
+  label: string;
+  preview: string;
+  description?: string;
+  shortcut?: string;
+  disabled?: boolean;
+  disabledReason?: string;
+  /** Estado actual (p. ej. el estilo del párrafo del cursor). */
+  checked?: boolean;
+  onSelect: () => void;
+};
+
+export type RibbonGalleryCommand = RibbonCommandBase & {
+  kind: "gallery";
+  /** "slip": muestras anchas de una fila (estilos); "tile": muestras
+      chicas en dos filas (notación matemática). */
+  layout: "slip" | "tile";
+  items: RibbonGalleryItem[];
+};
+
+export type RibbonCommand =
+  RibbonButtonCommand | RibbonToggleCommand | RibbonDropdownCommand | RibbonGalleryCommand;
 
 export type RibbonGroupDef = {
   id: string;
@@ -39,4 +78,14 @@ export type RibbonGroupDef = {
   commands: RibbonCommand[];
 };
 
-export type RibbonGroupMode = "full" | "compact" | "collapsed";
+/**
+ * Presentación de un grupo según el espacio:
+ * - `full`: botones grandes y chicos, galerías desplegadas, rótulo abajo.
+ * - `compact`: todo en botones chicos; las galerías pasan a un desplegable.
+ * - `collapsed`: un solo botón con el menú del grupo entero.
+ * - `simplified`: una sola fila sin rótulo (cinta simplificada).
+ */
+export type RibbonGroupMode = "full" | "compact" | "collapsed" | "simplified";
+
+/** Clásica (cuerpo de ~104 px), simplificada (una fila) o contraída. */
+export type RibbonDisplayMode = "classic" | "simplified" | "collapsed";

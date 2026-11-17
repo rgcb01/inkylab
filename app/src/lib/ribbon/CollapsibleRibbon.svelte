@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { Icon } from "../icons";
-  import IconButton from "../ui/IconButton.svelte";
+  import DropdownMenu from "../ui/DropdownMenu.svelte";
+  import type { MenuItem } from "../ui/menu/menuTypes";
   import RibbonGroupRenderer from "./RibbonGroupRenderer.svelte";
   import RibbonSeparator from "./RibbonSeparator.svelte";
-  import type { RibbonGroupDef, RibbonGroupMode } from "./ribbonTypes";
+  import type { RibbonDisplayMode, RibbonGroupDef, RibbonGroupMode } from "./ribbonTypes";
   import { assignKeytips, normalizeKeytipText } from "./keytips";
 
   /** `contextual`: pestaña que solo aparece en un contexto (p. ej. cursor
@@ -20,25 +21,32 @@
   };
 
   /**
-   * Ribbon responsivo con overflow real (ver docs/DESIGN_SYSTEM.md, M02B):
-   * cada grupo se mide en sus 3 modos posibles (full/compact/collapsed) en
-   * una capa oculta, y según el ancho disponible del contenedor se decide,
-   * en orden de prioridad (los grupos con prioridad más baja ceden
-   * primero), qué modo usa cada grupo. Nunca se pierde un comando: el que
-   * no cabe queda dentro del menú del grupo colapsado, no desaparece.
+   * Ribbon responsivo con overflow real (ver docs/RIBBON_SPEC.md):
+   * cada grupo se mide en sus modos posibles en una capa oculta, y según
+   * el ancho disponible se decide, en orden de prioridad (los grupos con
+   * prioridad más baja ceden primero), qué modo usa cada grupo. Nunca se
+   * pierde un comando: el que no cabe queda en el menú del grupo plegado.
+   *
+   * Presentación (`displayMode`): clásica (completo → compacto → plegado),
+   * simplificada (una fila → plegado) o contraída (solo pestañas; pulsar
+   * una muestra la clásica superpuesta).
    */
   let {
     tabs,
     groupsByTab,
     active = $bindable(tabs[0]?.id ?? ""),
-    collapsed = $bindable(false),
+    displayMode = $bindable<RibbonDisplayMode>("classic"),
+    displayOptions = [],
     leading,
     trailing,
   }: {
     tabs: Tab[];
     groupsByTab: Record<string, RibbonGroupDef[]>;
     active?: string;
-    collapsed?: boolean;
+    displayMode?: RibbonDisplayMode;
+    /** Opciones del menú "Opciones de presentación de la cinta" (comandos
+        del registro, ver AppShell). */
+    displayOptions?: MenuItem[];
     /** Antes de las pestañas: la pestaña Archivo (D04), que abre una vista
         y no un panel de comandos, por eso no es un `role="tab"`. */
     leading?: Snippet;
@@ -46,24 +54,27 @@
     trailing?: Snippet;
   } = $props();
 
-  const SEPARATOR_WIDTH = 17;
+  const collapsed = $derived(displayMode === "collapsed");
+  /** Escalera de modos de grupo de la presentación actual. */
+  const ladder = $derived<RibbonGroupMode[]>(
+    displayMode === "simplified" ? ["simplified", "collapsed"] : ["full", "compact", "collapsed"],
+  );
+
+  /** Separador: 1 px + 4 px de margen a cada lado. */
+  const SEPARATOR_WIDTH = 9;
 
   let containerWidth = $state(0);
-  let fullWidths = $state<Record<string, number>>({});
-  let compactWidths = $state<Record<string, number>>({});
-  let collapsedWidths = $state<Record<string, number>>({});
+  let widths = $state<Record<string, Partial<Record<RibbonGroupMode, number>>>>({});
 
   const groups = $derived(groupsByTab[active] ?? []);
 
   const modeByGroup = $derived.by(() => {
     const state: Record<string, RibbonGroupMode> = {};
-    for (const g of groups) state[g.id] = "full";
+    for (const g of groups) state[g.id] = ladder[0];
 
     const widthOf = (g: RibbonGroupDef): number => {
-      const mode = state[g.id];
-      if (mode === "collapsed") return collapsedWidths[g.id] ?? 80;
-      if (mode === "compact") return compactWidths[g.id] ?? fullWidths[g.id] ?? 0;
-      return fullWidths[g.id] ?? 0;
+      const w = widths[g.id] ?? {};
+      return w[state[g.id]] ?? w[ladder[0]] ?? 0;
     };
     const totalWidth = (): number =>
       groups.reduce(
@@ -72,14 +83,14 @@
       );
 
     const byPriorityAsc = [...groups].sort((a, b) => a.priority - b.priority);
-
-    for (const g of byPriorityAsc) {
-      if (totalWidth() <= containerWidth) break;
-      if (state[g.id] === "full") state[g.id] = "compact";
-    }
-    for (const g of byPriorityAsc) {
-      if (totalWidth() <= containerWidth) break;
-      state[g.id] = "collapsed";
+    // Un escalón cada vez para todos los grupos (de menor a mayor
+    // prioridad) antes de bajar el siguiente: así un grupo importante no se
+    // pliega mientras otro menos importante sigue completo.
+    for (let step = 1; step < ladder.length; step++) {
+      for (const g of byPriorityAsc) {
+        if (totalWidth() <= containerWidth) return state;
+        state[g.id] = ladder[step];
+      }
     }
     return state;
   });
@@ -374,6 +385,24 @@
     };
   });
 
+  /**
+   * Pulsar un comando con el ratón no le quita el foco al documento: el
+   * cursor, la selección y la ecuación en edición siguen donde estaban
+   * (como en Office). Los que abren un menú sí lo toman (el menú necesita
+   * el foco para las flechas). Con teclado no cambia nada.
+   */
+  function onContentMouseDown(e: MouseEvent) {
+    const target = e.target as HTMLElement;
+    if (!target.closest(".ribbon-content")) return;
+    const button = target.closest("button");
+    if (button && !button.hasAttribute("aria-haspopup")) e.preventDefault();
+  }
+  $effect(() => {
+    const el = ribbonEl;
+    el?.addEventListener("mousedown", onContentMouseDown);
+    return () => el?.removeEventListener("mousedown", onContentMouseDown);
+  });
+
   function onKeydown(e: KeyboardEvent, index: number) {
     let target: number;
     if (e.key === "ArrowRight") target = (index + 1) % tabs.length;
@@ -394,6 +423,7 @@
 <div
   class="ribbon"
   class:peeking={peek}
+  class:collapsed
   role="region"
   aria-label="Cinta de opciones"
   bind:this={ribbonEl}
@@ -426,21 +456,33 @@
     </div>
     <div class="ribbon-tabstrip-spacer"></div>
     {#if trailing}{@render trailing()}{/if}
-    <IconButton
-      label={collapsed ? "Expandir cinta" : "Contraer cinta"}
-      size="sm"
-      onclick={() => (collapsed = !collapsed)}
-    >
-      {#if collapsed}
-        <Icon name="chevronDown" size={14} />
-      {:else}
-        <Icon name="chevronUp" size={14} />
-      {/if}
-    </IconButton>
+    {#if displayOptions.length > 0}
+      <DropdownMenu items={displayOptions}>
+        {#snippet trigger(toggle: () => void, open: boolean)}
+          <button
+            type="button"
+            class="ribbon-display-button"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            aria-label="Opciones de presentación de la cinta"
+            title="Opciones de presentación de la cinta (Ctrl+F1 contrae o expande)"
+            onclick={toggle}
+          >
+            <Icon name={collapsed ? "chevronDown" : "chevronUp"} size={14} />
+          </button>
+        {/snippet}
+      </DropdownMenu>
+    {/if}
   </div>
 
   {#if !collapsed || peek}
-    <div class="ribbon-content" class:peek role="tabpanel" bind:clientWidth={containerWidth}>
+    <div
+      class="ribbon-content"
+      class:peek
+      class:simplified={displayMode === "simplified" && !peek}
+      role="tabpanel"
+      bind:clientWidth={containerWidth}
+    >
       {#each groups as group, index (group.id)}
         <RibbonGroupRenderer {group} mode={modeByGroup[group.id] ?? "full"} {keytips} />
         {#if index < groups.length - 1}
@@ -471,15 +513,15 @@
      conocer su ancho natural real, sin adivinarlo con constantes. -->
 <div class="ribbon-measure" inert aria-hidden="true">
   {#each groups as group (group.id)}
-    <div bind:clientWidth={fullWidths[group.id]}>
-      <RibbonGroupRenderer {group} mode="full" />
-    </div>
-    <div bind:clientWidth={compactWidths[group.id]}>
-      <RibbonGroupRenderer {group} mode="compact" />
-    </div>
-    <div bind:clientWidth={collapsedWidths[group.id]}>
-      <RibbonGroupRenderer {group} mode="collapsed" />
-    </div>
+    {#each ladder as mode (mode)}
+      <div
+        class="ribbon-measure-cell"
+        class:simplified={mode === "simplified"}
+        bind:clientWidth={null, (w) => (widths[group.id] = { ...widths[group.id], [mode]: w })}
+      >
+        <RibbonGroupRenderer {group} {mode} />
+      </div>
+    {/each}
   {/each}
 </div>
 
@@ -497,74 +539,137 @@
   }
   .ribbon-tabstrip {
     display: flex;
-    align-items: center;
-    padding: 0 var(--space-2);
+    align-items: flex-end;
+    height: 32px;
+    padding: 0 var(--space-3);
   }
   .ribbon-tabstrip-tabs {
     display: flex;
+    align-items: flex-end;
+    align-self: stretch;
   }
   .ribbon-tabstrip-spacer {
     flex: 1;
   }
+  /* Pestañas como las de índice de un cuaderno: la activa es una lengüeta
+     de papel (el mismo papel del cuerpo de comandos) unida al cuerpo, con
+     un filo de tinta petróleo arriba. Las demás quedan sobre el cromo. */
   .ribbon-tabstrip-tab {
-    background: transparent;
-    border: none;
-    border-bottom: 2px solid transparent;
+    position: relative;
+    height: 28px;
+    margin-bottom: -1px;
     padding: 0 var(--space-4);
-    height: var(--control-height-lg);
+    background: transparent;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
     font-family: var(--font-family-ui);
     font-size: var(--font-size-md);
+    font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
     cursor: pointer;
+    white-space: nowrap;
   }
-  .ribbon-tabstrip-tab:hover {
+  .ribbon-tabstrip-tab:hover:not(.active) {
     background: var(--state-hover-bg);
+    color: var(--text-primary);
   }
   .ribbon-tabstrip-tab.active {
+    z-index: 1;
+    background: var(--surface-ribbon);
+    border-color: var(--border-default);
     color: var(--text-primary);
-    border-bottom-color: var(--accent-default);
     font-weight: var(--font-weight-semibold);
+    box-shadow: inset 0 2px 0 var(--accent-default);
   }
-  /* Pestaña contextual: rótulo de grupo encima y barra de acento arriba,
-     para distinguirla de las fijas sin depender solo del color. */
+  /* Contraída: sin cuerpo debajo, la activa no se une a nada; se marca
+     solo con el filo de tinta. */
+  .ribbon.collapsed .ribbon-tabstrip-tab.active:not([aria-expanded="true"]) {
+    background: transparent;
+    border-color: transparent;
+    margin-bottom: 0;
+  }
+  /* Pestaña contextual: rótulo de su herramienta encima, texto petróleo y
+     un leve tinte petróleo; distinta de las fijas sin depender solo del
+     color (lleva el rótulo). */
   .ribbon-tabstrip-tab.contextual {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1px;
+    gap: 0;
+    height: 31px;
     line-height: 1.1;
-    padding-top: 3px;
     color: var(--accent-default);
-    box-shadow: inset 0 3px 0 var(--accent-default);
+    background: var(--accent-subtle-bg);
+  }
+  .ribbon-tabstrip-tab.contextual.active {
+    background: var(--surface-ribbon);
   }
   /* El rótulo va en el flujo: la pestaña mide al menos lo que él. */
   .ribbon-tab-context {
-    font-size: 9px;
-    font-weight: 400;
+    font-size: 10px;
+    font-weight: var(--font-weight-regular);
     color: var(--text-secondary);
     white-space: nowrap;
+  }
+  .ribbon-display-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    width: var(--control-height-sm);
+    height: var(--control-height-sm);
+    margin-left: var(--space-2);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .ribbon-display-button:hover,
+  .ribbon-display-button[aria-expanded="true"] {
+    background: var(--state-hover-bg);
+    border-color: var(--border-default);
+    color: var(--text-primary);
   }
   .ribbon {
     position: relative;
   }
-  /* Cinta temporal (cinta contraída + pestaña pulsada): superpuesta. */
+  /* Cinta temporal (cinta contraída + pestaña pulsada): superpuesta. Es
+     una superposición: lleva la sombra de superposición del sistema. */
   .ribbon-content.peek {
     position: absolute;
     top: 100%;
     left: 0;
     right: 0;
+    margin-top: -1px;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
     border-bottom: 1px solid var(--border-default);
   }
+  /* Cuerpo clásico: 104 px (comandos de 84 + rótulo de 16 + aire). */
   .ribbon-content {
     display: flex;
     align-items: stretch;
-    height: 92px;
-    padding: var(--space-1) var(--space-2);
+    height: 104px;
+    box-sizing: border-box;
+    padding: var(--space-2) var(--space-2) var(--space-1);
     overflow: hidden;
     background: var(--surface-ribbon);
     border-top: 1px solid var(--border-default);
+  }
+  /* Simplificada: una fila de 44 px. */
+  .ribbon-content.simplified {
+    height: 44px;
+    padding: var(--space-2);
+    align-items: center;
+  }
+  .ribbon-measure-cell {
+    display: flex;
+    height: 95px;
+  }
+  .ribbon-measure-cell.simplified {
+    height: 36px;
   }
   /* Teclas de acceso: recuadro invertido (texto del tema sobre fondo de
      la cinta, >= 12:1 en ambos temas). Las de comandos deshabilitados

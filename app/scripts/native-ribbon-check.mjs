@@ -48,7 +48,8 @@ out.tableTabAfterLeaving = await tableTab.count();
 out.activeAfterLeaving = await page.locator('[role="tab"][aria-selected="true"]').textContent();
 
 // 4) Cinta contraída: Insertar se muestra superpuesta; un comando la cierra.
-await page.getByRole("button", { name: "Contraer cinta" }).click();
+await page.getByRole("button", { name: "Opciones de presentación de la cinta" }).click();
+await page.getByRole("menuitemcheckbox", { name: "Cinta contraída" }).click();
 const y0 = (await editor.boundingBox()).y;
 await tab("Insertar").click();
 await panel.waitFor();
@@ -57,7 +58,8 @@ await page.screenshot({ path: path.join(outDir, "ribbon-native-peek.png") });
 await page.keyboard.press("Escape");
 out.escapeClosed = (await panel.count()) === 0;
 out.focusBackOnTab = await tab("Insertar").evaluate((el) => el === document.activeElement);
-await page.getByRole("button", { name: "Expandir cinta" }).click();
+await page.getByRole("button", { name: "Opciones de presentación de la cinta" }).click();
+await page.getByRole("menuitemcheckbox", { name: "Cinta clásica" }).click();
 
 // Cerrar SOLO el documento de prueba, descartándolo.
 await editor.click();

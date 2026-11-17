@@ -28,16 +28,27 @@ async function dragRibbonHandleTo(page: import("@playwright/test").Page, targetW
 }
 
 test.describe("Ribbon: overflow responsivo", () => {
-  test("a 280px, Documento y Fuente colapsan; Portapapeles permanece completo", async ({
+  // Desde R02 los comandos chicos se apilan en dos filas y los grupos
+  // compactos ocupan menos: los anchos de prueba bajaron de 280 a 250/240.
+  test("a 250px se pliega primero el de menor prioridad (Documento); los demás siguen como botones", async ({
     page,
   }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 280);
+    await dragRibbonHandleTo(page, 250);
 
     await expect(page.getByRole("button", { name: "Pegar" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Copiar" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Fuente", exact: false })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Negrita" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Documento", exact: false })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Guardar como" })).toHaveCount(0);
+  });
+
+  test("a 240px también se pliega Fuente (a ese ancho ya no cabe nada completo)", async ({
+    page,
+  }) => {
+    await page.goto("/gallery");
+    await dragRibbonHandleTo(page, 240);
+    await expect(page.getByRole("button", { name: "Fuente", exact: false })).toBeVisible();
     await expect(page.getByRole("button", { name: "Negrita" })).toHaveCount(0);
   });
 
@@ -45,7 +56,7 @@ test.describe("Ribbon: overflow responsivo", () => {
     page,
   }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 280);
+    await dragRibbonHandleTo(page, 240);
 
     await page.getByRole("button", { name: "Fuente", exact: false }).click();
     await expect(page.getByRole("menuitemcheckbox", { name: "Negrita" })).toBeVisible();
@@ -59,7 +70,7 @@ test.describe("Ribbon: overflow responsivo", () => {
 
   test("submenú anidado: comando dropdown dentro de un grupo colapsado", async ({ page }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 280);
+    await dragRibbonHandleTo(page, 240);
 
     await page.getByRole("button", { name: "Documento", exact: false }).click();
     const saveAs = page.getByRole("menuitem", { name: "Guardar como" });
@@ -79,7 +90,7 @@ test.describe("Ribbon: overflow responsivo", () => {
     page,
   }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 280);
+    await dragRibbonHandleTo(page, 240);
 
     await page.getByRole("button", { name: "Fuente", exact: false }).click();
     await page.getByRole("menuitemcheckbox", { name: "Negrita" }).click();

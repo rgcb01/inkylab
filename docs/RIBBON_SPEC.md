@@ -1,125 +1,284 @@
 # Especificación de la cinta (ribbon)
 
-Implementación: `app/src/lib/ribbon/` (`CollapsibleRibbon`,
-`RibbonGroupRenderer`). Contenido: `groupsByTab` en
-`app/src/lib/shell/AppShell.svelte`. Cada botón es un comando del registro
-(ver UX_ARCHITECTURE.md §Una sola fuente de comandos).
+Implementación: `app/src/lib/ribbon/` (primitivas genéricas) y
+`app/src/lib/shell/ribbonLayout.ts` (configuración de producción). Cada
+control de la cinta es un comando del registro (`appCommands.ts`; ver
+UX_ARCHITECTURE.md §Una sola fuente de comandos). Este documento separa lo
+**implementado** (§1–§9) de la **arquitectura futura** (§10), que no tiene
+botones en la aplicación.
 
-## Estructura
+Metáfora: una bandeja ordenada de instrumentos científicos sobre papel, no
+una colección de botones genéricos. Interacción tomada de Office (cinta,
+pestañas contextuales, teclas de acceso, presentaciones); identidad visual
+propia (Scientific Editorial: papel, tinta, petróleo).
 
-- **Tira**: pestaña **Archivo** (fondo de acento sólido; abre la vista
-  Archivo, no es una pestaña de cinta), pestañas `role="tab"` (Inicio,
-  Insertar, Vista y, si aplica, la contextual Tabla), barra de
-  acceso rápido (`role="toolbar"`: Guardar, Deshacer, Rehacer), botón
-  Contraer/Expandir cinta.
-- **Cuerpo**: `role="tabpanel"` con los grupos de la pestaña activa. Cada
-  grupo: comandos arriba, nombre del grupo abajo.
+## 1. Anatomía
 
-## Contenido actual
+| Parte | Implementación |
+|---|---|
+| Barra de título | La nativa de Windows (pluma + "Documento • — Scientific Ink"). Ver §9, desviación. |
+| Tira de pestañas (32 px) | Pestaña **Archivo** (acento sólido, abre la vista Archivo), pestañas `role="tab"`, barra de acceso rápido, botón de opciones de presentación. |
+| Pestañas contextuales | Tabla, Ecuación (§4). |
+| Grupos | Comandos arriba, rótulo de 11 px abajo, todos a la misma altura; sin cajas: un filete vertical de 1 px entre grupos. |
+| Desborde | Cada grupo: completo → compacto → plegado en un menú (§6). |
+| Presentación | Clásica, simplificada, contraída (§5). |
 
-| Pestaña | Grupo (prioridad) | Comandos |
+### Composición visual (R02)
+
+- **Pestañas como las de índice de un cuaderno**: la activa es una
+  lengüeta de papel (el mismo papel del cuerpo, `--surface-ribbon`) unida
+  al cuerpo, con un filo de tinta petróleo de 2 px arriba; las demás quedan
+  sobre el cromo (`--surface-chrome`). IBM Plex Sans 13 px 500; la activa
+  600.
+- **Cuerpo clásico de 104 px** (comandos de ~84 + rótulos de 16).
+- **Comandos grandes**: icono Phosphor Light de 32 px sobre su nombre de
+  12 px (hasta dos líneas, 56–76 px de ancho). **Chicos**: icono Regular de
+  20 px en 28 × 28 px; los chicos seguidos se apilan en **dos filas** (B I U
+  / S borrar formato), como Fuente en Word, en vez de una fila larga.
+- **Galerías sobre papel**: las muestras van en fichas del blanco de la
+  página (`--document-page-bg`, igual en ambos temas) con el borde fino de
+  la hoja: estilos de párrafo (88 × 58 px, una fila) y notación matemática
+  (40 × 34 px, dos filas). Es el único elemento "memorable"; todo lo demás
+  queda sobrio.
+- **Estados**: pasar = papel teñido de petróleo (`--accent-subtle-bg`) +
+  borde de tinta suave; pulsar = más tinta; activo/alternado = fondo de
+  selección + borde de acento (forma, no solo color); deshabilitado =
+  atenuado con el motivo en el tooltip.
+- **Tooltips**: nombre y atajo; debajo, una frase de descripción si la hay;
+  deshabilitado, el motivo (`ribbonTooltip.ts`, `title` nativo).
+- Latón (`--brand-brass`): no se usa en la cinta. Se reserva para
+  decoración y la cinta no tiene ningún elemento decorativo.
+
+## 2. Esquema de configuración (R01)
+
+`ribbonLayout.ts` es **declarativo**: pestañas → grupos (`id`, rótulo,
+prioridad) → elementos, cada uno de los cuales nombra comandos del
+registro:
+
+- `{ command, size? }` — botón o alternador (según el comando tenga
+  `checked`).
+- `{ menu, label, icon, size?, preview?, commands[] }` — desplegable cuyas
+  opciones son comandos (con `checked` si lo tienen).
+- `{ gallery, label, icon, layout: "slip" | "tile", items: {command,
+  preview}[] }` — galería de muestras.
+
+`buildRibbonGroups` lo convierte en `RibbonGroupDef` **una sola vez**. Los
+estados (`disabled`, `pressed`, `checked`) son getters que leen
+`activeEditorState.version`: un cambio de selección solo reevalúa los
+botones, sin reconstruir la cinta (antes se rehacía entera en cada tecla;
+hallazgo de la auditoría R01). Un comando inexistente en el registro es un
+error de configuración (excepción), nunca un botón muerto.
+
+Cada comando del registro puede tener: id estable, etiqueta, descripción,
+icono, atajo, `isEnabled` + `disabledReason`, `checked`, `isAvailable`.
+Pendiente del contrato propuesto: estado mixto (no hay comandos con
+selección mixta todavía) y nombres localizados (la app es solo en
+español).
+
+## 3. Contenido actual
+
+| Pestaña (tecla) | Grupo (prioridad) | Contenido |
 |---|---|---|
-| Inicio | Documento (10) | Nuevo documento (grande), Abrir (grande), Cerrar |
-| | Guardado (5) | Guardar (grande), Guardar como |
-| | Edición (9) | Deshacer, Rehacer |
-| | Fuente (8) | Negrita, Cursiva, Subrayado |
-| | Párrafo (7) | Párrafo, Título 1–3, lista con viñetas, lista numerada, cita |
-| Insertar | Ecuaciones (10) | Ecuación, Ecuación en bloque (grandes) |
-| | Tablas (9) | Tabla (grande) |
-| | Cálculo (8) | Cálculo (grande) |
-| | Páginas (7) | Salto de página (grande, Ctrl+Enter) |
-| **Tabla** (contextual) | Filas y columnas (10) | Insertar fila arriba / debajo, columna a la izquierda / derecha |
-| | Combinar (9) | Combinar celdas, Dividir celda (grandes) |
-| | Eliminar (8) | Desplegable: Eliminar fila, Eliminar columna, Eliminar tabla |
-| Vista | Paneles (10) | Panel de navegación, Inspector de propiedades (alternan) |
-| | Zoom (8) | Acercar, Alejar, 100 %, Ajustar al ancho (grande, alterna) |
+| Inicio (I) | Deshacer (9) | Deshacer, Rehacer |
+| | Fuente (10) | Negrita, Cursiva, Subrayado, Tachado, Borrar formato |
+| | Párrafo (8) | Lista con viñetas, Lista numerada |
+| | Estilos (7) | Galería: Párrafo, Título 1–3, Cita, cada uno escrito con su estilo |
+| | Edición (5) | Seleccionar todo |
+| Insertar (N) | Páginas (7) | Salto de página |
+| | Tablas (9) | Tabla |
+| | Texto (6) | Línea horizontal |
+| | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo |
+| Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho): desplegables con el actual marcado |
+| | Saltos (8) | Salto de página |
+| Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque |
+| | Estructuras (9) | Fracción, Superíndice, Subíndice, Raíz, Raíz n-ésima, Paréntesis, Valor absoluto, Casos |
+| | Cálculo infinitesimal (8) | Derivada, Derivada parcial, Integral, Integral definida, doble, de contorno, Límite, Sumatoria, Productoria |
+| | Álgebra lineal (7) | Vector, Matriz 2 × 2, Determinante 2 × 2, Vector columna |
+| | Símbolos (6) | Letras griegas (18), Operadores (14): desplegables |
+| | Cómputo (5) | Cálculo (matemática de cómputo, separada de la de presentación) |
+| Vista (V) | Paneles (10) | Panel de navegación, Inspector (alternan) |
+| | Zoom (8) | Acercar, Alejar, 100 %, Ajustar al ancho |
 | | Apariencia (5) | Tema claro/oscuro |
+| **Tabla** (T, contextual) | Filas y columnas (10) | Insertar fila arriba/debajo, columna izquierda/derecha |
+| | Combinar (9) | Combinar celdas, Dividir celda |
+| | Eliminar (8) | Desplegable: fila, columna, tabla |
+| **Ecuación** (E, contextual) | Presentación (10) | En línea, En bloque (alternan; convierten la ecuación actual) |
+| | Estructuras, Cálculo infinitesimal, Álgebra lineal, Símbolos | Las mismas galerías que Matemáticas, sobre la ecuación actual |
 
-"Guardado" no se llama "Archivo" para no chocar con la pestaña Archivo.
+Nuevo, Abrir, Guardar, Guardar como y Cerrar **no** están en Inicio:
+viven en la vista Archivo (pestaña Archivo), en la barra de acceso rápido
+(Guardar), en sus atajos y en la paleta (R03; antes ocupaban los primeros
+grupos de Inicio).
 
-## Tamaños y estados
+### Estructuras matemáticas (R04)
 
-- Iconos: 32 px (peso Light) en botones grandes, 20 px (Regular) en
-  chicos; acceso rápido 16 px.
-- Deshabilitado: icono y texto atenuados, `title` = motivo
-  (`disabledReason`). Alternables (`checked`): fondo de selección y
-  `aria-pressed`.
-- Etiqueta visible solo en botones grandes; los chicos tienen nombre
-  accesible y `title` con el atajo.
+Cada estructura es una plantilla LaTeX de MathLive (`mathTemplates.ts`):
+`#?` es un hueco editable y `#@` toma la selección del campo (seleccionar
+`x` y pulsar Raíz da `√x`). Con una ecuación en edición se inserta
+**dentro** de ella, en su cursor; si no, en una ecuación en línea nueva con
+el cursor en el primer hueco. La muestra de cada botón es notación real
+estática (§8), no un icono.
 
-## Adaptación al ancho
+## 4. Pestañas contextuales
 
-Cada grupo se mide en tres modos — completo, compacto (sin etiquetas) y
-plegado (un botón con menú desplegable que contiene todos sus comandos).
-Si no caben todos, se reducen primero los grupos de **menor prioridad**.
-Ningún comando desaparece: siempre queda en la cinta o en el menú de su
-grupo (probado en `ribbon-overflow.spec.ts` y `layout-scaling.spec.ts`).
+| Pestaña | Aparece mientras | Rótulo |
+|---|---|---|
+| Tabla | el cursor está en una tabla | "Herramientas de tabla" |
+| Ecuación | hay una ecuación "actual" (`mathContext.svelte.ts`) | "Herramientas de ecuación" |
 
-## Pestaña contextual "Tabla"
+Reglas:
 
-Aparece al final de la tira solo mientras el cursor está en una tabla,
-con el rótulo "Herramientas de tabla" encima y barra de acento arriba (no
-depende solo del color). No se activa sola (no roba la pestaña actual);
-si estaba activa y el cursor sale de la tabla, la cinta vuelve a Inicio.
-Sus comandos son del registro (`table.*`) y se ejecutan con
-@tiptap/extension-table; cada uno se deshabilita con su motivo si no se
-puede en la selección. No hay pestaña "Ecuación": todavía no existen
-comandos de ecuación reales que poner en ella.
+- **Activación**: nunca se activan solas. Aparecen al final de la tira
+  (rótulo de 10 px encima, texto petróleo, leve tinte petróleo) sin
+  cambiar la pestaña que el usuario tiene delante.
+- **Persistencia**: la ecuación actual es la última que tuvo el foco, y
+  sigue siéndolo mientras el foco esté en la cinta o en sus menús (el
+  usuario va a usar un comando sobre ella). Una ecuación recién insertada
+  o convertida es la actual desde el primer instante.
+- **Descarte**: desaparecen cuando su objeto deja de ser el actual (foco o
+  cursor en otro sitio, objeto borrado). Si estaba activa, la cinta vuelve
+  a Inicio.
 
-## Cinta contraída
+## 5. Presentaciones
 
-Contraída, la cinta muestra solo la tira. Pulsar una pestaña la muestra
-**temporalmente, superpuesta** sobre el documento (no lo desplaza), con
-`aria-expanded` en la pestaña. Se cierra al ejecutar un comando, al elegir
-una opción de un desplegable (abrir el desplegable no la cierra), con
-Escape (el foco vuelve a la pestaña), con un clic fuera, al pasar el foco
-fuera de la cinta, o pulsando otra vez la misma pestaña. Sigue sin
-contraerse sola en ventanas bajas.
+Menú "Opciones de presentación de la cinta" (botón ⌃/⌄ al final de la
+tira), comandos `view.ribbon.*` también en la paleta:
 
-## Teclas de acceso (Alt)
+- **Clásica** (por defecto): cuerpo de 104 px, grandes y chicos, galerías
+  desplegadas, rótulos.
+- **Simplificada**: una fila de 44 px, sin rótulos; todo chico; galerías y
+  desplegables como botones de icono con menú.
+- **Contraída**: solo la tira; pulsar una pestaña (o su tecla de acceso)
+  muestra la clásica **superpuesta**, sin mover el documento. Se cierra al
+  ejecutar un comando, al elegir una opción de un desplegable (abrirlo no
+  la cierra), con Escape (el foco vuelve a la pestaña), con un clic fuera,
+  al pasar el foco fuera de la cinta, o pulsando otra vez la misma
+  pestaña.
+- **Ctrl+F1** contrae / vuelve a la presentación anterior.
+- La elección se guarda como preferencia de la aplicación
+  (`localStorage`, `ribbonPrefs.svelte.ts`), como el tema; no es parte
+  del documento.
 
-Como en Office. Pulsar y soltar **Alt** (sin otra tecla en medio) muestra
-una letra sobre cada pestaña: **A** Archivo, **I** Inicio, **N** Insertar,
-**V** Vista, **T** Tabla (solo si existe) y **1–3** la barra de acceso
-rápido (Guardar, Deshacer, Rehacer). La letra de una pestaña la activa —y
-la despliega superpuesta si la cinta está contraída— y muestra las letras
-de sus comandos; la de un comando hace exactamente lo mismo que su clic
-(mismo registro de comandos). **Alt+letra** va directo a la pestaña.
+## 6. Adaptación al ancho
 
-- Letras de comandos: asignadas por datos (`app/src/lib/ribbon/keytips.ts`),
-  estables aunque un grupo se compacte o se pliegue. Preferencia: la tecla
-  de su atajo (Negrita, Ctrl+B → **B**; Guardar → **S**), los dígitos de
-  la etiqueta (Título 2 → **2**), las iniciales y el resto de letras. Un
-  grupo plegado en menú también tiene letra (abre el menú). Hasta 36
-  elementos por pestaña son de un carácter; con más, todos de dos.
-- Escape retrocede un nivel (comandos → pestañas → nada; recoge la cinta
-  temporal si la abrió una letra). Alt otra vez, un clic, cambiar de
-  ventana o cualquier tecla que no sea letra/dígito (flechas, Tab, F6)
-  las ocultan, y esa tecla actúa con normalidad. Una letra sin destino se
-  descarta: nunca se escribe en la página.
-- El foco no se mueve: tras el comando se sigue escribiendo donde se
-  estaba.
-- Comando deshabilitado: su letra se ve con borde discontinuo y no hace
-  nada.
-- No se activan con Ctrl+Alt (AltGr: la @ del teclado español), con un
-  diálogo modal abierto (paleta, vista Archivo) ni con Alt+letra dentro
-  de una ecuación (son de MathLive; Alt solo sí funciona).
-- Verificado en la app nativa con pulsaciones reales de Windows
-  (`app/scripts/native-keytips-check.mjs`, SendInput): el "modo menú" de
-  Win32 no se queda con ninguna tecla.
+Cada grupo se mide en todos sus modos en una capa oculta (sin anchos
+adivinados). Escalera: clásica completo → compacto → plegado; simplificada
+→ plegado. Se baja un escalón a la vez, empezando por los grupos de
+**menor prioridad**, y cada escalón se aplica a todos antes del siguiente.
+Compacto: todo chico apilado en dos filas, galerías de notación como
+desplegable con su primera muestra como icono, galería de estilos como
+desplegable. Plegado: un botón con el menú del grupo entero (los
+desplegables y galerías pasan a submenús).
 
-## Teclado
+**Ningún comando desaparece** (`ribbon-responsive.spec.ts`): verificado en
+800 × 480 (ventana mínima), 1024 × 600, 1280 × 720, 1366 × 768,
+1920 × 1080 y 2560 × 1440, en todas las pestañas, sin recorte ni
+desplazamiento horizontal; y en la app nativa a 1024 y 800 px. La escala de
+Windows (DPI) reduce los px CSS disponibles igual que una ventana más
+chica (UX_ARCHITECTURE.md §Adaptación).
 
-Flechas izquierda/derecha, Inicio y Fin recorren las pestañas y **mueven el
-foco** con la selección (patrón de pestañas WAI-ARIA; corregido en D05,
-antes la selección cambiaba pero el foco no). Tab entra a los comandos del
-cuerpo. F6 / Mayús+F6 saltan entre la cinta y las demás zonas (ver
-INTERACTION_SPEC.md).
+## 7. Teclado y foco
 
-## Pendiente
+- **Pestañas**: flechas, Inicio, Fin (el foco acompaña a la selección,
+  patrón WAI-ARIA). Tab entra a los comandos. F6 / Mayús+F6 entre zonas.
+- **El ratón no se lleva el foco**: pulsar un comando de la cinta deja el
+  cursor, la selección y la ecuación en edición donde estaban (se sigue
+  escribiendo). Los que abren un menú sí lo toman, porque el menú lo
+  necesita para las flechas.
+- **Teclas de acceso (Alt)**: Alt muestra letras sobre las pestañas (A
+  Archivo, I, N, D, M, V, T, E) y el acceso rápido (1–3); la de una pestaña
+  muestra las de sus comandos (cada muestra de galería tiene la suya); la
+  de un comando hace su mismo clic. Alt+letra va directo; Escape retrocede;
+  otra tecla, un clic o Alt las ocultan. Letras asignadas por datos
+  (`keytips.ts`), prefiriendo la del atajo (Negrita B). No se activan con
+  AltGr, con un diálogo abierto ni con Alt+letra dentro de una ecuación.
+  Verificado con pulsaciones reales de Windows.
 
-- Letras anidadas dentro de los desplegables (hoy la letra abre el menú
-  y se sigue con flechas).
-- Pestaña contextual de ecuación cuando haya comandos de ecuación reales
-  (p. ej. modo display, numeración).
-- Fila de encabezado alternable y alineación de celdas en la pestaña Tabla.
+## 8. Tres sistemas gráficos
+
+Ver SCIENTIFIC_VISUAL_LANGUAGE.md. En la cinta: **A** iconos de interfaz
+Phosphor (registro central, `$lib/icons`); **B** muestras de comandos
+(`$lib/previews`: estilos y notación, HTML/CSS estático en STIX Two Text,
+sin instancias de MathLive); **C** objetos científicos del documento (no
+aparecen en la cinta).
+
+## 9. Desviaciones de la especificación R01–R06 (justificadas)
+
+| Pedido | Estado | Por qué |
+|---|---|---|
+| Portapapeles (Pegar, Cortar, Copiar) en Inicio | No está | Pegar con formato desde un botón necesita leer el portapapeles HTML del sistema (API del portapapeles con permiso en WebView2, o un plugin de Tauri). No se ha verificado ninguna de las dos vías en la app nativa, y un grupo sin Pegar sería engañoso. Ctrl+X/C/V funcionan. |
+| Superficie de la cinta en oscuro `#292F30` | Se mantiene `#2C3334` | La especificación pide usar los tokens semánticos existentes; `--surface-ribbon` oscuro ya es `#2C3334` (contraste verificado con axe). Cambiarlo es una decisión de tokens aparte. |
+| Familia y tamaño de fuente, color, resaltado, superíndice/subíndice de texto | No están | El esquema del documento no tiene esas marcas; añadirlas cambia el formato de archivo (decisión aparte, con migración). |
+| Alineación, sangría, interlineado, espaciado, bordes | No están | Ídem: atributos de párrafo que el esquema no tiene. |
+| Buscar, Reemplazar | No están | No existe la función. Edición tiene Seleccionar todo. |
+| Página nueva, portada, imagen, figura, cuadro de texto, vínculos, encabezado/pie, número de página | No están | No existen las funciones (encabezados y pies son el siguiente paso de M05). |
+| Variable, gráfico, diagrama, conjunto de datos | No están | No existen (M08+ y siguientes). |
+| Orientación, columnas, saltos de sección, organizar objetos | No están | No existen en el modelo de página. |
+| Barra de título unida visualmente a la cinta | Parcial | Es la barra nativa de Windows (arrastre, acople y botones del sistema intactos, D04). Pintarla con el color del cromo requiere `DwmSetWindowAttribute` (solo Windows 11) desde Rust; queda propuesto, no hecho. |
+| Vista: reglas, cuadrícula, modo concentración, pantalla completa, vistas, ajustar página, galería de papel | No están | No existen las funciones (§10). |
+| Modo táctil | No implementado | Preparado: la densidad vive en tokens (`--control-height-*`) y la escalera de modos; un modo táctil sería otro juego de tokens + otra escalera. |
+| Pestañas Dibujar, Diseño, Ingeniería, Datos, Simulación, Referencias, Revisar | No están | Sin funcionalidad real; contrato en §10. |
+| Rótulo "Normal" en Estilos | "Párrafo" | Es el nombre del comando del registro (mismo en paleta y teclas). |
+| Estado mixto en comandos | No implementado | Ningún comando actual lo necesita. |
+
+## 10. Arquitectura futura (sin botones en la aplicación)
+
+Las pestañas aparecen **progresivamente**, cuando su funcionalidad exista
+y esté verificada. Hasta entonces no hay botón, ni deshabilitado. Orden
+previsto de la tira: Archivo · Inicio · Insertar · Dibujar · Diseño ·
+Disposición · Matemáticas · Ingeniería · Datos · Simulación · Referencias ·
+Revisar · Vista.
+
+- **Dibujar — bandeja de instrumentos de tinta**: pluma estilográfica,
+  rotulador técnico, lápiz, resaltador, borrador (ilustraciones vectoriales
+  mínimas propias, con un trazo de muestra debajo); tintas Grafito
+  `#263238`, Petróleo `#315D70`, Bosque `#456B58`, Burdeos `#873F48`, Sepia
+  `#826B4C`, Resaltador `#CDB66F`; selección, lazo, regla, compás, formas,
+  línea, ángulos; conversión futura de tinta (texto, ecuación, forma,
+  modelo). Requiere el motor de tinta, fuera de este hito.
+- **Diseño**: juegos tipográficos, estilos de párrafo, esquemas de color;
+  perfiles de figura (Editorial, Monocromo, Plano); perfiles de
+  publicación (Scientific Ink, IEEE, ACM, ASME, APS, informe de
+  laboratorio, informe técnico) — separados del tema de la interfaz y sin
+  afirmar cumplimiento antes de validarlo (PUBLICATION_PROFILES.md).
+- **Disposición (ampliación)**: orientación, columnas, saltos de sección,
+  organizar objetos (alinear, distribuir, agrupar, orden, ajuste de
+  texto), encabezados, pies y numeración, con muestras visuales de
+  márgenes, tamaños y columnas.
+- **Matemáticas (ampliación)**: más símbolos (relaciones, lógica,
+  conjuntos, flechas, constantes, en galerías cargadas bajo demanda);
+  cómputo (definir variable, evaluar, resolver, simplificar, sustituir,
+  derivar, integrar, aproximación numérica); unidades (insertar,
+  convertir, constantes físicas, análisis dimensional).
+- **Ingeniería — instrumentos por disciplina**, cada una un desplegable o
+  galería con su muestra técnica: eléctrica (resistencia/esquema),
+  estática (viga apoyada con carga), mecánica (mecanismo), fluidos
+  (tubería y flujo), termodinámica (diagrama p–V), óptica (lente y rayos),
+  semiconductores (corte del dispositivo), control (lazo de
+  realimentación), química y materiales (molécula o red). Nunca cada
+  componente suelto en la cinta.
+- **Datos**: importar/crear conjuntos (CSV, hoja de cálculo), gráficas
+  científicas (función, línea, dispersión, barras, histograma, cajas,
+  polar, contorno, mapa de calor, campo vectorial, superficie) con muestras
+  monocromas o petróleo; análisis (estadística descriptiva, regresión,
+  interpolación, filtrado, incertidumbre, barras de error).
+- **Simulación**: ejecutar, pausar, cancelar, ajustes del solucionador,
+  parámetros, escenarios, resultados, diagnósticos.
+- **Referencias**: citas, bibliografía, tabla de contenido, leyendas,
+  numeración de ecuaciones, referencias cruzadas, notas al pie.
+- **Revisar**: ortografía, comentarios, validación del documento,
+  dimensional, diagnósticos científicos, validación de publicación.
+- **Vista (ampliación)**: galería de papel (blanco, papel, marfil, rayado,
+  cuadrícula de ingeniería, puntos, logarítmico) con geometría CSS/SVG
+  ligera, independiente de la salida impresa salvo decisión explícita;
+  reglas, cuadrícula, concentración, pantalla completa; vistas (impresión,
+  cuaderno continuo, vista previa de publicación); ajustar página.
+- **Contextuales futuras**: Diseño de circuito (componentes, fuentes,
+  conexiones, tierra, etiquetas, medida, análisis), Diseño mecánico
+  (cuerpos, vigas, apoyos, fuerzas, momentos, restricciones, cotas),
+  Diseño de gráfica (tipo, datos, series, ejes, leyenda, paleta,
+  regresión, barras de error), Formato de figura (tamaño, posición,
+  alineación, ajuste, leyenda, exportación). Mismas reglas que §4.
+- **Modo táctil**: objetivos de 44–48 px, más espacio, grupos
+  simplificados, menús táctiles, nada que dependa de pasar el puntero;
+  densidad separada del zoom del documento.

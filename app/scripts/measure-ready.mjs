@@ -6,7 +6,7 @@
 //
 // Por corrida: lanza app.exe con depuración remota de WebView2, se conecta
 // por CDP en cuanto el puerto responde y espera a que la interfaz esté
-// lista: el ribbon hidratado ("Nuevo documento" habilitado) y además, si
+// lista: el ribbon hidratado (botón Negrita presente) y además, si
 // hay documentos abiertos (p. ej. borradores recuperados), un editor
 // Tiptap editable activo; si no hay documentos, la pantalla de inicio.
 // Reporta (a) ms desde el lanzamiento del proceso medido por este script y
@@ -62,9 +62,10 @@ for (let i = 1; i <= runs; i++) {
   }
   const inPage = await page.waitForFunction(
     () => {
-      const ribbonReady = [...document.querySelectorAll(".ribbon-content button")].some(
-        (b) => b.getAttribute("aria-label")?.startsWith("Nuevo documento") && !b.disabled,
-      );
+      // Cinta hidratada desde el registro: su botón Negrita existe. (Hasta
+      // el refinamiento R03 se usaba "Nuevo documento" habilitado, que ya
+      // no está en Inicio: pasó a la vista Archivo.)
+      const ribbonReady = !!document.querySelector('.ribbon-content button[aria-label="Negrita"]');
       if (!ribbonReady) return false;
       // Listo = editor activo editable, o la pantalla de inicio marcada como
       // lista (`data-home-ready`, que la app pone solo DESPUÉS de terminar

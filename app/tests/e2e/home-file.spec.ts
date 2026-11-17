@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { newDocument, waitForShell } from "./ribbonTestUtils";
 
 /**
  * D04 — pantalla de inicio y vista Archivo.
@@ -159,7 +160,7 @@ test.describe("Vista Archivo (D04)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await page.getByRole("button", { name: "Archivo", exact: true }).click();
     await expect(fileView(page)).toBeVisible();
     await expect(fileView(page).getByRole("heading", { name: "Información" })).toBeVisible();
@@ -174,7 +175,7 @@ test.describe("Vista Archivo (D04)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await editor(page).click();
     await page.keyboard.type("conservado");
     await page.getByRole("button", { name: "Archivo", exact: true }).click();
@@ -189,7 +190,7 @@ test.describe("Vista Archivo (D04)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await page.getByRole("button", { name: "Archivo", exact: true }).click();
     const save = fileView(page).getByRole("button", { name: "Guardar", exact: true });
     await expect(save).toBeDisabled();
@@ -203,7 +204,7 @@ test.describe("Vista Archivo (D04)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await editor(page).click();
     await page.keyboard.type("borrador");
     await page.getByRole("button", { name: "Archivo", exact: true }).click();
@@ -216,7 +217,7 @@ test.describe("Vista Archivo (D04)", () => {
 
   test("Cerrar el último documento limpio vuelve a la pantalla de inicio", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await page.getByRole("button", { name: "Archivo", exact: true }).click();
     await fileView(page).getByRole("button", { name: "Cerrar", exact: true }).click();
     await expect(home(page)).toBeVisible();
@@ -225,7 +226,7 @@ test.describe("Vista Archivo (D04)", () => {
 
   test("la paleta de comandos ofrece las plantillas y la vista Archivo", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Nuevo documento", exact: true })).toBeVisible();
+    await waitForShell(page);
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog", { name: "Paleta de comandos" });
     await expect(
@@ -336,7 +337,7 @@ for (const theme of ["light", "dark"] as const) {
     const homeResults = await new AxeBuilder({ page }).include(".backstage").analyze();
     expect(homeResults.violations).toEqual([]);
 
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await page.getByRole("button", { name: "Archivo", exact: true }).click();
     await expect(fileView(page)).toBeVisible();
     const fileResults = await new AxeBuilder({ page }).include(".backstage").analyze();

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { TABLE_TAB } from "./ribbonTestUtils";
+import { TABLE_TAB, newDocument, setRibbonDisplay } from "./ribbonTestUtils";
 
 /**
  * Cinta (docs/RIBBON_SPEC.md): pestaña Insertar propia, pestaña
@@ -17,7 +17,7 @@ const editor = (page: Page) => page.locator(".editor-slot.active .tiptap");
 async function newDoc(page: Page) {
   await page.goto("/");
   await expect(page.locator("[data-home-ready]")).toBeVisible();
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
   await expect(editor(page)).toBeFocused();
 }
 
@@ -36,7 +36,7 @@ test("Insertar es una pestaña propia y Inicio ya no repite esos comandos", asyn
   await tab(page, "Insertar").click();
   for (const name of ["Ecuación", "Ecuación en bloque", "Tabla", "Cálculo", "Salto de página"])
     await expect(panel(page).getByRole("button", { name, exact: true })).toBeVisible();
-  for (const group of ["Ecuaciones", "Tablas", "Cálculo", "Páginas"])
+  for (const group of ["Contenido científico", "Tablas", "Texto", "Páginas"])
     await expect(
       panel(page).locator(".ribbon-group-label").getByText(group, { exact: true }),
     ).toBeVisible();
@@ -125,7 +125,7 @@ test("sin violaciones de axe con la pestaña contextual visible", async ({ page 
 
 test.describe("cinta contraída", () => {
   async function collapse(page: Page) {
-    await page.getByRole("button", { name: "Contraer cinta" }).click();
+    await setRibbonDisplay(page, "Cinta contraída");
     await expect(panel(page)).toHaveCount(0);
   }
 
@@ -145,7 +145,7 @@ test.describe("cinta contraída", () => {
     await panel(page).getByRole("button", { name: "Salto de página", exact: true }).click();
     await expect(panel(page)).toHaveCount(0);
     await expect(editor(page).getByRole("separator", { name: "Salto de página" })).toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Expandir cinta" })).toBeVisible();
+    await expect(page.locator(".ribbon.collapsed")).toHaveCount(1); // sigue contraída
   });
 
   test("Escape la cierra y el foco vuelve a la pestaña; un clic fuera también", async ({

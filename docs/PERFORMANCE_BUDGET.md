@@ -317,6 +317,41 @@ que solo comparan la tecla; las letras se miden (una lectura de
 posiciones por control visible) solo mientras se muestran. Arranque
 +11 ms: dentro de la variación entre corridas (609–629 ms).
 
+## Cinta: refinamiento R01–R06
+
+Medido en la misma sesión con el binario anterior (`c133800`) y el nuevo,
+mismo equipo y el mismo estado de usuario en disco (recientes y
+borradores; `measure-ready` declara "listo" con 2 documentos ya
+abiertos). Medidas de otras sesiones daban 620 ms: la diferencia era de
+sesión, no del código.
+
+| Métrica (mediana) | Anterior `c133800` | Cinta refinada |
+|---|---|---|
+| Editor listo, desde lanzamiento (5 corridas) | 717 ms | 710 ms |
+| Editor listo, desde la página | 339 ms | 337 ms |
+| Arranque hasta ventana con título | 56 ms | 61 ms |
+| Memoria privada total | 248.9 MB | 256.4 MB |
+| — proceso de la página (renderer) | 77.5–79.5 MB | 77.7–78.1 MB |
+| — proceso GPU de WebView2 | 104.5–105.9 MB | 109.1–111.5 MB |
+| CPU en reposo | 0.04 % | 0.1 % |
+| JS del frontend (sin comprimir) | 1 649 164 B | 1 695 472 B |
+| Heap JS con 3 documentos (navegador, A/B) | 9.8 MB | 9.9 MB |
+| Nodos DOM con 3 documentos (navegador, A/B) | 2 728 | 2 572 |
+
+- Arranque: igual. Memoria: +7.5 MB, toda en el proceso GPU (rasterizado
+  de la cinta más alta y de las fichas de papel); la página (JS y DOM) no
+  creció y tiene menos nodos (la cinta ya no se reconstruye en cada
+  tecla). JS +46 KB: ~50 comandos nuevos (estructuras, símbolos, formato),
+  muestras y configuración declarativa.
+- Interacción en la app nativa (`app/scripts/native-ribbon-perf.mjs`, del
+  evento al segundo fotograma): cambio de pestaña 12.4 ms (máx. 14.3),
+  abrir un menú 11.5 ms, cambiar de presentación 9.4 ms, tecla a pantalla
+  5.6 ms con la cinta en Inicio reaccionando; 0 tareas largas escribiendo
+  267 caracteres.
+- `measure-ready.mjs` detectaba "cinta lista" por el botón "Nuevo
+  documento", que ya no está en Inicio; ahora usa el botón Negrita
+  (equivalente: cinta construida desde el registro).
+
 ## Regla de oro
 
 El mismo archivo nativo debe abrir en todos los perfiles de hardware

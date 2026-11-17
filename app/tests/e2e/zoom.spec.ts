@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { newDocument } from "./ribbonTestUtils";
 
 /**
  * M05 — zoom de vista (docs/DOCUMENT_DESIGN.md §Zoom).
@@ -45,7 +46,7 @@ async function newDoc(page: Page, template?: string) {
   await page.goto("/");
   await expect(page.locator("[data-home-ready]")).toBeVisible();
   if (template) await page.getByRole("button", { name: new RegExp(template) }).click();
-  else await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  else await newDocument(page);
   await expect(slot(page)).toBeVisible();
 }
 
@@ -166,7 +167,7 @@ test("el zoom es por pestaña", async ({ page }) => {
   await page.keyboard.press("Control+Equal");
   await page.keyboard.press("Control+Equal");
   await expect(zoomValue(page)).toHaveValue("125 %");
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
   await expect(zoomValue(page)).toHaveValue("100 %");
   await page.locator(".document-tab").first().click();
   await expect(zoomValue(page)).toHaveValue("125 %");

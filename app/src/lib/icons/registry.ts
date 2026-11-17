@@ -72,6 +72,13 @@ import ListIcon from "phosphor-svelte/lib/ListIcon";
 import NotebookIcon from "phosphor-svelte/lib/NotebookIcon";
 import FlaskIcon from "phosphor-svelte/lib/FlaskIcon";
 import ClipboardTextIcon from "phosphor-svelte/lib/ClipboardTextIcon";
+import TextStrikethroughIcon from "phosphor-svelte/lib/TextStrikethroughIcon";
+import TextTSlashIcon from "phosphor-svelte/lib/TextTSlashIcon";
+import SelectionAllIcon from "phosphor-svelte/lib/SelectionAllIcon";
+import MinusIcon from "phosphor-svelte/lib/MinusIcon";
+import FrameCornersIcon from "phosphor-svelte/lib/FrameCornersIcon";
+import RulerIcon from "phosphor-svelte/lib/RulerIcon";
+import LayoutIcon from "phosphor-svelte/lib/LayoutIcon";
 
 export type IconComponent = Component<IconComponentProps>;
 
@@ -92,6 +99,9 @@ export const iconRegistry = {
   bold: TextBIcon,
   italic: TextItalicIcon,
   underline: TextUnderlineIcon,
+  strike: TextStrikethroughIcon,
+  clearFormatting: TextTSlashIcon,
+  selectAll: SelectionAllIcon,
   paragraph: ParagraphIcon,
   heading1: TextHOneIcon,
   heading2: TextHTwoIcon,
@@ -105,6 +115,9 @@ export const iconRegistry = {
   table: TableIcon,
   calculation: CalculatorIcon,
   pageBreak: ArrowLineDownIcon,
+  horizontalRule: MinusIcon,
+  pageSize: FrameCornersIcon,
+  margins: RulerIcon,
   rowAbove: RowsPlusTopIcon,
   rowBelow: RowsPlusBottomIcon,
   columnLeft: ColumnsPlusLeftIcon,
@@ -120,6 +133,7 @@ export const iconRegistry = {
   zoomReset: FileIcon,
   fitWidth: ArrowsOutLineHorizontalIcon,
   search: MagnifyingGlassIcon,
+  ribbonDisplay: LayoutIcon,
   // Controles
   chevronDown: CaretDownIcon,
   chevronUp: CaretUpIcon,

@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { newDocument } from "./ribbonTestUtils";
 
 /**
  * D05 — tamaños de ventana y escalado de Windows (DPI).
@@ -100,7 +101,7 @@ for (const c of cases) {
       browser,
     }) => {
       const page = await openAt(browser, c);
-      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await newDocument(page);
       const pageEl = page.locator(".editor-slot.active");
       await expect(pageEl).toBeVisible();
       await expectNoWindowOverflow(page);
@@ -131,7 +132,7 @@ test("un panel abierto a mano se respeta en el mismo tramo y vuelve a automátic
   browser,
 }) => {
   const page = await openAt(browser, cases[3]); // 1093 px: inspector automático oculto
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
   const inspector = page.getByRole("complementary", { name: "Propiedades del documento" });
   await expect(inspector).toHaveCount(0);
 

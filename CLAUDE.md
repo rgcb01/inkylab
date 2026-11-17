@@ -76,7 +76,8 @@ Además: `frontend-design`, `webapp-testing`, y las skills de Superpowers
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — tokens, componentes, reglas visuales.
 - [docs/BRAND_GUIDELINES.md](docs/BRAND_GUIDELINES.md) — marca Scientific Ink (aceptada, congelada).
 - [docs/UX_ARCHITECTURE.md](docs/UX_ARCHITECTURE.md) — zonas de la ventana, vistas, adaptación al tamaño.
-- [docs/RIBBON_SPEC.md](docs/RIBBON_SPEC.md) — contenido y comportamiento de la cinta.
+- [docs/RIBBON_SPEC.md](docs/RIBBON_SPEC.md) — contenido y comportamiento de la cinta (implementado y futuro).
+- [docs/SCIENTIFIC_VISUAL_LANGUAGE.md](docs/SCIENTIFIC_VISUAL_LANGUAGE.md) — iconos, muestras de comandos y objetos científicos (tres sistemas).
 - [docs/INTERACTION_SPEC.md](docs/INTERACTION_SPEC.md) — teclado, foco y estados.
 - [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) — estado WCAG y cómo se verifica.
 - [docs/DOCUMENT_DESIGN.md](docs/DOCUMENT_DESIGN.md) — página, plantillas, zoom (spec).

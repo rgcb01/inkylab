@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /**
  * Helpers compartidos resilientes al overflow real del ribbon (ver
@@ -54,14 +54,57 @@ async function isVisibleRetrying(locator: ReturnType<Page["getByRole"]>, timeout
  * se traduce en un solo lugar.
  */
 const LOCATION: Record<string, { tab: string; group: string }> = {
-  Ecuación: { tab: "Insertar", group: "Ecuaciones" },
-  "Ecuación en bloque": { tab: "Insertar", group: "Ecuaciones" },
+  Ecuación: { tab: "Insertar", group: "Contenido científico" },
+  "Ecuación en bloque": { tab: "Insertar", group: "Contenido científico" },
   Tabla: { tab: "Insertar", group: "Tablas" },
-  Cálculo: { tab: "Insertar", group: "Cálculo" },
+  Cálculo: { tab: "Insertar", group: "Contenido científico" },
   "Salto de página": { tab: "Insertar", group: "Páginas" },
   "Combinar celdas": { tab: TABLE_TAB, group: "Combinar" },
   "Dividir celda": { tab: TABLE_TAB, group: "Combinar" },
+  "Título 1": { tab: "Inicio", group: "Estilos" },
+  "Título 2": { tab: "Inicio", group: "Estilos" },
+  "Título 3": { tab: "Inicio", group: "Estilos" },
+  Párrafo: { tab: "Inicio", group: "Estilos" },
+  Cita: { tab: "Inicio", group: "Estilos" },
+  Deshacer: { tab: "Inicio", group: "Deshacer" },
+  Rehacer: { tab: "Inicio", group: "Deshacer" },
 };
+
+/**
+ * Comandos de archivo: desde el refinamiento de la cinta (R03) ya no están
+ * en Inicio, sino en la vista Archivo (además de atajos, paleta y barra de
+ * acceso rápido). Nombre del comando → botón de la vista Archivo.
+ */
+const FILE_VIEW: Record<string, string> = {
+  "Cerrar documento": "Cerrar",
+  Guardar: "Guardar",
+  "Guardar como": "Guardar como",
+};
+
+async function fileViewButton(page: Page, name: string) {
+  const dialog = page.getByRole("dialog", { name: "Archivo" });
+  if (!(await dialog.isVisible()))
+    await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  return dialog.getByRole("button", { name: FILE_VIEW[name], exact: true });
+}
+
+/** La interfaz ya montó (pestañas de la cinta y registro de comandos). */
+export async function waitForShell(page: Page) {
+  await expect(page.getByRole("tab", { name: "Inicio", exact: true })).toBeVisible();
+}
+
+/**
+ * Crea un documento como lo haría el usuario con el teclado (Ctrl+N, el
+ * mismo comando del registro). Antes las pruebas pulsaban "Nuevo
+ * documento" en Inicio; ese botón pasó a la vista Archivo (R03).
+ */
+export async function newDocument(page: Page) {
+  await waitForShell(page);
+  const tabs = page.locator(".document-tab");
+  const before = await tabs.count();
+  await page.keyboard.press("Control+n");
+  await expect(tabs).toHaveCount(before + 1);
+}
 
 async function selectTabFor(page: Page, name: string, groupLabel: string) {
   const loc = LOCATION[name] ?? { tab: "Inicio", group: groupLabel };
@@ -71,6 +114,7 @@ async function selectTabFor(page: Page, name: string, groupLabel: string) {
 }
 
 export async function clickRibbonCommand(page: Page, name: string, groupLabel: string) {
+  if (FILE_VIEW[name]) return (await fileViewButton(page, name)).click();
   const group = await selectTabFor(page, name, groupLabel);
   const direct = page.getByRole("button", { name, exact: true });
   if (await isVisibleRetrying(direct, 1500)) {
@@ -90,6 +134,7 @@ export async function clickRibbonCommand(page: Page, name: string, groupLabel: s
  * que puede estar colapsado.
  */
 export async function ribbonCommandLocator(page: Page, name: string, groupLabel: string) {
+  if (FILE_VIEW[name]) return fileViewButton(page, name);
   const group = await selectTabFor(page, name, groupLabel);
   const direct = page.getByRole("button", { name, exact: true });
   if (await isVisibleRetrying(direct, 1500)) return direct;
@@ -97,4 +142,13 @@ export async function ribbonCommandLocator(page: Page, name: string, groupLabel:
   if (await isVisibleRetrying(inMenu, 200)) return inMenu;
   await page.getByRole("button", { name: group, exact: true }).click();
   return inMenu;
+}
+
+/** Presentación de la cinta desde su menú de opciones (R05). */
+export async function setRibbonDisplay(
+  page: Page,
+  mode: "Cinta clásica" | "Cinta simplificada" | "Cinta contraída",
+) {
+  await page.getByRole("button", { name: "Opciones de presentación de la cinta" }).click();
+  await page.getByRole("menuitemcheckbox", { name: mode }).click();
 }

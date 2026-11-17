@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
+import { clickRibbonCommand, ribbonCommandLocator, newDocument } from "./ribbonTestUtils";
 
 /**
  * M08 (primera porción real) — bloque de cálculo real, evaluado por el
@@ -23,7 +23,7 @@ test.describe("Bloque de cálculo (M08, primera porción)", () => {
 
   test("insertar un cálculo crea un bloque real con campo de expresión", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickInsertCalculation(page);
@@ -35,7 +35,7 @@ test.describe("Bloque de cálculo (M08, primera porción)", () => {
 
   test("escribir una expresión marca el documento como sucio", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickInsertCalculation(page);
@@ -51,7 +51,7 @@ test.describe("Bloque de cálculo (M08, primera porción)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickInsertCalculation(page);
@@ -62,13 +62,13 @@ test.describe("Bloque de cálculo (M08, primera porción)", () => {
 
   test("cada documento mantiene su propio bloque de cálculo de forma aislada", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const firstEditor = page.locator(".editor-slot.active .tiptap");
     await firstEditor.click();
     await clickInsertCalculation(page);
     await firstEditor.locator(".calculation-expression").fill("1 + 1");
 
-    await clickRibbonCommand(page, "Nuevo documento", "Documento"); // está en Inicio
+    await newDocument(page);
     const secondEditor = page.locator(".editor-slot.active .tiptap");
     await expect(secondEditor.locator(".calculation-block")).toHaveCount(0);
   });
@@ -81,7 +81,7 @@ test.describe("Bloque de cálculo (M08, primera porción)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
 

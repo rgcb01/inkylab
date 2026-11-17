@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
+import { clickRibbonCommand, ribbonCommandLocator, newDocument } from "./ribbonTestUtils";
 
 /**
  * M04 (continuación) — tablas reales (ver docs/PROJECT_STATUS.md).
@@ -18,7 +18,7 @@ test.describe("Tablas (M04, continuación)", () => {
 
   test("insertar una tabla crea una tabla real de 3x3 con encabezado", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickInsertTable(page);
@@ -29,7 +29,7 @@ test.describe("Tablas (M04, continuación)", () => {
 
   test("escribir en las celdas y navegar con Tab funciona de verdad", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickInsertTable(page);

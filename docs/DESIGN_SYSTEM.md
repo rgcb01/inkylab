@@ -83,8 +83,9 @@ colapsable, workspace central, inspector de propiedades colapsable, barra de
 estado, controles de zoom, paleta de comandos, menús contextuales, paneles
 redimensionables, atajos de teclado.
 
-Pestañas de ribbon iniciales: Archivo, Inicio, Insertar, Diseño, Referencias,
-Matemáticas, Ingeniería, Datos, Simulación, Revisar, Vista.
+Pestañas de ribbon previstas: ver RIBBON_SPEC.md §10. En producción solo las
+que tienen funcionalidad real (Archivo, Inicio, Insertar, Disposición,
+Matemáticas, Vista y las contextuales Tabla y Ecuación).
 
 Exponer solo comandos que funcionan de verdad. No poblar la UI con controles
 no funcionales para que parezca completa. Usar divulgación progresiva y
@@ -204,6 +205,30 @@ para el detalle completo con evidencia.
   con `align-items: stretch` (ahora documentado como requisito del
   componente). No se encontraron colores o radios hardcodeados fuera de
   `tokens.css`.
+
+## Cinta (refinamiento R01–R06)
+
+Detalle en RIBBON_SPEC.md; lenguaje de muestras en
+SCIENTIFIC_VISUAL_LANGUAGE.md. Decisiones visuales:
+
+- **Pestañas de índice**: la activa es una lengüeta de `--surface-ribbon`
+  unida al cuerpo, borde de 1 px y filo petróleo de 2 px arriba; las
+  demás, texto secundario sobre `--surface-chrome`. Plex Sans 13 px 500
+  (activa 600). Contextuales: rótulo de 10 px encima, texto petróleo,
+  fondo `--accent-subtle-bg`.
+- **Cuerpo**: 104 px (clásica) o 44 px (simplificada). Grupos sin caja,
+  filete vertical de 1 px `--border-default`, rótulos de 11 px alineados
+  en una línea abajo.
+- **Comandos**: grandes 32 px Light + nombre de 12 px; chicos 20 px en
+  28 px, apilados en dos filas.
+- **Estados**: pasar `--accent-subtle-bg` + borde `--border-default`;
+  pulsar `--state-pressed-bg` + `--border-strong`; alternado
+  `--state-selected-bg` + borde `--accent-default`.
+- **Galerías**: fichas del papel de la página (`--document-page-bg`,
+  borde `--document-page-border`), con la tipografía del documento. Es el
+  rasgo distintivo; el resto de la cinta queda sobrio.
+- Radios 2–4 px, sin gradientes, sin sombras salvo la cinta temporal
+  superpuesta.
 
 ## Workspace de documento (M05)
 

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { newDocument } from "./ribbonTestUtils";
 
 /**
  * M05 — paginación de vista (docs/DOCUMENT_DESIGN.md §Paginación).
@@ -18,7 +19,7 @@ const indicator = (page: Page) => page.getByTestId("page-indicator");
 async function newDoc(page: Page) {
   await page.goto("/");
   await expect(page.locator("[data-home-ready]")).toBeVisible();
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
   await expect(slot(page).locator(".tiptap")).toBeFocused();
 }
 

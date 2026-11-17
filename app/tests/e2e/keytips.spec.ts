@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { TABLE_TAB } from "./ribbonTestUtils";
+import { TABLE_TAB, newDocument, setRibbonDisplay } from "./ribbonTestUtils";
 
 /**
  * Teclas de acceso de la cinta (docs/RIBBON_SPEC.md §Teclas de acceso):
@@ -21,7 +21,7 @@ const badge = (page: Page, key: string) =>
 async function newDoc(page: Page) {
   await page.goto("/");
   await expect(page.locator("[data-home-ready]")).toBeVisible();
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
   await expect(editor(page)).toBeFocused();
 }
 
@@ -31,9 +31,9 @@ test("Alt muestra las letras de pestañas, Archivo y acceso rápido; Alt otra ve
   await newDoc(page);
   await page.keyboard.type("Hola");
   await page.keyboard.press("Alt");
-  for (const key of ["A", "I", "N", "V", "1", "2", "3"])
+  for (const key of ["A", "I", "N", "D", "M", "V", "1", "2", "3"])
     await expect(badge(page, key)).toBeVisible();
-  await expect(badges(page)).toHaveCount(7);
+  await expect(badges(page)).toHaveCount(9);
   // El foco no se movió y los nombres accesibles no cambian.
   await expect(editor(page)).toBeFocused();
   await expect(tab(page, "Inicio")).toBeVisible();
@@ -92,9 +92,6 @@ test("la letra de un comando es la de su atajo cuando lo tiene (Negrita, Ctrl+B 
   await page.keyboard.press("Alt");
   await page.keyboard.press("i");
   const expected: Record<string, string> = {
-    "Nuevo documento": "N",
-    Abrir: "O",
-    Guardar: "S",
     Deshacer: "Z",
     Negrita: "B",
     Cursiva: "I",
@@ -204,7 +201,7 @@ test("cinta contraída: la letra de una pestaña la despliega; Escape la recoge"
   page,
 }) => {
   await newDoc(page);
-  await page.getByRole("button", { name: "Contraer cinta" }).click();
+  await setRibbonDisplay(page, "Cinta contraída");
   await expect(panel(page)).toHaveCount(0);
   const before = await editor(page).boundingBox();
 

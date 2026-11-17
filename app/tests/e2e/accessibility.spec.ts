@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { clickRibbonCommand } from "./ribbonTestUtils";
+import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
 
 /**
  * Pruebas automatizadas de accesibilidad con axe-core sobre la galería de
@@ -54,7 +54,7 @@ test.describe("Shell de la aplicación (M03)", () => {
     }) => {
       await page.goto("/");
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await newDocument(page);
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
@@ -86,7 +86,7 @@ test.describe("Shell de la aplicación (M03)", () => {
     }) => {
       await page.goto("/");
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await newDocument(page);
       await page.locator(".editor-slot.active .tiptap").click();
       await clickRibbonCommand(page, "Ecuación", "Insertar");
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -100,7 +100,7 @@ test.describe("Shell de la aplicación (M03)", () => {
     }) => {
       await page.goto("/");
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await newDocument(page);
       await page.locator(".editor-slot.active .tiptap").click();
       await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -114,7 +114,7 @@ test.describe("Shell de la aplicación (M03)", () => {
     }) => {
       await page.goto("/");
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await newDocument(page);
       await page.locator(".editor-slot.active .tiptap").click();
       await clickRibbonCommand(page, "Tabla", "Insertar");
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -128,7 +128,7 @@ test.describe("Shell de la aplicación (M03)", () => {
     }) => {
       await page.goto("/");
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await newDocument(page);
       const editor = page.locator(".editor-slot.active .tiptap");
       await editor.click();
       await clickRibbonCommand(page, "Tabla", "Insertar");
@@ -155,7 +155,7 @@ test.describe("Shell de la aplicación (M03)", () => {
     }) => {
       await page.goto("/");
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await newDocument(page);
       await page.locator(".editor-slot.active .tiptap").click();
       await clickRibbonCommand(page, "Cálculo", "Insertar");
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -169,7 +169,7 @@ test.describe("Shell de la aplicación (M03)", () => {
     }) => {
       await page.goto("/");
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-      await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+      await newDocument(page);
       await page.locator(".editor-slot.active .tiptap").click();
       await page.keyboard.type("cambios");
       await clickRibbonCommand(page, "Cerrar documento", "Documento");

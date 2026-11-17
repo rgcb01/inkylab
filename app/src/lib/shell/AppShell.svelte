@@ -13,7 +13,10 @@
   import { commandRegistry } from "../commands/commandRegistry.svelte";
   import { dispatchShortcut } from "../commands/shortcutDispatcher";
   import { registerAppCommands } from "./appCommands";
-  import { toRibbonCommand, toPaletteCommands } from "./commandAdapters";
+  import { toMenuItem, toPaletteCommands } from "./commandAdapters";
+  import { RIBBON_TABS, buildRibbonGroups } from "./ribbonLayout";
+  import { mathContext, trackMathContext } from "./mathContext.svelte";
+  import { ribbonPrefs } from "./ribbonPrefs.svelte";
   import { startAutosave, stopAutosave } from "./autosave";
   import { recoverUnsavedDocuments } from "./crashRecovery";
   import ConfirmCloseDialog from "./ConfirmCloseDialog.svelte";
@@ -67,205 +70,50 @@
 
   let ribbonTab = $state("home");
 
-  // Pestaña contextual "Tabla" (como "Disposición de tabla" en Word):
-  // aparece con el cursor en una tabla, sin robar la pestaña actual; si
-  // estaba activa y el cursor sale de la tabla, se vuelve a Inicio.
+  // Pestañas contextuales (docs/RIBBON_SPEC.md §Pestañas contextuales):
+  // aparecen mientras su objeto es el actual — Tabla con el cursor en una
+  // tabla, Ecuación con una ecuación en edición — y desaparecen cuando
+  // deja de serlo. Nunca se activan solas (no cambian la pestaña que el
+  // usuario tiene delante); si la activa desaparece, se vuelve a Inicio.
   const inTable = $derived.by(() => {
     void activeEditorState.version;
     return activeEditorState.editor?.isActive("table") ?? false;
   });
-  const ribbonTabs = $derived([
-    // Teclas de acceso (Alt + letra): A es la pestaña Archivo; 1–3, la
-    // barra de acceso rápido (ver RIBBON_SPEC.md §Teclas de acceso).
-    { id: "home", label: "Inicio", keytip: "I" },
-    { id: "insert", label: "Insertar", keytip: "N" },
-    { id: "view", label: "Vista", keytip: "V" },
-    ...(inTable
-      ? [
-          {
-            id: "table",
-            label: "Tabla",
-            contextual: true,
-            contextLabel: "Herramientas de tabla",
-            keytip: "T",
-          },
-        ]
-      : []),
-  ]);
+  const inEquation = $derived(!!mathContext.field);
+  const contextualVisible: Record<string, () => boolean> = {
+    table: () => inTable,
+    equation: () => inEquation,
+  };
+  const ribbonTabs = $derived(
+    RIBBON_TABS.filter((t) => !t.contextLabel || contextualVisible[t.id]?.()).map((t) => ({
+      id: t.id,
+      label: t.label,
+      keytip: t.keytip,
+      contextual: !!t.contextLabel,
+      contextLabel: t.contextLabel,
+    })),
+  );
   $effect(() => {
-    if (ribbonTab === "table" && !inTable) ribbonTab = "home";
+    if (!ribbonTabs.some((t) => t.id === ribbonTab)) ribbonTab = "home";
   });
   let paletteOpen = $state(false);
 
-  const groupsByTab = $derived.by((): Record<string, RibbonGroupDef[]> => {
-    const doc = (id: string) => commandRegistry.get(id);
-    // Se lee version aquí (sin usarla) para que este $derived vuelva a
-    // evaluarse en cada transacción del editor activo — si no, los
-    // comandos de formato quedarían con el `checked`/`isEnabled` de la
-    // última vez que cambió algo del registro, no de la selección actual.
-    void activeEditorState.version;
-    return {
-      home: [
-        {
-          id: "document",
-          label: "Documento",
-          priority: 10,
-          commands: [
-            toRibbonCommand(doc("doc.new")!, { size: "large" }),
-            toRibbonCommand(doc("file.open")!, { size: "large" }),
-            toRibbonCommand(doc("doc.close")!, { size: "small" }),
-          ],
-        },
-        {
-          // "Guardado", no "Archivo": "Archivo" es la pestaña que abre la
-          // vista Archivo (D04); dos controles con el mismo nombre serían
-          // ambiguos para el usuario y para el lector de pantalla.
-          id: "file",
-          label: "Guardado",
-          priority: 5,
-          commands: [
-            toRibbonCommand(doc("file.save")!, { size: "large" }),
-            toRibbonCommand(doc("file.saveAs")!, { size: "small" }),
-          ],
-        },
-        {
-          id: "edit",
-          label: "Edición",
-          priority: 9,
-          commands: [toRibbonCommand(doc("edit.undo")!), toRibbonCommand(doc("edit.redo")!)],
-        },
-        {
-          id: "font",
-          label: "Fuente",
-          priority: 8,
-          commands: [
-            toRibbonCommand(doc("format.bold")!),
-            toRibbonCommand(doc("format.italic")!),
-            toRibbonCommand(doc("format.underline")!),
-          ],
-        },
-        {
-          id: "paragraph",
-          label: "Párrafo",
-          priority: 7,
-          commands: [
-            toRibbonCommand(doc("format.paragraph")!),
-            toRibbonCommand(doc("format.heading1")!),
-            toRibbonCommand(doc("format.heading2")!),
-            toRibbonCommand(doc("format.heading3")!),
-            toRibbonCommand(doc("format.bulletList")!),
-            toRibbonCommand(doc("format.orderedList")!),
-            toRibbonCommand(doc("format.blockquote")!),
-          ],
-        },
-      ],
-      // Pestaña Insertar propia (antes un grupo apretado en Inicio).
-      insert: [
-        {
-          id: "insert-math",
-          label: "Ecuaciones",
-          priority: 10,
-          commands: [
-            toRibbonCommand(doc("insert.equation")!, { size: "large" }),
-            toRibbonCommand(doc("insert.equationBlock")!, { size: "large" }),
-          ],
-        },
-        {
-          id: "insert-tables",
-          label: "Tablas",
-          priority: 9,
-          commands: [toRibbonCommand(doc("insert.table")!, { size: "large" })],
-        },
-        {
-          id: "insert-calc",
-          label: "Cálculo",
-          priority: 8,
-          commands: [toRibbonCommand(doc("insert.calculation")!, { size: "large" })],
-        },
-        {
-          id: "insert-pages",
-          label: "Páginas",
-          priority: 7,
-          commands: [toRibbonCommand(doc("insert.pageBreak")!, { size: "large" })],
-        },
-      ],
-      // Contextual: solo existe en la tira mientras el cursor está en una
-      // tabla (ver `ribbonTabs`).
-      table: [
-        {
-          id: "table-rows",
-          label: "Filas y columnas",
-          priority: 10,
-          commands: [
-            toRibbonCommand(doc("table.addRowBefore")!),
-            toRibbonCommand(doc("table.addRowAfter")!),
-            toRibbonCommand(doc("table.addColumnBefore")!),
-            toRibbonCommand(doc("table.addColumnAfter")!),
-          ],
-        },
-        {
-          id: "table-merge",
-          label: "Combinar",
-          priority: 9,
-          commands: [
-            toRibbonCommand(doc("table.mergeCells")!, { size: "large" }),
-            toRibbonCommand(doc("table.splitCell")!, { size: "large" }),
-          ],
-        },
-        {
-          id: "table-delete",
-          label: "Eliminar",
-          priority: 8,
-          commands: [
-            {
-              id: "table.delete",
-              kind: "dropdown",
-              label: "Eliminar",
-              icon: "delete",
-              size: "large",
-              items: ["table.deleteRow", "table.deleteColumn", "table.deleteTable"].map((id) => {
-                const c = doc(id)!;
-                return {
-                  id,
-                  label: c.label,
-                  disabled: !isCommandEnabled(c),
-                  onSelect: c.execute,
-                };
-              }),
-            },
-          ],
-        },
-      ],
-      view: [
-        {
-          id: "panels",
-          label: "Paneles",
-          priority: 10,
-          commands: [
-            toRibbonCommand(doc("view.toggleNavPane")!),
-            toRibbonCommand(doc("view.toggleInspector")!),
-          ],
-        },
-        {
-          id: "zoom",
-          label: "Zoom",
-          priority: 8,
-          commands: [
-            toRibbonCommand(doc("view.zoomIn")!),
-            toRibbonCommand(doc("view.zoomOut")!),
-            toRibbonCommand(doc("view.zoomReset")!),
-            toRibbonCommand(doc("view.fitWidth")!, { size: "large" }),
-          ],
-        },
-        {
-          id: "appearance",
-          label: "Apariencia",
-          priority: 5,
-          commands: [toRibbonCommand(doc("view.toggleTheme")!)],
-        },
-      ],
-    };
-  });
+  // Los grupos se construyen UNA vez desde la configuración declarativa:
+  // los estados de cada botón son getters que se reevalúan solos (ver
+  // commandAdapters.ts), sin rehacer la cinta en cada tecla.
+  const groupsByTab = $derived(
+    Object.fromEntries(
+      RIBBON_TABS.map((t) => [t.id, buildRibbonGroups(t, (id) => commandRegistry.get(id))]),
+    ) as Record<string, RibbonGroupDef[]>,
+  );
+
+  // Menú "Opciones de presentación de la cinta": comandos del registro.
+  const ribbonDisplayOptions = [
+    "view.ribbon.classic",
+    "view.ribbon.simplified",
+    "view.ribbon.collapsed",
+  ].map((id) => toMenuItem(commandRegistry.get(id)!));
+  $effect(() => trackMathContext());
 
   // Título de ventana nativa estilo Windows: "Documento — Scientific Ink".
   // El icono de la barra de título nativa ya es la pluma (icon.ico) y la
@@ -419,7 +267,13 @@
        foco, ni clic, ni árbol de accesibilidad), pero NO se desmonta: los
        editores conservan su historial de deshacer. -->
   <div class="app-shell-content" inert={backstage.open && !!workspace.active}>
-    <CollapsibleRibbon tabs={ribbonTabs} {groupsByTab} bind:active={ribbonTab}>
+    <CollapsibleRibbon
+      tabs={ribbonTabs}
+      {groupsByTab}
+      bind:active={ribbonTab}
+      bind:displayMode={ribbonPrefs.mode}
+      displayOptions={ribbonDisplayOptions}
+    >
       {#snippet leading()}
         <button
           type="button"

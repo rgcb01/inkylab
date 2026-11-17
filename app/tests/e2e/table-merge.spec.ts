@@ -1,5 +1,10 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
-import { clickRibbonCommand, ribbonCommandLocator, TABLE_TAB } from "./ribbonTestUtils";
+import {
+  clickRibbonCommand,
+  ribbonCommandLocator,
+  TABLE_TAB,
+  newDocument,
+} from "./ribbonTestUtils";
 
 /**
  * M04 (continuación) — combinar/dividir celdas reales, ver
@@ -22,7 +27,7 @@ test.describe("Combinar/dividir celdas (M04, continuación)", () => {
 
   test("seleccionar dos celdas y combinar las une en una sola", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickRibbonCommand(page, "Tabla", "Insertar");
@@ -38,7 +43,7 @@ test.describe("Combinar/dividir celdas (M04, continuación)", () => {
 
   test("dividir una celda combinada la vuelve a separar", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickRibbonCommand(page, "Tabla", "Insertar");
@@ -56,7 +61,7 @@ test.describe("Combinar/dividir celdas (M04, continuación)", () => {
 
   test("sin selección de celdas, combinar y dividir quedan deshabilitados", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await clickRibbonCommand(page, "Tabla", "Insertar");
@@ -69,7 +74,7 @@ test.describe("Combinar/dividir celdas (M04, continuación)", () => {
   test("sin tabla (o sin documento), la pestaña contextual Tabla no aparece", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("tab", { name: TABLE_TAB })).toHaveCount(0);
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await page.keyboard.type("texto fuera de una tabla");
     await expect(page.getByRole("tab", { name: TABLE_TAB })).toHaveCount(0);
   });

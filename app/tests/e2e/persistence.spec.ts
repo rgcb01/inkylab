@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { newDocument, ribbonCommandLocator } from "./ribbonTestUtils";
 
 /**
  * M06 — persistencia local real (ver persistence.ts y docs/FILE_FORMAT.md).
@@ -21,30 +22,29 @@ test.describe("Persistencia local (M06) — comportamiento fuera de Tauri", () =
 
   test("Guardar y Guardar como quedan deshabilitados sin documento abierto", async ({ page }) => {
     await page.goto("/");
-    const save = page.getByRole("button", { name: "Guardar", exact: true });
-    const saveAs = page.getByRole("button", { name: "Guardar como", exact: true });
-    await expect(save).toBeDisabled();
-    await expect(saveAs).toBeDisabled();
+    // Sin documento: Guardar de la barra de acceso rápido deshabilitado; la
+    // vista Archivo ni siquiera ofrece Guardar / Guardar como.
+    await expect(page.getByRole("button", { name: /^Guardar \(acceso rápido\)/ })).toBeDisabled();
+    await page.getByRole("button", { name: "Archivo", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Guardar como", exact: true })).toHaveCount(0);
   });
 
   test("Guardar queda deshabilitado con motivo 'solo escritorio' aun con un documento abierto", async ({
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
-    const save = page.getByRole("button", { name: "Guardar", exact: true });
+    await newDocument(page);
+    const save = await ribbonCommandLocator(page, "Guardar", "Guardado");
     await expect(save).toBeDisabled();
     await expect(save).toHaveAttribute("title", "Solo disponible en la aplicación de escritorio");
   });
 
   test("Abrir queda deshabilitado con el mismo motivo, haya o no documentos", async ({ page }) => {
     await page.goto("/");
-    // D04: la pantalla de inicio tiene además una sección "Abrir" (navegación,
-    // siempre habilitada); aquí se prueba el comando del ribbon.
-    const open = page
-      .getByRole("button", { name: "Abrir", exact: true })
-      .and(page.locator(".ribbon-button"));
-    await expect(open).toBeDisabled();
-    await expect(open).toHaveAttribute("title", "Solo disponible en la aplicación de escritorio");
+    // El comando Abrir vive en la sección Abrir de Inicio / vista Archivo
+    // ("Examinar…"), con su motivo al lado (R03: ya no está en la cinta).
+    await page.getByRole("button", { name: "Abrir", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Examinar…" })).toBeDisabled();
+    await expect(page.getByText("Solo disponible en la aplicación de escritorio.")).toBeVisible();
   });
 });

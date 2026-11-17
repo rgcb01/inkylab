@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { newDocument } from "./ribbonTestUtils";
 
 /**
  * M06 (continuación) — lista de archivos recientes (ver recentFiles.ts).
@@ -80,7 +81,7 @@ test.describe("Archivos recientes (M06, continuación)", () => {
     page,
   }) => {
     await seedRecentFiles(page);
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const nav = page.getByRole("navigation", { name: "Navegación de documentos" });
     await expect(nav.getByRole("heading", { name: "Recientes" })).toBeVisible();
     await nav.getByRole("button", { name: "Limpiar lista de recientes" }).click();

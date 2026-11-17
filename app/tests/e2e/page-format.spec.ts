@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { newDocument } from "./ribbonTestUtils";
 
 /**
  * M05 — formato de página real, primera porción (ver pageFormat.ts y
@@ -15,7 +16,7 @@ async function activePageBox(page: import("@playwright/test").Page) {
 test.describe("Formato de página (M05)", () => {
   test("un documento nuevo usa A4/Normal por defecto", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await expect(page.getByRole("combobox", { name: "Tamaño de página" })).toHaveValue("a4");
     await expect(page.getByRole("combobox", { name: "Márgenes" })).toHaveValue("normal");
   });
@@ -24,7 +25,7 @@ test.describe("Formato de página (M05)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const before = await activePageBox(page);
     await page.getByRole("combobox", { name: "Tamaño de página" }).selectOption("letter");
     const after = await activePageBox(page);
@@ -38,7 +39,7 @@ test.describe("Formato de página (M05)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     const paddingBefore = await editor.evaluate((el) => getComputedStyle(el).paddingLeft);
     await page.getByRole("combobox", { name: "Márgenes" }).selectOption("wide");
@@ -50,9 +51,9 @@ test.describe("Formato de página (M05)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await page.getByRole("combobox", { name: "Tamaño de página" }).selectOption("letter");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await expect(page.getByRole("combobox", { name: "Tamaño de página" })).toHaveValue("a4");
   });
 });

@@ -127,6 +127,13 @@ export const PageBreakKeymap = Extension.create({
   name: "pageBreakKeymap",
   priority: 1000,
   addKeyboardShortcuts() {
-    return { "Mod-Enter": () => true };
+    return {
+      "Mod-Enter": () => true,
+      // Ctrl+Mayús+S es Guardar como (registro de comandos). El atajo
+      // propio del tachado de Tiptap (Mod-Shift-s) hacía además tachar la
+      // selección con el mismo evento (auditoría R01). El tachado queda
+      // en la cinta, sin atajo, como en Word.
+      "Mod-Shift-s": () => true,
+    };
   },
 });

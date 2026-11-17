@@ -33,8 +33,13 @@ página, el cursor está donde se dejó.
 | Ctrl+rueda | Zoom de 10 en 10 puntos |
 | Ctrl+K | Paleta de comandos |
 | F6 / Mayús+F6 | Zona siguiente / anterior |
-| Alt (pulsar y soltar) / Alt+letra | Teclas de acceso de la cinta (RIBBON_SPEC.md §Teclas de acceso) |
+| Alt (pulsar y soltar) / Alt+letra | Teclas de acceso de la cinta (RIBBON_SPEC.md §7) |
+| Ctrl+F1 | Contraer la cinta / volver a la presentación anterior |
 | Escape | Cierra la paleta, un menú o la vista Archivo |
+
+Ctrl+Mayús+S es solo Guardar como: el atajo propio del tachado de Tiptap
+(el mismo) se anula; antes tachaba la selección con el mismo evento
+(`ribbon-home.spec.ts`).
 
 Los atajos se despachan desde el registro de comandos; con el editor
 enfocado, los de formato y deshacer los maneja ProseMirror (sin
@@ -46,6 +51,14 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
 - Pestañas de la cinta y de documentos: flechas, Inicio, Fin (el foco se
   mueve con la selección). La pestaña contextual Tabla entra en el
   recorrido mientras existe.
+- Cinta: pulsar un comando con el ratón **no le quita el foco al
+  documento**: el cursor, la selección y la ecuación en edición siguen
+  donde estaban (los que abren un menú sí lo toman). Pestañas contextuales
+  (Tabla, Ecuación): aparecen con su objeto, nunca se activan solas y se
+  van cuando el objeto deja de ser el actual (RIBBON_SPEC.md §4).
+- Estructuras de Matemáticas: con una ecuación en edición se insertan en su
+  cursor, tomando su selección; si no, crean una ecuación nueva con el
+  cursor en el primer hueco (`ribbon-math.spec.ts`).
 - Cinta contraída: Enter o clic en una pestaña la muestra superpuesta;
   Escape la cierra y devuelve el foco a la pestaña; ejecutar un comando o
   salir con el foco también la cierra (`ribbon-tabs.spec.ts`).

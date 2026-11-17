@@ -4,9 +4,11 @@
   import RibbonButton from "./RibbonButton.svelte";
   import RibbonToggle from "./RibbonToggle.svelte";
   import RibbonDropdown from "./RibbonDropdown.svelte";
+  import RibbonGallery from "./RibbonGallery.svelte";
+  import CommandPreview from "../previews/CommandPreview.svelte";
   import DropdownMenu from "../ui/DropdownMenu.svelte";
   import type { MenuItem } from "../ui/menu/menuTypes";
-  import type { RibbonGroupDef, RibbonGroupMode } from "./ribbonTypes";
+  import type { RibbonCommand, RibbonGroupDef, RibbonGroupMode } from "./ribbonTypes";
   import { groupKeytipId } from "./keytips";
 
   let {
@@ -21,7 +23,8 @@
     keytips?: Map<string, string>;
   } = $props();
 
-  function toMenuItem(cmd: RibbonGroupDef["commands"][number]): MenuItem {
+  /** Un comando como opción de menú (grupo plegado o galería compacta). */
+  function toMenuItem(cmd: RibbonCommand): MenuItem {
     if (cmd.kind === "button") {
       return { id: cmd.id, label: cmd.label, disabled: cmd.disabled, onSelect: cmd.onSelect };
     }
@@ -36,13 +39,115 @@
         },
       };
     }
-    // dropdown: se convierte en un submenú anidado (ver infraestructura de
-    // menú compartida en app/src/lib/ui/menu/).
+    if (cmd.kind === "gallery") {
+      return { id: cmd.id, label: cmd.label, disabled: cmd.disabled, items: galleryItems(cmd) };
+    }
+    // dropdown: submenú anidado (infraestructura de menú compartida).
     return { id: cmd.id, label: cmd.label, disabled: cmd.disabled, items: cmd.items };
   }
 
+  function galleryItems(cmd: Extract<RibbonCommand, { kind: "gallery" }>): MenuItem[] {
+    return cmd.items.map((i) => ({
+      id: i.id,
+      label: i.label,
+      disabled: i.disabled,
+      checked: cmd.layout === "slip" ? i.checked : undefined,
+      onSelect: i.onSelect,
+    }));
+  }
+
   const collapsedItems = $derived(group.commands.map(toMenuItem));
+
+  /**
+   * Tramos de presentación en modo completo: cada comando grande y cada
+   * galería va solo; los chicos seguidos se apilan en dos filas (como los
+   * de Fuente en Word), en vez de alinearse todos en una fila larga.
+   */
+  type Segment = { kind: "single"; cmd: RibbonCommand } | { kind: "stack"; cmds: RibbonCommand[] };
+  const segments = $derived.by((): Segment[] => {
+    const out: Segment[] = [];
+    for (const cmd of group.commands) {
+      const goesInStack = cmd.kind !== "gallery" && (mode !== "full" || cmd.size !== "large");
+      const last = out[out.length - 1];
+      if (goesInStack) {
+        if (last?.kind === "stack") last.cmds.push(cmd);
+        else out.push({ kind: "stack", cmds: [cmd] });
+      } else out.push({ kind: "single", cmd });
+    }
+    return out;
+  });
+
+  const sizeOf = (cmd: RibbonCommand): "large" | "small" =>
+    mode === "full" ? (cmd.size ?? "small") : "small";
 </script>
+
+{#snippet command(cmd: RibbonCommand)}
+  {@const size = sizeOf(cmd)}
+  {#snippet cmdIcon()}
+    <!-- Grandes: 32 px Light; chicos: 20 px Regular (ver Icon.svelte). -->
+    <Icon name={cmd.icon} size={size === "large" ? 32 : 20} />
+  {/snippet}
+  {#if cmd.kind === "button"}
+    <RibbonButton
+      label={cmd.label}
+      {size}
+      disabled={cmd.disabled}
+      disabledReason={cmd.disabledReason}
+      shortcut={cmd.shortcut}
+      description={cmd.description}
+      onclick={cmd.onSelect}
+      icon={cmdIcon}
+      keytip={keytips?.get(cmd.id)}
+    />
+  {:else if cmd.kind === "toggle"}
+    <RibbonToggle
+      label={cmd.label}
+      {size}
+      disabled={cmd.disabled}
+      disabledReason={cmd.disabledReason}
+      shortcut={cmd.shortcut}
+      description={cmd.description}
+      bind:pressed={cmd.pressed}
+      icon={cmdIcon}
+      keytip={keytips?.get(cmd.id)}
+    />
+  {:else if cmd.kind === "gallery"}
+    {#if mode === "full"}
+      <RibbonGallery gallery={cmd} {keytips} />
+    {:else}
+      <!-- Galería de notación compacta: el desplegable muestra la primera
+           muestra (p. ej. la fracción) en vez de un icono genérico. -->
+      {#snippet galleryPreview()}
+        {#if cmd.kind === "gallery"}
+          <CommandPreview preview={cmd.items[0].preview} label={cmd.items[0].label} />
+        {/if}
+      {/snippet}
+      <RibbonDropdown
+        label={cmd.label}
+        items={galleryItems(cmd)}
+        icon={cmd.layout === "tile" ? galleryPreview : cmdIcon}
+        disabled={cmd.disabled}
+        iconOnly={mode === "simplified"}
+        keytip={keytips?.get(cmd.id)}
+      />
+    {/if}
+  {:else}
+    {#snippet menuPreview()}
+      {#if cmd.kind === "dropdown" && cmd.preview}
+        <CommandPreview preview={cmd.preview} label={cmd.label} />
+      {/if}
+    {/snippet}
+    <RibbonDropdown
+      label={cmd.label}
+      items={cmd.items}
+      icon={cmd.preview ? menuPreview : cmdIcon}
+      {size}
+      disabled={cmd.disabled}
+      iconOnly={mode === "simplified"}
+      keytip={keytips?.get(cmd.id)}
+    />
+  {/if}
+{/snippet}
 
 {#if mode === "collapsed"}
   <DropdownMenu items={collapsedItems}>
@@ -62,47 +167,42 @@
       </button>
     {/snippet}
   </DropdownMenu>
+{:else if mode === "simplified"}
+  <RibbonGroup label={group.label} showLabel={false}>
+    {#each group.commands as cmd (cmd.id)}
+      {@render command(cmd)}
+    {/each}
+  </RibbonGroup>
 {:else}
   <RibbonGroup label={group.label}>
-    {#each group.commands as cmd (cmd.id)}
-      {@const effectiveSize = mode === "compact" ? "small" : (cmd.size ?? "small")}
-      {#snippet cmdIcon()}
-        <!-- Grandes: 32 px Light; chicos: 20 px Regular (ver Icon.svelte). -->
-        <Icon name={cmd.icon} size={effectiveSize === "large" ? 32 : 20} />
-      {/snippet}
-      {#if cmd.kind === "button"}
-        <RibbonButton
-          label={cmd.label}
-          size={effectiveSize}
-          disabled={cmd.disabled}
-          disabledReason={cmd.disabledReason}
-          shortcut={cmd.shortcut}
-          onclick={cmd.onSelect}
-          icon={cmdIcon}
-          keytip={keytips?.get(cmd.id)}
-        />
-      {:else if cmd.kind === "toggle"}
-        <RibbonToggle
-          label={cmd.label}
-          size={effectiveSize}
-          disabled={cmd.disabled}
-          bind:pressed={cmd.pressed}
-          icon={cmdIcon}
-          keytip={keytips?.get(cmd.id)}
-        />
+    {#each segments as seg, i (i)}
+      {#if seg.kind === "single"}
+        {@render command(seg.cmd)}
       {:else}
-        <RibbonDropdown
-          label={cmd.label}
-          items={cmd.items}
-          icon={cmdIcon}
-          keytip={keytips?.get(cmd.id)}
-        />
+        <div
+          class="ribbon-stack"
+          style:grid-template-columns="repeat({Math.ceil(seg.cmds.length / 2)}, auto)"
+        >
+          {#each seg.cmds as cmd (cmd.id)}
+            {@render command(cmd)}
+          {/each}
+        </div>
       {/if}
     {/each}
   </RibbonGroup>
 {/if}
 
 <style>
+  /* Chicos apilados en dos filas, de izquierda a derecha y de arriba
+     abajo (B I U / S borrar…). */
+  .ribbon-stack {
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: row;
+    gap: var(--space-2) var(--space-1);
+    align-content: center;
+    justify-items: start;
+  }
   .ribbon-group-collapsed {
     display: flex;
     align-items: center;

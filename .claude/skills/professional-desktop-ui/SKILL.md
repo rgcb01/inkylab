@@ -74,6 +74,28 @@ No se permite, bajo ninguna circunstancia, en ninguna pantalla del producto:
 Si el diseño propuesto se parece a cualquiera de estos puntos, se rechaza y se
 rediseña usando las referencias de la sección anterior.
 
+## Cinta de Scientific Ink (convenciones vigentes)
+
+Detalle en `docs/RIBBON_SPEC.md` y `docs/SCIENTIFIC_VISUAL_LANGUAGE.md`.
+
+- La cinta se configura en `app/src/lib/shell/ribbonLayout.ts`
+  (declarativo) y cada elemento nombra comandos del registro
+  (`appCommands.ts`). Nunca un `onclick` propio en una pestaña.
+- Solo funcionalidad real: una pestaña o grupo futuro va a la sección
+  "Arquitectura futura" de RIBBON_SPEC.md, no a la aplicación (ni
+  deshabilitado).
+- Tres sistemas gráficos separados: iconos Phosphor (interfaz), muestras
+  estáticas en `$lib/previews` (estilos, notación: tipografía del
+  documento sobre papel, sin instancias de MathLive) y objetos científicos
+  del documento (biblioteca propia). Un icono nunca representa un
+  componente de ingeniería.
+- Pestañas contextuales: aparecen con su objeto, nunca se activan solas,
+  desaparecen cuando el objeto deja de ser el actual.
+- Los comandos de la cinta no roban el foco al pulsarlos con el ratón.
+- Toda pestaña nueva se prueba en `ribbon-responsive.spec.ts` (800 × 480 a
+  2560 × 1440: nada recortado, ningún grupo perdido) y con axe en claro y
+  oscuro.
+
 ## Checklist antes de dar por terminado un componente de UI
 
 1. ¿Qué referencia (Word/Excel/Fusion/VS Code/Mathcad/Affinity) se usó como base?

@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { newDocument, waitForShell } from "./ribbonTestUtils";
+import { clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
 /**
  * M03 — workspace de la aplicación real en "/" (ver docs/PROJECT_STATUS.md).
@@ -16,14 +18,16 @@ import { test, expect } from "@playwright/test";
  */
 
 async function newDocViaRibbon(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
 }
 
 test.describe("Shell de la aplicación", () => {
   test("estado vacío: sin documentos, comando Cerrar deshabilitado", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByText("No hay ningún documento abierto.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cerrar documento" })).toBeDisabled();
+    // Cerrar está en la vista Archivo (R03), que sin documento no lo ofrece;
+    // Guardar (acceso rápido) sí está y sin documento no se puede usar.
+    await expect(page.getByRole("button", { name: /^Guardar \(acceso rápido\)/ })).toBeDisabled();
     await expect(page.getByText("Sin documento activo", { exact: true })).toBeVisible();
     await expect(page.getByText("0 documentos abiertos")).toBeVisible();
   });
@@ -34,7 +38,7 @@ test.describe("Shell de la aplicación", () => {
     await expect(page.getByRole("button", { name: "Sin título 1", exact: true })).toBeVisible();
     await expect(page.locator(".tiptap")).toBeVisible();
     await expect(page.getByText("1 documento abierto")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cerrar documento" })).toBeEnabled();
+    await expect(await ribbonCommandLocator(page, "Cerrar documento", "Documento")).toBeEnabled();
   });
 
   test("renombrar desde el inspector se refleja en pestaña y barra de estado", async ({ page }) => {
@@ -49,7 +53,7 @@ test.describe("Shell de la aplicación", () => {
   test("cerrar el documento activo vuelve al estado vacío", async ({ page }) => {
     await page.goto("/");
     await newDocViaRibbon(page);
-    await page.getByRole("button", { name: "Cerrar documento" }).click();
+    await clickRibbonCommand(page, "Cerrar documento", "Documento");
     await expect(page.getByText("No hay ningún documento abierto.")).toBeVisible();
     await expect(page.getByText("0 documentos abiertos")).toBeVisible();
   });
@@ -88,7 +92,7 @@ test.describe("Shell de la aplicación", () => {
     // diferencia de un click (que Playwright espera automáticamente),
     // page.keyboard.press no espera nada y el listener de Svelte todavía
     // no existiría si se dispara justo después de goto.
-    await expect(page.getByRole("button", { name: "Nuevo documento", exact: true })).toBeVisible();
+    await waitForShell(page);
     // Ctrl+K sí llega al JS de la página (a diferencia de Ctrl+N/Ctrl+W).
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Paleta de comandos" });
@@ -101,7 +105,7 @@ test.describe("Shell de la aplicación", () => {
 
   test("ejecutar 'Nuevo documento' desde la paleta crea un documento real", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Nuevo documento", exact: true })).toBeVisible();
+    await waitForShell(page);
     await page.keyboard.press("Control+k");
     await page.getByRole("option", { name: "Nuevo documento" }).click();
     await expect(page.getByRole("button", { name: "Sin título 1", exact: true })).toBeVisible();
@@ -131,7 +135,7 @@ test.describe("Shell de la aplicación", () => {
     // confirma que la lógica de mapeo de atajos es correcta, aunque no
     // reemplaza probar el atajo físico dentro del WebView empaquetado.
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Nuevo documento", exact: true })).toBeVisible();
+    await waitForShell(page);
     await page.evaluate(() => {
       window.dispatchEvent(
         new KeyboardEvent("keydown", { key: "n", ctrlKey: true, bubbles: true, cancelable: true }),

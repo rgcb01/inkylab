@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { clickRibbonCommand } from "./ribbonTestUtils";
+import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
 
 /**
  * M04 — editor de texto enriquecido real (Tiptap/ProseMirror, ver
@@ -20,7 +20,7 @@ test.describe("Editor de documento", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("Circuito RC");
@@ -32,7 +32,7 @@ test.describe("Editor de documento", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("negrita");
@@ -47,7 +47,7 @@ test.describe("Editor de documento", () => {
 
   test("comando del ribbon aplica cursiva sin usar el teclado", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("cursiva");
@@ -58,7 +58,7 @@ test.describe("Editor de documento", () => {
 
   test("encabezados y listas reales desde el ribbon", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("Introducción");
@@ -74,7 +74,7 @@ test.describe("Editor de documento", () => {
 
   test("deshacer/rehacer reales vía el ribbon", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = activeEditor(page);
     await editor.click();
     await page.keyboard.type("texto");
@@ -89,11 +89,11 @@ test.describe("Editor de documento", () => {
 
   test("cambiar de pestaña conserva el contenido de cada documento", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await activeEditor(page).click();
     await page.keyboard.type("documento uno");
 
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await activeEditor(page).click();
     await page.keyboard.type("documento dos");
 
@@ -108,11 +108,11 @@ test.describe("Editor de documento", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await activeEditor(page).click();
     await page.keyboard.type("uno");
 
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await activeEditor(page).click();
     await page.keyboard.type("dos");
 

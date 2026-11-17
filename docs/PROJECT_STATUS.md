@@ -1447,6 +1447,81 @@ ecuación cuando existan comandos de ecuación; fila de encabezado y
 alineación en la pestaña Tabla. Pendiente de M05: encabezados, pies y
 numeración.
 
+## Cinta: refinamiento de diseño e interacción R01–R06 (esta sesión)
+
+Pedido del usuario: especificación "Scientific Ink — Ribbon design and
+interaction" (31 puntos). Hecho por hitos R01–R06, sin reconstruir la
+aplicación.
+
+**R01 — Auditoría**: cinta reconstruida entera en cada transacción del
+editor (`groupsByTab` leía `version`); grupos definidos a mano dentro de
+AppShell; Inicio mezclaba archivo y escritura; títulos como iconos H1/H2;
+sin presentaciones; **colisión real**: Ctrl+Mayús+S tachaba la selección
+además de Guardar como (Tiptap Strike = Mod-Shift-s), confirmada con una
+prueba antes de corregirla. Esquema nuevo: `ribbonLayout.ts` declarativo
+(pestaña → grupo → comando / menú / galería) sobre el registro, estados por
+getter (sin reconstruir la cinta).
+
+**R02 — Composición**: pestañas de índice (lengüeta de papel + filo
+petróleo), cuerpo de 104 px, grandes de 32 px con nombre de 12 px, chicos
+apilados en dos filas, filetes de 1 px, rótulos de 11 px alineados,
+estados con tinte petróleo, contextuales con rótulo y tinte.
+
+**R03 — Reorganización**: Inicio = Deshacer, Fuente (+ Tachado, Borrar
+formato), Párrafo, Estilos (galería), Edición (Seleccionar todo).
+Nuevo/Abrir/Guardar/Cerrar pasan a la vista Archivo (siguen en atajos,
+paleta y acceso rápido). Insertar = Páginas, Tablas, Texto (Línea
+horizontal), Contenido científico. Nuevas: **Disposición** (Tamaño y
+Márgenes reales, los mismos del inspector; Saltos) y **Matemáticas**.
+
+**R04 — Galerías**: muestras estáticas (`$lib/previews`) en STIX sobre
+papel: 5 estilos, 21 estructuras con notación real que insertan plantillas
+editables de MathLive (dentro de la ecuación en edición o en una nueva), 32
+símbolos en dos menús. Pestaña contextual **Ecuación** (En línea / En
+bloque convierten la ecuación conservando su contenido). Contratos de
+muestras futuras en SCIENTIFIC_VISUAL_LANGUAGE.md.
+
+**R05 — Presentación e interacción**: clásica / simplificada (44 px) /
+contraída, menú de opciones + Ctrl+F1, preferencia recordada; los clics de
+la cinta no roban el foco ni la selección; tooltips con descripción;
+desborde verificado de 800 × 480 a 2560 × 1440.
+
+**Defectos encontrados por las pruebas y corregidos**: una estructura
+pulsada en los primeros ms tras insertar una ecuación creaba otra (la
+nueva ya es la actual desde que se crea); al convertir a bloque la
+pestaña Ecuación desaparecía un instante y la cinta saltaba a Inicio; las
+teclas escritas antes de que MathLive esté listo se reproducían en el
+campo sin actualizar el nodo del documento hasta la tecla siguiente.
+
+**Verificación (R06)**: 228/228 Playwright (nuevas:
+`ribbon-home.spec.ts`, `ribbon-math.spec.ts`, `ribbon-responsive.spec.ts`;
+las de cinta repetidas 3 veces). ~70 llamadas de prueba que creaban
+documentos con el botón de Inicio usan ahora `newDocument` (Ctrl+N, mismo
+comando); las de Guardar/Cerrar, la vista Archivo. Capturas de la galería
+revisadas antes de actualizar sus referencias (solo cambia la cinta).
+svelte-check, ESLint y Prettier limpios. **Nativo**
+(`native-ribbon-refinement-check.mjs`, documento "Ensayo de tracción"):
+Título 1 desde la galería sin perder el foco, fracción F/A desde
+Matemáticas, pestaña Ecuación visible sin activarse y que se va al salir,
+simplificada 44 px, clásica 104 px, sin recortes a 1024 y 800 px, tema
+restaurado, documento de prueba cerrado sin guardar, **14 borradores
+intactos**. `native-keytips-check.mjs` (teclas reales) y
+`native-ribbon-check.mjs` siguen pasando. Capturas
+`docs/evidence/ribbon-r06-*.png` (revisadas). Rendimiento:
+PERFORMANCE_BUDGET.md §Cinta: refinamiento.
+
+**Desviaciones** (justificadas en RIBBON_SPEC.md §9): sin portapapeles,
+fuentes, alineación, buscar ni pestañas futuras (no existe la
+funcionalidad o requiere cambiar el formato de archivo); barra de título
+nativa sin teñir; modo táctil solo preparado.
+
+**Sin verificar**: lector de pantalla; plantillas matemáticas en todos los
+casos de selección de MathLive (probados: sin selección, con ecuación
+nueva y dentro de una existente).
+
+**Siguiente**: encabezados, pies y numeración de páginas (M05), que
+añadirían su grupo a Insertar y Disposición.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

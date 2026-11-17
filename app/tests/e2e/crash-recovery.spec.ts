@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { newDocument } from "./ribbonTestUtils";
 
 /**
  * M06 (continuación) — recuperación ante cierre inesperado (ver
@@ -30,7 +31,7 @@ test.describe("Recuperación ante cierre inesperado (M06, continuación)", () =>
     page.on("pageerror", (err) => pageErrors.push(err));
 
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     const editor = page.locator(".editor-slot.active .tiptap");
     await editor.click();
     await page.keyboard.type("contenido nunca guardado a mano");

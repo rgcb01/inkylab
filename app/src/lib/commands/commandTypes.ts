@@ -34,6 +34,9 @@ export type Command = {
       listener global por sí sola — eso es responsabilidad del futuro
       despachador de atajos, no de este tipo. */
   shortcut?: string;
+  /** Una frase sobre qué hace, para el tooltip (nombre + descripción +
+      atajo). Opcional: solo cuando el nombre no basta. */
+  description?: string;
   /** Si el comando es un toggle, su estado actual (checkbox/pressed).
       Función, no booleano estático: se re-evalúa cada vez que se muestra,
       igual que isEnabled/isAvailable — ajuste hecho al implementar el

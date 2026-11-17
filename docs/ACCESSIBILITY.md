@@ -59,6 +59,16 @@ real y cómo se verifica.
   anuncian todavía al lector de pantalla. Contraste ≥ 12:1 (deshabilitadas:
   borde discontinuo y texto secundario ≥ 4.5:1, no solo color); axe sin
   violaciones con las letras visibles en ambos temas (`keytips.spec.ts`).
+- **Cinta refinada** (R02–R06): axe sin violaciones en Inicio,
+  Disposición, Matemáticas, la pestaña Ecuación y la cinta simplificada,
+  en claro y oscuro (`ribbon-home.spec.ts`, `ribbon-math.spec.ts`). Las
+  muestras de galería son `aria-hidden`; cada ficha es un botón con nombre
+  ("Fracción", "Título 2") y, en Estilos, `aria-pressed` para el estilo
+  actual (marcado también con marco de acento, no solo color). Todo
+  comando sigue alcanzable a 800 × 480 (`ribbon-responsive.spec.ts`). Los
+  comandos no roban el foco con el ratón; con teclado nada cambia.
+  Limitación: las galerías se recorren con Tab ficha a ficha (no con
+  flechas como un `listbox`); sin probar con NVDA/Narrador.
 - **Páginas** (M05): las hojas son decorativas (`aria-hidden`); el
   lector de pantalla recibe un solo texto continuo, sin cortes. El salto
   manual es `role="separator"` con nombre "Salto de página". "Página X de

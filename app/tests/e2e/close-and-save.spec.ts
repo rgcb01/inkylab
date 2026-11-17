@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { clickRibbonCommand } from "./ribbonTestUtils";
+import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
 
 /**
  * Regresiones de la auditoría (críticos 2–4): cerrar un documento con
@@ -24,7 +24,7 @@ function statusItem(page: Page) {
 }
 
 async function newDocumentWithText(page: Page, text: string) {
-  await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+  await newDocument(page);
   await activeEditor(page).click();
   await page.keyboard.type(text);
   await expect(statusItem(page)).toContainText("cambios sin guardar");
@@ -159,7 +159,7 @@ test.describe("Cerrar un documento con cambios sin guardar", () => {
 
   test("un documento sin cambios se cierra sin preguntar", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Nuevo documento", exact: true }).click();
+    await newDocument(page);
     await clickRibbonCommand(page, "Cerrar documento", "Documento");
     await expect(page.getByRole("dialog")).toBeHidden();
     await expect(page.getByText("No hay ningún documento abierto.")).toBeVisible();

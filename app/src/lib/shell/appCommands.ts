@@ -17,6 +17,11 @@ import { availableTemplates } from "./templates";
 import { syncSelectionFromDOM } from "./PageBreakExtension";
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
+import { TextSelection } from "@tiptap/pm/state";
+import { MARGIN_PRESETS, PAGE_SIZES, type MarginsPreset, type PageSize } from "./pageFormat";
+import { mathContext, setCurrentMathField } from "./mathContext.svelte";
+import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
+import { ribbonPrefs } from "./ribbonPrefs.svelte";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -33,6 +38,7 @@ function insertAndFocusMath(
   insert: (
     chain: ReturnType<NonNullable<typeof activeEditorState.editor>["chain"]>,
   ) => ReturnType<NonNullable<typeof activeEditorState.editor>["chain"]>,
+  onReady?: (mf: MathField) => void,
 ) {
   const editor = activeEditorState.editor;
   if (!editor) return;
@@ -45,7 +51,44 @@ function insertAndFocusMath(
   const created = [...editor.view.dom.querySelectorAll<HTMLElement>("math-field")].find(
     (el) => !before.has(el),
   );
-  if (created) focusMathWhenReady(created);
+  if (created) {
+    setCurrentMathField(created);
+    focusMathWhenReady(created, onReady);
+  }
+}
+
+/** Lo que se usa de `MathfieldElement` (MathLive 0.111, ver sus tipos). */
+type MathField = HTMLElement & {
+  insert(
+    s: string,
+    options?: {
+      format?: "latex";
+      selectionMode?: "placeholder" | "after";
+      focus?: boolean;
+    },
+  ): boolean;
+};
+
+/** Inserta LaTeX en un campo y sincroniza el nodo del documento. */
+function insertIntoField(mf: MathField, latex: string) {
+  mf.insert(latex, { format: "latex", selectionMode: "placeholder", focus: true });
+  // El NodeView guarda `latex` en el nodo al recibir "input"; se emite
+  // siempre, por si MathLive no lo hace para inserciones programáticas.
+  mf.dispatchEvent(new Event("input"));
+}
+
+/**
+ * Estructura o símbolo de la pestaña Matemáticas: dentro de la ecuación
+ * actual si la hay (en la posición de su cursor, tomando su selección), o
+ * en una ecuación en línea nueva con el cursor en el primer hueco.
+ */
+function insertMath(latex: string) {
+  const current = mathContext.field as MathField | null;
+  if (current) return insertIntoField(current, latex);
+  insertAndFocusMath(
+    (chain) => chain.insertMathInline(),
+    (mf) => insertIntoField(mf, latex),
+  );
 }
 
 /**
@@ -56,14 +99,14 @@ function insertAndFocusMath(
  * dentro, las teclas imprimibles se retienen y luego se reproducen con
  * `typedText`, que las trata como tecleo real (atajos `^`, `_`, etc.).
  */
-function focusMathWhenReady(mf: HTMLElement) {
+function focusMathWhenReady(mf: HTMLElement, onReady?: (mf: MathField) => void) {
   // "Listo" = el foco está de verdad en el campo interno de MathLive (su
   // `keyboard-sink`), no solo que el elemento exista.
   const isReady = () =>
     document.activeElement === mf &&
     mf.shadowRoot?.activeElement?.getAttribute("part") === "keyboard-sink";
   mf.focus();
-  if (isReady()) return;
+  if (isReady()) return onReady?.(mf as MathField);
 
   let pending = "";
   const hold = (e: KeyboardEvent) => {
@@ -80,11 +123,16 @@ function focusMathWhenReady(mf: HTMLElement) {
     // Red de seguridad: nunca retener teclas más de medio segundo.
     if (!isReady() && Date.now() - started < 500) return void setTimeout(tick, 16);
     window.removeEventListener("keydown", hold, true);
+    onReady?.(mf as MathField);
     if (pending) {
       (mf as unknown as { executeCommand(cmd: [string, string]): boolean }).executeCommand([
         "typedText",
         pending,
       ]);
+      // Las teclas reproducidas no siempre emiten "input": sin esto el
+      // campo mostraba lo escrito pero el nodo del documento (lo que se
+      // guarda) seguía vacío hasta la siguiente tecla.
+      mf.dispatchEvent(new Event("input"));
     }
   };
   setTimeout(tick, 0);
@@ -506,4 +554,230 @@ export function registerAppCommands() {
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertCalculation().run(),
   });
+
+  registerRibbonRefinementCommands();
+}
+
+/**
+ * Comandos añadidos en el refinamiento de la cinta (R03/R04, ver
+ * docs/RIBBON_SPEC.md). Todos son funcionalidad real sobre el esquema que
+ * ya existe: no cambian el formato de archivo.
+ */
+function registerRibbonRefinementCommands() {
+  const editorOpen = () => !!activeEditorState.editor;
+
+  // ── Fuente ────────────────────────────────────────────────────────────
+  commandRegistry.register({
+    id: "format.strike",
+    label: "Tachado",
+    icon: "strike",
+    description: "Traza una línea sobre el texto seleccionado.",
+    isEnabled: editorOpen,
+    checked: () => activeEditorState.editor?.isActive("strike") ?? false,
+    execute: () => activeEditorState.editor?.chain().focus().toggleStrike().run(),
+  });
+  commandRegistry.register({
+    id: "format.clearFormatting",
+    label: "Borrar formato",
+    icon: "clearFormatting",
+    description: "Quita negrita, cursiva y demás marcas, y vuelve el bloque a párrafo normal.",
+    isEnabled: editorOpen,
+    execute: () => activeEditorState.editor?.chain().focus().unsetAllMarks().clearNodes().run(),
+  });
+
+  // ── Edición ───────────────────────────────────────────────────────────
+  commandRegistry.register({
+    id: "edit.selectAll",
+    label: "Seleccionar todo",
+    icon: "selectAll",
+    // Sin `shortcut` a propósito: el despachador global también actuaría
+    // con el foco en un campo de texto del inspector. Ctrl+A ya lo maneja
+    // el propio editor.
+    description: "Selecciona todo el documento (Ctrl+A en la página).",
+    isEnabled: editorOpen,
+    execute: () => activeEditorState.editor?.chain().focus().selectAll().run(),
+  });
+
+  // ── Insertar ──────────────────────────────────────────────────────────
+  commandRegistry.register({
+    id: "insert.horizontalRule",
+    label: "Línea horizontal",
+    icon: "horizontalRule",
+    description: "Separador horizontal entre bloques.",
+    isEnabled: () => activeEditorState.editor?.can().setHorizontalRule() ?? false,
+    disabledReason: () =>
+      activeEditorState.editor ? "No se puede en esta posición" : "No hay documento abierto",
+    execute: () => activeEditorState.editor?.chain().focus().setHorizontalRule().run(),
+  });
+
+  // ── Disposición: tamaño de página y márgenes (los mismos valores que el
+  // inspector; cambian el formato del documento, que se guarda).
+  for (const [value, def] of Object.entries(PAGE_SIZES) as [
+    PageSize,
+    (typeof PAGE_SIZES)[PageSize],
+  ][]) {
+    commandRegistry.register({
+      id: `layout.pageSize.${value}`,
+      label: `${def.label} (${def.widthMm} × ${def.heightMm} mm)`,
+      icon: "pageSize",
+      isEnabled: () => !!workspace.active,
+      checked: () => workspace.active?.pageSize === value,
+      execute: () => {
+        const doc = workspace.active;
+        if (!doc || doc.pageSize === value) return;
+        doc.pageSize = value;
+        workspace.markChanged(doc);
+      },
+    });
+  }
+  for (const [value, def] of Object.entries(MARGIN_PRESETS) as [
+    MarginsPreset,
+    (typeof MARGIN_PRESETS)[MarginsPreset],
+  ][]) {
+    commandRegistry.register({
+      id: `layout.margins.${value}`,
+      label: `Márgenes: ${def.label}`,
+      icon: "margins",
+      isEnabled: () => !!workspace.active,
+      checked: () => workspace.active?.margins === value,
+      execute: () => {
+        const doc = workspace.active;
+        if (!doc || doc.margins === value) return;
+        doc.margins = value;
+        workspace.markChanged(doc);
+      },
+    });
+  }
+
+  // ── Matemáticas: estructuras y símbolos (plantillas de MathLive) ──────
+  for (const group of MATH_STRUCTURES) {
+    for (const t of group.templates) {
+      commandRegistry.register({
+        id: `math.insert.${t.id}`,
+        label: t.label,
+        icon: "equationInline",
+        description: "Se inserta en la ecuación en edición, o en una ecuación nueva.",
+        isEnabled: editorOpen,
+        execute: () => insertMath(t.latex),
+      });
+    }
+  }
+  for (const sym of [...GREEK_LETTERS, ...OPERATORS]) {
+    commandRegistry.register({
+      id: `math.symbol.${sym.id}`,
+      label: `${sym.glyph} (${sym.name})`,
+      icon: "equationInline",
+      isEnabled: editorOpen,
+      execute: () => insertMath(sym.latex),
+    });
+  }
+
+  // ── Ecuación actual: en línea / en bloque ─────────────────────────────
+  const noEquation = () =>
+    activeEditorState.editor ? "El cursor no está en una ecuación" : "No hay documento abierto";
+  commandRegistry.register({
+    id: "math.display.inline",
+    label: "En línea",
+    icon: "equationInline",
+    description: "La ecuación va dentro del párrafo, con el texto.",
+    isEnabled: () => !!activeEditorState.editor && !!mathContext.field,
+    disabledReason: noEquation,
+    checked: () => !!mathContext.field && !mathContext.isBlock,
+    execute: () => convertCurrentMath(false),
+  });
+  commandRegistry.register({
+    id: "math.display.block",
+    label: "En bloque",
+    icon: "equationBlock",
+    description: "La ecuación va sola en su propia línea, centrada.",
+    isEnabled: () => !!activeEditorState.editor && !!mathContext.field,
+    disabledReason: noEquation,
+    checked: () => mathContext.isBlock,
+    execute: () => convertCurrentMath(true),
+  });
+
+  // ── Presentación de la cinta (preferencia de la app, no del documento)
+  const modes = [
+    ["classic", "Cinta clásica", "Comandos grandes con su nombre y rótulos de grupo."],
+    ["simplified", "Cinta simplificada", "Una sola fila de comandos compactos."],
+    ["collapsed", "Cinta contraída", "Solo las pestañas; al pulsar una se muestra encima."],
+  ] as const;
+  for (const [mode, label, description] of modes) {
+    commandRegistry.register({
+      id: `view.ribbon.${mode}`,
+      label,
+      icon: "ribbonDisplay",
+      description,
+      checked: () => ribbonPrefs.mode === mode,
+      execute: () => (ribbonPrefs.mode = mode),
+    });
+  }
+  commandRegistry.register({
+    id: "view.ribbon.toggleCollapsed",
+    label: "Contraer o expandir la cinta",
+    icon: "ribbonDisplay",
+    shortcut: "Ctrl+F1",
+    execute: () => ribbonPrefs.toggleCollapsed(),
+  });
+}
+
+/**
+ * Cambia la ecuación actual entre en línea y en bloque conservando su
+ * LaTeX, y deja el foco dentro de ella. En línea → bloque: si la ecuación
+ * es lo único del párrafo, el párrafo pasa a ser la ecuación; si no, la
+ * ecuación sale del párrafo y va justo debajo.
+ */
+function convertCurrentMath(toBlock: boolean) {
+  const editor = activeEditorState.editor;
+  const field = mathContext.field;
+  if (!editor || !field) return;
+  const wrapper = field.closest(".math-node");
+  const { state, view } = editor;
+  let pos = -1;
+  state.doc.descendants((node, p) => {
+    if (pos >= 0) return false;
+    if (
+      (node.type.name === "mathInline" || node.type.name === "mathBlock") &&
+      view.nodeDOM(p) === wrapper
+    )
+      pos = p;
+  });
+  if (pos < 0) return;
+  const node = state.doc.nodeAt(pos)!;
+  const isBlock = node.type.name === "mathBlock";
+  if (isBlock === toBlock) return;
+  const { mathInline, mathBlock, paragraph } = state.schema.nodes;
+  const tr = state.tr;
+  let target: number;
+  if (toBlock) {
+    const $pos = state.doc.resolve(pos);
+    const block = mathBlock.create({ latex: node.attrs.latex });
+    if ($pos.parent.childCount === 1) {
+      tr.replaceWith($pos.before(), $pos.after(), block);
+      target = $pos.before();
+    } else {
+      const after = $pos.after();
+      tr.insert(after, block);
+      tr.delete(pos, pos + node.nodeSize);
+      target = tr.mapping.map(after, -1);
+    }
+  } else {
+    tr.replaceWith(
+      pos,
+      pos + node.nodeSize,
+      paragraph.create(null, mathInline.create({ latex: node.attrs.latex })),
+    );
+    target = pos + 1;
+  }
+  tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(target + 1, tr.doc.content.size))));
+  view.dispatch(tr);
+  const dom = view.nodeDOM(target) as HTMLElement | null;
+  const mf = dom?.querySelector?.("math-field") as HTMLElement | null;
+  if (mf) {
+    // La ecuación convertida sigue siendo la actual: sin esto, entre el
+    // cambio de nodo y el foco la pestaña Ecuación desaparecía y la cinta
+    // volvía a Inicio.
+    setCurrentMathField(mf);
+    focusMathWhenReady(mf);
+  }
 }
