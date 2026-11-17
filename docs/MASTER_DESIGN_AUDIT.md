@@ -65,7 +65,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Dirección | Estado | Evidencia / nota |
 |---|---|---|
 | `.engnb`, guardado atómico, autoguardado, recuperación | Hecho | FILE_FORMAT.md, `persistence.ts`, `crashRecovery.ts`. |
-| Migraciones versionadas | Parcial | Una real (versión 0 → 1); `schemaVersion` sale del core de Rust. |
+| Migraciones versionadas | Parcial | Dos reales (0 → 1 y 1 → 2, encabezados y pies); `schemaVersion` sale del core de Rust. |
 | Carpeta de proyecto + paquete portátil | No iniciado | ADR-0008 (propuesto). |
 | Referencias rotas | No aplica aún | No hay referencias entre archivos. |
 | PDF / impresión | Hecho (básico) | Imprimir (Ctrl+P) y Exportar a PDF vectorial al tamaño del papel, con encabezados y pies (DOCUMENT_DESIGN.md §Impresión y PDF). |
@@ -80,7 +80,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Teclado, foco visible, F6, reducción de movimiento, reflow | Hecho | ACCESSIBILITY.md, `keyboard-walkthrough.spec.ts`, `layout-scaling.spec.ts`. |
 | Contraste WCAG AA (axe) | Hecho | axe en claro y oscuro en todas las vistas principales. |
 | Idioma declarado | **Corregido en esta auditoría** | `app.html` decía `lang="en"` con toda la interfaz en español: un lector de pantalla la leía con voz inglesa. Ahora `lang="es"`, con prueba. |
-| Inglés + español, traducciones comunitarias | No iniciado | Textos en español escritos en el código; no hay capa de traducción. |
+| Inglés + español, traducciones comunitarias | Parcial | Español e inglés con diccionario tipado (ADR-0009); sin traducciones comunitarias. |
 | Idioma del documento separado del de la interfaz | No iniciado | El documento hereda el idioma de la interfaz. |
 | Alto contraste de Windows (`forced-colors`) | Hecho | Estados por ARIA con colores del sistema; emulado en Chromium y WebView2 (ACCESSIBILITY.md). |
 | Lector de pantalla | Parcial | Árbol de UI Automation nativo verificado y corregido (ecuaciones, nombres); sin escucha real con NVDA/Narrador. |
