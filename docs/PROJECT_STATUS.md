@@ -1781,6 +1781,28 @@ app; no hubo «Guardar como» (no aparece en recientes), lo que coincide con
 cerrarlo con «No guardar». Hay una copia del estado de las 14:03 en el
 directorio temporal de la sesión; no se restauró sin preguntar.
 
+## Documento de demostración por defecto (esta sesión)
+
+Pedido: que todo documento nuevo se abra con un lorem ipsum que muestre
+todo lo que el documento puede hacer, como prueba de carga. Decidido:
+**Nuevo documento** (Ctrl+N, paleta) abre la demostración; **Documento en
+blanco** de la galería sigue vacío (su nombre lo promete);
+**Configuración › Documentos nuevos** permite volver a en blanco. Detalle
+en DOCUMENT_DESIGN.md §Documento de demostración.
+
+**Verificación**: 274/274 Playwright (`demo-document.spec.ts` 4 nuevas:
+contenido completo, LaTeX de cada estructura, ≥5 hojas con la última
+horizontal, encabezado y pie, esquema, sin cambios, sin errores; ajuste
+«En blanco» recordado; Documento en blanco vacío; demostración en inglés).
+Las pruebas existentes parten de una página vacía explícitamente.
+**Nativo** (`native-demo-document-check.mjs`): 7 hojas (6 A4 vertical + 1
+horizontal), paginado en 375 ms, 15 ecuaciones, cálculos del núcleo de
+Rust `2`, `478.26…`, `18` y «Division by zero» (la app estaba en inglés),
+1 520 palabras; cerrar no preguntó ni dejó borrador.
+
+**Borrador «Sin título 1» del usuario**: el usuario confirmó que no se
+restaure.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

@@ -14,6 +14,8 @@ import {
 import { requestCloseDocument } from "./closeFlow.svelte";
 import { backstage } from "./backstageState.svelte";
 import { availableTemplates } from "./templates";
+import { demoDocumentContent, demoHeaderFooter } from "./demoDocument";
+import { getNewDocumentMode } from "./newDocumentPref";
 import { m } from "../i18n/index.svelte";
 import { syncSelectionFromDOM } from "./PageBreakExtension";
 import type { ChainedCommands, Editor } from "@tiptap/core";
@@ -165,14 +167,21 @@ export function registerAppCommands() {
     label: () => m.cmd.newDocument,
     icon: "newDocument",
     shortcut: "Ctrl+N",
-    execute: () => workspace.newDocument(),
+    // Documento de demostración por defecto (demoDocument.ts); en blanco
+    // si así se eligió en Configuración › Documentos nuevos.
+    execute: () =>
+      workspace.newDocument(
+        getNewDocumentMode() === "demo"
+          ? { content: demoDocumentContent(), headerFooter: demoHeaderFooter() }
+          : {},
+      ),
   });
 
   // Plantillas reales (D04, ver templates.ts): un comando por plantilla
   // disponible, así aparecen también en la paleta de comandos. "En blanco"
-  // es exactamente "doc.new".
+  // crea siempre un documento vacío (Nuevo documento puede abrir la
+  // demostración).
   for (const template of availableTemplates) {
-    if (template.id === "blank") continue;
     commandRegistry.register({
       id: `doc.newFromTemplate.${template.id}`,
       label: () => m.cmd.newFromTemplate(template.name),

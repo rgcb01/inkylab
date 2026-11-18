@@ -467,6 +467,11 @@ export const en: Messages = {
     language: "Interface language",
     languageNote:
       "Changes the app's text, not the content of your documents. New templates are created in this language.",
+    newDocuments: "New documents",
+    newDocumentsDemo: "With the demo document",
+    newDocumentsBlank: "Blank",
+    newDocumentsNote:
+      "Applies to New document (Ctrl+N). Blank document, in File › New, always starts empty.",
     recents: "Recent documents",
     clearRecents: "Clear recent list",
     recentsCount: (n: number) => `${n} in the list. No file is deleted.`,
@@ -508,6 +513,43 @@ export const en: Messages = {
     title: "Command palette",
     placeholder: "Type a command…",
     empty: "No results",
+  },
+
+  demo: {
+    title: "Demo document",
+    intro:
+      "This document shows what Scientific Ink can do today: it is ordinary content you can edit or delete. To start blank: File › New › Blank document, or Settings › New documents.",
+    text: "Text and formatting",
+    bold: "bold",
+    italic: "italic",
+    underline: "underline",
+    strike: "strikethrough",
+    boldItalic: "bold italic",
+    and: "and",
+    lists: "Lists",
+    nested: "Item with a nested list:",
+    step1: "Prepare the specimen and measure its cross-section.",
+    step2: "Apply the load in steps and record the strain.",
+    step3: "Compute the stress and compare it with the yield strength.",
+    quote: "Quote",
+    equations: "Equations",
+    inlineIntro: "Inline with the text:",
+    blockIntro:
+      "Display: fractions, powers, roots, integrals, sums, derivatives, limits, matrices, cases and Greek letters.",
+    calculations: "Calculations",
+    calculationsIntro: "Calculation blocks evaluated by the Rust core:",
+    calculationError: "And one with an error, to see the diagnostic:",
+    tables: "Tables",
+    tableIntro: "Results of a tensile test:",
+    colSample: "Specimen",
+    colLoad: "Load (kN)",
+    colStrain: "Strain",
+    colStress: "Stress (MPa)",
+    longText: "Long text and pagination",
+    section: (n: number) => `Section ${n}`,
+    landscape: "Landscape page",
+    landscapeIntro:
+      "This page has its own format (Inspector › This page): A4 landscape for a wide table.",
   },
 
   templates: {

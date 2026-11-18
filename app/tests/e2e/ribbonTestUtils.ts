@@ -99,8 +99,11 @@ export async function waitForShell(page: Page) {
  * mismo comando del registro). Antes las pruebas pulsaban "Nuevo
  * documento" en Inicio; ese botón pasó a la vista Archivo (R03).
  */
-export async function newDocument(page: Page) {
+export async function newDocument(page: Page, options: { demo?: boolean } = {}) {
   await waitForShell(page);
+  // Nuevo documento abre por defecto la demostración (demoDocument.ts); las
+  // pruebas parten de una página vacía salvo que pidan la demostración.
+  await useNewDocumentMode(page, options.demo ? "demo" : "blank");
   const tabs = page.locator(".document-tab");
   const before = await tabs.count();
   await page.keyboard.press("Control+n");
@@ -152,4 +155,9 @@ export async function setRibbonDisplay(
 ) {
   await page.getByRole("button", { name: "Opciones de presentación de la cinta" }).click();
   await page.getByRole("menuitemcheckbox", { name: mode }).click();
+}
+
+/** Qué abre Nuevo documento (Configuración › Documentos nuevos). */
+export async function useNewDocumentMode(page: Page, mode: "demo" | "blank") {
+  await page.evaluate((v) => localStorage.setItem("scientific-ink.newDocument", v), mode);
 }

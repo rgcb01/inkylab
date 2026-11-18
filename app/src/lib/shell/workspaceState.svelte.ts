@@ -90,7 +90,9 @@ function createWorkspaceState() {
 
   /** `content` opcional: contenido inicial de una plantilla real (ver
       templates.ts). Sin él, documento en blanco. */
-  function newDocument(options: { content?: string } = {}): OpenDocument {
+  function newDocument(
+    options: { content?: string; headerFooter?: HeaderFooter } = {},
+  ): OpenDocument {
     const doc: OpenDocument = {
       id: crypto.randomUUID(),
       title: m.common.untitled(nextUntitledNumber++),
@@ -99,7 +101,7 @@ function createWorkspaceState() {
       pageSize: DEFAULT_PAGE_SIZE,
       margins: DEFAULT_MARGINS,
       orientation: DEFAULT_ORIENTATION,
-      headerFooter: emptyHeaderFooter(),
+      headerFooter: options.headerFooter ?? emptyHeaderFooter(),
       revision: 0,
     };
     documents.push(doc);

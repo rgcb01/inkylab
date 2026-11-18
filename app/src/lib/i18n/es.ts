@@ -477,6 +477,11 @@ export const es = {
     language: "Idioma de la interfaz",
     languageNote:
       "Cambia los textos de la aplicación, no el contenido de tus documentos. Las plantillas nuevas se crean en este idioma.",
+    newDocuments: "Documentos nuevos",
+    newDocumentsDemo: "Con el documento de demostración",
+    newDocumentsBlank: "En blanco",
+    newDocumentsNote:
+      "Afecta a Nuevo documento (Ctrl+N). Documento en blanco, en Archivo › Nuevo, siempre empieza vacío.",
     recents: "Documentos recientes",
     clearRecents: "Vaciar lista de recientes",
     recentsCount: (n: number) => `${n} en la lista. No se borra ningún archivo.`,
@@ -518,6 +523,43 @@ export const es = {
     title: "Paleta de comandos",
     placeholder: "Escribe un comando…",
     empty: "Sin resultados",
+  },
+
+  demo: {
+    title: "Documento de demostración",
+    intro:
+      "Este documento muestra lo que Scientific Ink sabe hacer hoy: es contenido normal, se puede editar o borrar. Para empezar en blanco: Archivo › Nuevo › Documento en blanco, o Configuración › Documentos nuevos.",
+    text: "Texto y formato",
+    bold: "negrita",
+    italic: "cursiva",
+    underline: "subrayado",
+    strike: "tachado",
+    boldItalic: "negrita cursiva",
+    and: "y",
+    lists: "Listas",
+    nested: "Elemento con una lista anidada:",
+    step1: "Preparar la probeta y medir su sección.",
+    step2: "Aplicar la carga en pasos y registrar la deformación.",
+    step3: "Calcular el esfuerzo y comparar con el límite elástico.",
+    quote: "Cita",
+    equations: "Ecuaciones",
+    inlineIntro: "En línea con el texto:",
+    blockIntro:
+      "En bloque: fracciones, potencias, raíces, integrales, sumatorias, derivadas, límites, matrices, casos y letras griegas.",
+    calculations: "Cálculos",
+    calculationsIntro: "Bloques de cálculo evaluados por el núcleo de Rust:",
+    calculationError: "Y uno con error, para ver el diagnóstico:",
+    tables: "Tablas",
+    tableIntro: "Resultados de un ensayo de tracción:",
+    colSample: "Probeta",
+    colLoad: "Carga (kN)",
+    colStrain: "Deformación",
+    colStress: "Esfuerzo (MPa)",
+    longText: "Texto largo y paginación",
+    section: (n: number) => `Sección ${n}`,
+    landscape: "Página horizontal",
+    landscapeIntro:
+      "Esta página tiene formato propio (Inspector › Esta página): A4 horizontal para una tabla ancha.",
   },
 
   templates: {

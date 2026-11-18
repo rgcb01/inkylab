@@ -18,13 +18,37 @@ con MathLive, que usa su propio juego de fuentes KaTeX y no admite una
 fuente OpenType MATH externa. Se prioriza la corrección de la notación;
 se reevalúa si cambia el motor de ecuaciones (ver BRAND_GUIDELINES.md).
 
+## Documento de demostración (pedido del usuario)
+
+**Nuevo documento** (Ctrl+N, paleta, cinta) abre por defecto un documento
+de demostración que sirve de prueba de carga de todo lo que el documento
+sabe hacer (`app/src/lib/shell/demoDocument.ts`): títulos de tres niveles,
+negrita/cursiva/subrayado/tachado, listas anidadas y numeradas, cita, 6
+ecuaciones en línea y 9 en bloque (fracciones, potencias, raíces,
+integral, sumatoria, derivada, límite, matriz, casos, griegas), 4 cálculos
+(uno con error a propósito, para ver el diagnóstico), 2 tablas, línea
+horizontal, salto de página, cuatro secciones de texto largo y una página
+horizontal con formato propio al final; encabezado con el título y pie
+«Página X de N». Títulos y explicaciones en el idioma de la interfaz;
+relleno lorem ipsum. Es contenido normal (editable) y el documento empieza
+sin cambios: cerrarlo no pregunta ni deja borrador.
+
+**Configuración › Documentos nuevos**: «Con el documento de demostración»
+(por defecto) o «En blanco»; se recuerda (`newDocumentPref.ts`). **Documento
+en blanco** (Archivo › Nuevo) siempre crea uno vacío. Las pruebas que
+parten de una página vacía lo piden explícitamente (`newDocument` de
+`ribbonTestUtils.ts`); la demostración tiene su prueba
+(`demo-document.spec.ts`) y su comprobación nativa
+(`app/scripts/native-demo-document-check.mjs`: 7 hojas, la última
+horizontal, paginado en ~375 ms, cálculos reales del núcleo de Rust).
+
 ## Plantillas (D04)
 
 Registro: `app/src/lib/shell/templates.ts`. Contrato:
 
 | Campo | Significado |
 |---|---|
-| `id` | Estable; el comando de la plantilla es `doc.newFromTemplate.<id>` (salvo `blank` = `doc.new`). |
+| `id` | Estable; el comando de la plantilla es `doc.newFromTemplate.<id>` (también `blank`, que siempre crea un documento vacío). |
 | `name`, `description` | Una línea; describe la estructura, nunca promete un formato de publicación. |
 | `status` | `available` (se muestra y funciona) o `planned` (solo en el registro). |
 | `content` | Contenido inicial en el mismo modelo que cualquier documento (HTML de Tiptap). |

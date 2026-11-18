@@ -9,6 +9,7 @@
   hay imprimir ni exportar porque la app todavía no los tiene.
 -->
 <script lang="ts">
+  import { getNewDocumentMode, setNewDocumentMode, type NewDocumentMode } from "./newDocumentPref";
   import { m, i18n, LOCALES, messagesFor, type Locale } from "$lib/i18n/index.svelte";
   import { onMount, tick } from "svelte";
   import { isTauri } from "@tauri-apps/api/core";
@@ -119,6 +120,11 @@
   let theme = $state<Theme>(getTheme());
   $effect(() => {
     if (theme !== getTheme()) setTheme(theme);
+  });
+  // Qué abre «Nuevo documento» (newDocumentPref.ts).
+  let newDocMode = $state<NewDocumentMode>(getNewDocumentMode());
+  $effect(() => {
+    if (newDocMode !== getNewDocumentMode()) setNewDocumentMode(newDocMode);
   });
   // Idioma de la interfaz (ADR-0009): se aplica al instante y se recuerda.
   let language = $state<Locale>(i18n.locale);
@@ -361,6 +367,24 @@
           >
           <span class="bs-note">{m.backstage.recentsCount(recentCount)}</span>
         </div>
+      </fieldset>
+      <fieldset class="bs-fieldset">
+        <legend>{m.backstage.newDocuments}</legend>
+        <div class="bs-radios">
+          <RadioButton
+            name="bs-new-documents"
+            value="demo"
+            label={m.backstage.newDocumentsDemo}
+            bind:group={newDocMode}
+          />
+          <RadioButton
+            name="bs-new-documents"
+            value="blank"
+            label={m.backstage.newDocumentsBlank}
+            bind:group={newDocMode}
+          />
+        </div>
+        <p class="bs-note">{m.backstage.newDocumentsNote}</p>
       </fieldset>
       <fieldset class="bs-fieldset">
         <legend>{m.backstage.saving}</legend>
