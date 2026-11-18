@@ -13,7 +13,7 @@ import { m } from "../i18n/index.svelte";
 export type SelectionContext =
   | { kind: "table"; rows: number; columns: number; row: number; column: number }
   | { kind: "mathInline" | "mathBlock"; latex: string }
-  | { kind: "calculation"; expression: string }
+  | { kind: "calculation"; expression: string; id: string }
   | { kind: "heading"; level: number }
   | { kind: "listItem"; ordered: boolean }
   | { kind: "blockquote" }
@@ -25,7 +25,11 @@ function contextFromNode(node: PMNode): SelectionContext | undefined {
     case "mathBlock":
       return { kind: node.type.name, latex: String(node.attrs.latex ?? "") };
     case "calculation":
-      return { kind: "calculation", expression: String(node.attrs.expression ?? "") };
+      return {
+        kind: "calculation",
+        expression: String(node.attrs.expression ?? ""),
+        id: String(node.attrs.id ?? ""),
+      };
     default:
       return undefined;
   }

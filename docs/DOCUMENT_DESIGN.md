@@ -25,7 +25,7 @@ de demostración que sirve de prueba de carga de todo lo que el documento
 sabe hacer (`app/src/lib/shell/demoDocument.ts`): títulos de tres niveles,
 negrita/cursiva/subrayado/tachado, listas anidadas y numeradas, cita, 6
 ecuaciones en línea y 9 en bloque (fracciones, potencias, raíces,
-integral, sumatoria, derivada, límite, matriz, casos, griegas), 4 cálculos
+integral, sumatoria, derivada, límite, matriz, casos, griegas), 10 cálculos con variables (`R := 4.7`, `V := I * R`…), potencias y funciones
 (uno con error a propósito, para ver el diagnóstico), 2 tablas, línea
 horizontal, salto de página, cuatro secciones de texto largo y una página
 horizontal con formato propio al final; encabezado con el título y pie

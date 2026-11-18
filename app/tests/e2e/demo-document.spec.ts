@@ -37,7 +37,7 @@ test("Nuevo documento abre la demostración con todo lo que el documento sabe ha
   await expect(e.locator("ul ul li")).toHaveCount(2);
   await expect(e.locator("math-field.math-inline-field")).toHaveCount(6);
   await expect(e.locator("math-field.math-block-field")).toHaveCount(9);
-  await expect(e.locator(".calculation-block")).toHaveCount(4);
+  await expect(e.locator(".calculation-block")).toHaveCount(10);
   await expect(e.locator("table")).toHaveCount(2);
   await expect(e.locator(".page-break")).toHaveCount(1);
   await expect(e.locator(".page-start-marker")).toHaveText("Página nueva · Horizontal");

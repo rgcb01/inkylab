@@ -17,7 +17,23 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 3, desde ADR-0008: orientación y páginas con formato propio)
+### Esquema actual (versión 4, desde ADR-0007: cálculo vivo)
+
+Igual que la 3; cambian los bloques de cálculo dentro de `content`:
+
+```html
+<div data-calculation data-calc-id="<uuid>" data-expression="V := I * R"></div>
+```
+
+`data-calc-id`: identidad estable del bloque (las definiciones se
+identifican por él). Un bloque sin id (archivos 1–3) recibe uno al leerse;
+uno con el id de otro (pegado) recibe uno nuevo. `data-expression` puede
+ser una definición `nombre := expresión`. **Migración 3 → 4**: no hay que
+reescribir nada. Una versión anterior abre un archivo 4 con el aviso de
+esquema más nuevo (no conoce las definiciones). Verificado en la app
+nativa (`app/scripts/native-calculation-sheet-check.mjs`).
+
+### Esquema 3 (ADR-0008: orientación y páginas con formato propio)
 
 ```json
 {

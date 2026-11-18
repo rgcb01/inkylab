@@ -20,6 +20,7 @@
     type PageFormatOverrides,
   } from "./pageFormat";
   import { pageStartAt } from "./PageStartExtension";
+  import { calculationResults } from "./calculationResults.svelte";
   import Checkbox from "$lib/ui/Checkbox.svelte";
   import { tick } from "svelte";
   import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
@@ -80,6 +81,21 @@
     void activeEditorState.version;
     const editor = activeEditorState.editor;
     return editor ? wordCount(editor) : 0;
+  });
+
+  // Cálculo vivo (ADR-0007): qué define, qué usa y quién lo usa.
+  const calc = $derived.by(() => {
+    void calculationResults.version;
+    const editor = activeEditorState.editor;
+    if (!editor || selection?.kind !== "calculation") return undefined;
+    const r = calculationResults.get(editor, selection.id);
+    if (!r) return undefined;
+    const usedBy = r.defines
+      ? calculationResults
+          .usersOf(editor, r.defines)
+          .map((u) => u.defines ?? m.inspector.expression)
+      : [];
+    return { ...r, usedBy };
   });
 
   const selectionTitle = $derived(m.inspector.kinds as Record<SelectionContext["kind"], string>);
@@ -171,9 +187,34 @@
               >{selection.expression || "—"}</code
             >
           </PropertyField>
+          {#if calc}
+            <PropertyField label={m.inspector.value}>
+              {#if calc.value !== null}
+                <code class="inspector-code" title={String(calc.value)}>{String(calc.value)}</code>
+              {:else}
+                <span class="inspector-value calc-error">{calc.error}</span>
+              {/if}
+            </PropertyField>
+            <PropertyField label={m.inspector.defines}>
+              <code class="inspector-code">{calc.defines ?? "—"}</code>
+            </PropertyField>
+            <PropertyField label={m.inspector.uses}>
+              <span class="inspector-value"
+                >{calc.uses.length ? calc.uses.join(", ") : m.inspector.nothing}</span
+              >
+            </PropertyField>
+            {#if calc.defines}
+              <PropertyField label={m.inspector.usedBy}>
+                <span class="inspector-value"
+                  >{calc.usedBy.length ? calc.usedBy.join(", ") : m.inspector.nothing}</span
+                >
+              </PropertyField>
+            {/if}
+          {/if}
           <PropertyField label={m.inspector.units}>
             <span class="inspector-value muted">{m.inspector.noUnits}</span>
           </PropertyField>
+          <p class="inspector-hint">{m.inspector.calcHint}</p>
         {:else if selection.kind === "heading"}
           <PropertyField label={m.inspector.level}>
             <NumericInput
@@ -421,6 +462,9 @@
   .inspector-check {
     margin: var(--space-3) 0 var(--space-2);
     font-size: var(--font-size-sm);
+  }
+  .calc-error {
+    color: var(--sci-invalid-text);
   }
   .inspector-hint {
     margin: var(--space-2) 0 0;

@@ -54,11 +54,11 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Dirección | Estado | Evidencia / nota |
 |---|---|---|
 | Notación de presentación | Hecho | Ecuaciones en línea y en bloque (MathLive, ADR-0004), estructuras y símbolos desde la cinta. |
-| Expresión evaluable | Parcial | Evaluador aritmético en Rust (`expression.rs`, ADR-0005) y bloque de cálculo. |
-| Variables, alcances global/público/privado | No iniciado | ADR-0007 (aceptado). |
-| Grafo reactivo, estados pendiente/obsoleto/válido/inválido | No iniciado | Tokens `--sci-*` de estados ya existen en la interfaz. ADR-0007. |
+| Expresión evaluable | Parcial | Árbol de expresión en Rust (`expression.rs`): `+ - * / ^`, notación científica, `pi`, `e`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`, `log10`, `abs`. Sin unidades. |
+| Variables, alcances global/público/privado | Parcial | Variables `nombre := expr` en un ámbito (el documento), con id de bloque estable (`sheet.rs`, ADR-0007). Sin alcances por capítulo ni visibilidad. |
+| Grafo reactivo, estados pendiente/obsoleto/válido/inválido | Parcial | Grafo de dependencias en orden topológico (el orden del documento no importa), ciclos como diagnóstico; se recalcula todo el documento (determinista: lo independiente no cambia). Sin estados pendiente/obsoleto visibles. |
 | Unidades y dimensiones | No iniciado | ADR-0007. |
-| Diagnósticos | Parcial | El cálculo muestra errores de sintaxis y "no disponible fuera de escritorio". |
+| Diagnósticos | Parcial | Por bloque y en el idioma de la interfaz: sintaxis, no definida, definida dos veces, nombre reservado o inválido, definición circular (con el ciclo real), depende de un error, resultado no finito. |
 
 ## 04 · Proyectos, portabilidad e InkVersion
 

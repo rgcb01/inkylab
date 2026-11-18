@@ -7,7 +7,8 @@ import { emptyHeaderFooter, type HeaderFooter } from "./headerFooter";
  * documento sabe hacer — títulos de tres niveles, formato de texto,
  * listas anidadas, citas, ecuaciones en línea y en bloque (fracciones,
  * potencias, raíces, integrales, sumatorias, matrices, casos, griegas),
- * cálculos (también uno con error, para ver el diagnóstico), tablas,
+ * cálculos con variables (ADR-0007), potencias y funciones (también dos
+ * con error, para ver los diagnósticos), tablas,
  * línea horizontal, salto de página, una página horizontal con formato
  * propio (ADR-0008) y varias hojas de texto para la paginación.
  *
@@ -81,11 +82,18 @@ export function demoDocumentContent(): string {
     block("\\nabla\\cdot\\vec{E}=\\frac{\\rho}{\\varepsilon_{0}}"),
     `<h3>${esc(d.calculations)}</h3>`,
     p(esc(d.calculationsIntro)),
-    calc("(10 - 2 * 3) / 2"),
-    calc("3.3 * 1000 / (4.7 + 2.2)"),
-    calc("-(2.5 - 7) * 4"),
+    calc("R := 4.7"),
+    calc("I := 2.5"),
+    calc("V := I * R"),
+    calc("P := V * I"),
+    calc("P / V"),
+    p(esc(d.functionsIntro)),
+    calc("2 ^ 10"),
+    calc("sqrt(2) * sin(pi / 4)"),
+    calc("4.7e3 * 1e-6"),
     p(esc(d.calculationError)),
     calc("1 / 0"),
+    calc("x * 2"),
   );
 
   parts.push(

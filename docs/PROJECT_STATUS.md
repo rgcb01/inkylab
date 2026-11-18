@@ -1803,6 +1803,33 @@ Rust `2`, `478.26…`, `18` y «Division by zero» (la app estaba en inglés),
 **Borrador «Sin título 1» del usuario**: el usuario confirmó que no se
 restaure.
 
+## ADR-0007, primera porción: variables en un documento (esta sesión)
+
+Pedido: "Dale" (a empezar por variables en un solo documento).
+
+**Qué hay**: en un bloque de cálculo, `R := 4.7` define una variable que
+cualquier cálculo del documento puede usar (`V := I * R`, `P / V`), en
+cualquier orden. Potencias `^`, notación científica, `pi`, `e`, `sqrt`,
+`sin`, `cos`, `tan`, `exp`, `ln`, `log10`, `abs`. Diagnósticos por bloque
+(no definida, duplicada, reservada, nombre inválido, circular con el ciclo
+real, depende de un error, no finito). Inspector: valor completo, qué
+define, qué usa y quién la usa. Resultados con 6 cifras significativas.
+Toda la lógica en Rust (`sheet.rs`, `expression.rs`); el frontend manda
+los bloques y muestra. Esquema de archivo 4 (`data-calc-id`). El documento
+de demostración usa variables.
+
+**Verificación**: 37/37 pruebas del núcleo (incluida la prueba de
+aceptación de ADR-0007 en un ámbito y cadenas de 5 000 definiciones sin
+recursión), clippy limpio, 278/278 Playwright (`calculation-sheet.spec.ts`
+con un núcleo simulado: orden, ids estables, formato, inspector, idioma,
+pegado duplicado). **Nativo** (`native-calculation-sheet-check.mjs`, núcleo
+real): R=4.7 → V=11.75, P=29.375; R=10 → V=25, P=62.5 y `2 ^ 10` sin
+cambios; I := P / 10 da «Circular definition» en P, V e I y «Depends on
+'P'» en P / V; deshacerlo lo arregla; el borrador guarda los 6 ids.
+
+**Pendiente de ADR-0007**: unidades, alcances por capítulo, referencias
+guardadas por id, estados pendiente/obsoleto visibles.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

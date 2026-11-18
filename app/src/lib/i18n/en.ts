@@ -373,6 +373,13 @@ export const en: Messages = {
     expression: "Expression",
     units: "Units",
     noUnits: "No units (plain arithmetic)",
+    defines: "Defines",
+    uses: "Uses",
+    usedBy: "Used by",
+    value: "Value",
+    nothing: "Nothing",
+    calcHint:
+      "Type 'name := expression' to define a variable; any calculation in the document can use it.",
     level: "Level",
     headingLevel: "Heading level",
     listType: "Type",
@@ -537,8 +544,10 @@ export const en: Messages = {
     blockIntro:
       "Display: fractions, powers, roots, integrals, sums, derivatives, limits, matrices, cases and Greek letters.",
     calculations: "Calculations",
-    calculationsIntro: "Calculation blocks evaluated by the Rust core:",
-    calculationError: "And one with an error, to see the diagnostic:",
+    calculationsIntro:
+      "Variables with ':=', evaluated by the Rust core. Change R or I and watch V and P recalculate (order does not matter):",
+    functionsIntro: "Powers, scientific notation, functions and constants:",
+    calculationError: "And two with errors, to see the diagnostics:",
     tables: "Tables",
     tableIntro: "Results of a tensile test:",
     colSample: "Specimen",

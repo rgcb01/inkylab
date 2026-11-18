@@ -383,6 +383,13 @@ export const es = {
     expression: "Expresión",
     units: "Unidades",
     noUnits: "Sin unidades (aritmética pura)",
+    defines: "Define",
+    uses: "Usa",
+    usedBy: "Usada por",
+    value: "Valor",
+    nothing: "Nada",
+    calcHint:
+      "Escribe «nombre := expresión» para definir una variable; cualquier cálculo del documento puede usarla.",
     level: "Nivel",
     headingLevel: "Nivel de título",
     listType: "Tipo",
@@ -547,8 +554,10 @@ export const es = {
     blockIntro:
       "En bloque: fracciones, potencias, raíces, integrales, sumatorias, derivadas, límites, matrices, casos y letras griegas.",
     calculations: "Cálculos",
-    calculationsIntro: "Bloques de cálculo evaluados por el núcleo de Rust:",
-    calculationError: "Y uno con error, para ver el diagnóstico:",
+    calculationsIntro:
+      "Variables con «:=», evaluadas por el núcleo de Rust. Cambia R o I y mira cómo se recalculan V y P (el orden no importa):",
+    functionsIntro: "Potencias, notación científica, funciones y constantes:",
+    calculationError: "Y dos con error, para ver los diagnósticos:",
     tables: "Tablas",
     tableIntro: "Resultados de un ensayo de tracción:",
     colSample: "Probeta",

@@ -1,8 +1,8 @@
 import { Node, mergeAttributes } from "@tiptap/core";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { m } from "../i18n/index.svelte";
 import { insertBlockMarker } from "./PageBreakExtension";
+import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import {
   MARGIN_PRESETS,
   ORIENTATIONS,
@@ -41,7 +41,7 @@ declare module "@tiptap/core" {
   }
 }
 
-const newPageId = () => crypto.randomUUID();
+const newPageId = newId;
 
 /** Texto de la marca: lo que la página fija («A4 · Horizontal»). */
 export function pageStartSummary(a: PageFormatOverrides): string {
@@ -73,8 +73,6 @@ const formatAttr = <T extends string>(key: string, html: string, ok: (v: string)
     attrs[key] ? { [`data-${html}`]: attrs[key] } : {},
 });
 
-const dedupeKey = new PluginKey("pageStartIds");
-
 export const PageStart = Node.create({
   name: "pageStart",
   group: "block",
@@ -84,11 +82,7 @@ export const PageStart = Node.create({
 
   addAttributes() {
     return {
-      id: {
-        default: null,
-        parseHTML: (el: HTMLElement) => el.getAttribute("data-page-id"),
-        renderHTML: (a: Record<string, unknown>) => (a.id ? { "data-page-id": a.id } : {}),
-      },
+      id: idAttribute("page-id"),
       pageSize: formatAttr("pageSize", "page-size", isPageSize),
       margins: formatAttr("margins", "page-margins", isMarginsPreset),
       orientation: formatAttr("orientation", "page-orientation", isOrientation),
@@ -128,29 +122,7 @@ export const PageStart = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [
-      // Identidad única: una marca sin id (HTML pegado o escrito a mano) o
-      // con el id de otra (copiar y pegar) recibe uno nuevo. Las demás
-      // conservan el suyo.
-      new Plugin({
-        key: dedupeKey,
-        appendTransaction(trs, _old, state) {
-          if (!trs.some((t) => t.docChanged)) return null;
-          const seen = new Set<string>();
-          const fix: number[] = [];
-          state.doc.forEach((node, offset) => {
-            if (node.type.name !== "pageStart") return;
-            const id = node.attrs.id as string | null;
-            if (!id || seen.has(id)) fix.push(offset);
-            else seen.add(id);
-          });
-          if (!fix.length) return null;
-          const tr = state.tr;
-          for (const pos of fix)
-            tr.setNodeMarkup(pos, undefined, { ...state.doc.nodeAt(pos)!.attrs, id: newPageId() });
-          return tr.setMeta("addToHistory", false);
-        },
-      }),
-    ];
+    // Identidad única (uniqueIds.ts): sin id o repetida → una nueva.
+    return [uniqueIdPlugin(this.name)];
   },
 });

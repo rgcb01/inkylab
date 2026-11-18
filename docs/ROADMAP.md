@@ -81,8 +81,10 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
 4. ADR-0008 (aceptado el 2026-11-17): ~~páginas conceptuales con formato
    propio y orientación (`schemaVersion` 3)~~ hecho; pendiente el cuaderno
    con capítulos y la carpeta de proyecto.
-5. M08–M09 con ADR-0007 (aceptado el 2026-11-17): variables, unidades, alcances, grafo y
-   diagnósticos; contratos mínimos del Core.
+5. M08–M09 con ADR-0007 (aceptado el 2026-11-17): ~~variables en un
+   documento, grafo y diagnósticos~~ hecho; pendientes unidades y
+   dimensiones, alcances por capítulo, referencias guardadas por id,
+   estados pendiente/obsoleto y contratos mínimos del Core.
 6. M05: partir párrafos y tablas largos entre hojas; líneas sueltas.
 
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez

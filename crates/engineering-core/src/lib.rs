@@ -9,9 +9,10 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 3;
+pub const FILE_SCHEMA_VERSION: u32 = 4;
 
 pub mod expression;
+pub mod sheet;
 
 /// Identidad estable de un bloque del documento (ver docs/DOCUMENT_MODEL.md).
 ///
@@ -31,13 +32,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_3_since_conceptual_pages() {
+    fn file_schema_version_is_4_since_live_calculation() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
-        // páginas conceptuales con formato propio. Cada versión anterior
+        // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
+        // cálculos con id estable y definiciones `nombre := expr`. Cada versión anterior
         // abre por migración en `documentPayload.ts::migratePayloadFields`
         // (docs/FILE_FORMAT.md), probado en las pruebas e2e de persistencia.
-        assert_eq!(FILE_SCHEMA_VERSION, 3);
+        assert_eq!(FILE_SCHEMA_VERSION, 4);
     }
 
     #[test]

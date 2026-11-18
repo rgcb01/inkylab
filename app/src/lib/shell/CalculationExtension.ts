@@ -1,15 +1,25 @@
-import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
-import { evaluateExpression } from "./evaluateExpression";
+import { Node, mergeAttributes, type Editor, type NodeViewRendererProps } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { insertBlockAtom } from "./insertBlockAtom";
-import { m } from "../i18n/index.svelte";
+import { m, i18n } from "../i18n/index.svelte";
+import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
+import { calculationResults, formatValue, type CalcResult } from "./calculationResults.svelte";
 
 /**
- * Nodo de cálculo (M08, primera porción real — ver
- * crates/engineering-core/src/expression.rs y docs/PROJECT_STATUS.md).
- * Un bloque con una expresión aritmética real, evaluada por el core de
- * Rust (nunca en TypeScript). Sin variables ni unidades todavía: cada
- * bloque es independiente, no referencia a otros (eso llega con M09,
- * documentos reactivos).
+ * Bloque de cálculo (M08) con cálculo vivo del documento (ADR-0007,
+ * primera porción: un ámbito, el documento).
+ *
+ * Cada bloque es una expresión (`V / R`) o una definición (`R := 4.7`) y
+ * tiene un id estable (`data-calc-id`). Tras cada cambio, el plugin manda
+ * TODOS los bloques del documento, en orden, al núcleo de Rust
+ * (`evaluate_sheet`, crates/engineering-core/src/sheet.rs), que resuelve
+ * nombres, dependencias, orden y diagnósticos; aquí solo se muestra. Nada
+ * de la lógica de cálculo vive en TypeScript (ADR-0001).
+ *
+ * Fuera de la app de escritorio no hay núcleo nativo: cada bloque dice que
+ * la evaluación solo está disponible allí (sin inventar un evaluador en JS).
  */
 
 declare module "@tiptap/core" {
@@ -20,12 +30,82 @@ declare module "@tiptap/core" {
   }
 }
 
-const DEBOUNCE_MS = 300;
+/** Espera tras la última tecla antes de evaluar el documento. */
+const DEBOUNCE_MS = 150;
+
+type SheetBlock = { id: string; source: string };
+
+function collectBlocks(doc: PMNode): SheetBlock[] {
+  const out: SheetBlock[] = [];
+  doc.descendants((node) => {
+    if (node.type.name === "calculation" && node.attrs.id)
+      out.push({ id: node.attrs.id as string, source: String(node.attrs.expression ?? "") });
+    return node.type.name !== "calculation";
+  });
+  return out;
+}
+
+async function evaluateSheet(blocks: SheetBlock[]): Promise<CalcResult[]> {
+  if (!(typeof window !== "undefined" && isTauri())) {
+    return blocks.map((b) => ({
+      id: b.id,
+      defines: null,
+      uses: [],
+      value: null,
+      error: m.math.evaluationDesktopOnly,
+    }));
+  }
+  try {
+    return await invoke<CalcResult[]>("evaluate_sheet", { blocks, locale: i18n.locale });
+  } catch (e) {
+    const error = String(e);
+    return blocks.map((b) => ({ id: b.id, defines: null, uses: [], value: null, error }));
+  }
+}
+
+/** Evalúa el documento cuando cambian sus cálculos (o el idioma). */
+function sheetPlugin(editor: Editor) {
+  return new Plugin({
+    key: new PluginKey("calculationSheet"),
+    view(view) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let lastSent = "";
+      let seq = 0;
+      const run = (force = false) => {
+        timer = undefined;
+        if (view.isDestroyed) return;
+        const blocks = collectBlocks(view.state.doc);
+        const signature = JSON.stringify(blocks);
+        if (!force && signature === lastSent) return;
+        lastSent = signature;
+        const mine = ++seq;
+        void evaluateSheet(blocks).then((results) => {
+          // Una respuesta vieja que llega tarde no pisa a una más nueva.
+          if (mine === seq && !view.isDestroyed) calculationResults.set(editor, results);
+        });
+      };
+      const schedule = (delay = DEBOUNCE_MS) => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(run, delay);
+      };
+      schedule(0);
+      const offLocale = i18n.onChange(() => run(true));
+      return {
+        update(v, prev) {
+          if (v.state.doc !== prev.doc) schedule();
+        },
+        destroy() {
+          if (timer) clearTimeout(timer);
+          offLocale();
+        },
+      };
+    },
+  });
+}
 
 function createCalculationNodeView() {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
-    let debounceHandle: ReturnType<typeof setTimeout> | undefined;
 
     const dom = document.createElement("div");
     dom.className = "calculation-block";
@@ -35,6 +115,7 @@ function createCalculationNodeView() {
     input.className = "calculation-expression";
     input.setAttribute("aria-label", m.math.expression);
     input.placeholder = m.math.expressionPlaceholder;
+    input.spellcheck = false;
     input.value = node.attrs.expression;
 
     const equals = document.createElement("span");
@@ -48,21 +129,28 @@ function createCalculationNodeView() {
 
     dom.append(input, equals, result);
 
-    const showOutcome = (outcome: Awaited<ReturnType<typeof evaluateExpression>>) => {
-      if (outcome.ok) {
-        result.textContent = String(outcome.value);
+    const render = () => {
+      const r = calculationResults.get(editor, node.attrs.id as string);
+      dom.classList.toggle("calculation-defines", !!r?.defines);
+      if (!r) {
+        result.textContent = "";
+        result.removeAttribute("title");
+        return;
+      }
+      if (r.value !== null) {
+        result.textContent = formatValue(r.value);
+        result.title = String(r.value);
         result.classList.remove("calculation-result-error");
         result.classList.add("calculation-result-ok");
       } else {
-        result.textContent = outcome.error;
+        result.textContent = r.error ?? "";
+        result.removeAttribute("title");
         result.classList.remove("calculation-result-ok");
         result.classList.add("calculation-result-error");
       }
     };
-
-    const runEvaluation = () => {
-      void evaluateExpression(input.value).then(showOutcome);
-    };
+    const unsubscribe = calculationResults.subscribe(editor, render);
+    render();
 
     const syncExpression = () => {
       const pos = getPos();
@@ -75,28 +163,19 @@ function createCalculationNodeView() {
         }),
       );
     };
-
-    input.addEventListener("input", () => {
-      syncExpression();
-      if (debounceHandle) clearTimeout(debounceHandle);
-      debounceHandle = setTimeout(runEvaluation, DEBOUNCE_MS);
-    });
-
-    runEvaluation();
+    input.addEventListener("input", syncExpression);
 
     return {
       dom,
       update(updatedNode: typeof node) {
         if (updatedNode.type.name !== node.type.name) return false;
         node = updatedNode;
-        if (input.value !== node.attrs.expression) {
-          input.value = node.attrs.expression;
-          runEvaluation();
-        }
+        if (input.value !== node.attrs.expression) input.value = node.attrs.expression;
+        render();
         return true;
       },
       destroy() {
-        if (debounceHandle) clearTimeout(debounceHandle);
+        unsubscribe();
       },
       stopEvent: () => true,
     };
@@ -112,6 +191,7 @@ export const Calculation = Node.create({
 
   addAttributes() {
     return {
+      id: idAttribute("calc-id"),
       expression: {
         default: "",
         parseHTML: (element: HTMLElement) => element.getAttribute("data-expression") ?? "",
@@ -135,8 +215,13 @@ export const Calculation = Node.create({
       // Ver insertBlockAtom.ts: no se usa `commands.insertContent` a
       // propósito (bug real de NodeSelection encontrado con esta misma
       // porción, y que resultó estar también en MathBlockExtension).
-      insertCalculation: () => (props) => insertBlockAtom(this.name, { expression: "" })(props),
+      insertCalculation: () => (props) =>
+        insertBlockAtom(this.name, { expression: "", id: newId() })(props),
     };
+  },
+
+  addProseMirrorPlugins() {
+    return [uniqueIdPlugin(this.name), sheetPlugin(this.editor)];
   },
 
   addNodeView() {

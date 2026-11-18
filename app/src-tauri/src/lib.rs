@@ -6,17 +6,52 @@ fn file_schema_version() -> u32 {
     engineering_core::FILE_SCHEMA_VERSION
 }
 
-// Primera porción real de M08 (motor de expresiones científicas): evalúa
-// una expresión aritmética en el core de Rust, nunca en TypeScript (ver
-// ADR-0001 y CLAUDE.md, "nunca duplicar lógica científica/de negocio en
-// TypeScript"). Sin variables ni unidades todavía — ver
-// `crates/engineering-core/src/expression.rs`.
+// M08 + ADR-0007: cálculo vivo del documento. El frontend manda todos los
+// bloques de cálculo (id estable y texto) y recibe un resultado por bloque;
+// definiciones, dependencias, orden y diagnósticos se resuelven en el core
+// de Rust (`crates/engineering-core/src/sheet.rs`), nunca en TypeScript
+// (ADR-0001, CLAUDE.md). Mensajes en el idioma de la interfaz (ADR-0009).
+#[derive(serde::Deserialize)]
+struct SheetBlockDto {
+    id: String,
+    source: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BlockResultDto {
+    id: String,
+    defines: Option<String>,
+    uses: Vec<String>,
+    value: Option<f64>,
+    error: Option<String>,
+}
+
 #[tauri::command]
-fn evaluate_expression(expression: String, locale: Option<String>) -> Result<f64, String> {
-    use engineering_core::expression::{Lang, evaluate};
-    // Mensaje en el idioma de la interfaz (ADR-0009); sin él, español.
+fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<BlockResultDto> {
+    use engineering_core::expression::Lang;
+    use engineering_core::sheet::{SheetBlock, evaluate_sheet};
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
-    evaluate(&expression).map_err(|e| e.message(lang))
+    let blocks: Vec<SheetBlock> = blocks
+        .into_iter()
+        .map(|b| SheetBlock::new(b.id, b.source))
+        .collect();
+    evaluate_sheet(&blocks)
+        .into_iter()
+        .map(|r| {
+            let (value, error) = match r.value {
+                Ok(v) => (Some(v), None),
+                Err(e) => (None, Some(e.message(lang))),
+            };
+            BlockResultDto {
+                id: r.id,
+                defines: r.defines,
+                uses: r.uses,
+                value,
+                error,
+            }
+        })
+        .collect()
 }
 
 // M05 — Exportar a PDF: imprime la vista actual (disposición de impresión
@@ -123,7 +158,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             file_schema_version,
-            evaluate_expression,
+            evaluate_sheet,
             export_pdf
         ])
         .run(tauri::generate_context!())
