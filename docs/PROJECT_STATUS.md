@@ -1734,6 +1734,14 @@ app.
 **Sin cambiar**: la Recuperación de la vista Archivo no lista los
 apartados (solo el aviso al arrancar los menciona).
 
+## ADR-0007 y ADR-0008 aceptados (2026-11-17)
+
+El usuario aceptó ambos ("Acepto ADR-0007 y ADR-0008"). Desbloquean el
+punto 4 del backlog (páginas conceptuales y cuaderno, `schemaVersion` 3) y
+el 5 (variables, unidades, alcances y grafo en Rust). Abierto dentro de las
+decisiones: la extensión del proyecto, la representación de la página
+conceptual en Tiptap y el crate de unidades. Sin código todavía.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

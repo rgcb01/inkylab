@@ -39,7 +39,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Dirección | Estado | Evidencia / nota |
 |---|---|---|
 | Documento independiente | Hecho | Un `.engnb` = un documento de flujo continuo. |
-| Cuaderno / capítulos / proyecto compuesto | No iniciado | ADR-0008 (propuesto). |
+| Cuaderno / capítulos / proyecto compuesto | No iniciado | ADR-0008 (aceptado). |
 | Configuración por página (tamaño, orientación, fondo, retícula, columnas) | Parcial | Tamaño y márgenes **por documento**, no por página; sin orientación, fondo, retícula ni columnas. |
 | Páginas conceptuales frente a físicas | Parcial | Solo existen páginas **físicas generadas** por la paginación de vista (no se guardan; DOCUMENT_DESIGN.md §Paginación). El salto de página manual es la única marca explícita. La relación queda definida en ADR-0008 antes de tocar el modelo. |
 | Regiones libres y anotaciones | No iniciado | |
@@ -55,7 +55,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 |---|---|---|
 | Notación de presentación | Hecho | Ecuaciones en línea y en bloque (MathLive, ADR-0004), estructuras y símbolos desde la cinta. |
 | Expresión evaluable | Parcial | Evaluador aritmético en Rust (`expression.rs`, ADR-0005) y bloque de cálculo. |
-| Variables, alcances global/público/privado | No iniciado | ADR-0007 (propuesto). |
+| Variables, alcances global/público/privado | No iniciado | ADR-0007 (aceptado). |
 | Grafo reactivo, estados pendiente/obsoleto/válido/inválido | No iniciado | Tokens `--sci-*` de estados ya existen en la interfaz. ADR-0007. |
 | Unidades y dimensiones | No iniciado | ADR-0007. |
 | Diagnósticos | Parcial | El cálculo muestra errores de sintaxis y "no disponible fuera de escritorio". |
@@ -66,7 +66,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 |---|---|---|
 | `.engnb`, guardado atómico, autoguardado, recuperación | Hecho | FILE_FORMAT.md, `persistence.ts`, `crashRecovery.ts`. |
 | Migraciones versionadas | Parcial | Dos reales (0 → 1 y 1 → 2, encabezados y pies); `schemaVersion` sale del core de Rust. |
-| Carpeta de proyecto + paquete portátil | No iniciado | ADR-0008 (propuesto). |
+| Carpeta de proyecto + paquete portátil | No iniciado | ADR-0008 (aceptado). |
 | Referencias rotas | No aplica aún | No hay referencias entre archivos. |
 | PDF / impresión | Hecho (básico) | Imprimir (Ctrl+P) y Exportar a PDF vectorial al tamaño del papel, con encabezados y pies (DOCUMENT_DESIGN.md §Impresión y PDF). |
 | Otros exportadores | No iniciado | |

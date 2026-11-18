@@ -2,8 +2,10 @@
 
 ## Estado
 
-Propuesto (2026-11-16). Debe aceptarse antes de cambiar el modelo de
-documento o el formato `.engnb`.
+Aceptado (2026-11-17, por el usuario). Propuesto el 2026-11-16. Queda
+abierto dentro de la decisión: la extensión del proyecto (`.siproj`
+provisional) y la representación concreta de la página conceptual en el
+modelo de Tiptap, que se fija al empezar su primera porción.
 
 ## Contexto
 
@@ -18,7 +20,7 @@ Hoy: un `.engnb` es un JSON (`schemaVersion` 2) con `id`, `title`,
 páginas físicas las genera la paginación de vista y no se guardan; el salto
 de página manual es un nodo del contenido.
 
-## Decisión propuesta
+## Decisión
 
 1. **Dos clases de página**:
    - **Física**: resultado de paginar (dónde cae cada hoja). Nunca se
@@ -52,4 +54,5 @@ de página manual es un nodo del contenido.
   guardan hoy en el documento como un objeto `headerFooter` autocontenido,
   pensado para colgar luego de cuaderno, sección o página sin cambiar su
   forma: la herencia solo decidirá qué objeto aplica a cada hoja.
-- Nada de esto cambia el formato hasta que se acepte.
+- El formato cambia (`schemaVersion` 3) en la primera porción que
+  introduzca páginas conceptuales, con migración desde el 2 y el 1.

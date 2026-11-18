@@ -2,8 +2,10 @@
 
 ## Estado
 
-Propuesto (2026-11-16). Se acepta o ajusta al empezar la siguiente porción
-de M08; no hay código todavía.
+Aceptado (2026-11-17, por el usuario). Propuesto el 2026-11-16. Todavía no
+hay código: la primera porción de M08 lo implementa. Queda abierto dentro
+de la decisión: crate de unidades existente frente a implementación propia
+(se evalúa como en ADR-0005 antes de escribir código de unidades).
 
 ## Contexto
 
@@ -14,7 +16,7 @@ solo los descendientes afectados; unidades nativas y diagnósticos. Hoy
 existe un evaluador aritmético en Rust (ADR-0005) y un bloque de cálculo
 que evalúa expresiones aisladas, sin variables.
 
-## Decisión propuesta
+## Decisión
 
 1. **Todo en el core de Rust** (ADR-0001): parser, unidades, resolución de
    nombres, grafo y evaluación. El frontend solo muestra y edita.
