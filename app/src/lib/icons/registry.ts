@@ -28,6 +28,8 @@ import MagnifyingGlassPlusIcon from "phosphor-svelte/lib/MagnifyingGlassPlusIcon
 import MagnifyingGlassMinusIcon from "phosphor-svelte/lib/MagnifyingGlassMinusIcon";
 import ArrowsOutLineHorizontalIcon from "phosphor-svelte/lib/ArrowsOutLineHorizontalIcon";
 import FileIcon from "phosphor-svelte/lib/FileIcon";
+import FilesIcon from "phosphor-svelte/lib/FilesIcon";
+import DeviceRotateIcon from "phosphor-svelte/lib/DeviceRotateIcon";
 import ArrowLineDownIcon from "phosphor-svelte/lib/ArrowLineDownIcon";
 import RowsPlusTopIcon from "phosphor-svelte/lib/RowsPlusTopIcon";
 import RowsPlusBottomIcon from "phosphor-svelte/lib/RowsPlusBottomIcon";
@@ -122,6 +124,8 @@ export const iconRegistry = {
   table: TableIcon,
   calculation: CalculatorIcon,
   pageBreak: ArrowLineDownIcon,
+  newPage: FilesIcon,
+  orientation: DeviceRotateIcon,
   horizontalRule: MinusIcon,
   pageHeader: AlignTopIcon,
   pageFooter: AlignBottomIcon,

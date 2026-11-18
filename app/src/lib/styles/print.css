@@ -48,6 +48,12 @@
     zoom: 1 !important;
     margin: 0 !important;
     --sheet-gap: 0px !important;
+    /* El lienzo de pantalla mide lo que la hoja más ancha; al imprimir mide
+       el papel del documento (si no, una página horizontal haría que el
+       navegador encogiera todas). Las páginas más anchas se salen por la
+       derecha sobre su propio papel, más ancho (página con nombre). */
+    width: var(--print-width) !important;
+    --page-inset-right: var(--page-margin) !important;
   }
   /* Más específica que la regla de pantalla de DocumentEditor.svelte
      (.editor-slot.svelte-… .tiptap .page-start, también !important), que se
@@ -57,16 +63,25 @@
     padding-top: var(--page-margin) !important;
   }
 
-  /* La hoja es el papel: sin borde ni sombra. */
+  /* La hoja es el papel: sin borde ni sombra. Mide lo que el lienzo de
+     impresión: una hoja más ancha (página horizontal) que se saliera
+     haría que el navegador encogiera TODAS las páginas para que cupiera
+     (medido: escala 210/297 en un PDF con una página horizontal). Su
+     encabezado y pie sí llegan hasta su borde derecho real. */
   .page-sheet {
     border: none !important;
     box-shadow: none !important;
+    width: 100% !important;
+  }
+  .page-sheet .page-band {
+    right: calc(var(--sheet-margin) - var(--sheet-extra, 0px)) !important;
   }
 
   /* Marcas de pantalla que no son contenido: el rótulo del salto de
      página (se conserva su alto, que la paginación midió), selecciones y
      el hueco punteado de una ecuación vacía. */
-  .page-break {
+  .page-break,
+  .page-start-marker {
     visibility: hidden !important;
   }
   .ProseMirror-selectednode,

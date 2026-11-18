@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 2;
+pub const FILE_SCHEMA_VERSION: u32 = 3;
 
 pub mod expression;
 
@@ -31,13 +31,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_1_since_page_format_m05() {
-        // Subió de 0 a 1 en M05: los documentos ahora guardan tamaño de
-        // página y márgenes (ver docs/FILE_FORMAT.md). Los archivos de la
-        // versión 0 siguen abriendo bien vía migración en
-        // `persistence.ts::openDocumentFromDisk` (rellenan valores por
-        // defecto), probado en `app/tests/e2e/persistence.spec.ts`.
-        assert_eq!(FILE_SCHEMA_VERSION, 2);
+    fn file_schema_version_is_3_since_conceptual_pages() {
+        // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
+        // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
+        // páginas conceptuales con formato propio. Cada versión anterior
+        // abre por migración en `documentPayload.ts::migratePayloadFields`
+        // (docs/FILE_FORMAT.md), probado en las pruebas e2e de persistencia.
+        assert_eq!(FILE_SCHEMA_VERSION, 3);
     }
 
     #[test]

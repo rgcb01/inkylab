@@ -1742,6 +1742,45 @@ el 5 (variables, unidades, alcances y grafo en Rust). Abierto dentro de las
 decisiones: la extensión del proyecto, la representación de la página
 conceptual en Tiptap y el crate de unidades. Sin código todavía.
 
+## ADR-0008, primera porción: páginas con formato propio y orientación (esta sesión)
+
+Pedido: "Dale" (a la propuesta de primera porción de ADR-0008).
+
+**Qué hay**: orientación del documento (Disposición › Orientación,
+Inspector › Página); **Página nueva** (Insertar › Páginas, Disposición ›
+Saltos, paleta) que empieza hoja nueva y crea una página conceptual con id
+estable; **Inspector › Esta página** con tamaño, márgenes y orientación
+propios o «Como el documento»; paginación con hojas de distinto tamaño;
+impresión y PDF con el papel de cada página. Esquema 3 (FILE_FORMAT.md):
+`orientation` + marcas `div[data-page-start]`; los archivos 1 y 2 abren
+sin cambios.
+
+**Defectos encontrados y corregidos al verificar**:
+- El PDF de una página horizontal salía con TODO el documento encogido a
+  210/297 (el navegador encogía para que cupiera la hoja ancha). Las
+  pruebas de tamaño de papel pasaban; se descubrió decodificando el PDF.
+  Corregido en `print.css`; la prueba ahora exige escala 1:1 y el pie en
+  el borde de cada papel, y falla sin la corrección.
+- La escala del zoom usaba `offsetWidth` (redondeado): desfase acumulado de
+  ~1 px por hoja hacia la 4.ª. Ahora usa el ancho exacto.
+- La fila oculta que mide los grupos de la cinta los encogía en ventanas
+  estrechas (800 px): la cinta creía que cabían y recortaba. Ahora mide el
+  ancho natural.
+
+**Verificación**: 270/270 Playwright (`page-sections.spec.ts` 6 nuevas, con
+el PDF decodificado), 19/19 Rust, svelte-check, eslint y clippy limpios.
+**Nativo** (`native-page-sections-check.mjs`): hojas 210×297 y 297×210,
+marca «New page · Landscape» (la app estaba en inglés), borrador en disco
+con esquema 3 y la marca con id y orientación; PDF de WebView2 con A4
+vertical + A4 horizontal a escala 1:1 y el pie en su sitio. Los documentos
+de prueba se cerraron sin guardar.
+
+**Borrador del usuario**: el borrador «Sin título 1» (deaf0ae6) dejó de
+existir a las 14:23:17, mientras ninguna acción de esta sesión tocaba la
+app; no hubo «Guardar como» (no aparece en recientes), lo que coincide con
+cerrarlo con «No guardar». Hay una copia del estado de las 14:03 en el
+directorio temporal de la sesión; no se restauró sin preguntar.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

@@ -78,8 +78,9 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
 3. Accesibilidad temprana: ~~`forced-colors`~~, ~~árbol de UI
    Automation~~ y ~~interfaz en inglés (ADR-0009)~~ hechos; pendiente la
    escucha real con NVDA/Narrador.
-4. ADR-0008 (aceptado el 2026-11-17) → páginas conceptuales y cuaderno con capítulos
-   (`schemaVersion` 3 con migración).
+4. ADR-0008 (aceptado el 2026-11-17): ~~páginas conceptuales con formato
+   propio y orientación (`schemaVersion` 3)~~ hecho; pendiente el cuaderno
+   con capítulos y la carpeta de proyecto.
 5. M08–M09 con ADR-0007 (aceptado el 2026-11-17): variables, unidades, alcances, grafo y
    diagnósticos; contratos mínimos del Core.
 6. M05: partir párrafos y tablas largos entre hojas; líneas sueltas.

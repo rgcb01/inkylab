@@ -164,7 +164,10 @@ export function ribbonTabs(): TabSpec[] {
           id: "pages",
           label: m.ribbon.groups.pages,
           priority: 7,
-          items: [{ command: "insert.pageBreak", size: "large" }],
+          items: [
+            { command: "insert.pageBreak", size: "large" },
+            { command: "insert.newPage", size: "large" },
+          ],
         },
         {
           id: "tables",
@@ -233,13 +236,23 @@ export function ribbonTabs(): TabSpec[] {
               size: "large",
               commands: ["layout.margins.narrow", "layout.margins.normal", "layout.margins.wide"],
             },
+            {
+              menu: "layout.orientation",
+              label: m.ribbon.menus.orientation,
+              icon: "orientation",
+              size: "large",
+              commands: ["layout.orientation.portrait", "layout.orientation.landscape"],
+            },
           ],
         },
         {
           id: "breaks",
           label: m.ribbon.groups.breaks,
           priority: 8,
-          items: [{ command: "insert.pageBreak", size: "large" }],
+          items: [
+            { command: "insert.pageBreak", size: "large" },
+            { command: "insert.newPage", size: "large" },
+          ],
         },
       ],
     },

@@ -174,6 +174,38 @@ nativo: `app/scripts/native-pagination-check.mjs`.
   pantalla: línea discontinua con la etiqueta "Salto de página".
 - **Barra de estado**: "Página X de N" (X = hoja del cursor).
 
+## Páginas con formato propio y orientación (ADR-0008, implementadas — primera porción)
+
+Código: `app/src/lib/shell/PageStartExtension.ts` (marca), `pagination.ts`
+(hojas de distinto tamaño), `DocumentEditor.svelte` (dibujo),
+`printPage.ts` + `print.css` (papel por página). Pruebas:
+`app/tests/e2e/page-sections.spec.ts`; nativo:
+`app/scripts/native-page-sections-check.mjs`.
+
+- **Orientación del documento**: Disposición › Orientación (Vertical,
+  Horizontal) e Inspector › Página. Horizontal intercambia ancho y alto.
+- **Página nueva** (Insertar › Páginas y Disposición › Saltos): marca de
+  bloque que empieza hoja nueva; lo que sigue hasta la siguiente marca es
+  una página conceptual. Mismos sitios válidos que el salto de página. En
+  pantalla: «Página nueva» + lo que fija («· Horizontal»), con una línea.
+- **Inspector › Esta página** (con el cursor dentro de una página así):
+  tamaño, márgenes y orientación propios, cada uno con «Como el documento
+  (valor)». La cinta sigue cambiando el formato del documento.
+- **Hojas mixtas**: cada hoja tiene el alto y ancho de su página; se apilan
+  alineadas a la izquierda (el mismo desplazamiento sirve al imprimir). El
+  texto de una página más ancha o con otros márgenes usa su ancho real.
+  Lo que no cabe en una página horizontal sigue en hojas horizontales.
+- **Imprimir y PDF**: cada página conceptual es una página con nombre de
+  CSS (`@page ink-sec-N`) y sale en su propio papel. Medido en el PDF: sin
+  encoger (antes de corregirlo, una hoja horizontal hacía que el navegador
+  encogiera todas a 210/297) y con el pie al borde derecho de cada papel.
+- **Encabezado y pie**: siguen siendo del documento, numerados de forma
+  continua en todas las hojas; ocupan el margen de cada hoja.
+- **Límites**: sin fondo, retícula ni columnas por página; sin encabezado o
+  pie distinto por página; si el documento empieza con una marca de
+  márgenes menores, el texto de esa primera hoja queda a la altura del
+  margen del documento.
+
 Límites conocidos (no se simulan):
 
 - Una unidad más alta que el área útil (un párrafo de más de una hoja, una

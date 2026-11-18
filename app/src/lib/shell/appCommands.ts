@@ -19,7 +19,16 @@ import { syncSelectionFromDOM } from "./PageBreakExtension";
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
 import { TextSelection } from "@tiptap/pm/state";
-import { MARGIN_PRESETS, PAGE_SIZES, type MarginsPreset, type PageSize } from "./pageFormat";
+import {
+  MARGIN_PRESETS,
+  ORIENTATIONS,
+  PAGE_SIZES,
+  sheetSizeMm,
+  type MarginsPreset,
+  type Orientation,
+  type PageSize,
+} from "./pageFormat";
+import "./PageStartExtension";
 import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
@@ -479,6 +488,25 @@ export function registerAppCommands() {
     },
   });
 
+  // Página conceptual (ADR-0008): empieza hoja nueva con formato propio
+  // (Inspector › Esta página). Mismos sitios válidos que el salto de página.
+  commandRegistry.register({
+    id: "insert.newPage",
+    label: () => m.cmd.newPage,
+    icon: "newPage",
+    description: () => m.desc.newPage,
+    isEnabled: () => activeEditorState.editor?.can().setPageStart() ?? false,
+    disabledReason: () =>
+      activeEditorState.editor ? m.reason.pageBreakPlace : m.common.noDocument,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      syncSelectionFromDOM(editor.view);
+      editor.view.focus();
+      editor.commands.setPageStart();
+    },
+  });
+
   // Herramientas de tabla (pestaña contextual "Tabla"): comandos reales de
   // @tiptap/extension-table. Habilitados solo si se pueden ejecutar en la
   // selección actual (`can()`), con su motivo si no.
@@ -626,7 +654,9 @@ function registerPrintCommands() {
       if (!path) return;
       if (!path.toLowerCase().endsWith(".pdf")) path += ".pdf";
       busy = true;
-      const size = PAGE_SIZES[doc.pageSize];
+      // Papel del documento; las páginas con formato propio usan el suyo
+      // (reglas @page con nombre, printPage.ts).
+      const size = sheetSizeMm(doc.pageSize, doc.orientation);
       try {
         await invoke("export_pdf", {
           path,
@@ -789,6 +819,25 @@ function registerRibbonRefinementCommands() {
         const doc = workspace.active;
         if (!doc || doc.margins === value) return;
         doc.margins = value;
+        workspace.markChanged(doc);
+      },
+    });
+  }
+
+  for (const [value, def] of Object.entries(ORIENTATIONS) as [
+    Orientation,
+    (typeof ORIENTATIONS)[Orientation],
+  ][]) {
+    commandRegistry.register({
+      id: `layout.orientation.${value}`,
+      label: () => m.cmd.orientation(def.label),
+      icon: "orientation",
+      isEnabled: () => !!workspace.active,
+      checked: () => workspace.active?.orientation === value,
+      execute: () => {
+        const doc = workspace.active;
+        if (!doc || doc.orientation === value) return;
+        doc.orientation = value;
         workspace.markChanged(doc);
       },
     });

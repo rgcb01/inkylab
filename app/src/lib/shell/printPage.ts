@@ -1,4 +1,4 @@
-import { PAGE_SIZES } from "./pageFormat";
+import { PX_PER_MM, sheetSizeMm } from "./pageFormat";
 import type { OpenDocument } from "./workspaceState.svelte";
 
 /**
@@ -10,6 +10,18 @@ import type { OpenDocument } from "./workspaceState.svelte";
  */
 export function pageRule(doc: OpenDocument | undefined): string {
   if (!doc) return "";
-  const s = PAGE_SIZES[doc.pageSize];
-  return `@page { size: ${s.widthMm}mm ${s.heightMm}mm; margin: 0; }`;
+  const s = sheetSizeMm(doc.pageSize, doc.orientation);
+  const rules = [`@page { size: ${s.widthMm}mm ${s.heightMm}mm; margin: 0; }`];
+  // Páginas conceptuales (ADR-0008): cada sección con formato propio es una
+  // página con nombre de CSS (`page: ink-sec-N` en sus nodos, pagination.ts)
+  // y se imprime en su propio papel.
+  const seen = new Set<number>();
+  for (const sheet of doc.sheets ?? []) {
+    if (sheet.sec === 0 || seen.has(sheet.sec)) continue;
+    seen.add(sheet.sec);
+    const w = (sheet.widthPx / PX_PER_MM).toFixed(2);
+    const h = (sheet.heightPx / PX_PER_MM).toFixed(2);
+    rules.push(`@page ink-sec-${sheet.sec} { size: ${w}mm ${h}mm; margin: 0; }`);
+  }
+  return rules.join("\n");
 }

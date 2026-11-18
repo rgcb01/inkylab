@@ -84,13 +84,13 @@ español).
 | | Párrafo (8) | Lista con viñetas, Lista numerada |
 | | Estilos (7) | Galería: Párrafo, Título 1–3, Cita, cada uno escrito con su estilo |
 | | Edición (5) | Seleccionar todo |
-| Insertar (N) | Páginas (7) | Salto de página |
+| Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
 | | Texto (6) | Línea horizontal |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Quitar) |
-| Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho): desplegables con el actual marcado |
-| | Saltos (8) | Salto de página |
+| Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado |
+| | Saltos (8) | Salto de página, Página nueva |
 | Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque |
 | | Estructuras (9) | Fracción, Superíndice, Subíndice, Raíz, Raíz n-ésima, Paréntesis, Valor absoluto, Casos |
 | | Cálculo infinitesimal (8) | Derivada, Derivada parcial, Integral, Integral definida, doble, de contorno, Límite, Sumatoria, Productoria |

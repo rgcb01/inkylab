@@ -12,9 +12,12 @@ import { emptyHeaderFooter, type HeaderFooter } from "./headerFooter";
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_MARGINS,
+  DEFAULT_ORIENTATION,
   type PageSize,
   type MarginsPreset,
+  type Orientation,
 } from "./pageFormat";
+import type { SheetBox } from "./pagination";
 import { m } from "../i18n/index.svelte";
 
 export type OpenDocument = {
@@ -32,6 +35,8 @@ export type OpenDocument = {
       archivo es de un esquema anterior sin estos campos). */
   pageSize: PageSize;
   margins: MarginsPreset;
+  /** Orientación del papel del documento (esquema 3, ADR-0008). */
+  orientation: Orientation;
   /** Encabezado, pie y numeración (M05, headerFooter.ts). Se guarda en el
       archivo (esquema 2). */
   headerFooter: HeaderFooter;
@@ -56,6 +61,10 @@ export type OpenDocument = {
       cursor. Solo en memoria, no se serializa. */
   pageCount?: number;
   currentPage?: number;
+  /** Hojas colocadas por la paginación (tamaño y posición de cada una) y
+      ancho del lienzo (la hoja más ancha). Solo en memoria. */
+  sheets?: SheetBox[];
+  layoutWidthPx?: number;
 };
 
 const EMPTY_DOCUMENT_CONTENT = "<p></p>";
@@ -89,6 +98,7 @@ function createWorkspaceState() {
       content: options.content ?? EMPTY_DOCUMENT_CONTENT,
       pageSize: DEFAULT_PAGE_SIZE,
       margins: DEFAULT_MARGINS,
+      orientation: DEFAULT_ORIENTATION,
       headerFooter: emptyHeaderFooter(),
       revision: 0,
     };
@@ -104,6 +114,7 @@ function createWorkspaceState() {
     filePath: string;
     pageSize: PageSize;
     margins: MarginsPreset;
+    orientation: Orientation;
     headerFooter: HeaderFooter;
   }): OpenDocument {
     const existing = documents.find((d) => d.filePath === data.filePath);
@@ -119,6 +130,7 @@ function createWorkspaceState() {
       filePath: data.filePath,
       pageSize: data.pageSize,
       margins: data.margins,
+      orientation: data.orientation,
       headerFooter: data.headerFooter,
       revision: 0,
     };
@@ -144,6 +156,7 @@ function createWorkspaceState() {
     content: string;
     pageSize: PageSize;
     margins: MarginsPreset;
+    orientation: Orientation;
     headerFooter: HeaderFooter;
   }): OpenDocument {
     const doc: OpenDocument = {
@@ -153,6 +166,7 @@ function createWorkspaceState() {
       content: data.content,
       pageSize: data.pageSize,
       margins: data.margins,
+      orientation: data.orientation,
       headerFooter: data.headerFooter,
       revision: 0,
       recovered: true,

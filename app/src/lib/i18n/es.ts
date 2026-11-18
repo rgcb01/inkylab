@@ -89,6 +89,8 @@ export const es = {
     removePageNumbers: "Quitar números de página",
     pageSize: (label: string, w: number, h: number) => `${label} (${w} × ${h} mm)`,
     margins: (label: string) => `Márgenes: ${label}`,
+    orientation: (label: string) => `Orientación: ${label}`,
+    newPage: "Página nueva",
     symbol: (glyph: string, name: string) => `${glyph} (${name})`,
     displayInline: "En línea",
     displayBlock: "En bloque",
@@ -107,6 +109,8 @@ export const es = {
     clearFormatting: "Quita negrita, cursiva y demás marcas, y vuelve el bloque a párrafo normal.",
     selectAll: "Selecciona todo el documento (Ctrl+A en la página).",
     horizontalRule: "Separador horizontal entre bloques.",
+    newPage:
+      "Empieza una página en hoja nueva que puede tener su propio tamaño, márgenes y orientación (Inspector › Esta página).",
     mathInsert: "Se inserta en la ecuación en edición, o en una ecuación nueva.",
     displayInline: "La ecuación va dentro del párrafo, con el texto.",
     displayBlock: "La ecuación va sola en su propia línea, centrada.",
@@ -216,6 +220,7 @@ export const es = {
       pageNumber: "Número de página",
       size: "Tamaño",
       margins: "Márgenes",
+      orientation: "Orientación",
       delete: "Eliminar",
       greek: "Letras griegas",
       operators: "Operadores",
@@ -290,12 +295,18 @@ export const es = {
 
   document: {
     pageBreak: "Salto de página",
+    /** Marca de una página nueva; `format`: lo que fija (vacío: como el documento). */
+    newPage: (format: string) => (format ? `Página nueva · ${format}` : "Página nueva"),
     label: (title: string) => `Documento: ${title}`,
   },
 
   page: {
     sizes: { a4: "A4", letter: "Carta (Letter)" },
     margins: { narrow: "Estrecho (12.7 mm)", normal: "Normal (25.4 mm)", wide: "Ancho (38.1 mm)" },
+    orientations: { portrait: "Vertical", landscape: "Horizontal" },
+    /** Opción «heredar» de una página: usa el valor del documento. */
+    inherit: (value: string) => `Como el documento (${value})`,
+    marginsShort: (mm: number) => `márgenes ${mm} mm`,
     pageNumberPositions: {
       "top-right": "Arriba, a la derecha",
       "bottom-center": "Abajo, centrado",
@@ -389,6 +400,10 @@ export const es = {
     page: "Página",
     pageSize: "Tamaño de página",
     margins: "Márgenes",
+    orientation: "Orientación",
+    thisPage: "Esta página",
+    thisPageNote:
+      "Empieza en hoja nueva. Lo que no se fija aquí se toma del documento; la cinta cambia el documento.",
     width: "Ancho",
     height: "Alto",
     textWidth: "Ancho de texto",

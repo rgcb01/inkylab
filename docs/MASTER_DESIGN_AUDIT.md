@@ -40,8 +40,8 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 |---|---|---|
 | Documento independiente | Hecho | Un `.engnb` = un documento de flujo continuo. |
 | Cuaderno / capítulos / proyecto compuesto | No iniciado | ADR-0008 (aceptado). |
-| Configuración por página (tamaño, orientación, fondo, retícula, columnas) | Parcial | Tamaño y márgenes **por documento**, no por página; sin orientación, fondo, retícula ni columnas. |
-| Páginas conceptuales frente a físicas | Parcial | Solo existen páginas **físicas generadas** por la paginación de vista (no se guardan; DOCUMENT_DESIGN.md §Paginación). El salto de página manual es la única marca explícita. La relación queda definida en ADR-0008 antes de tocar el modelo. |
+| Configuración por página (tamaño, orientación, fondo, retícula, columnas) | Parcial | Tamaño, márgenes y orientación por documento y **por página** (ADR-0008, esquema 3); sin fondo, retícula ni columnas. |
+| Páginas conceptuales frente a físicas | Parcial | Implementadas como marcas «Página nueva» con identidad y formato propio (ADR-0008, esquema 3); las físicas siguen siendo de vista. Falta la jerarquía cuaderno/capítulos. |
 | Regiones libres y anotaciones | No iniciado | |
 | Selección/edición anidada de bloques | Parcial | Ecuaciones, cálculos y tablas son nodos con edición interior; sin arrastrar para reordenar ni subbloques. |
 | Inspector contextual | Parcial | Muestra documento, página y tipo de selección; sin propiedades científicas, dependencias ni geometría. |

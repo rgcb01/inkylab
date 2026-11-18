@@ -8,7 +8,18 @@
   import { workspace } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { describeSelection, wordCount, type SelectionContext } from "./documentInsights";
-  import { PAGE_SIZES, MARGIN_PRESETS, isPageSize, isMarginsPreset } from "./pageFormat";
+  import {
+    PAGE_SIZES,
+    MARGIN_PRESETS,
+    ORIENTATIONS,
+    isPageSize,
+    isMarginsPreset,
+    isOrientation,
+    resolveFormat,
+    sheetSizeMm,
+    type PageFormatOverrides,
+  } from "./pageFormat";
+  import { pageStartAt } from "./PageStartExtension";
   import Checkbox from "$lib/ui/Checkbox.svelte";
   import { tick } from "svelte";
   import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
@@ -27,6 +38,36 @@
       label: def.label,
     })),
   );
+  const orientationOptions = $derived.by(() =>
+    Object.entries(ORIENTATIONS).map(([value, def]) => ({
+      value,
+      label: def.label,
+    })),
+  );
+  /** Opciones de una página: «como el documento (valor)» y luego las propias. */
+  const withInherit = (options: { value: string; label: string }[], inherited: string) => [
+    { value: "", label: m.page.inherit(inherited) },
+    ...options,
+  ];
+
+  // Página conceptual que contiene el cursor (ADR-0008): marca y su formato.
+  const currentPage = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    if (!editor) return null;
+    const found = pageStartAt(editor.state.doc, editor.state.selection.from);
+    return found ? { pos: found.pos, attrs: found.node.attrs as PageFormatOverrides } : null;
+  });
+  function setPageOverride(key: keyof PageFormatOverrides, value: string) {
+    const editor = activeEditorState.editor;
+    const page = currentPage;
+    if (!editor || !page) return;
+    const ok =
+      key === "pageSize" ? isPageSize : key === "margins" ? isMarginsPreset : isOrientation;
+    const next = value && ok(value) ? value : null;
+    if (page.attrs[key] === next) return;
+    editor.commands.updatePageStart(page.pos, { [key]: next });
+  }
 
   // Contexto real de la selección del editor activo (D03). `version` sube
   // en cada transacción, incluidos cambios de selección.
@@ -46,6 +87,7 @@
   const fmt = (mm: number) => Math.round(mm * 10) / 10;
   let openDoc = $state(true);
   let openPage = $state(true);
+  let openThisPage = $state(true);
   let openSel = $state(true);
   let openHeaderFooter = $state(false);
 
@@ -91,7 +133,7 @@
   <header class="inspector-header">{m.inspector.title}</header>
   {#if workspace.active}
     {@const doc = workspace.active}
-    {@const size = PAGE_SIZES[doc.pageSize]}
+    {@const size = sheetSizeMm(doc.pageSize, doc.orientation)}
     {@const margin = MARGIN_PRESETS[doc.margins].mm}
 
     {#if selection}
@@ -179,6 +221,63 @@
       </PropertyField>
     </InspectorSection>
 
+    {#if currentPage}
+      {@const page = currentPage}
+      {@const fmtPage = resolveFormat(doc, page.attrs)}
+      {@const pageSheet = sheetSizeMm(fmtPage.pageSize, fmtPage.orientation)}
+      <InspectorSection title={m.inspector.thisPage} bind:open={openThisPage}>
+        <PropertyField label={m.inspector.pageSize} for="inspector-this-page-size">
+          <Select
+            id="inspector-this-page-size"
+            compact
+            options={withInherit(pageSizeOptions, PAGE_SIZES[doc.pageSize].label)}
+            value={page.attrs.pageSize ?? ""}
+            onchange={(e: Event) =>
+              setPageOverride("pageSize", (e.target as HTMLSelectElement).value)}
+          />
+        </PropertyField>
+        <PropertyField label={m.inspector.margins} for="inspector-this-page-margins">
+          <Select
+            id="inspector-this-page-margins"
+            compact
+            options={withInherit(marginsOptions, MARGIN_PRESETS[doc.margins].label)}
+            value={page.attrs.margins ?? ""}
+            onchange={(e: Event) =>
+              setPageOverride("margins", (e.target as HTMLSelectElement).value)}
+          />
+        </PropertyField>
+        <PropertyField label={m.inspector.orientation} for="inspector-this-page-orientation">
+          <Select
+            id="inspector-this-page-orientation"
+            compact
+            options={withInherit(orientationOptions, ORIENTATIONS[doc.orientation].label)}
+            value={page.attrs.orientation ?? ""}
+            onchange={(e: Event) =>
+              setPageOverride("orientation", (e.target as HTMLSelectElement).value)}
+          />
+        </PropertyField>
+        <PropertyField label={m.inspector.width}>
+          <NumericInput
+            value={fmt(pageSheet.widthMm)}
+            unit="mm"
+            readonly
+            compact
+            ariaLabel={m.inspector.width}
+          />
+        </PropertyField>
+        <PropertyField label={m.inspector.height}>
+          <NumericInput
+            value={fmt(pageSheet.heightMm)}
+            unit="mm"
+            readonly
+            compact
+            ariaLabel={m.inspector.height}
+          />
+        </PropertyField>
+        <p class="inspector-hint">{m.inspector.thisPageNote}</p>
+      </InspectorSection>
+    {/if}
+
     <InspectorSection title={m.inspector.page} bind:open={openPage}>
       <PropertyField label={m.inspector.pageSize} for="inspector-page-size">
         <Select
@@ -205,6 +304,21 @@
             const v = (e.target as HTMLSelectElement).value;
             if (isMarginsPreset(v) && v !== doc.margins) {
               doc.margins = v;
+              workspace.markChanged(doc);
+            }
+          }}
+        />
+      </PropertyField>
+      <PropertyField label={m.inspector.orientation} for="inspector-orientation">
+        <Select
+          id="inspector-orientation"
+          compact
+          options={orientationOptions}
+          value={doc.orientation}
+          onchange={(e: Event) => {
+            const v = (e.target as HTMLSelectElement).value;
+            if (isOrientation(v) && v !== doc.orientation) {
+              doc.orientation = v;
               workspace.markChanged(doc);
             }
           }}

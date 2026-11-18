@@ -2,10 +2,13 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_MARGINS,
+  DEFAULT_ORIENTATION,
   isPageSize,
   isMarginsPreset,
+  isOrientation,
   type PageSize,
   type MarginsPreset,
+  type Orientation,
 } from "./pageFormat";
 import type { OpenDocument } from "./workspaceState.svelte";
 import { normalizeHeaderFooter, type HeaderFooter } from "./headerFooter";
@@ -30,6 +33,9 @@ export type DocumentFilePayload = {
   /** Añadido en el esquema 2 (M05: encabezados, pies y numeración).
       Ausente en archivos de los esquemas 0 y 1 → sin encabezado ni pie. */
   headerFooter?: unknown;
+  /** Añadido en el esquema 3 (ADR-0008). Ausente → vertical. Las páginas
+      conceptuales viajan en `content` como marcas `div[data-page-start]`. */
+  orientation?: string;
 };
 
 export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentFilePayload> {
@@ -41,6 +47,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
     pageSize: doc.pageSize,
     margins: doc.margins,
     headerFooter: doc.headerFooter,
+    orientation: doc.orientation,
   };
 }
 
@@ -54,7 +61,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
  * Debe coincidir con `FILE_SCHEMA_VERSION` del core de Rust (lo comprueba
  * `persistence.spec.ts` en la app nativa vía `file_schema_version`).
  */
-export const KNOWN_SCHEMA_VERSION = 2;
+export const KNOWN_SCHEMA_VERSION = 3;
 
 export function migratePayloadFields(parsed: DocumentFilePayload): {
   title: string;
@@ -62,6 +69,7 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
   pageSize: PageSize;
   margins: MarginsPreset;
   headerFooter: HeaderFooter;
+  orientation: Orientation;
   /** El archivo es de un esquema más nuevo que el de esta app: puede
       traer datos que esta versión no conoce y perdería al guardar. */
   newerSchema: boolean;
@@ -87,6 +95,10 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
     pageSize,
     margins,
     headerFooter: normalizeHeaderFooter(parsed.headerFooter),
+    orientation:
+      parsed.orientation && isOrientation(parsed.orientation)
+        ? parsed.orientation
+        : DEFAULT_ORIENTATION,
     newerSchema:
       typeof parsed.schemaVersion === "number" && parsed.schemaVersion > KNOWN_SCHEMA_VERSION,
   };

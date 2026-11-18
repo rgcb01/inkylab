@@ -84,6 +84,8 @@ export const en: Messages = {
     removePageNumbers: "Remove page numbers",
     pageSize: (label: string, w: number, h: number) => `${label} (${w} × ${h} mm)`,
     margins: (label: string) => `Margins: ${label}`,
+    orientation: (label: string) => `Orientation: ${label}`,
+    newPage: "New page",
     symbol: (glyph: string, name: string) => `${glyph} (${name})`,
     displayInline: "Inline",
     displayBlock: "Display",
@@ -103,6 +105,8 @@ export const en: Messages = {
       "Removes bold, italic and other marks, and turns the block into a plain paragraph.",
     selectAll: "Selects the whole document (Ctrl+A on the page).",
     horizontalRule: "Horizontal separator between blocks.",
+    newPage:
+      "Starts a page on a new sheet that can have its own size, margins and orientation (Inspector › This page).",
     mathInsert: "Inserted into the equation being edited, or into a new equation.",
     displayInline: "The equation sits inside the paragraph, with the text.",
     displayBlock: "The equation sits alone on its own centred line.",
@@ -210,6 +214,7 @@ export const en: Messages = {
       pageNumber: "Page number",
       size: "Size",
       margins: "Margins",
+      orientation: "Orientation",
       delete: "Delete",
       greek: "Greek letters",
       operators: "Operators",
@@ -284,12 +289,16 @@ export const en: Messages = {
 
   document: {
     pageBreak: "Page break",
+    newPage: (format: string) => (format ? `New page · ${format}` : "New page"),
     label: (title: string) => `Document: ${title}`,
   },
 
   page: {
     sizes: { a4: "A4", letter: "Letter" },
     margins: { narrow: "Narrow (12.7 mm)", normal: "Normal (25.4 mm)", wide: "Wide (38.1 mm)" },
+    orientations: { portrait: "Portrait", landscape: "Landscape" },
+    inherit: (value: string) => `Same as document (${value})`,
+    marginsShort: (mm: number) => `margins ${mm} mm`,
     pageNumberPositions: {
       "top-right": "Top, right",
       "bottom-center": "Bottom, centred",
@@ -381,6 +390,10 @@ export const en: Messages = {
     page: "Page",
     pageSize: "Page size",
     margins: "Margins",
+    orientation: "Orientation",
+    thisPage: "This page",
+    thisPageNote:
+      "Starts on a new sheet. Anything not set here comes from the document; the ribbon changes the document.",
     width: "Width",
     height: "Height",
     textWidth: "Text width",

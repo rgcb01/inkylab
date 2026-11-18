@@ -28,40 +28,45 @@ declare module "@tiptap/core" {
  * página en esta versión). En medio de un párrafo lo divide, como Word; el
  * cursor queda al principio de lo que pasa a la página siguiente.
  */
-const insertPageBreak: Command = ({ state, tr, dispatch }) => {
-  const type = state.schema.nodes.pageBreak;
-  const paragraph = state.schema.nodes.paragraph;
-  const sel = state.selection;
-  const { $from } = sel;
-  if (!type || !paragraph) return false;
+export const insertBlockMarker =
+  (typeName: string, attrs?: () => Record<string, unknown>): Command =>
+  ({ state, tr, dispatch }) => {
+    const type = state.schema.nodes[typeName];
+    const create = () => type.create(attrs?.());
+    const paragraph = state.schema.nodes.paragraph;
+    const sel = state.selection;
+    const { $from } = sel;
+    if (!type || !paragraph) return false;
 
-  // Bloque atómico seleccionado (ecuación, cálculo, tabla entera): después.
-  if ($from.depth === 0) {
+    // Bloque atómico seleccionado (ecuación, cálculo, tabla entera): después.
+    if ($from.depth === 0) {
+      if (!dispatch) return true;
+      const after = sel.to;
+      tr.insert(after, create());
+      if (!tr.doc.nodeAt(after + 1)) tr.insert(after + 1, paragraph.create());
+      tr.setSelection(TextSelection.near(tr.doc.resolve(after + 2)));
+      dispatch(tr.scrollIntoView());
+      return true;
+    }
+    if ($from.depth !== 1 || !$from.parent.isTextblock || !sel.empty) return false;
     if (!dispatch) return true;
-    const after = sel.to;
-    tr.insert(after, type.create());
-    if (!tr.doc.nodeAt(after + 1)) tr.insert(after + 1, paragraph.create());
-    tr.setSelection(TextSelection.near(tr.doc.resolve(after + 2)));
+
+    if ($from.parentOffset === 0) {
+      const before = $from.before();
+      tr.insert(before, create());
+      tr.setSelection(TextSelection.create(tr.doc, before + 2));
+    } else {
+      const pos = $from.pos;
+      const atEnd = $from.parentOffset === $from.parent.content.size;
+      tr.split(pos, 1, atEnd ? [{ type: paragraph }] : undefined);
+      tr.insert(pos + 1, create());
+      tr.setSelection(TextSelection.create(tr.doc, pos + 3));
+    }
     dispatch(tr.scrollIntoView());
     return true;
-  }
-  if ($from.depth !== 1 || !$from.parent.isTextblock || !sel.empty) return false;
-  if (!dispatch) return true;
+  };
 
-  if ($from.parentOffset === 0) {
-    const before = $from.before();
-    tr.insert(before, type.create());
-    tr.setSelection(TextSelection.create(tr.doc, before + 2));
-  } else {
-    const pos = $from.pos;
-    const atEnd = $from.parentOffset === $from.parent.content.size;
-    tr.split(pos, 1, atEnd ? [{ type: paragraph }] : undefined);
-    tr.insert(pos + 1, type.create());
-    tr.setSelection(TextSelection.create(tr.doc, pos + 3));
-  }
-  dispatch(tr.scrollIntoView());
-  return true;
-};
+const insertPageBreak = insertBlockMarker("pageBreak");
 
 /**
  * Las flechas e Inicio/Fin mueven el cursor de forma nativa y ProseMirror

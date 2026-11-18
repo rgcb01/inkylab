@@ -172,6 +172,7 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
     filePath: path,
     pageSize: fields.pageSize,
     margins: fields.margins,
+    orientation: fields.orientation,
     headerFooter: fields.headerFooter,
   });
   if (fields.newerSchema) notices.reportError(newerSchemaMessage(path));

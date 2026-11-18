@@ -16,7 +16,32 @@
   });
   import { workspace } from "./workspaceState.svelte";
   import EditorInstance from "./EditorInstance.svelte";
-  import { PAGE_SIZES, MARGIN_PRESETS, PAGE_GAP_PX } from "./pageFormat";
+  import {
+    MARGIN_PRESETS,
+    PAGE_GAP_PX,
+    PX_PER_MM,
+    formatGeometry,
+    sheetSizeMm,
+  } from "./pageFormat";
+  import type { OpenDocument } from "./workspaceState.svelte";
+  import type { SheetBox } from "./pagination";
+
+  /** Hojas a dibujar: las de la paginación o, antes de la primera medición,
+      una con el formato del documento. */
+  function sheetsOf(doc: OpenDocument): SheetBox[] {
+    if (doc.sheets?.length) return doc.sheets;
+    const g = formatGeometry(doc);
+    return [
+      {
+        top: 0,
+        heightsBefore: 0,
+        heightPx: g.pageHeightPx,
+        widthPx: g.pageWidthPx,
+        marginPx: g.marginPx,
+        sec: 0,
+      },
+    ];
+  }
   import { effectiveZoom } from "./zoomState.svelte";
 </script>
 
@@ -44,14 +69,24 @@
   la hoja siguiente (clase `page-start`).
 -->
 {#each workspace.documents as doc (doc.id)}
-  {@const size = PAGE_SIZES[doc.pageSize]}
+  {@const size = sheetSizeMm(doc.pageSize, doc.orientation)}
   {@const margin = MARGIN_PRESETS[doc.margins]}
-  {@const pages = doc.pageCount ?? 1}
+  {@const sheets = sheetsOf(doc)}
+  {@const pages = sheets.length}
+  {@const last = sheets[pages - 1]}
+  {@const baseWidthPx = size.widthMm * PX_PER_MM}
+  <!-- Ancho del lienzo: la hoja más ancha (las hojas se alinean a la
+       izquierda). El relleno derecho del texto es el del formato del
+       documento; las secciones con otro ancho lo ajustan por nodo
+       (pagination.ts). Al imprimir el lienzo vuelve al ancho del papel del
+       documento (print.css). -->
+  {@const widthPx = Math.max(baseWidthPx, doc.layoutWidthPx ?? baseWidthPx)}
   <div
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
-    style="width: {size.widthMm}mm; min-height: calc({pages} * {size.heightMm}mm + {pages -
-      1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px;"
+    style="width: {widthPx}px; min-height: calc({last.heightsBefore + last.heightPx}px + {pages -
+      1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
+      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm;"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
     data-zoom={effectiveZoom(doc)}
     data-pages={pages}
@@ -59,10 +94,14 @@
     <!-- Hojas de papel detrás del texto (paginación de vista, pagination.ts):
          decorativas para el lector de pantalla — el texto es uno solo. -->
     <div class="page-sheets" aria-hidden="true">
-      {#each { length: pages }, i (i)}
+      {#each sheets as sheet, i (i)}
         <div
           class="page-sheet"
-          style="top: calc({i} * ({size.heightMm}mm + var(--sheet-gap))); height: {size.heightMm}mm;"
+          class:page-sheet-other={sheet.sec !== 0}
+          data-sheet-width={Math.round(sheet.widthPx / PX_PER_MM)}
+          data-sheet-height={Math.round(sheet.heightPx / PX_PER_MM)}
+          style="top: calc({sheet.heightsBefore}px + {i} * var(--sheet-gap)); height: {sheet.heightPx}px; width: {sheet.widthPx}px; --sheet-margin: {sheet.marginPx}px; --sheet-extra: {sheet.widthPx -
+            baseWidthPx}px;"
         >
           <!-- Encabezado y pie (headerFooter.ts) en los márgenes de cada
                hoja, con sus campos ya sustituidos. Ocupan solo el margen:
@@ -113,7 +152,6 @@
   .page-sheet {
     position: absolute;
     left: 0;
-    right: 0;
     box-sizing: border-box;
     background: var(--document-page-bg);
     border: 1px solid var(--document-page-border);
@@ -125,9 +163,9 @@
      libro). */
   .page-band {
     position: absolute;
-    left: var(--page-margin);
-    right: var(--page-margin);
-    height: var(--page-margin);
+    left: var(--sheet-margin, var(--page-margin));
+    right: var(--sheet-margin, var(--page-margin));
+    height: var(--sheet-margin, var(--page-margin));
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
@@ -166,7 +204,35 @@
   .editor-slot :global(.tiptap .page-start) {
     padding-top: var(--page-break-pad) !important;
   }
-  /* Salto de página manual: marca de formato en pantalla, como Word. */
+  /* Texto de una página conceptual con otro ancho o margen que el
+     documento (pagination.ts): márgenes laterales relativos al relleno del
+     editor. */
+  .editor-slot :global(.tiptap > .page-section) {
+    margin-left: var(--section-inset-left) !important;
+    margin-right: var(--section-inset-right) !important;
+  }
+  /* Salto de página manual y página nueva: marcas de formato en pantalla,
+     como Word. */
+  .editor-slot :global(.tiptap .page-start-marker) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 0.5em 0;
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+    line-height: 1.4;
+    color: var(--document-text-secondary);
+    cursor: default;
+  }
+  .editor-slot :global(.tiptap .page-start-marker::after) {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--document-text-secondary);
+  }
+  .editor-slot :global(.tiptap .page-start-marker.ProseMirror-selectednode) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
+  }
   .editor-slot :global(.tiptap .page-break) {
     display: flex;
     align-items: center;
@@ -196,6 +262,7 @@
   .editor-slot :global(.tiptap) {
     min-height: 100%;
     padding: var(--page-margin, var(--space-6));
+    padding-right: var(--page-inset-right, var(--page-margin, var(--space-6)));
     outline: none;
     font-family: var(--font-family-document);
     font-size: 16px;
@@ -371,7 +438,10 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-2);
-    margin: 0.5em 0 0.75em var(--space-5);
+    /* Sangría como relleno, no margen: el margen lateral lo usan las
+       páginas con otro ancho (.page-section). */
+    margin: 0.5em 0 0.75em 0;
+    padding-left: var(--space-5);
     font-family: var(--font-family-mono);
     font-size: 14px;
   }

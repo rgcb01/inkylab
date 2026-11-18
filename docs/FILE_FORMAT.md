@@ -17,11 +17,11 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 2, desde M05: encabezados y pies)
+### Esquema actual (versión 3, desde ADR-0008: orientación y páginas con formato propio)
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "<uuid del documento>",
   "title": "<nombre, sin extensión>",
   "content": "<HTML de Tiptap>",
@@ -31,9 +31,28 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
     "header": { "left": "", "center": "", "right": "" },
     "footer": { "left": "", "center": "Página {página} de {páginas}", "right": "" },
     "differentFirstPage": false
-  }
+  },
+  "orientation": "portrait | landscape"
 }
 ```
+
+**Versión 3** (ADR-0008): `orientation` del documento (ausente → vertical)
+y **páginas conceptuales** dentro de `content`, como marcas de bloque:
+
+```html
+<div data-page-start data-page-id="<uuid>" data-page-size="a4"
+     data-page-margins="narrow" data-page-orientation="landscape"></div>
+```
+
+Desde la marca hasta la siguiente (o el final) es una página con identidad
+propia (`data-page-id`, estable; un pegado que la duplica recibe otra) que
+empieza en hoja nueva. Cada `data-page-*` de formato es opcional: ausente =
+como el documento. El texto dentro de la marca es solo su rótulo y se
+ignora al leer. **Migración 2 → 3**: no hay que reescribir nada; un archivo
+sin `orientation` es vertical y uno sin marcas es una sola página
+implícita. Una versión anterior de la app abre un archivo 3 con el aviso de
+esquema más nuevo (no conoce las marcas). Verificado en la app nativa con
+un borrador real (`app/scripts/native-page-sections-check.mjs`).
 
 `headerFooter` (versión 2): texto plano por celda (máx. 200 caracteres),
 con los campos `{página}`, `{páginas}` y `{título}` (también sin tilde),
@@ -49,6 +68,10 @@ esta versión podrían perderse datos que esta no conoce". Verificado en
 nativo con un borrador de esquema 3. `KNOWN_SCHEMA_VERSION` del frontend
 (`documentPayload.ts`) y `FILE_SCHEMA_VERSION` del core (Rust) deben
 coincidir.
+
+### Esquema 2 (M05, encabezados y pies)
+
+Igual que el 3 sin `orientation` ni marcas de página.
 
 ### Esquema 1 (M05, tamaño y márgenes)
 

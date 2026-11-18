@@ -46,6 +46,19 @@ de página manual es un nodo del contenido.
    comprimida. Nombre de extensión del proyecto (`.siproj`) pendiente.
 5. Guardado atómico, recuperación y migraciones siguen las reglas de M06.
 
+## Primera porción implementada (2026-11-17)
+
+- **Representación de la página conceptual**: una marca de bloque en el
+  contenido (`div[data-page-start]`, como el salto de sección de Word), no
+  un contenedor que envuelva el contenido: no cambia cómo se escribe ni la
+  estructura del contenido existente, y la paginación ya entendía marcas.
+  El contenido entre marcas es la página; tiene `id` estable y overrides
+  de tamaño, márgenes y orientación.
+- **Esquema 3**: `orientation` del documento + marcas en `content`.
+- Fuera de esta porción: capítulos, cuaderno, carpeta de proyecto, fondo,
+  retícula, columnas y encabezado/pie por página. Ver
+  DOCUMENT_DESIGN.md §Páginas con formato propio.
+
 ## Consecuencias
 
 - La paginación de vista actual no cambia: solo aprende a empezar hoja en

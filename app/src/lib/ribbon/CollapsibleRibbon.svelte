@@ -672,6 +672,10 @@
   .ribbon-measure-cell {
     display: flex;
     height: 95px;
+    /* Ancho natural: sin esto la fila de medición (flex, del ancho de la
+       ventana) encogía los grupos en ventanas estrechas y la cinta creía
+       que cabían (800 px, al sumar Página nueva a Insertar). */
+    flex: none;
   }
   .ribbon-measure-cell.simplified {
     height: 36px;

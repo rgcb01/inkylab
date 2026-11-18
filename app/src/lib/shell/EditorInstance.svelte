@@ -9,8 +9,9 @@
   import { workspace, consumeFocusRequest, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
+  import { PageStart } from "./PageStartExtension";
   import { Pagination, requestRelayout } from "./pagination";
-  import { pageGeometry } from "./pageFormat";
+  import { PAGE_GAP_PX } from "./pageFormat";
   import { m } from "$lib/i18n/index.svelte";
 
   /**
@@ -44,11 +45,19 @@
         Calculation,
         PageBreak,
         PageBreakKeymap,
+        PageStart,
         Pagination.configure({
-          geometry: () => pageGeometry(doc.pageSize, doc.margins),
-          onLayout: ({ pageCount, currentPage }) => {
+          format: () => ({
+            pageSize: doc.pageSize,
+            margins: doc.margins,
+            orientation: doc.orientation,
+          }),
+          gapPx: PAGE_GAP_PX,
+          onLayout: ({ pageCount, currentPage, sheets, widthPx }) => {
             doc.pageCount = pageCount;
             doc.currentPage = currentPage;
+            doc.sheets = sheets;
+            doc.layoutWidthPx = widthPx;
           },
         }),
       ],
@@ -87,6 +96,7 @@
   $effect(() => {
     void doc.pageSize;
     void doc.margins;
+    void doc.orientation;
     if (editor) requestRelayout(editor.view);
   });
 
