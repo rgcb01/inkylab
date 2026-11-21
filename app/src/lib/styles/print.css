@@ -70,6 +70,13 @@
   .editor-slot.active .tiptap tr.page-start.page-start-break > th {
     padding-top: var(--page-margin) !important;
   }
+  /* Resto de un párrafo que empieza hoja real (M05, partir párrafos
+     largos): mismo mecanismo que el resto, sobre la decoración en línea
+     (ya `display: block` en pantalla, ver DocumentEditor.svelte). */
+  .editor-slot.active .tiptap .page-start-line.page-start-line-break {
+    break-before: page;
+    padding-top: var(--page-margin) !important;
+  }
 
   /* La hoja es el papel: sin borde ni sombra. Mide lo que el lienzo de
      impresión: una hoja más ancha (página horizontal) que se saliera

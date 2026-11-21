@@ -2267,6 +2267,54 @@ un elemento de maquetación aparte, fuera del documento, en vez de decorar
 el contenido real en vivo) antes de reintentar partir párrafos por
 líneas; huérfanas/viudas no se empezó.
 
+## M05: partir párrafos largos por líneas, reintento con éxito (esta sesión)
+
+Pedido: "Vuelve a intentar el 6 y haz el 10" — exactamente la técnica que
+la sección anterior dejó pendiente: medir sobre un elemento aparte, no
+sobre el párrafo real ya decorado.
+
+**La técnica que funcionó**: `measureParagraphLines` (`pagination.ts`)
+mide SIEMPRE sobre un **clon oculto de solo texto plano** del párrafo
+(mismo ancho, hereda la tipografía por ser hijo del mismo contenedor;
+`position: fixed; visibility: hidden`, se crea y se quita en el momento).
+El clon nunca se decora, así que su ajuste de línea es siempre el mismo —
+rompe el ciclo de realimentación que impedía converger la vez anterior
+(decorar cambiaba la medición, que cambiaba la decoración…). La posición
+ProseMirror de cada línea se halla aparte, caminando los nodos de texto
+REALES del párrafo (estructural, no depende de dónde esté el clon).
+
+**Dos defectos reales más, encontrados verificando el resultado con
+pruebas reales (no solo que compilara)**:
+1. Un párrafo de exactamente 2 líneas partido deja 1 línea sola de cada
+   lado — la huérfana/viuda exacta, y esa única línea envuelta entre el
+   borde del párrafo y nada más reflowaba distinto (mismo defecto de
+   fondo, en un caso que el clon no cubre: ya no hay "antes" en texto
+   corrido que comparar). **Corregido**: un párrafo de 2 líneas nunca se
+   parte (pasa entero a la hoja siguiente); con 3+ siempre queda más de 1
+   línea de un lado.
+2. La propia prueba de Playwright daba falsos positivos: `Range
+   .getClientRects()` sobre TODO un párrafo, cuando mezcla texto corrido
+   con un `<span>` de bloque, fusiona el hueco del corte con la primera
+   línea de después en un rect gigante que nunca cabría en ninguna hoja —
+   no es un defecto visual, es cómo mide el propio Range cruzando ese
+   límite (confirmado con una reproducción aislada). **Corregido**: la
+   prueba mide con un Range POR HIJO del párrafo (nunca uno que cruce de
+   texto corrido a un `<span>`), igual que ya hace por fila de tabla.
+
+**Verificación**: `pagination.spec.ts`/`table-pagination.spec.ts` 51/51
+(repetido 3 veces seguidas); suite completa 293/296 (los 3 que fallan son
+`zoom.spec.ts`, doble clic a 150–200 % de zoom — intermitentes de antes,
+confirmado corriéndolos solos, sin relación con este cambio). `npm run
+check`/`lint` limpios. **Nativo**
+(`scripts/native-paragraph-lines-check.mjs`, motor de layout real de
+WebView2): un párrafo de 1400 palabras se reparte en varias hojas sin
+texto perdido ni duplicado (`badCount: 0`).
+
+**Pendiente**: huérfanas/viudas completas (un párrafo de 3+ líneas puede
+seguir dejando 1 sola línea si la ruptura cae justo en la primera o la
+última línea) — con esto, el punto 6 del backlog queda cerrado salvo ese
+resto, documentado como tal.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -2277,11 +2325,10 @@ líneas; huérfanas/viudas no se empezó.
    progreso avanzado (ver §Milestone actual arriba para el detalle real de
    cada uno — no asumir que dice "primera porción": varios ya van muy por
    delante de eso). El punto 6 del backlog (partir párrafos largos por
-   líneas, M05) se intentó esta sesión y se revirtió — defecto real de
-   CSS sin resolver, ver la sección propia arriba; huérfanas/viudas no se
-   empezó. Antes de reintentarlo hace falta una técnica distinta (no
-   decorar el texto en vivo con `display: block` en mitad del párrafo).
-   Decidido con el usuario el 2026-11-21: después de esto (resuelto o no),
-   el siguiente tramo es **M10** (tablas con fórmulas y referencias reales
-   al motor de cálculo de `sheet.rs`) y **M11** (graficación 2D) — ver
-   ROADMAP.md §Backlog ordenado, punto 7.
+   líneas, M05) quedó hecho tras un reintento con otra técnica (medir
+   sobre un clon oculto de solo texto, ver la sección propia arriba);
+   pendiente solo el resto de huérfanas/viudas (un párrafo de 3+ líneas
+   puede dejar 1 sola línea de un lado). Decidido con el usuario el
+   2026-11-21: el siguiente tramo es **M10** (tablas con fórmulas y
+   referencias reales al motor de cálculo de `sheet.rs`) y **M11**
+   (graficación 2D) — ver ROADMAP.md §Backlog ordenado, punto 7.

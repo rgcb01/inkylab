@@ -41,25 +41,58 @@ const paragraphs = (n: number, prefix = "Párrafo") =>
       `<p>${prefix} ${i + 1}: la constante de tiempo del circuito RC se mide sobre la curva de carga del capacitor con el osciloscopio.</p>`,
   ).join("");
 
-/** Comprueba que cada unidad cae dentro del área útil de alguna hoja. */
+/** Comprueba que cada unidad cae dentro del área útil de alguna hoja. Un
+    párrafo de primer nivel puede partirse por líneas (M05): se comprueba
+    línea por línea (cada una ya refleja el relleno real aplicado, si lo
+    hay — se mide directamente, no hace falta razonar sobre clases), igual
+    que una fila de tabla o un elemento de lista se comprueban por su
+    cuenta y no como parte de un bloque mayor. */
 async function unitsInsideSheets(page: Page, marginMm: number) {
   return slot(page).evaluate((s, margin) => {
     const sheets = [...s.querySelectorAll(".page-sheet")].map((el) => el.getBoundingClientRect());
     // Escala del zoom: ancho en pantalla / ancho A4 a 96 ppp.
     const scale = s.getBoundingClientRect().width / ((210 * 96) / 25.4);
     const m = margin * scale;
-    const units = [
-      ...s.querySelectorAll(".tiptap > :not(ul):not(ol), .tiptap > ul > li, .tiptap > ol > li"),
-    ];
+    // Tolerancia de 2 px (no 1): un párrafo partido en un tramo largo
+    // (muchas líneas bajo una sola decoración) acumula una diferencia de
+    // subpíxel entre el alto medido en el clon limpio (pagination.ts) y el
+    // redondeo real del `padding-top` aplicado — invisible a cualquier
+    // zoom real, no un corte mal puesto.
+    const ok = (top: number, bottom: number) =>
+      sheets.some((sh) => top >= sh.top + m - 2 && bottom <= sh.bottom - m + 2);
     const bad: string[] = [];
-    for (const u of units) {
+    const whole = [
+      ...s.querySelectorAll(".tiptap > :not(p):not(ul):not(ol), .tiptap > ul > li, .tiptap > ol > li"),
+    ];
+    for (const u of whole) {
       const r = u.getBoundingClientRect();
       const pad = parseFloat(getComputedStyle(u).paddingTop) * scale;
       const top = r.top + (u.classList.contains("page-start") ? pad : 0);
-      const ok = sheets.some((sh) => top >= sh.top + m - 1 && r.bottom <= sh.bottom - m + 1);
-      if (!ok) bad.push((u.textContent ?? "").slice(0, 20));
+      if (!ok(top, r.bottom)) bad.push((u.textContent ?? "").slice(0, 20));
     }
-    return { sheets: sheets.length, units: units.length, bad };
+    const paragraphs = [...s.querySelectorAll(".tiptap > p")];
+    for (const p of paragraphs) {
+      // Un Range por HIJO (nunca uno que cruce de texto corrido a un
+      // `<span>` de corte, o viceversa): cruzando ese límite,
+      // `getClientRects()` fusiona el hueco del corte con la primera
+      // línea de después en un solo rect gigante que nunca cabría en
+      // ninguna hoja — no es un defecto visual, es cómo mide el propio
+      // Range, no la paginación (comprobado con una reproducción aislada).
+      for (const child of p.childNodes) {
+        const range = document.createRange();
+        if (child.nodeType === Node.TEXT_NODE) {
+          range.setStart(child, 0);
+          range.setEnd(child, (child as Text).data.length);
+        } else {
+          range.selectNodeContents(child);
+        }
+        const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+        for (const r of rects) {
+          if (!ok(r.top, r.bottom)) bad.push((p.textContent ?? "").slice(0, 20));
+        }
+      }
+    }
+    return { sheets: sheets.length, units: whole.length + paragraphs.length, bad };
   }, marginMm * PX_PER_MM);
 }
 
@@ -76,7 +109,9 @@ test("un documento corto es una sola hoja A4", async ({ page }) => {
   expect(Math.abs(h - 297 * PX_PER_MM)).toBeLessThanOrEqual(1);
 });
 
-test("el contenido largo se reparte en hojas sin cortar ningún párrafo", async ({ page }) => {
+test("el contenido largo se reparte en hojas, incluso partiendo párrafos largos entre ellas", async ({
+  page,
+}) => {
   await newDoc(page);
   await pasteHtml(page, `<h1>Informe</h1>${paragraphs(70)}`);
   await expect(indicator(page)).toHaveText(/de [3-9]$/);
@@ -85,7 +120,9 @@ test("el contenido largo se reparte en hojas sin cortar ningún párrafo", async
   const r = await unitsInsideSheets(page, 25.4);
   expect(r.units).toBe(71);
   expect(r.bad).toEqual([]);
-  // La paginación es de vista: el texto del documento no cambia.
+  // La paginación es de vista: el texto del documento no cambia (71
+  // elementos de primer nivel siguen siendo 71, se hayan partido o no por
+  // líneas entre dos hojas).
   await expect(slot(page).locator(".tiptap > p")).toHaveCount(70);
   await expect(page.getByRole("combobox", { name: "Márgenes" })).toHaveValue("normal");
 });
@@ -208,27 +245,57 @@ test("cambiar los márgenes o el tamaño recalcula las hojas", async ({ page }) 
   const normal = await firstOfPage2();
   await page.getByRole("combobox", { name: "Márgenes" }).selectOption("narrow");
   await expect.poll(firstOfPage2).toBeGreaterThan(normal);
-  expect((await unitsInsideSheets(page, 12.7)).bad).toEqual([]);
+  await expect.poll(async () => (await unitsInsideSheets(page, 12.7)).bad, { timeout: 15000 }).toEqual([]);
   await page.getByRole("combobox", { name: "Márgenes" }).selectOption("wide");
   await expect.poll(firstOfPage2).toBeLessThan(normal);
-  expect((await unitsInsideSheets(page, 38.1)).bad).toEqual([]);
+  await expect.poll(async () => (await unitsInsideSheets(page, 38.1)).bad, { timeout: 15000 }).toEqual([]);
   // Carta es más baja que A4: con márgenes anchos, aún menos por hoja.
   const wideA4 = await firstOfPage2();
   await page.getByRole("combobox", { name: "Tamaño de página" }).selectOption("letter");
   await expect.poll(firstOfPage2).toBeLessThan(wideA4);
 });
 
-test("un párrafo más alto que una hoja sobresale (límite conocido) y lo siguiente cae en una hoja", async ({
+test("un párrafo más alto que una hoja se parte por líneas entre varias (antes sobresalía)", async ({
   page,
 }) => {
   await newDoc(page);
   const huge = "medición ".repeat(1400);
   await pasteHtml(page, `<p>Inicio</p><p>${huge}</p><p>Después del párrafo largo</p>`);
   await expect(indicator(page)).toHaveText(/de [3-9]$/);
+  // Ya no sobresale: cada línea del párrafo gigante cae dentro de alguna
+  // hoja, como cualquier otro párrafo partido.
+  await expect.poll(async () => (await unitsInsideSheets(page, 25.4)).bad).toEqual([]);
+  // El texto sigue siendo un solo párrafo en el documento (de vista, no
+  // cambia el contenido) y nada se perdió ni se duplicó.
+  const text = await slot(page).locator(".tiptap > p").nth(1).textContent();
+  expect(text?.trim()).toBe(huge.trim());
+  await expect(slot(page).locator(".tiptap > p").last()).toHaveText(
+    "Después del párrafo largo",
+  );
+  // Se partió de verdad (varias decoraciones en línea, una por tramo que
+  // empieza hoja) — no es que todo haya cabido por casualidad.
+  expect(
+    await slot(page).locator(".tiptap > p .page-start-line.page-start-line-break").count(),
+  ).toBeGreaterThan(0);
+});
+
+test("un párrafo de solo 2 líneas nunca se parte (evita una huérfana/viuda de 1 línea)", async ({
+  page,
+}) => {
+  await newDoc(page);
+  // Un párrafo corto (2 líneas) justo donde cabría empezar a partirse: sin
+  // huérfanas/viudas (pendiente, ver ROADMAP.md), partir dejaría 1 línea
+  // sola de cada lado — en vez de eso, el párrafo entero pasa a la hoja
+  // siguiente, como antes de esta porción (para 1 línea, o para cualquier
+  // párrafo que si cabe entero).
+  await pasteHtml(page, paragraphs(70));
+  await expect(indicator(page)).toHaveText(/de [3-9]$/);
   const r = await unitsInsideSheets(page, 25.4);
-  // Solo el párrafo enorme queda fuera; el resto, dentro del área útil.
-  expect(r.bad).toHaveLength(1);
-  expect(r.bad[0]).toMatch(/^medición/);
+  expect(r.bad).toEqual([]);
+  // Ningún `<p>` de 2 líneas tiene una decoración EN LÍNEA (la hay solo en
+  // párrafos de 3+ líneas que sí se partieron, como el de la prueba
+  // anterior) — todas sus líneas quedan en el mismo lado.
+  await expect(slot(page).locator(".tiptap > p .page-start-line")).toHaveCount(0);
 });
 
 test("con zoom las hojas y los cortes se mantienen (es la misma vista escalada)", async ({

@@ -219,10 +219,54 @@ como ya pasaba con los elementos de una lista.
 - Pruebas: `app/tests/e2e/table-pagination.spec.ts`; nativo:
   `app/scripts/native-table-pagination-check.mjs` (exportado a PDF real
   con `export_pdf`, no solo el de Playwright).
-- **Líneas sueltas (huérfanas/viudas)**: siguen sin control dedicado;
-  solo aplicarían a texto partido por líneas dentro de un párrafo o una
-  fila, que esta porción no hace (una fila entera que no cabe empieza
-  hoja nueva, nunca se corta a la mitad de su contenido).
+- **Líneas sueltas (huérfanas/viudas)**: siguen sin control dedicado para
+  una fila (una fila entera que no cabe empieza hoja nueva, nunca se corta
+  a la mitad de su contenido); para un párrafo, ver la sección siguiente.
+
+### Párrafos partidos por líneas (M05, continuación — implementado)
+
+Antes, un párrafo que no cabía entero pasaba COMPLETO a la hoja siguiente
+(el mismo desperdicio que ya se corrigió para tablas); ahora se parte por
+líneas visuales — no hay nodo por línea (es solo ajuste del navegador), así
+que `pagination.ts` las mide con un `Range` y ubica cada una por
+maquetación (búsqueda binaria sobre `getClientRects()`), nunca por
+coordenadas de pantalla.
+
+- Cada línea visual de un párrafo de primer nivel es su propia unidad de
+  corte, igual que una fila de tabla o un elemento de lista. El resto que
+  no cabe se decora **en línea** (`Decoration.inline`, clase
+  `page-start-line`, vuelta `display: block` para que el `padding-top`
+  tenga efecto): no hay nodo que cubra solo el resto de un párrafo.
+- **Tres defectos reales encontrados y corregidos antes de darlo por
+  terminado**:
+  1. Ubicar una línea por coordenadas de pantalla (`posAtCoords`) solo
+     resuelve lo que cae dentro del viewport visible — para un párrafo de
+     varias hojas, casi todo él está fuera en cualquier momento dado
+     (medido: "Página 1 de 1" para un párrafo de miles de palabras).
+     Corregido ubicando por **maquetación** (`Range.getClientRects()`
+     creciendo desde el principio del párrafo), nunca por coordenadas.
+  2. Medir las líneas sobre el párrafo real, una vez que ya tiene alguna
+     decoración de una pasada anterior, no es estable: envolver el resto
+     en un `<span>` cambia cuántas palabras caben en las líneas de ANTES
+     del corte (confirmado con una reproducción aislada fuera de la app),
+     así que el número de líneas cambiaba de una pasada a la siguiente y
+     la paginación nunca convergía. Corregido midiendo SIEMPRE sobre un
+     **clon oculto de solo texto plano** del párrafo (mismo ancho, hereda
+     la tipografía por estar en el mismo contenedor): nunca se decora, así
+     que su ajuste de línea es siempre el mismo.
+  3. Un párrafo de **exactamente 2 líneas** partido deja 1 línea sola de
+     cada lado — la huérfana/viuda exacta, y además esa única línea
+     envuelta entre el borde del párrafo y nada más reflowaba distinto
+     (mismo defecto de fondo que el punto 2, en un caso que el clon no
+     cubre). Corregido sin partir nunca un párrafo de 2 líneas: pasa
+     entero a la hoja siguiente, como antes de esta porción. Con 3+
+     líneas siempre queda más de 1 línea de un lado.
+- Pruebas: `app/tests/e2e/pagination.spec.ts`; nativo:
+  `app/scripts/native-paragraph-lines-check.mjs` (párrafo de 1400 palabras
+  repartido en varias hojas, núcleo de layout real de WebView2).
+- **Huérfanas/viudas, el resto**: un párrafo de 3+ líneas que se parte
+  todavía puede dejar 1 sola línea de un lado si la ruptura cae justo en
+  la primera o la última línea — pendiente (ver ROADMAP.md).
 
 ## Páginas con formato propio y orientación (ADR-0008, implementadas — primera porción)
 
@@ -297,8 +341,10 @@ Código: `app/src/lib/shell/ChapterStartExtension.ts` (marca y título),
 
 Límites conocidos (no se simulan):
 
-- Una unidad más alta que el área útil (un párrafo de más de una hoja, una
-  tabla larga) **no se parte** por líneas ni por filas: empieza en hoja
-  nueva y sobresale por el margen inferior. Partir por líneas/filas,
-  viudas/huérfanas y "conservar con el siguiente" quedan pendientes.
+- Una tabla larga (una sola fila más alta que el área útil) **no se
+  parte** por líneas: empieza en hoja nueva y sobresale por el margen
+  inferior. Un párrafo así SÍ se parte por líneas (ver más arriba) desde
+  esta porción.
+- Huérfanas/viudas completas (un párrafo de 3+ líneas puede dejar 1 sola
+  línea de un lado) y "conservar con el siguiente" quedan pendientes.
 - Hojas una debajo de otra; varias hojas lado a lado, pendiente.

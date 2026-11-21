@@ -204,6 +204,18 @@
   .editor-slot :global(.tiptap .page-start) {
     padding-top: var(--page-break-pad) !important;
   }
+  /* Resto de un párrafo que no cabe entero (M05, partir párrafos largos,
+     pagination.ts): decoración EN LÍNEA (no hay nodo por línea — es solo
+     ajuste visual) que envuelve desde la línea que sigue hasta la
+     siguiente o el final del párrafo. `display: block` para que el
+     `padding-top` tenga efecto (una decoración en línea, de por sí, sigue
+     siendo texto corrido); el ancho de columna es el mismo del párrafo
+     (hijo de ese bloque), así que el texto se ajusta igual, sin verse
+     distinto salvo por el hueco del corte. */
+  .editor-slot :global(.tiptap .page-start-line) {
+    display: block;
+    padding-top: var(--page-break-pad) !important;
+  }
   /* Fila de tabla: una fila (`<tr>`) ignora su propio relleno (CSS2
      §17.6.1.1, comprobado). La decoración sigue en la fila; el relleno de
      corte se hereda (variable CSS) y se aplica a sus celdas, que sí lo

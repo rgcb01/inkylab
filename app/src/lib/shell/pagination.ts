@@ -44,9 +44,34 @@ import {
  * actuales, sin cálculos de márgenes colapsados.
  *
  * Límite conocido (DOCUMENT_DESIGN.md §Paginación): una tabla se parte
- * por filas, pero una unidad más alta que el área útil por sí sola (un
- * párrafo de más de una página, o una sola fila de tabla más alta que una
- * hoja) no se parte por líneas: empieza en página nueva y sobresale.
+ * por filas, pero una sola fila de tabla más alta que una hoja no se
+ * parte por líneas: empieza en página nueva y sobresale.
+ *
+ * **Párrafos partidos por líneas** (M05, continuación): un párrafo de
+ * primer nivel también se trata como varias unidades, una por línea
+ * VISUAL — no hay nodo por línea (es solo ajuste del navegador), así que
+ * `measureParagraphLines` las mide con un `Range` y ubica cada una con
+ * búsqueda binaria por `getClientRects()` (nunca por coordenadas de
+ * pantalla: `posAtCoords`/`elementFromPoint` solo resuelven lo que cae
+ * dentro del viewport visible — defecto real encontrado con un párrafo de
+ * varias páginas, casi toda fuera de vista en cada momento). El resto del
+ * párrafo que no cabe se decora EN LÍNEA (`Decoration.inline`, clase
+ * `page-start-line`, vuelta `display: block` para que el `padding-top`
+ * tenga efecto): no hay nodo que cubra solo una parte de un párrafo.
+ *
+ * Esa decoración mide siempre sobre un CLON oculto de solo texto plano del
+ * párrafo (mismo ancho, hereda la tipografía por estar en el mismo
+ * contenedor), nunca sobre el párrafo real ya decorado. Defecto real
+ * encontrado y por eso evitado: envolver el resto de un párrafo en un
+ * `<span>` cambia cuántas palabras caben en las líneas anteriores al
+ * corte (confirmado con una reproducción aislada fuera de la app), así que
+ * medir sobre el párrafo real una vez decorado da un número de líneas
+ * distinto cada vez y la paginación no converge nunca. El clon nunca se
+ * decora, así que su ajuste de línea es siempre el mismo — estable por
+ * construcción — y de ahí sale la posición "natural" de cada línea
+ * (relativa al inicio del párrafo); el relleno ya aplicado se seguía
+ * aparte, por índice de línea dentro del párrafo (no por posición exacta,
+ * que puede correrse un carácter de una pasada a otra).
  */
 
 /** Geometría de una hoja en px CSS sin zoom. */
@@ -74,8 +99,22 @@ export type SheetBox = {
 /** `startsPage`: la unidad pasa a la hoja siguiente (corte real). Falso
     cuando solo se rellena hasta el margen superior de la hoja en la que ya
     está (tras una unidad que sobresale). Al imprimir, solo los cortes
-    reales se vuelven saltos de página del papel (print.css). */
-export type PageBreak = { pos: number; pad: number; startsPage: boolean };
+    reales se vuelven saltos de página del papel (print.css). `line`: esta
+    unidad es una línea dentro de un párrafo (ver `LayoutUnit::line`); si
+    rompe aquí, la decoración es en línea (`Decoration.inline`), no de nodo. */
+export type PageBreak = { pos: number; pad: number; startsPage: boolean; line?: LineInfo };
+
+/** Metadatos de una unidad que es una línea dentro de un párrafo más largo
+    que una línea (M05, partir párrafos). `index`/`count`: posición dentro
+    del párrafo — para agrupar, al construir la decoración, todas las
+    líneas seguidas que no rompen con la que sí (una decoración por tramo
+    que empieza hoja, no una por línea: una franja de una sola línea entre
+    dos de texto corrido reflowaba distinto, ver el comentario del módulo).
+    `paraEnd`: posición de contenido del final del párrafo, por si esta es
+    la última línea con ruptura. La primera línea (`index === 0`) nunca
+    decora en línea: si rompe, es una unidad normal (el párrafo entero pasa
+    a la hoja siguiente, como un párrafo corto cualquiera). */
+export type LineInfo = { paraPos: number; paraEnd: number; index: number; count: number };
 
 /** Margen lateral extra (px, puede ser negativo) del texto de un nodo de
     primer nivel cuya sección tiene otro ancho o margen que el documento. */
@@ -93,6 +132,9 @@ export type LayoutUnit = {
   forced: boolean;
   /** Sección a la que pertenece (0 si no se indica). */
   sec?: number;
+  /** Esta unidad es una línea dentro de un párrafo (M05, partir párrafos
+      largos) — ver `LineInfo`. Ausente: unidad normal (nodo completo). */
+  line?: LineInfo;
 };
 
 export type PageLayout = { breaks: PageBreak[]; pageCount: number; sheets: SheetBox[] };
@@ -185,7 +227,7 @@ export function computePageLayout(
       }
     }
     if (pad > EPS || startsPage) {
-      breaks.push({ pos: u.pos, pad, startsPage });
+      breaks.push({ pos: u.pos, pad, startsPage, line: u.line });
       added += pad;
     }
     lastBottom = top + pad + height;
@@ -235,7 +277,39 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
     if (!e) byPos.set(pos, (e = { cls: [], style: [] }));
     return e;
   };
+  // Líneas dentro de un párrafo que rompen, agrupadas por párrafo y en
+  // orden: la decoración de cada una llega hasta la SIGUIENTE que rompe en
+  // el mismo párrafo (o el final del párrafo si es la última) — nunca solo
+  // hasta la línea inmediatamente siguiente (ver el comentario del
+  // módulo: una franja de una sola línea entre dos de texto corrido
+  // reflowaba distinto; agrupando todo el tramo hasta la siguiente
+  // ruptura en una sola decoración, el patrón vuelve a ser "texto, luego
+  // un solo bloque", que sí es estable).
+  const inlineDecos: Decoration[] = [];
+  const byParagraph = new Map<number, PageBreak[]>();
   for (const b of breaks) {
+    if (!b.line || b.line.index === 0) continue;
+    const arr = byParagraph.get(b.line.paraPos) ?? [];
+    arr.push(b);
+    byParagraph.set(b.line.paraPos, arr);
+  }
+  for (const group of byParagraph.values()) {
+    group.sort((a, z) => (a.line?.index ?? 0) - (z.line?.index ?? 0));
+    group.forEach((b, j) => {
+      const endPos = group[j + 1]?.pos ?? b.line!.paraEnd;
+      inlineDecos.push(
+        Decoration.inline(b.pos, endPos, {
+          class: b.startsPage ? "page-start-line page-start-line-break" : "page-start-line",
+          style: `--page-break-pad: ${b.pad.toFixed(2)}px`,
+        }),
+      );
+    });
+  }
+  for (const b of breaks) {
+    // Las de línea ya se decoraron arriba, agrupadas; la primera línea de
+    // un párrafo (sin `line`, o índice 0) es una unidad normal: el párrafo
+    // entero pasa a la hoja siguiente, igual que un párrafo corto.
+    if (b.line && b.line.index > 0) continue;
     const e = at(b.pos);
     e.cls.push(b.startsPage ? "page-start page-start-break" : "page-start");
     e.style.push(`--page-break-pad: ${b.pad.toFixed(2)}px`);
@@ -251,7 +325,7 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
       `page: ink-sec-${i.sec}`,
     );
   }
-  const decos: Decoration[] = [];
+  const decos: Decoration[] = [...inlineDecos];
   for (const [pos, e] of byPos) {
     const node = doc.nodeAt(pos);
     if (!node) continue;
@@ -266,8 +340,11 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
 }
 
 type Structure = {
-  /** Unidades de corte: bloques de primer nivel; en listas, sus elementos. */
-  units: { pos: number; forced: boolean; sec: number }[];
+  /** Unidades de corte: bloques de primer nivel; en listas, sus elementos.
+      `paragraph`: es un párrafo de primer nivel — candidato a partirse por
+      líneas si no cabe entero (M05); las unidades de lista/tabla no (fuera
+      de esta porción). */
+  units: { pos: number; forced: boolean; sec: number; paragraph: boolean }[];
   /** Nodos de primer nivel con su sección. */
   blocks: { pos: number; sec: number }[];
   /** Formato propio de cada sección; la 0 (implícita) no fija nada. */
@@ -297,7 +374,7 @@ function collectStructure(state: EditorState): Structure {
     blocks.push({ pos: offset, sec });
     if (node.type.name === "bulletList" || node.type.name === "orderedList") {
       node.forEach((_item, itemOffset) => {
-        units.push({ pos: offset + 1 + itemOffset, forced: forceNext, sec });
+        units.push({ pos: offset + 1 + itemOffset, forced: forceNext, sec, paragraph: false });
         forceNext = false;
       });
       return;
@@ -309,12 +386,12 @@ function collectStructure(state: EditorState): Structure {
       // las celdas de la fila (ver el comentario de módulo): el `<tr>`
       // decorado es solo dónde vive, no dónde se ve.
       node.forEach((_row, rowOffset) => {
-        units.push({ pos: offset + 1 + rowOffset, forced: forceNext, sec });
+        units.push({ pos: offset + 1 + rowOffset, forced: forceNext, sec, paragraph: false });
         forceNext = false;
       });
       return;
     }
-    units.push({ pos: offset, forced: forceNext, sec });
+    units.push({ pos: offset, forced: forceNext, sec, paragraph: node.type.name === "paragraph" });
     forceNext = node.type.name === "pageBreak";
   });
   return { units, blocks, sections };
@@ -360,6 +437,111 @@ function scaleOf(view: EditorView): { rect: DOMRect; scale: number } | null {
   return { rect, scale: rect.width / width };
 }
 
+/** Líneas visuales de un párrafo (ver el comentario del módulo): mide
+    SIEMPRE sobre un clon oculto de solo texto plano (nunca sobre el
+    párrafo real, que puede ya tener decoraciones de una pasada anterior).
+    El clon es hijo del mismo contenedor (hereda la tipografía por
+    cascada) con el mismo ancho exacto; se mide y se quita en el momento.
+    Devuelve, por línea, su posición ProseMirror (hallada en el párrafo
+    REAL, por estructura de nodos de texto — nunca por coordenadas) y su
+    borde superior relativo al inicio del párrafo. Menos de dos líneas (o
+    sin texto): nada que partir. */
+function measureParagraphLines(
+  view: EditorView,
+  el: HTMLElement,
+): { pos: number; offsetTop: number; height: number }[] | undefined {
+  const fullText = el.textContent ?? "";
+  if (!fullText.trim()) return undefined;
+
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
+  const lengths = nodes.map((n) => n.data.length);
+  if (nodes.length === 0) return undefined;
+  /** Nodo de texto real y desplazamiento local para el carácter `k`
+      (0-based, contando todos los nodos de texto del párrafo como uno
+      solo — igual orden y longitud total que `fullText`). */
+  const at = (k: number): { node: Text; offset: number } => {
+    let rem = k;
+    for (let i = 0; i < nodes.length; i++) {
+      if (rem <= lengths[i]) return { node: nodes[i], offset: rem };
+      rem -= lengths[i];
+    }
+    return { node: nodes[nodes.length - 1], offset: lengths[lengths.length - 1] };
+  };
+
+  const rect = el.getBoundingClientRect();
+  const clone = document.createElement("p");
+  clone.style.cssText =
+    "position:fixed;visibility:hidden;pointer-events:none;" +
+    `left:-99999px;top:0;margin:0;padding:0;border:0;width:${rect.width}px;`;
+  clone.textContent = fullText;
+  el.parentElement?.appendChild(clone);
+  try {
+    const wholeClone = document.createRange();
+    wholeClone.selectNodeContents(clone);
+    const lineRects = Array.from(wholeClone.getClientRects())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .sort((a, b) => a.top - b.top);
+    // Menos de 3 líneas: no se parte. Con exactamente 2, la única forma de
+    // partir es 1 línea de cada lado — la huérfana/viuda exacta que esto
+    // todavía no evita (fuera de esta porción, ver el comentario del
+    // módulo); con 3+ siempre hay al menos 2 juntas de un lado al menos.
+    // Defecto real encontrado así: con 2 líneas, una se queda en su hoja
+    // sin decoración y la otra se decora sola — esa única línea envuelta
+    // entre el borde del párrafo y nada más reflowaba distinto (mismo
+    // defecto de fondo que motivó medir con el clon, aquí en un caso que
+    // el clon no cubre: ya no hay "antes" en texto corrido que comparar).
+    if (lineRects.length < 3) return undefined;
+    const cloneText = clone.firstChild as Text;
+    /** `top` del renglón del carácter `k` del CLON (0-based): el último
+        rect de un `Range` desde su principio hasta justo después de él. */
+    const topAt = (k: number): number => {
+      const r = document.createRange();
+      r.setStart(cloneText, 0);
+      r.setEnd(cloneText, Math.min(k, cloneText.data.length));
+      const rects = r.getClientRects();
+      return rects.length ? rects[rects.length - 1].top : lineRects[0].top;
+    };
+    // Tope de cuánto se retrocede buscando un espacio: una "palabra" más
+    // larga que esto (sin espacios) se corta donde la encontró el
+    // binario, no en su inicio — no debería pasar en texto normal.
+    const MAX_WORD_SCAN = 200;
+    const baseTop = lineRects[0].top;
+    const out: { pos: number; offsetTop: number; height: number }[] = [];
+    for (let i = 0; i < lineRects.length; i++) {
+      let posK = 0;
+      if (i > 0) {
+        let lo = 0;
+        let hi = fullText.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (topAt(mid + 1) + EPS >= lineRects[i].top) hi = mid;
+          else lo = mid + 1;
+        }
+        posK = lo;
+        // Ajustar al inicio de la palabra: partir a mitad de una (en vez
+        // de justo tras un espacio, donde el navegador ya ajustaba la
+        // línea por su cuenta) desalinearía la decoración del ajuste real.
+        let scanned = 0;
+        while (posK > 0 && !/\s/.test(fullText[posK - 1]) && scanned < MAX_WORD_SCAN) {
+          posK--;
+          scanned++;
+        }
+      }
+      const { node, offset } = at(posK);
+      out.push({
+        pos: view.posAtDOM(node, offset),
+        offsetTop: lineRects[i].top - baseTop,
+        height: lineRects[i].height,
+      });
+    }
+    return out;
+  } finally {
+    clone.remove();
+  }
+}
+
 function measure(
   view: EditorView,
   s: Structure,
@@ -375,6 +557,36 @@ function measure(
     const el = view.nodeDOM(u.pos);
     if (!(el instanceof HTMLElement)) continue;
     const r = el.getBoundingClientRect();
+    if (u.paragraph) {
+      const lines = measureParagraphLines(view, el);
+      if (lines) {
+        const node = view.state.doc.nodeAt(u.pos);
+        const paraEnd = node ? u.pos + node.nodeSize - 1 : u.pos;
+        lines.forEach((ln, i) => {
+          const isFirst = i === 0;
+          const pos = isFirst ? u.pos : ln.pos;
+          const line: LineInfo = { paraPos: u.pos, paraEnd, index: i, count: lines.length };
+          units.push({
+            pos,
+            top: (r.top - sc.rect.top + ln.offsetTop) / sc.scale,
+            height: ln.height / sc.scale,
+            // Las líneas (índice > 0) se miden SIEMPRE sobre el clon
+            // limpio (nunca reflejan un relleno ya aplicado — por eso no
+            // oscilan, ver el comentario del módulo): nada que deshacer.
+            // Lo que ya se aplicó antes, EN ESTE MISMO párrafo, lo suma
+            // `added` según avanza este mismo bucle (línea 37 antes que
+            // la 46), no esto. La primera línea sigue la regla normal (es
+            // el propio nodo del párrafo, con su padding-top real si lo
+            // tiene).
+            currentPad: isFirst ? (pads.get(pos) ?? 0) : 0,
+            forced: isFirst ? u.forced : false,
+            sec: u.sec,
+            line,
+          });
+        });
+        continue;
+      }
+    }
     units.push({
       pos: u.pos,
       top: (r.top - sc.rect.top) / sc.scale,
