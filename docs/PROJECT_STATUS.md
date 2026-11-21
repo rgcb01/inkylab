@@ -15,22 +15,48 @@ documentados en "Pendiente / fuera de alcance" son deferrals deliberados,
 no huecos sin decidir. El usuario autorizó explícitamente el cierre y el
 avance a M03.
 **M03 — Workspace de la aplicación**: completo.
-**M04 — Motor de documentos**: en progreso (primera porción real
-implementada) — ver sección abajo.
-**M06 — Persistencia local**: primera porción real implementada e integrada
-(guardar/guardar como/abrir un archivo `.engnb` de verdad en disco) — ver
-sección abajo para el detalle.
-**M05 — Layout de página profesional**: primera porción real implementada
-(tamaño de página A4/Carta y márgenes Estrecho/Normal/Ancho reales, por
-documento, persistidos) — ver sección abajo. Paginación real (partir
-contenido entre páginas) todavía no existe.
-**M07 — Autoría matemática**: primera porción real implementada (ecuaciones
-en línea con entrada visual real vía MathLive, ver ADR-0004) — ver sección
+**M04 — Motor de documentos**: en progreso. Rich text, tablas reales
+(combinar/dividir celdas, partición entre hojas), capítulos y páginas
+conceptuales con formato propio (ADR-0008) — ver sección abajo.
+**M05 — Layout de página profesional**: en progreso avanzado. Tamaño y
+márgenes reales, orientación y formato por página, encabezados/pies/
+numeración, zoom y ajustar al ancho, paginación real de vista (incluida
+la partición de tablas largas entre hojas) e impresión/PDF vectorial —
+ver sección abajo. Pendiente: partir párrafos largos entre hojas y líneas
+huérfanas/viudas (punto 6 del backlog, ROADMAP.md).
+**M06 — Persistencia local**: en progreso avanzado. Guardar/guardar
+como/abrir `.engnb` real en disco, autoguardado, recuperación ante cierre
+inesperado (borradores ilegibles se apartan, nunca se borran), seis
+migraciones de esquema reales y probadas, carpeta de proyecto
+(`manifest.json` + `notebooks/`) — ver sección abajo.
+**M07 — Autoría matemática**: en progreso. Ecuaciones en línea y en
+bloque con entrada visual real vía MathLive (ADR-0004) — ver sección
 abajo.
-**M08 — Motor de expresiones científicas**: primera porción real
-implementada (evaluador aritmético real en Rust + bloque de cálculo en el
-editor, ver ADR-0005) — ver sección abajo. Variables, unidades y análisis
-dimensional todavía no existen.
+**M08 — Motor de expresiones científicas**: **cerrado formalmente**
+(2026-11-21, commits `e9fad06`…`5e71f79`; ADR-0005 y ADR-0007). Evaluador
+aritmético real en Rust: variables con id estable, visibilidad de tres
+niveles (privada por página, pública por capítulo, global), referencia
+calificada explícita `capítulo.nombre`, referencias por id que sobreviven
+a un renombrado, unidades con las 7 dimensiones base SI, y diagnósticos
+en los dos idiomas de la interfaz. Pendiente, deliberadamente fuera de
+este cierre (ver ADR-0007): subcapítulos reales, mutabilidad
+`constante | variable`, sistemas simultáneos — deferrals documentados,
+no huecos sin decidir.
+**M09 — Documentos reactivos**: **cerrado formalmente** (2026-11-21,
+mismos commits que M08 — comparten el grafo de `sheet.rs`). Grafo de
+dependencias dirigido y acíclico; recómputo determinista (lo que no
+depende de un cambio nunca cambia, probado); ciclos como diagnóstico con
+el ciclo real mostrado; estados pendiente/obsoleto visibles mientras se
+espera el resultado nuevo (ADR-0007 §5). Pendiente: caché explícita y
+cancelación de cálculos caros (sin necesidad todavía — evaluar el
+documento completo es rápido a la escala actual).
+
+**Próximo rumbo (decidido con el usuario, 2026-11-21)**: con M08/M09
+cerrados, el núcleo científico es sólido; toca el punto 6 del backlog
+(párrafos largos y huérfanas/viudas, M05) y después saltar a **M10**
+(tablas con fórmulas y referencias reales al motor de cálculo) y **M11**
+(gráficas 2D) — mostrar valor de dominio demostrable en vez de seguir
+profundizando el modelo de cálculo. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -2159,21 +2185,50 @@ Quedan, documentados en el propio ADR como fuera de esta porción:
 subcapítulos reales (hoy solo hay capítulos planos) y la mutabilidad
 `constante | variable`.
 
+## Auditoría de roadmap: cierre de M08/M09 y rumbo a M10/M11 (esta sesión)
+
+Pedido: "Hagamos un auditoría del roadmap... siento que no veo avance".
+
+**Qué había**: el trabajo real iba bien (48 commits en 6 días activos,
+cada porción con pruebas de núcleo, Playwright y verificación nativa),
+pero los documentos de estado estaban desactualizados y se contradecían:
+el resumen de cabecera de este archivo (§Milestone actual) decía
+"variables... todavía no existen" (M08) y "paginación real... todavía no
+existe" (M05), ambas cosas hechas desde hacía días; no mencionaba M09 en
+absoluto; `MASTER_DESIGN_AUDIT.md` §08 y "Brechas" seguían fechados
+2026-11-16, antes de ADR-0007/0008, diciendo "no iniciado" para trabajo ya
+terminado; y `ROADMAP.md` no tenía ninguna noción de tamaño relativo entre
+milestones (M00–M09 fundacionales y chicos frente a M13–M20, motores de
+dominio completos), así que "vamos por el 9 de 26" se leía como atraso en
+vez de progreso real.
+
+**Qué se hizo**: refrescado el resumen de cabecera de este archivo con el
+estado real de M04–M09; **cerrados formalmente M08 (motor de expresiones)
+y M09 (documentos reactivos)**, con la misma disciplina de deferrals
+documentados que M02 (el usuario confirmó el cierre); refrescadas las
+secciones §08 y "Brechas" de `MASTER_DESIGN_AUDIT.md`; añadida una columna
+de tamaño relativo (S/M/L/XL) y estado a la tabla de entregas de
+`ROADMAP.md`, y un punto 7 al backlog con el rumbo decidido.
+
+**Decisión del usuario**: terminado el punto 6 del backlog (párrafos
+largos y huérfanas/viudas, M05), el siguiente tramo es **M10** (tablas
+con fórmulas y referencias reales al motor de cálculo, hoy contenido
+estático) y **M11** (graficación 2D) — en vez de seguir profundizando
+M08/M09 (subcapítulos, mutabilidad, sistemas simultáneos) o M05/M06.
+
+**Pendiente**: ejecutar el punto 6 y luego M10/M11 (ver ROADMAP.md).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M00–M03 cerrados. M04 (edición de texto enriquecido, incl. tablas), M05
-   (formato de página), M06 (persistencia local), M07 (autoría matemática)
-   y M08 (motor de expresiones científicas) tienen cada uno una primera
-   porción real implementada y verificada — M06 se adelantó
-   deliberadamente sobre M05 en su momento, y ambos ya tienen su propia
-   porción real también (ver las secciones correspondientes arriba).
-   Confirmar con el usuario antes de seguir expandiendo M04 (modelo de
-   bloques científicos), M05 (paginación real, zoom, encabezados/pies),
-   M06 (más migraciones), M07 (modo display,
-   entrada LaTeX por teclado) o M08 (variables, unidades, análisis
-   dimensional — probablemente el siguiente salto natural, pero es
-   arquitectónicamente más grande que los anteriores).
+4. M00–M03, **M08 y M09 cerrados formalmente**. M04, M05, M06 y M07 en
+   progreso avanzado (ver §Milestone actual arriba para el detalle real de
+   cada uno — no asumir que dice "primera porción": varios ya van muy por
+   delante de eso). Próxima tarea concreta, decidida con el usuario el
+   2026-11-21: terminar el punto 6 del backlog de ROADMAP.md (párrafos
+   largos y líneas huérfanas/viudas, M05) y después empezar **M10**
+   (tablas con fórmulas y referencias reales al motor de cálculo de
+   `sheet.rs`) — ver ROADMAP.md §Backlog ordenado, punto 7.

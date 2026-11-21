@@ -3,7 +3,7 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M04, M05, M06, M07 y M08 en curso (M00–M03 cerrados)
+## [Unreleased] — M04, M05, M06 y M07 en curso (M00–M03, M08, M09 cerrados)
 - Referencia calificada explicita capitulo.nombre: nombra la publica de otro capitulo sin marcarla Global (ADR-0007 §3).
 - Visibilidad de cálculo de tres niveles: privada (su página), pública por defecto (todo su capítulo) y global (ADR-0007 §3, esquema 6).
 

@@ -99,26 +99,37 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 
 ## 08 · InkNote inicial: posición frente al alcance esencial
 
+*(actualizado 2026-11-21 — la versión anterior, de 2026-11-16, quedó
+congelada antes de ADR-0007/0008 y decía "no iniciado" para trabajo que
+ya estaba hecho; ver la auditoría de roadmap de esa fecha.)*
+
 | Esencial | Estado |
 |---|---|
 | Editor estable, estilos y bloques básicos | Parcial (sin fuentes, alineación ni buscar) |
-| Cuadernos, capítulos y páginas personalizables | No iniciado |
+| Cuadernos, capítulos y páginas personalizables | Parcial (capítulos y páginas reales con formato propio, ADR-0008; carpeta de proyecto con `notebooks/`; sin cuaderno como jerarquía propia ni las demás subcarpetas) |
 | Guardar/abrir `.engnb` y recuperar borradores | Hecho |
-| Ecuaciones, variables y unidades básicas | Parcial (ecuaciones sí; variables y unidades no) |
-| Cálculos vivos, alcances y diagnósticos | No iniciado (solo aritmética) |
-| Tablas, gráficas y diagramas esenciales | Parcial (tablas sí) |
+| Ecuaciones, variables y unidades básicas | Hecho (ecuaciones MathLive; variables con alcances de tres niveles, referencia calificada y unidades con 7 dimensiones SI — ADR-0007, M08/M09 cerrados) |
+| Cálculos vivos, alcances y diagnósticos | Hecho (grafo reactivo, pendiente/obsoleto visibles, diagnósticos bilingües — M08/M09 cerrados) |
+| Tablas, gráficas y diagramas esenciales | Parcial (tablas reales con partición entre hojas; sin fórmulas/referencias al motor de cálculo — M10 — ni gráficas ni diagramas) |
 | PDF/impresión | Hecho (básico) |
 | Inglés/español, temas, teclado y zoom | Hecho (ADR-0009: diccionario tipado; falta idioma del documento separado) |
 
 ## Brechas que el documento manda cerrar antes de motores especializados
 
-1. **Paginación**: ~~encabezados, pies y numeración~~ (hecho); partir
-   párrafos y tablas largos entre hojas.
-2. **Impresión / PDF básico** (también pedido "desde etapas tempranas").
-3. **Persistencia**: el modelo de proyecto/cuaderno (ADR-0008) antes de que
-   crezca el contenido; detección de referencias rotas cuando existan
-   referencias.
-4. **Accesibilidad temprana**: ~~capa de traducción (inglés)~~ (ADR-0009),
-   ~~`forced-colors`~~; falta la prueba con lector de pantalla.
-5. Después: **M08–M09** con el modelo de ADR-0007 (variables, alcances,
-   unidades, grafo).
+*(actualizado 2026-11-21)*
+
+1. **Paginación**: ~~encabezados, pies y numeración~~, ~~tablas largas
+   entre hojas~~ (hecho); falta partir párrafos largos y líneas
+   huérfanas/viudas.
+2. ~~Impresión / PDF básico~~ (hecho).
+3. **Persistencia**: ~~el modelo de proyecto/cuaderno (ADR-0008)~~ (primera
+   porción hecha); detección de referencias rotas cuando existan
+   referencias entre archivos.
+4. **Accesibilidad temprana**: ~~capa de traducción (inglés)~~,
+   ~~`forced-colors`~~ (hechos); falta la prueba con lector de pantalla.
+5. ~~M08–M09 con el modelo de ADR-0007~~ (cerrados 2026-11-21: variables,
+   alcances de tres niveles, referencia calificada, unidades, grafo
+   reactivo). **Siguiente**: M10 (tablas con fórmulas y referencias
+   reales al motor de cálculo) y M11 (gráficas 2D) — el núcleo científico
+   ya es sólido, toca mostrar valor de dominio demostrable en vez de
+   seguir profundizando el modelo de cálculo.

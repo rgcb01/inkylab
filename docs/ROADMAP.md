@@ -41,17 +41,24 @@ No renumera los milestones: los ordena en entregas con una puerta de salida
 cada una. Un milestone no se da por completado sin evidencia actual del
 código y sus pruebas.
 
-| Hitos | Entregable y puerta de salida |
-|---|---|
-| M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. |
-| M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. |
-| M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). |
-| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. |
-| M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. |
-| M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. |
-| M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. |
-| M21–M23 | Extensiones, CLI/headless y multiplataforma. SDK y paquetes versionados. |
-| M24–M26 | Rendimiento, release y 1.0. Aceptación, migración y distribución reproducible. |
+`Tamaño` es el esfuerzo relativo esperado de la entrega (S/M/L/XL — no un
+plazo de calendario: este proyecto no tiene fechas fijas), para calibrar
+qué tan grande es cada paso frente a los demás (M00–M09 son fundacionales
+y chicos frente a M13–M20, que son motores de dominio completos).
+`Estado` es una foto rápida; el detalle vivo, por milestone individual,
+vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
+
+| Hitos | Entregable y puerta de salida | Tamaño | Estado (2026-11-21) |
+|---|---|---|---|
+| M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. | S | Hecho |
+| M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | En progreso avanzado |
+| M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | Parcial — **M08–M09 cerrados**; M07 (autoría matemática) sigue en progreso |
+| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | **Siguiente objetivo** (M10 primero: fórmulas/referencias en tablas) |
+| M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |
+| M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. | XL | Pendiente |
+| M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. | L | Pendiente |
+| M21–M23 | Extensiones, CLI/headless y multiplataforma. SDK y paquetes versionados. | L | Pendiente |
+| M24–M26 | Rendimiento, release y 1.0. Aceptación, migración y distribución reproducible. | M | Pendiente |
 
 Ajustes adoptados: los contratos mínimos de módulos y la separación del
 Core se preparan desde ya (con el primer servicio compartido de ADR-0007),
@@ -93,6 +100,13 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    `constante | variable` (ver ADR-0007).
 6. M05: ~~partir tablas largas entre hojas por filas~~ hecho; pendiente
    partir párrafos largos por líneas y líneas sueltas (huérfanas/viudas).
+7. **Siguiente tramo** (decidido con el usuario, 2026-11-21): con M08–M09
+   cerrados, pasar a M10–M11 en vez de seguir profundizando el modelo de
+   cálculo — mostrar valor de dominio demostrable.
+   - **M10**: tablas con fórmulas y referencias reales al motor de
+     cálculo (`sheet.rs`) — hoy una tabla es contenido estático, sin
+     vínculo con las variables del documento.
+   - **M11**: graficación 2D de funciones y datasets.
 
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.
