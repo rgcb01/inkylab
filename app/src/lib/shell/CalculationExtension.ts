@@ -165,7 +165,14 @@ function createCalculationNodeView() {
     dom.append(globalBadge, input, equals, result);
 
     const render = () => {
-      const r = calculationResults.get(editor, node.attrs.id as string);
+      const id = node.attrs.id as string;
+      const r = calculationResults.get(editor, id);
+      // Pendiente/obsoleto (ADR-0007 §5): el texto mostrado no cambia por
+      // esto (nada que un lector de pantalla anuncie de más por cada
+      // tecla) — solo el color/subrayado de calculationResults.svelte.ts.
+      const transientState = calculationResults.transientState(editor, id);
+      dom.classList.toggle("calculation-pending", transientState === "pending");
+      dom.classList.toggle("calculation-stale", transientState === "stale");
       dom.classList.toggle("calculation-defines", !!r?.defines);
       globalBadge.hidden = node.attrs.global !== true;
       if (!r) {
@@ -198,6 +205,10 @@ function createCalculationNodeView() {
           expression: input.value,
         }),
       );
+      // Antes de que llegue el resultado nuevo, este bloque y sus
+      // dependientes conocidos muestran que el valor en pantalla podría
+      // ya no ser el correcto (ver calculationResults.svelte.ts).
+      calculationResults.markEdited(editor, node.attrs.id as string);
     };
     input.addEventListener("input", syncExpression);
 

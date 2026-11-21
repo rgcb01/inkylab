@@ -1944,6 +1944,43 @@ Playwright) sin error.
 **Pendiente**: repetir el encabezado de la tabla en cada hoja; partir un
 párrafo largo por líneas; líneas sueltas (huérfanas/viudas).
 
+## ADR-0007: estados pendiente/obsoleto visibles (esta sesión)
+
+Pedido: "dale ... y el 4 también" (punto 4 del backlog anterior: estados
+pendiente/obsoleto visibles, ADR-0007 §5).
+
+**Qué hay**: mientras se escribe en un bloque de cálculo, hasta que llega
+el resultado nuevo del núcleo, ese bloque se ve "pendiente"
+(`--document-accent`) y sus dependientes conocidos "obsoleto"
+(`--document-outdated-text`, subrayado discontinuo) — ninguno de los dos
+cambia el TEXTO mostrado, solo color/subrayado (nada que un lector de
+pantalla anuncie de más por cada tecla). Se limpian enteros en cuanto
+llega cualquier evaluación nueva. Lógica del lado del cliente
+(`calculationResults.svelte.ts: markEdited`), solo una aproximación
+visual transitoria — quien recalcula de verdad sigue siendo el núcleo
+de Rust; sin cambios en `sheet.rs` ni en ningún crate.
+
+**Token nuevo**: `--document-outdated-text` (`tokens.css`) — se
+descartó reutilizar `--sci-outdated-text`/`--sci-pending-text` porque
+son alias de tokens que SÍ cambian con el tema oscuro (`--warning-text`,
+`--text-secondary`), con valores claros pensados para fondo oscuro: el
+mismo tipo de defecto ya documentado antes en este archivo para el campo
+de expresión. `--document-outdated-text` es fijo (≈7.7:1 sobre blanco),
+como el resto de tokens `--document-*`.
+
+**Verificación**: 290/290 Playwright (`calculation-pending.spec.ts`
+nuevo, con un núcleo simulado con demora controlable para observar el
+estado transitorio antes de que se resuelva). **Nativo**
+(`native-calculation-pending-check.mjs`, núcleo real de Rust, sin
+simular nada): justo tras una tecla, antes de que venza el debounce de
+150 ms del plugin (`CalculationExtension.ts`), el bloque editado ya se
+ve "pending" y su dependiente "stale" — captura real en
+`docs/screenshots/calculation-pending-native.png`. `cargo test
+--workspace` (51/51) y `cargo clippy --workspace --all-targets -- -D
+warnings` sin avisos, sin cambios desde la porción anterior.
+
+**Pendiente**: sistemas simultáneos (fuera de esta porción).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

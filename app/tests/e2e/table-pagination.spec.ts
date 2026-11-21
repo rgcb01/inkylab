@@ -78,6 +78,12 @@ test("una tabla pequeña (cabe en una hoja) no se parte", async ({ page }) => {
 test("una tabla larga se parte entre dos de sus filas, sin perder ninguna", async ({ page }) => {
   await newDoc(page);
   await pasteHtml(page, `<h1>Informe</h1>${table(40)}`);
+  // Con el documento cargado (una máquina ocupada con varios navegadores a
+  // la vez tarda más en estabilizar la medición — varias pasadas, ver
+  // pagination.ts): esperar antes de medir, igual que pagination.spec.ts.
+  await expect
+    .poll(async () => (await rowsInsideSheets(page, 25.4)).sheets)
+    .toBeGreaterThanOrEqual(2);
   const r = await rowsInsideSheets(page, 25.4);
   expect(r.sheets).toBeGreaterThanOrEqual(2);
   expect(r.rows).toBe(41); // encabezado + 40, ninguna se perdió

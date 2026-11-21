@@ -67,7 +67,8 @@ que evalúa expresiones aisladas, sin variables.
   `^`, notación científica, `pi`, `e` y funciones de un argumento.
 - **Mostrar**: 6 cifras significativas; el valor completo en el título y
   en el inspector (§7).
-- Pendiente: estados pendiente/obsoleto visibles, sistemas simultáneos.
+- Pendiente: sistemas simultáneos (estados pendiente/obsoleto visibles:
+  ver sección propia más abajo).
 
 ## Unidades (§6) implementadas (2026-11-20)
 
@@ -133,6 +134,35 @@ como ámbito:
 - Pendiente (documento maestro): visibilidad "pública" intermedia (hoy
   solo privado/global) y referencia calificada explícita (`capA.V`) para
   nombrar un alcance que no es ni el propio ni un global único.
+
+## Estados pendiente/obsoleto (§5) implementados (2026-11-20)
+
+El núcleo recalcula rápido, pero el plugin espera `DEBOUNCE_MS` (150 ms,
+`CalculationExtension.ts`) tras la última tecla antes de mandarle el
+documento entero — una ventana real, no fingida, en la que el valor en
+pantalla podría ya no ser el correcto:
+
+- **Pendiente**: el bloque que se está editando, desde la primera tecla
+  (antes incluso de que venza el debounce) y hasta que llega el resultado
+  de la evaluación que lo cubre.
+- **Obsoleto**: sus dependientes, transitivamente, según el último grafo
+  conocido (`calculationResults.svelte.ts`, `markEdited`) — una
+  aproximación del lado del cliente solo para este aviso visual; quien
+  recalcula de verdad sigue siendo el núcleo.
+- Ninguno de los dos cambia el TEXTO mostrado, solo color/subrayado
+  (tokens `--document-accent` para pendiente, el nuevo
+  `--document-outdated-text` para obsoleto — fijos, no los de tema oscuro
+  `--sci-*`, que tienen valores claros pensados para fondo oscuro): un
+  lector de pantalla no recibe un anuncio por cada tecla, solo cuando
+  llega el resultado de verdad (`role="status"` solo cambia de contenido
+  una vez por evaluación).
+- Se limpian enteros en cuanto llega cualquier evaluación nueva (cubre
+  todo el documento, nunca parcial).
+- Verificado con el núcleo real (no simulado) en la app nativa
+  (`scripts/native-calculation-pending-check.mjs`): justo tras una tecla,
+  antes de que venza el debounce, el bloque editado ya se ve "pending" y
+  su dependiente "stale"; capturas en `docs/screenshots/`.
+- Pendiente: sistemas simultáneos (no forman parte de esta porción).
 
 ## Prueba de aceptación (del documento maestro)
 

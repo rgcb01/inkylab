@@ -535,6 +535,22 @@
     font-family: var(--font-family-ui);
     font-size: var(--font-size-sm);
   }
+  /* Pendiente/obsoleto (ADR-0007 §5): mientras se escribe, hasta que
+     llega el resultado nuevo, lo que se ve en pantalla podría ya no ser
+     correcto. "pending": el propio bloque que se edita (acento, el color
+     que ya usa la insignia Global — breve, con el cursor justo ahí).
+     "stale": sus dependientes, con el color de aviso del documento y un
+     subrayado discontinuo (ADR-0007: estado "obsoleto"), sin tocar el
+     texto (no interrumpe a un lector de pantalla en cada tecla, ver
+     calculationResults.svelte.ts). */
+  .editor-slot :global(.calculation-block.calculation-pending .calculation-result) {
+    color: var(--document-accent);
+  }
+  .editor-slot :global(.calculation-block.calculation-stale .calculation-result) {
+    color: var(--document-outdated-text);
+    text-decoration: underline dashed;
+    text-underline-offset: 2px;
+  }
   /* Visibilidad global (ADR-0007 §3): insignia discreta, visible desde
      cualquier capítulo (si no, solo lo sabe el suyo). */
   .editor-slot :global(.calculation-global-badge) {
