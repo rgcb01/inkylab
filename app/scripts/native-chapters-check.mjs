@@ -8,7 +8,10 @@
 // MISMOS nombres y otros valores. Comprueba: 1. V de A y V de B son
 // independientes (prueba de aceptación de ADR-0007 en dos capítulos);
 // 2. ambos ven Vref (global); 3. cambiar la R de A no toca a B;
-// 4. el borrador en disco guarda las marcas de capítulo y `data-global`;
+// 4. el borrador en disco guarda las marcas de capítulo y, al reescribirse,
+//    la global con el atributo actual (`data-visibility`, esquema 6 —
+//    aunque se pegó con el `data-global` del esquema 5, prueba la
+//    migración);
 // 5. cierra sin guardar.
 import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
@@ -126,7 +129,7 @@ out.draftSchemaVersion = saved?.schemaVersion;
 out.draftChapterMarks = (saved?.content.match(/data-chapter-start[^>]*>/g) ?? []).map((s) =>
   s.replace(/data-chapter-id="[^"]+"/, 'data-chapter-id="…"'),
 );
-out.draftHasGlobal = saved?.content.includes('data-global="true"') ?? false;
+out.draftHasGlobal = saved?.content.includes('data-visibility="global"') ?? false;
 
 await page.screenshot({ path: path.join(outDir, "chapters-native.png") });
 

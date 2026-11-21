@@ -17,7 +17,32 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 5, desde ADR-0008: capítulos y alcances)
+### Esquema actual (versión 6, desde ADR-0007 §3: visibilidad de tres niveles)
+
+Igual que la 5; cambia cómo se guarda la visibilidad de un cálculo (ya no
+solo privado/global) y añade la página como alcance de una privada:
+
+```html
+<div data-chapter-start data-chapter-id="<uuid>" data-chapter-title="Ensayo A"></div>
+<div data-calculation data-calc-id="<uuid>" data-expression="R := 4.7" data-visibility="global"></div>
+<div data-calculation data-calc-id="<uuid>" data-expression="I := 2.5" data-visibility="private"></div>
+```
+
+`data-visibility` en un cálculo: `private` (visible solo desde su propia
+página, ADR-0008), `global` (visible desde cualquier capítulo) o ausente
+(**pública**, el valor por defecto — visible en todo su capítulo, páginas
+incluidas; es el comportamiento que el esquema 5 llamaba "privado"). La
+página de un bloque no es un atributo suyo: se deriva de la marca
+`data-page-start` más cercana antes de él, igual que el capítulo con
+`data-chapter-start`. **Migración 5 → 6**: no hay que reescribir nada; un
+archivo con `data-global="true"` (esquema 5) se lee como `global`, uno sin
+ese atributo (o con cualquier otro valor) como pública — exactamente el
+comportamiento de antes. Una versión anterior abre un archivo 6 con el
+aviso de esquema más nuevo (no conoce `data-visibility` ni la privada por
+página). Verificado en la app nativa
+(`app/scripts/native-calculation-visibility-check.mjs`).
+
+### Esquema 5 (ADR-0008: capítulos y alcances)
 
 Igual que la 4; añade los **capítulos** dentro de `content` y la
 visibilidad de un cálculo:

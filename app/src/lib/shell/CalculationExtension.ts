@@ -31,7 +31,7 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     calculation: {
       insertCalculation: () => ReturnType;
-      setCalculationGlobal: (pos: number, value: boolean) => ReturnType;
+      setCalculationVisibility: (pos: number, value: Visibility) => ReturnType;
     };
   }
 }
@@ -39,11 +39,17 @@ declare module "@tiptap/core" {
 /** Espera tras la última tecla antes de evaluar el documento. */
 const DEBOUNCE_MS = 150;
 
+/** Visibilidad de una definición (ADR-0007 §3, documento maestro §03):
+    `private` (solo su página), `public` (todo su capítulo — el valor por
+    defecto, el comportamiento de siempre) o `global` (cualquier capítulo). */
+export type Visibility = "private" | "public" | "global";
+
 type SheetBlock = {
   id: string;
   source: string;
   scope: number;
-  global: boolean;
+  page: number;
+  visibility: Visibility;
   /** A qué id resolvió este bloque cada nombre que usa la última vez
       (ADR-0007 §2: referencias por id). Solo dura la sesión de edición
       (`refsCache` en `sheetPlugin`): no se guarda en el archivo — si hace
@@ -55,15 +61,21 @@ type SheetBlock = {
     antes del primer `chapterStart` (el capítulo implícito — un documento
     sin capítulos es todo él ese 0, igual que antes de esta porción), 1
     para el contenido del primero, 2 para el del segundo… Es el alcance de
-    sus definiciones (ADR-0007 §3, sheet.rs). Recorre todo el documento
-    (no solo el primer nivel): un cálculo puede estar dentro de una cita o
-    una celda de tabla. */
+    sus definiciones (ADR-0007 §3, sheet.rs). `page` es lo mismo pero con
+    `pageStart` (ADR-0008): la página dentro de la que cae, para la
+    visibilidad `private`. Recorre todo el documento (no solo el primer
+    nivel): un cálculo puede estar dentro de una cita o una celda de tabla. */
 function collectBlocks(doc: PMNode, refsOf: (id: string) => Record<string, string>): SheetBlock[] {
   const out: SheetBlock[] = [];
   let scope = 0;
+  let page = 0;
   doc.descendants((node) => {
     if (node.type.name === "chapterStart") {
       scope += 1;
+      return false;
+    }
+    if (node.type.name === "pageStart") {
+      page += 1;
       return false;
     }
     if (node.type.name === "calculation") {
@@ -73,7 +85,8 @@ function collectBlocks(doc: PMNode, refsOf: (id: string) => Record<string, strin
           id,
           source: String(node.attrs.expression ?? ""),
           scope,
-          global: node.attrs.global === true,
+          page,
+          visibility: node.attrs.visibility as Visibility,
           refs: refsOf(id),
         });
       }
@@ -228,16 +241,15 @@ function createCalculationNodeView() {
     result.className = "calculation-result";
     result.setAttribute("role", "status");
 
-    // Visibilidad (ADR-0007 §3): insignia visible cuando el bloque es
-    // global — no viaja en `renderHTML` (este NodeView sustituye por
-    // completo lo que generaría al mostrarse; `data-global` sigue
-    // guardándose para el archivo, ver `renderHTML` del nodo).
-    const globalBadge = document.createElement("span");
-    globalBadge.className = "calculation-global-badge";
-    globalBadge.textContent = m.inspector.global;
-    globalBadge.title = m.inspector.globalHint;
+    // Visibilidad (ADR-0007 §3): insignia visible cuando el bloque NO es
+    // público (el valor por defecto) — no viaja en `renderHTML` (este
+    // NodeView sustituye por completo lo que generaría al mostrarse;
+    // `data-visibility` sigue guardándose para el archivo, ver
+    // `renderHTML` del nodo).
+    const visibilityBadge = document.createElement("span");
+    visibilityBadge.className = "calculation-global-badge";
 
-    dom.append(globalBadge, input, equals, result);
+    dom.append(visibilityBadge, input, equals, result);
 
     const render = () => {
       const id = node.attrs.id as string;
@@ -249,7 +261,15 @@ function createCalculationNodeView() {
       dom.classList.toggle("calculation-pending", transientState === "pending");
       dom.classList.toggle("calculation-stale", transientState === "stale");
       dom.classList.toggle("calculation-defines", !!r?.defines);
-      globalBadge.hidden = node.attrs.global !== true;
+      const visibility = node.attrs.visibility as Visibility;
+      visibilityBadge.hidden = visibility === "public";
+      if (visibility === "global") {
+        visibilityBadge.textContent = m.inspector.global;
+        visibilityBadge.title = m.inspector.globalHint;
+      } else if (visibility === "private") {
+        visibilityBadge.textContent = m.inspector.private;
+        visibilityBadge.title = m.inspector.privateHint;
+      }
       if (!r) {
         result.textContent = "";
         result.removeAttribute("title");
@@ -321,14 +341,21 @@ export const Calculation = Node.create({
           "data-expression": attributes.expression,
         }),
       },
-      // Visibilidad (ADR-0007 §3): privado a su capítulo (por defecto) o
-      // visible desde cualquier capítulo. Sin efecto en un bloque que no
-      // define nada (una expresión sin `:=`).
-      global: {
-        default: false,
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-global") === "true",
-        renderHTML: (attributes: { global: boolean }) =>
-          attributes.global ? { "data-global": "true" } : {},
+      // Visibilidad (ADR-0007 §3): pública a su capítulo (por defecto),
+      // privada a su página, o global (cualquier capítulo). Sin efecto en
+      // un bloque que no define nada (una expresión sin `:=`).
+      // **Esquema 6** (migración 5 → 6): `data-global="true"` (esquema 5)
+      // es `global`; ausente, cualquier otra cosa o sin marca es `public`,
+      // igual que antes de esta porción — no hay que reescribir nada.
+      visibility: {
+        default: "public" as Visibility,
+        parseHTML: (element: HTMLElement): Visibility => {
+          const v = element.getAttribute("data-visibility");
+          if (v === "private" || v === "global") return v;
+          return element.getAttribute("data-global") === "true" ? "global" : "public";
+        },
+        renderHTML: (attributes: { visibility: Visibility }) =>
+          attributes.visibility === "public" ? {} : { "data-visibility": attributes.visibility },
       },
     };
   },
@@ -348,13 +375,13 @@ export const Calculation = Node.create({
       // porción, y que resultó estar también en MathBlockExtension).
       insertCalculation: () => (props) =>
         insertBlockAtom(this.name, { expression: "", id: newId() })(props),
-      setCalculationGlobal:
+      setCalculationVisibility:
         (pos, value) =>
         ({ state, tr, dispatch }) => {
           const node = state.doc.nodeAt(pos);
           if (!node || node.type.name !== "calculation") return false;
           if (dispatch)
-            dispatch(tr.setNodeMarkup(pos, undefined, { ...node.attrs, global: value }));
+            dispatch(tr.setNodeMarkup(pos, undefined, { ...node.attrs, visibility: value }));
           return true;
         },
     };

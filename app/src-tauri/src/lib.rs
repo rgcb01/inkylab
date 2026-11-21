@@ -19,9 +19,13 @@ struct SheetBlockDto {
     /// tiene capítulos todavía.
     #[serde(default)]
     scope: usize,
-    /// Visible desde cualquier capítulo, no solo el suyo.
+    /// Página (dentro de su capítulo) a la que pertenece; 0 si no hay marca
+    /// de página antes de él. Solo importa si `visibility` es "private".
     #[serde(default)]
-    global: bool,
+    page: usize,
+    /// "private" | "public" (por defecto) | "global" — ADR-0007 §3.
+    #[serde(default = "default_visibility")]
+    visibility: String,
     /// A qué id resolvió este bloque cada nombre que usa la última vez
     /// (ADR-0007 §2: referencias por id, para sobrevivir a un renombrado o
     /// a un traslado). Solo dura la sesión de edición: el frontend lo
@@ -54,6 +58,10 @@ struct BlockResultDto {
     renamed: Vec<(String, String)>,
 }
 
+fn default_visibility() -> String {
+    "public".to_string()
+}
+
 #[tauri::command]
 fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<BlockResultDto> {
     use engineering_core::expression::Lang;
@@ -63,13 +71,15 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
     let blocks: Vec<SheetBlock> = blocks
         .into_iter()
         .map(|b| {
-            let mut block = SheetBlock::new(b.id, b.source)
+            let block = SheetBlock::new(b.id, b.source)
                 .in_chapter(b.scope)
+                .in_page(b.page)
                 .with_refs(b.refs);
-            if b.global {
-                block = block.global();
+            match b.visibility.as_str() {
+                "global" => block.global(),
+                "private" => block.private(),
+                _ => block,
             }
-            block
         })
         .collect();
     evaluate_sheet(&blocks)

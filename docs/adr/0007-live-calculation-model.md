@@ -135,6 +135,59 @@ como ámbito:
   solo privado/global) y referencia calificada explícita (`capA.V`) para
   nombrar un alcance que no es ni el propio ni un global único.
 
+## Visibilidad pública y página (§3, cuarta porción) implementada (2026-11-21)
+
+El documento maestro distingue tres niveles (§03): global (todo el
+proyecto), pública (su capítulo propietario y sus descendientes) y privada
+(un ámbito local elegido: página, subcapítulo o bloque). La porción
+anterior solo tenía dos (lo que llamaba "privado" era, en los términos del
+documento maestro, en realidad **pública**: visible en todo su capítulo).
+Esta porción añade el tercer nivel reusando la única jerarquía que ya
+existe bajo un capítulo — sus páginas conceptuales (ADR-0008) — en vez de
+inventar subcapítulos que el producto todavía no tiene:
+
+- **Un bloque pertenece también a una página** (`SheetBlock::page`, un
+  índice dentro de su capítulo; 0 = antes de la primera marca de página o
+  sin páginas — igual que `scope` con los capítulos). Solo importa para la
+  visibilidad `Private`.
+- **Tres niveles** (`sheet::Visibility`), del más amplio al más estrecho:
+  `Global` (cualquier capítulo), `Public` (todo su capítulo, páginas
+  incluidas — **el valor por defecto, el comportamiento exacto de antes de
+  esta porción**, probado que no cambia: `documents_without_chapters_behave_exactly_as_before`
+  y las pruebas de la porción anterior siguen pasando sin tocarlas) y
+  `Private` (solo su propia página). Sin páginas, privada y pública dan el
+  mismo resultado (`without_page_marks_private_and_public_behave_the_same`)
+  — la misma idea que "un documento sin capítulos es un único capítulo".
+- **Sombreado, no conflicto, entre niveles distintos**: una privada oculta
+  a una pública del mismo nombre en su misma página, y una pública oculta a
+  una global, sin pedirlo (`a_private_definition_shadows_a_public_one_in_its_own_page_without_conflict`).
+  Solo compiten (`Duplicate`) dos definiciones del **mismo** nivel y mismo
+  punto: misma página si son privadas, mismo capítulo si son públicas, o
+  dos globales. Dos privadas del mismo nombre en páginas distintas del
+  mismo capítulo son independientes, igual que dos capítulos.
+- **Referencias por id** (§2): una referencia guardada a una privada que
+  ya no es visible desde la página actual (se trasladó el bloque, o la
+  privada) es "no definida", nunca una reasignación silenciosa — misma
+  regla que con capítulos, extendida a página.
+- **Interfaz**: la casilla "Global" del inspector se vuelve un desplegable
+  de tres opciones (Privada/Pública/Global, `PropertiesInspector.svelte`);
+  la insignia del bloque (antes solo "Global") muestra también "Privada"
+  cuando aplica, y no se muestra para pública (el caso común).
+- **Esquema 6** (migración 5 → 6): el atributo del cálculo pasa de
+  `data-global="true"` a `data-visibility="private"|"global"` (ausente =
+  pública, el valor por defecto); un archivo del esquema 5 con
+  `data-global="true"` se lee como global, cualquier otro como pública —
+  no hay que reescribir nada. Ver docs/FILE_FORMAT.md.
+- Verificado con el núcleo real en la app nativa
+  (`scripts/native-calculation-visibility-check.mjs`): una pública
+  definida antes de una página nueva se sigue viendo desde ella (misma
+  capítulo); marcarla Privada en el inspector la deja "no definida" desde
+  esa otra página; volver a Pública la recupera.
+- Pendiente (documento maestro): referencia calificada explícita
+  (`capA.V`) para nombrar un alcance que no es ni el propio ni un global
+  único; subcapítulos reales (hoy "pública" solo llega hasta las páginas,
+  no hay más niveles bajo un capítulo).
+
 ## Estados pendiente/obsoleto (§5) implementados (2026-11-20)
 
 El núcleo recalcula rápido, pero el plugin espera `DEBOUNCE_MS` (150 ms,

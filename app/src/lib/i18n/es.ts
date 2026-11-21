@@ -113,7 +113,7 @@ export const es = {
     newPage:
       "Empieza una página en hoja nueva que puede tener su propio tamaño, márgenes y orientación (Inspector › Esta página).",
     newChapter:
-      "Empieza un capítulo en hoja nueva. Las variables que defines dentro son privadas a su capítulo, salvo que las marques Global.",
+      "Empieza un capítulo en hoja nueva. Las variables que defines dentro son públicas a su capítulo (visibles en todo él), salvo que las marques Privadas (solo su página) o Global.",
     mathInsert: "Se inserta en la ecuación en edición, o en una ecuación nueva.",
     displayInline: "La ecuación va dentro del párrafo, con el texto.",
     displayBlock: "La ecuación va sola en su propia línea, centrada.",
@@ -410,8 +410,13 @@ export const es = {
     nothing: "Nada",
     calcHint:
       "Escribe «nombre := expresión» para definir una variable (R := 4.7 kΩ); cualquier cálculo del documento puede usarla. Las unidades van tras el número: 2.5 mA, 9.81 m/s^2.",
+    visibility: "Visibilidad",
+    private: "Privada",
+    privateHint: "Visible solo desde su propia página.",
+    public: "Pública",
+    publicHint: "Visible desde todo su capítulo, sus páginas incluidas.",
     global: "Global",
-    globalHint: "Visible desde cualquier capítulo (si no, solo desde el suyo).",
+    globalHint: "Visible desde cualquier capítulo.",
     thisChapter: "Capítulo actual",
     chapterTitle: "Título",
     noChapterTitle: "(sin título)",
@@ -609,7 +614,7 @@ export const es = {
     section: (n: number) => `Sección ${n}`,
     chapters: "Capítulos y alcances",
     chaptersIntro:
-      "«Capítulo nuevo» (Insertar) empieza una página y es su propio alcance: una variable que defines dentro es privada a su capítulo, aunque la repitas en otro. Esta sí es compartida — está marcada Global en el inspector:",
+      "«Capítulo nuevo» (Insertar) empieza una página y es su propio alcance: una variable que defines dentro es pública a su capítulo, aunque la repitas en otro. Esta sí es compartida entre capítulos — está marcada Global en el inspector:",
     chapterA: "Ensayo A",
     chapterB: "Ensayo B",
     landscape: "Página horizontal",

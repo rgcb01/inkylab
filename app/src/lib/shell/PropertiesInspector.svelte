@@ -22,6 +22,7 @@
   import { pageStartAt } from "./PageStartExtension";
   import { documentChapters } from "./ChapterStartExtension";
   import { calculationResults, fullResult } from "./calculationResults.svelte";
+  import type { Visibility } from "./CalculationExtension";
   import Checkbox from "$lib/ui/Checkbox.svelte";
   import { tick } from "svelte";
   import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
@@ -88,17 +89,23 @@
 
   // Visibilidad del cálculo seleccionado (ADR-0007 §3): se lee del propio
   // nodo (no viaja en el resultado de `evaluate_sheet`, que no la necesita).
-  const calcGlobal = $derived.by(() => {
+  const calcVisibility = $derived.by((): Visibility => {
     void activeEditorState.version;
     const editor = activeEditorState.editor;
-    if (!editor || selection?.kind !== "calculation") return false;
-    return editor.state.doc.nodeAt(selection.pos)?.attrs.global === true;
+    if (!editor || selection?.kind !== "calculation") return "public";
+    return (editor.state.doc.nodeAt(selection.pos)?.attrs.visibility as Visibility) ?? "public";
   });
-  function setCalcGlobal(value: boolean) {
+  function setCalcVisibility(value: string) {
     const editor = activeEditorState.editor;
     if (!editor || selection?.kind !== "calculation") return;
-    editor.commands.setCalculationGlobal(selection.pos, value);
+    if (value !== "private" && value !== "public" && value !== "global") return;
+    editor.commands.setCalculationVisibility(selection.pos, value);
   }
+  const visibilityOptions = $derived.by(() => [
+    { value: "private", label: m.inspector.private },
+    { value: "public", label: m.inspector.public },
+    { value: "global", label: m.inspector.global },
+  ]);
 
   // Contexto real de la selección del editor activo (D03). `version` sube
   // en cada transacción, incluidos cambios de selección.
@@ -240,13 +247,22 @@
                   >{calc.usedBy.length ? calc.usedBy.join(", ") : m.inspector.nothing}</span
                 >
               </PropertyField>
-              <div class="inspector-check">
-                <Checkbox
-                  label={m.inspector.global}
-                  bind:checked={() => calcGlobal, (v) => setCalcGlobal(v)}
+              <PropertyField label={m.inspector.visibility} for="inspector-calc-visibility">
+                <Select
+                  id="inspector-calc-visibility"
+                  compact
+                  options={visibilityOptions}
+                  value={calcVisibility}
+                  onchange={(e: Event) => setCalcVisibility((e.target as HTMLSelectElement).value)}
                 />
-              </div>
-              <p class="inspector-hint">{m.inspector.globalHint}</p>
+              </PropertyField>
+              <p class="inspector-hint">
+                {calcVisibility === "global"
+                  ? m.inspector.globalHint
+                  : calcVisibility === "private"
+                    ? m.inspector.privateHint
+                    : m.inspector.publicHint}
+              </p>
             {/if}
           {/if}
           <PropertyField label={m.inspector.units}>

@@ -4,16 +4,16 @@ import { newDocument } from "./ribbonTestUtils";
 /**
  * Capítulos (ADR-0008, resto del punto 1) y alcances de cálculo por
  * capítulo (ADR-0007 §3), lado de la interfaz: qué marca queda en el
- * documento, qué capítulo (scope) y visibilidad (global) se mandan al
- * núcleo para cada bloque de cálculo, y cómo lo refleja el inspector y la
- * navegación. El navegador no tiene el núcleo real (como en
+ * documento, qué capítulo (scope) y visibilidad (privada/pública/global) se
+ * mandan al núcleo para cada bloque de cálculo, y cómo lo refleja el
+ * inspector y la navegación. El navegador no tiene el núcleo real (como en
  * calculation-sheet.spec.ts): la resolución real de nombres por alcance —
  * dos capítulos con el mismo nombre, una global que los cruza — la
  * prueban `crates/engineering-core/src/sheet.rs` y, en la app nativa,
  * `app/scripts/native-chapters-check.mjs`.
  */
 
-type ReqBlock = { id: string; source: string; scope: number; global: boolean };
+type ReqBlock = { id: string; source: string; scope: number; page: number; visibility: string };
 type Req = { blocks: ReqBlock[]; locale: string };
 
 async function installSheetMock(page: Page) {
@@ -31,7 +31,7 @@ async function installSheetMock(page: Page) {
       },
       unregisterCallback() {},
       async invoke(cmd: string, args: Record<string, unknown>) {
-        if (cmd === "file_schema_version") return 5;
+        if (cmd === "file_schema_version") return 6;
         if (cmd === "plugin:event|listen") return next++;
         if (cmd === "plugin:fs|read_dir") return [];
         if (cmd === "evaluate_sheet") {
@@ -159,27 +159,35 @@ test("cada cálculo manda su capítulo (scope) al núcleo; aumenta en cada capí
     ["c := 3", 1],
     ["d := 4", 2],
   ]);
-  expect(req.blocks.every((b: ReqBlock) => b.global === false)).toBe(true);
+  expect(req.blocks.every((b: ReqBlock) => b.visibility === "public")).toBe(true);
 });
 
-test("marcar Global en el inspector lo manda al núcleo y muestra la insignia", async ({ page }) => {
+test("elegir visibilidad en el inspector la manda al núcleo y muestra la insignia (salvo pública)", async ({
+  page,
+}) => {
   await installSheetMock(page);
   await page.goto("/");
   await newDocument(page);
   await addCalc(page, "Vref := 12");
   await calcBlocks(page).first().locator(".calculation-equals").click();
-  await expect(inspector(page).getByText("Global", { exact: true })).toBeVisible();
+  const select = inspector(page).getByLabel("Visibilidad", { exact: true });
+  await expect(select).toHaveValue("public");
   await expect(editor(page).locator(".calculation-global-badge:not([hidden])")).toHaveCount(0);
 
-  await inspector(page).getByLabel("Global", { exact: true }).check();
-  await expect.poll(async () => (await lastRequest(page))?.blocks[0]?.global).toBe(true);
+  await select.selectOption("global");
+  await expect.poll(async () => (await lastRequest(page))?.blocks[0]?.visibility).toBe("global");
   await expect(editor(page).locator(".calculation-global-badge:not([hidden])")).toHaveCount(1);
-  // El atributo se guarda en el archivo (esquema 5): verificado en nativo
+  // El atributo se guarda en el archivo (esquema 6): verificado en nativo
   // con un borrador real (native-chapters-check.mjs), igual que los demás
   // atributos de un nodo con vista propia (`data-expression`, `data-calc-id`).
 
-  await inspector(page).getByLabel("Global", { exact: true }).uncheck();
-  await expect.poll(async () => (await lastRequest(page))?.blocks[0]?.global).toBe(false);
+  await select.selectOption("private");
+  await expect.poll(async () => (await lastRequest(page))?.blocks[0]?.visibility).toBe("private");
+  await expect(editor(page).locator(".calculation-global-badge:not([hidden])")).toHaveCount(1);
+
+  await select.selectOption("public");
+  await expect.poll(async () => (await lastRequest(page))?.blocks[0]?.visibility).toBe("public");
+  await expect(editor(page).locator(".calculation-global-badge:not([hidden])")).toHaveCount(0);
 });
 
 test("Capítulo actual en el inspector sigue al cursor", async ({ page }) => {

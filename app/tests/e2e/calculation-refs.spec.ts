@@ -30,7 +30,7 @@ async function installRefsAwareSheetMock(page: Page) {
       },
       unregisterCallback() {},
       async invoke(cmd: string, args: Record<string, unknown>) {
-        if (cmd === "file_schema_version") return 5;
+        if (cmd === "file_schema_version") return 6;
         if (cmd === "plugin:event|listen") return next++;
         if (cmd === "plugin:fs|read_dir") return [];
         if (cmd === "evaluate_sheet") {

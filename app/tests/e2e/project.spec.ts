@@ -35,7 +35,7 @@ async function installProjectMock(page: Page, folder: string) {
       },
       unregisterCallback() {},
       async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-        if (cmd === "file_schema_version") return 5;
+        if (cmd === "file_schema_version") return 6;
         if (cmd === "plugin:event|listen") return next++;
         if (cmd === "plugin:path|join") return (args as { paths: string[] }).paths.join("\\");
         if (cmd === "plugin:dialog|open") return folder;
@@ -133,7 +133,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(5);
+  expect(saved.schemaVersion).toBe(6);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.

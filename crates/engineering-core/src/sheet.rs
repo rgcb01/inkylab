@@ -14,16 +14,39 @@
 //!
 //! **Alcances por capítulo** (segunda porción, ADR-0007 §3): cada bloque
 //! pertenece a un capítulo (`scope`, un índice — 0 si el documento no tiene
-//! capítulos todavía, el caso de antes). Por defecto una definición es
-//! **privada**: solo la ven los bloques de su propio capítulo (el ámbito
-//! más interno gana, sin necesidad de marcar nada — así dos capítulos
-//! pueden repetir `V` y `R` y dar resultados independientes, la prueba de
-//! aceptación del documento maestro). Marcar un bloque **global**
-//! (`SheetBlock::global`) la hace visible desde cualquier capítulo que no
-//! tenga su propia definición local de ese nombre. Dos definiciones que
-//! compiten por el mismo nombre desde el mismo punto de vista (mismo
-//! capítulo, o globales de capítulos distintos) son `Duplicate`, igual que
-//! hoy con un solo ámbito — con un solo capítulo (el caso de antes) el
+//! capítulos todavía, el caso de antes). Marcar un bloque **global**
+//! (`Visibility::Global`) la hace visible desde cualquier capítulo que no
+//! tenga su propia definición local de ese nombre.
+//!
+//! **Visibilidad "pública" y página** (cuarta porción, ADR-0007 §3): dentro
+//! de un capítulo, cada bloque pertenece además a una página (`page`, un
+//! índice — 0 si no hay marca de página antes de él, igual que `scope` con
+//! los capítulos). Tres niveles, del más amplio al más estrecho
+//! (`Visibility`):
+//!
+//! - **Global**: visible desde cualquier capítulo.
+//! - **Pública** (el valor por defecto — el comportamiento de antes de esta
+//!   porción, sin cambios): visible desde todo su capítulo, sus páginas
+//!   incluidas (documento maestro: "capítulo propietario y sus
+//!   descendientes" — hoy la única jerarquía bajo un capítulo son sus
+//!   páginas, ADR-0008; no hay todavía subcapítulos).
+//! - **Privada**: visible solo desde su propia página (o, si no está dentro
+//!   de ninguna, solo desde el resto del capítulo que tampoco lo está —
+//!   misma idea que "un documento sin capítulos es un único capítulo" o "un
+//!   capítulo sin páginas es una sola página implícita", ya usada en
+//!   ADR-0008: sin páginas, privada y pública dan el mismo resultado).
+//!
+//! El ámbito más interno gana siempre (sombreado permitido, sin marcar
+//! nada): una privada oculta a una pública del mismo nombre en su misma
+//! página, y una pública oculta a una global — así dos capítulos (o dos
+//! páginas de un mismo capítulo) pueden repetir `V` y `R` y dar resultados
+//! independientes, la prueba de aceptación del documento maestro. Dos
+//! definiciones del mismo nombre que compiten desde el mismo punto de vista
+//! (misma página si son privadas, mismo capítulo si son públicas, o
+//! globales de capítulos distintos) son `Duplicate`; una privada y una
+//! pública del mismo nombre en el mismo capítulo NO compiten entre sí (es
+//! sombreado, no conflicto), igual que hoy una pública y una global no
+//! compiten. Con un solo capítulo y sin páginas (el caso de antes) el
 //! comportamiento es idéntico al de antes, probado.
 //!
 //! Borrar una definición nunca reasigna en silencio: dentro de su alcance no
@@ -52,15 +75,25 @@
 //!
 //! Fuera de esta porción (documentado como pendiente, ADR-0007): la
 //! referencia calificada explícita (`capA.V`) para nombrar un alcance que
-//! no es ni el propio ni un global único; la visibilidad intermedia
-//! "pública" del documento maestro (aquí solo hay privada/global); y la
-//! mutabilidad `constante | variable` (cada nombre tiene una única
-//! definición autoritativa, como en una hoja de cálculo — no hay
-//! reasignación secuencial en el tiempo).
+//! no es ni el propio ni un global único; y la mutabilidad
+//! `constante | variable` (cada nombre tiene una única definición
+//! autoritativa, como en una hoja de cálculo — no hay reasignación
+//! secuencial en el tiempo).
 
 use crate::expression::{is_reserved, is_valid_name, parse, EvalError, Expr, Lang};
 use crate::units::{is_unit, Quantity};
 use std::collections::{HashMap, HashSet, VecDeque};
+
+/// Visibilidad de una definición (documento maestro §03; ver el comentario
+/// del módulo). El orden de las variantes es el de sombreado: la primera
+/// que define un nombre desde un punto dado gana.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Visibility {
+    Private,
+    #[default]
+    Public,
+    Global,
+}
 
 /// Un bloque de cálculo tal como está en el documento.
 #[derive(Debug, Clone, PartialEq)]
@@ -70,8 +103,10 @@ pub struct SheetBlock {
     /// Capítulo al que pertenece (índice; 0 si el documento no tiene
     /// capítulos — equivalente a un solo ámbito, el comportamiento de antes).
     pub scope: usize,
-    /// Visible desde cualquier capítulo (si no, solo desde el suyo).
-    pub global: bool,
+    /// Página (dentro de su capítulo) a la que pertenece (índice; 0 si no
+    /// hay marca de página antes de él). Solo importa para `Visibility::Private`.
+    pub page: usize,
+    pub visibility: Visibility,
     /// A qué id resolvió este bloque cada nombre que usa, la última vez que
     /// se evaluó (aprendido de `BlockResult::resolved_refs`; vacío si nunca
     /// se evaluó, p. ej. recién abierto el documento). Permite sobrevivir a
@@ -85,7 +120,8 @@ impl SheetBlock {
             id: id.into(),
             source: source.into(),
             scope: 0,
-            global: false,
+            page: 0,
+            visibility: Visibility::Public,
             refs: HashMap::new(),
         }
     }
@@ -96,9 +132,23 @@ impl SheetBlock {
         self
     }
 
+    /// Pertenece a la página `page` de su capítulo (0 = sin marca de página
+    /// / la implícita). Solo afecta a una definición `Visibility::Private`.
+    pub fn in_page(mut self, page: usize) -> Self {
+        self.page = page;
+        self
+    }
+
     /// Visible desde cualquier capítulo, no solo el suyo.
     pub fn global(mut self) -> Self {
-        self.global = true;
+        self.visibility = Visibility::Global;
+        self
+    }
+
+    /// Visible solo desde su propia página (o el resto de su capítulo que
+    /// tampoco está en ninguna), no desde el resto del capítulo.
+    pub fn private(mut self) -> Self {
+        self.visibility = Visibility::Private;
         self
     }
 
@@ -272,20 +322,33 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
         .map(|p| p.expr.as_ref().map(Expr::variables).unwrap_or_default())
         .collect();
 
-    // Quién define cada nombre, por capítulo (incluye privadas y globales:
-    // dos definiciones del mismo nombre en el mismo capítulo siempre
-    // chocan, sea cual sea su visibilidad) y, aparte, solo las globales,
-    // por nombre, sin importar el capítulo (visibles desde cualquier otro).
-    let mut local_definers: HashMap<(usize, &str), Vec<usize>> = HashMap::new();
+    // Quién define cada nombre, un mapa por nivel de visibilidad: privada
+    // por (capítulo, página, nombre), pública por (capítulo, nombre) y
+    // global por nombre solo. Una privada y una pública (o una pública y una
+    // global) del mismo nombre NO compiten entre sí — es sombreado, no
+    // conflicto — así que viven en mapas separados; solo dos definiciones
+    // del MISMO nivel y mismo punto chocan.
+    let mut private_definers: HashMap<(usize, usize, &str), Vec<usize>> = HashMap::new();
+    let mut public_definers: HashMap<(usize, &str), Vec<usize>> = HashMap::new();
     let mut global_definers: HashMap<&str, Vec<usize>> = HashMap::new();
     for (i, p) in parsed.iter().enumerate() {
         if let Some(name) = &p.defines {
-            local_definers
-                .entry((blocks[i].scope, name.as_str()))
-                .or_default()
-                .push(i);
-            if blocks[i].global {
-                global_definers.entry(name.as_str()).or_default().push(i);
+            match blocks[i].visibility {
+                Visibility::Private => {
+                    private_definers
+                        .entry((blocks[i].scope, blocks[i].page, name.as_str()))
+                        .or_default()
+                        .push(i);
+                }
+                Visibility::Public => {
+                    public_definers
+                        .entry((blocks[i].scope, name.as_str()))
+                        .or_default()
+                        .push(i);
+                }
+                Visibility::Global => {
+                    global_definers.entry(name.as_str()).or_default().push(i);
+                }
             }
         }
     }
@@ -297,9 +360,14 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
         if let Err(e) = &p.expr {
             value[i] = Some(Err(e.clone()));
         } else if let Some(name) = &p.defines {
-            let local_conflict = local_definers[&(blocks[i].scope, name.as_str())].len() > 1;
-            let global_conflict = blocks[i].global && global_definers[name.as_str()].len() > 1;
-            if local_conflict || global_conflict {
+            let conflict = match blocks[i].visibility {
+                Visibility::Private => {
+                    private_definers[&(blocks[i].scope, blocks[i].page, name.as_str())].len() > 1
+                }
+                Visibility::Public => public_definers[&(blocks[i].scope, name.as_str())].len() > 1,
+                Visibility::Global => global_definers[name.as_str()].len() > 1,
+            };
+            if conflict {
                 value[i] = Some(Err(SheetError::Duplicate(name.clone())));
             }
         }
@@ -310,8 +378,13 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
         .enumerate()
         .map(|(i, b)| (b.id.as_str(), i))
         .collect();
-    // Visible desde `scope`: su propio capítulo, o cualquiera si es global.
-    let visible_from = |d: usize, scope: usize| blocks[d].scope == scope || blocks[d].global;
+    // Visible desde (scope, page): su propia página si es privada, todo su
+    // capítulo si es pública, o cualquiera si es global.
+    let visible_from = |d: usize, scope: usize, page: usize| match blocks[d].visibility {
+        Visibility::Global => true,
+        Visibility::Public => blocks[d].scope == scope,
+        Visibility::Private => blocks[d].scope == scope && blocks[d].page == page,
+    };
 
     // Grafo: arista definidor → usuario. El propio capítulo gana siempre
     // (sombreado); si no define el nombre, se busca una global única de
@@ -337,12 +410,13 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
             continue;
         }
         let scope = blocks[i].scope;
+        let page = blocks[i].page;
         for u in &uses[i] {
             if let Some(stored_id) = blocks[i].refs.get(u) {
                 let valid = id_to_index
                     .get(stored_id.as_str())
                     .copied()
-                    .filter(|&d| visible_from(d, scope))
+                    .filter(|&d| visible_from(d, scope, page))
                     .filter(|&d| parsed[d].defines.is_some());
                 match valid {
                     Some(d) => {
@@ -364,13 +438,19 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
                     }
                 }
             }
-            let definer = match local_definers.get(&(scope, u.as_str())) {
+            // El ámbito más interno gana: privada de la propia página,
+            // luego pública del propio capítulo, luego global.
+            let definer = match private_definers.get(&(scope, page, u.as_str())) {
                 Some(v) if v.len() == 1 => Some(Some(v[0])),
-                Some(_) => Some(None), // ambiguo en el propio capítulo
-                None => match global_definers.get(u.as_str()) {
+                Some(_) => Some(None), // ambiguo en la propia página
+                None => match public_definers.get(&(scope, u.as_str())) {
                     Some(v) if v.len() == 1 => Some(Some(v[0])),
-                    Some(_) => Some(None), // ambiguo entre globales
-                    None => None,          // nadie lo define por nombre
+                    Some(_) => Some(None), // ambiguo en el propio capítulo
+                    None => match global_definers.get(u.as_str()) {
+                        Some(v) if v.len() == 1 => Some(Some(v[0])),
+                        Some(_) => Some(None), // ambiguo entre globales
+                        None => None,          // nadie lo define por nombre
+                    },
                 },
             };
             match definer {
@@ -867,6 +947,129 @@ mod tests {
         // ni un documento sin capítulos ni las pruebas de arriba cambian.
         let r = sheet(&["R := 4.7", "V := R * 2"]);
         assert_eq!(val(&r[1]), 9.4);
+    }
+
+    // ── Visibilidad pública y página (ADR-0007 §3, cuarta porción) ───────
+
+    #[test]
+    fn a_public_definition_is_visible_from_any_page_of_its_own_chapter_but_not_other_chapters() {
+        let blocks = vec![
+            SheetBlock::new("r", "R := 4.7").in_chapter(0).in_page(0),
+            SheetBlock::new("use-same-page", "R * 2").in_chapter(0).in_page(0),
+            SheetBlock::new("use-other-page", "R * 3").in_chapter(0).in_page(1),
+            SheetBlock::new("use-other-chapter", "R * 4").in_chapter(1).in_page(0),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(val(&r[1]), 9.4);
+        assert!((val(&r[2]) - 14.1).abs() < 1e-9); // otra página, mismo capítulo: la ve igual
+        assert_eq!(r[3].value, Err(SheetError::Undefined("R".into())));
+    }
+
+    #[test]
+    fn a_private_definition_is_visible_only_from_its_own_page() {
+        let blocks = vec![
+            SheetBlock::new("r", "R := 4.7")
+                .in_chapter(0)
+                .in_page(0)
+                .private(),
+            SheetBlock::new("use-same-page", "R * 2").in_chapter(0).in_page(0),
+            SheetBlock::new("use-other-page", "R * 3").in_chapter(0).in_page(1),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(val(&r[1]), 9.4);
+        assert_eq!(r[2].value, Err(SheetError::Undefined("R".into())));
+    }
+
+    #[test]
+    fn a_private_definition_shadows_a_public_one_in_its_own_page_without_conflict() {
+        // Ninguna de las dos es Duplicate: no compiten, es sombreado, igual
+        // que una pública sombrea a una global sin pedirlo.
+        let blocks = vec![
+            SheetBlock::new("pub-r", "R := 100").in_chapter(0).in_page(0),
+            SheetBlock::new("priv-r", "R := 5")
+                .in_chapter(0)
+                .in_page(1)
+                .private(),
+            SheetBlock::new("use-page0", "R * 2").in_chapter(0).in_page(0),
+            SheetBlock::new("use-page1", "R * 2").in_chapter(0).in_page(1),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(val(&r[0]), 100.0);
+        assert_eq!(val(&r[1]), 5.0);
+        assert_eq!(val(&r[2]), 200.0); // ve la pública: no hay privada en su página
+        assert_eq!(val(&r[3]), 10.0); // su propia privada, no la pública
+    }
+
+    #[test]
+    fn two_private_definitions_with_the_same_name_in_different_pages_are_independent() {
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7")
+                .in_chapter(0)
+                .in_page(0)
+                .private(),
+            SheetBlock::new("a-v", "R * 2").in_chapter(0).in_page(0),
+            SheetBlock::new("b-r", "R := 10")
+                .in_chapter(0)
+                .in_page(1)
+                .private(),
+            SheetBlock::new("b-v", "R * 2").in_chapter(0).in_page(1),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(val(&r[1]), 9.4);
+        assert_eq!(val(&r[3]), 20.0);
+    }
+
+    #[test]
+    fn two_private_definitions_with_the_same_name_in_the_same_page_are_an_ambiguous_duplicate() {
+        let blocks = vec![
+            SheetBlock::new("a", "V := 1")
+                .in_chapter(0)
+                .in_page(0)
+                .private(),
+            SheetBlock::new("b", "V := 2")
+                .in_chapter(0)
+                .in_page(0)
+                .private(),
+            SheetBlock::new("use", "V * 2").in_chapter(0).in_page(0),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(r[0].value, Err(SheetError::Duplicate("V".into())));
+        assert_eq!(r[1].value, Err(SheetError::Duplicate("V".into())));
+        assert_eq!(r[2].value, Err(SheetError::Dependency("V".into())));
+    }
+
+    #[test]
+    fn without_page_marks_private_and_public_behave_the_same() {
+        // Sin páginas, todo está en la página 0 (el valor por defecto de
+        // `SheetBlock::new`): privada y pública dan el mismo resultado,
+        // igual que un documento sin capítulos es un único capítulo.
+        let r = sheet(&["R := 4.7", "R * 2"]);
+        assert_eq!(val(&r[1]), 9.4);
+        let private_blocks = vec![
+            SheetBlock::new("r", "R := 4.7").private(),
+            SheetBlock::new("v", "R * 2"),
+        ];
+        let r = sheet_scoped(private_blocks);
+        assert_eq!(val(&r[1]), 9.4);
+    }
+
+    #[test]
+    fn a_stored_ref_to_a_private_definer_no_longer_on_its_page_does_not_silently_reassign() {
+        // Misma idea que con capítulos: una referencia guardada a una
+        // privada que ya no es visible desde la página actual es "no
+        // definida", nunca una reasignación a otra cosa.
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7")
+                .in_chapter(0)
+                .in_page(0)
+                .private(),
+            SheetBlock::new("v", "V := R * 2")
+                .in_chapter(0)
+                .in_page(1)
+                .with_refs(HashMap::from([("R".into(), "a-r".into())])),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(out[1].value, Err(SheetError::Undefined("R".into())));
     }
 
     // ── Referencias por id (ADR-0007 §2, tercera porción) ────────────────

@@ -109,7 +109,7 @@ export const en: Messages = {
     newPage:
       "Starts a page on a new sheet that can have its own size, margins and orientation (Inspector › This page).",
     newChapter:
-      "Starts a chapter on a new sheet. Variables you define inside it are private to that chapter unless you mark them Global.",
+      "Starts a chapter on a new sheet. Variables you define inside it are public to that chapter (visible throughout it) unless you mark them Private (its page only) or Global.",
     mathInsert: "Inserted into the equation being edited, or into a new equation.",
     displayInline: "The equation sits inside the paragraph, with the text.",
     displayBlock: "The equation sits alone on its own centred line.",
@@ -399,8 +399,13 @@ export const en: Messages = {
     nothing: "Nothing",
     calcHint:
       "Type 'name := expression' to define a variable (R := 4.7 kΩ); any calculation in the document can use it. Units go after the number: 2.5 mA, 9.81 m/s^2.",
+    visibility: "Visibility",
+    private: "Private",
+    privateHint: "Visible only from its own page.",
+    public: "Public",
+    publicHint: "Visible from its whole chapter, pages included.",
     global: "Global",
-    globalHint: "Visible from any chapter (otherwise, only from its own).",
+    globalHint: "Visible from any chapter.",
     thisChapter: "Current chapter",
     chapterTitle: "Title",
     noChapterTitle: "(untitled)",
@@ -598,7 +603,7 @@ export const en: Messages = {
     section: (n: number) => `Section ${n}`,
     chapters: "Chapters and scopes",
     chaptersIntro:
-      "'New chapter' (Insert) starts a page and is its own scope: a variable you define inside it is private to that chapter, even if you repeat it in another. This one is shared — it's marked Global in the inspector:",
+      "'New chapter' (Insert) starts a page and is its own scope: a variable you define inside it is public to that chapter, even if you repeat it in another. This one is shared across chapters — it's marked Global in the inspector:",
     chapterA: "Trial A",
     chapterB: "Trial B",
     landscape: "Landscape page",

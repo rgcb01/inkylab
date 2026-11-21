@@ -2078,6 +2078,49 @@ Node, leyendo el disco por su cuenta, ve lo mismo.
 recordar el último proyecto abierto; renombrar el proyecto (hoy solo toma
 el nombre de la carpeta).
 
+## ADR-0007: visibilidad pública por página (esta sesión)
+
+Pedido: "Seguir" con el siguiente pendiente del backlog (punto 5 restante:
+visibilidad "pública" intermedia).
+
+**Qué hay**: tercer nivel de visibilidad de un cálculo (`sheet::Visibility`
+en `sheet.rs`), reusando la página conceptual (ADR-0008) como el ámbito
+que faltaba bajo el capítulo — el documento maestro todavía no tiene
+subcapítulos reales, así que no se inventó esa jerarquía. Del más amplio
+al más estrecho: **Global** (cualquier capítulo, sin cambios), **Pública**
+(todo su capítulo, páginas incluidas — el valor por defecto, exactamente
+el comportamiento de antes de esta porción) y **Privada** (solo su propia
+página). El más interno sombrea sin pedirlo (una privada oculta a una
+pública del mismo nombre en su página, una pública oculta a una global);
+solo compiten (`Duplicate`) dos definiciones del mismo nivel y mismo
+punto. El inspector cambia la casilla "Global" por un desplegable de tres
+opciones (Privada/Pública/Global); la insignia del bloque ahora dice
+también "Privada" cuando aplica. Esquema de archivo 5 → 6: el atributo
+`data-global="true"` pasa a `data-visibility="private"|"global"` (ausente
+= pública); un archivo del esquema 5 se migra solo (sin reescribir nada):
+`data-global="true"` se lee como global, cualquier otro caso como
+pública.
+
+**Verificación**: `cargo test --workspace` 66/66 (9 pruebas nuevas:
+pública entre páginas de un capítulo, privada limitada a su página,
+sombreado sin conflicto, dos privadas en páginas distintas
+independientes, dos privadas en la misma página ambiguas, el caso sin
+páginas se comporta igual que antes, y una referencia por id a una
+privada que ya no es visible desde la página actual no se reasigna) y
+clippy limpio. 294/294 Playwright (`chapters.spec.ts` actualizado al
+desplegable de tres opciones; `project.spec.ts` y los mocks de
+`calculation-pending.spec.ts`/`calculation-refs.spec.ts` actualizados al
+esquema 6). `npm run check` y `npm run lint` limpios. **Nativo**
+(`scripts/native-calculation-visibility-check.mjs`, núcleo real): una
+pública definida antes de una página nueva se sigue viendo desde ella
+(mismo capítulo, `9.4`); marcarla Privada en el inspector la deja "no
+definida" desde la otra página; volver a Pública la recupera —
+capturado en `docs/screenshots/calculation-visibility-native.png`.
+
+**Pendiente**: referencia calificada explícita (`capA.V`) — el último
+punto del backlog 5; subcapítulos reales (hoy "pública" solo llega hasta
+las páginas de un capítulo, no hay más niveles).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
