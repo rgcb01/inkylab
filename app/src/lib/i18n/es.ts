@@ -162,6 +162,14 @@ export const es = {
     newerSchema: (name: string) =>
       `${name} se creó con una versión más nueva de Scientific Ink. ` +
       "Se abrió, pero si lo guardas con esta versión podrían perderse datos que esta no conoce.",
+    projectCreateFailed: (folder: string, e: string) =>
+      `No se pudo crear el proyecto en ${folder}: ${e}`,
+    projectOpenFailed: (folder: string, e: string) =>
+      `No se pudo abrir el proyecto en ${folder}: ${e}`,
+    projectManifestMissing: (folder: string) =>
+      `${folder} no tiene un manifiesto de proyecto (manifest.json): no es una carpeta de proyecto, o está vacía.`,
+    projectFolderDialogFailed: (e: string) =>
+      `No se pudo abrir el diálogo para elegir la carpeta: ${e}`,
   },
 
   ribbon: {
@@ -463,6 +471,7 @@ export const es = {
       exportPdf: "Exportar a PDF",
       close: "Cerrar",
       recovery: "Recuperación",
+      project: "Proyecto",
       settings: "Configuración",
       about: "Acerca de",
     },
@@ -524,6 +533,19 @@ export const es = {
     iconsText: "Phosphor Icons (MIT)",
     components: "Componentes",
     componentsText: "Tauri, Svelte, Tiptap/ProseMirror, MathLive (licencias MIT/Apache 2.0)",
+    project: {
+      newProject: "Nuevo proyecto…",
+      openProject: "Abrir proyecto…",
+      intro:
+        "Un proyecto es una carpeta con varios cuadernos. Hoy solo organiza cuadernos " +
+        "(ADR-0008); modelos, datos, simulaciones y referencias llegarán más adelante.",
+      folder: "Carpeta",
+      notebooks: "Cuadernos",
+      newNotebook: "Nuevo cuaderno",
+      noNotebooks: "Este proyecto todavía no tiene cuadernos.",
+      closeProject: "Cerrar proyecto",
+      untitledNotebook: (n: number) => `Cuaderno ${n}`,
+    },
   },
 
   recent: {

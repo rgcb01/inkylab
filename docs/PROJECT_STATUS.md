@@ -2030,6 +2030,54 @@ sesión de edición); visibilidad "pública" intermedia; referencia
 calificada explícita (`capA.V`); un segundo motor real que confirme la
 forma de un contrato de entrada/salida más amplio.
 
+## ADR-0008: carpeta de proyecto, primera porción (esta sesión)
+
+Pedido: "haz el 4 y 5" (punto 4 restante del backlog: carpeta de
+proyecto).
+
+**Qué hay**: un proyecto es una carpeta con `manifest.json`
+(`{schemaVersion: 1, name}`) y una subcarpeta `notebooks/` con sus
+`.engnb` (`projectFiles.ts`, `projectState.svelte.ts`). Sección «Proyecto»
+nueva en la vista Archivo/Inicio: "Nuevo proyecto…"/"Abrir proyecto…"
+piden la carpeta con el diálogo nativo del SO (igual que Guardar
+como/Abrir); una vez abierto, lista sus cuadernos (clic para abrir uno) y
+permite crear uno nuevo, que se guarda directo en `notebooks/` sin pasar
+por el diálogo de guardar (`persistence.ts`: `saveNewDocumentToPath`,
+factorizado de `saveDocumentAs`). De las subcarpetas del documento
+maestro, esta porción solo crea `notebooks/` — las demás, deliberadamente
+fuera de alcance. Sin "último proyecto" recordado entre arranques, sin
+paquete `.siproj`.
+
+**Límite de prueba real, no del producto, descubierto esta sesión**: se
+intentó verificar el flujo completo en la app nativa interceptando
+`window.__TAURI_INTERNALS__.invoke` desde un script conectado por CDP
+(para simular la respuesta del diálogo nativo de carpeta sin abrirlo,
+como si fuera posible "parchearlo" igual que se mockea en Playwright). Se
+confirmó que en esta versión de Tauri esa propiedad (y
+`window.__TAURI_INTERNALS__` mismo) son de solo lectura a propósito, por
+seguridad — cuatro diálogos "Seleccionar carpeta" quedaron abiertos de
+los intentos y hubo que cerrarlos a mano (capturas de pantalla de
+ventanas, `Get-Process`/`EnumWindows` vía PowerShell) antes de poder
+seguir. Documentado en FILE_FORMAT.md para que una sesión futura no
+repita el mismo intento.
+
+**Verificación**: 294/294 Playwright (`project.spec.ts` nuevo, con Tauri
+enteramente simulado — diálogo y filesystem — probando el flujo de
+interfaz completo: crear proyecto → aparece → crear cuaderno → se guarda
+de verdad en el "disco" simulado → cerrar y reabrir desde la lista, el
+mismo archivo). `cargo test --workspace` (59/59) y clippy limpios, sin
+cambios desde la porción anterior. **Nativo**
+(`native-project-check.mjs`): llamando los comandos reales del plugin de
+filesystem (`mkdir`, `write_text_file`, `read_text_file`, `read_dir`,
+`exists`) directamente, igual que ya se hace con `export_pdf`, confirma
+que el manifiesto y el cuaderno quedan escritos de verdad en una carpeta
+cualquiera del usuario (no solo la carpeta de datos de la app) y que
+Node, leyendo el disco por su cuenta, ve lo mismo.
+
+**Pendiente**: subcarpetas además de `notebooks/`; paquete `.siproj`;
+recordar el último proyecto abierto; renombrar el proyecto (hoy solo toma
+el nombre de la carpeta).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

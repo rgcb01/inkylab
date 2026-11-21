@@ -39,7 +39,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Dirección | Estado | Evidencia / nota |
 |---|---|---|
 | Documento independiente | Hecho | Un `.engnb` = un documento de flujo continuo. |
-| Cuaderno / capítulos / proyecto compuesto | Parcial | Capítulos reales (marca de bloque, identidad propia, empiezan hoja nueva, delimitan alcance de cálculo; esquema 5, ADR-0008). Sin jerarquía de proyecto (varios documentos) ni carpeta/paquete. |
+| Cuaderno / capítulos / proyecto compuesto | Parcial | Capítulos reales (marca de bloque, identidad propia, empiezan hoja nueva, delimitan alcance de cálculo; esquema 5, ADR-0008). Carpeta de proyecto con varios cuadernos (manifest.json + notebooks/); sin paquete `.siproj` ni subcarpetas además de notebooks/. |
 | Configuración por página (tamaño, orientación, fondo, retícula, columnas) | Parcial | Tamaño, márgenes y orientación por documento y **por página** (ADR-0008, esquema 3); sin fondo, retícula ni columnas. |
 | Páginas conceptuales frente a físicas | Parcial | Implementadas como marcas «Página nueva» con identidad y formato propio (ADR-0008, esquema 3); las físicas siguen siendo de vista. Falta la jerarquía cuaderno/capítulos. |
 | Regiones libres y anotaciones | No iniciado | |
@@ -66,7 +66,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 |---|---|---|
 | `.engnb`, guardado atómico, autoguardado, recuperación | Hecho | FILE_FORMAT.md, `persistence.ts`, `crashRecovery.ts`. |
 | Migraciones versionadas | Parcial | Dos reales (0 → 1 y 1 → 2, encabezados y pies); `schemaVersion` sale del core de Rust. |
-| Carpeta de proyecto + paquete portátil | No iniciado | ADR-0008 (aceptado). |
+| Carpeta de proyecto + paquete portátil | Parcial | Carpeta con `manifest.json` y `notebooks/` (`projectFiles.ts`, ADR-0008 §4); crear, abrir y listar cuadernos reales. Sin las demás subcarpetas (`models/`, `datasets/`…), sin paquete `.siproj` ni último proyecto recordado. |
 | Referencias rotas | No aplica aún | No hay referencias entre archivos. |
 | PDF / impresión | Hecho (básico) | Imprimir (Ctrl+P) y Exportar a PDF vectorial al tamaño del papel, con encabezados y pies (DOCUMENT_DESIGN.md §Impresión y PDF). |
 | Otros exportadores | No iniciado | |

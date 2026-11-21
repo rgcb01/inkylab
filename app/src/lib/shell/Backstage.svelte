@@ -23,7 +23,11 @@
   import { activeEditorState } from "./activeEditorState.svelte";
   import { commandRegistry, isCommandEnabled } from "../commands/commandRegistry.svelte";
   import { clearRecentFiles, getRecentFiles, onRecentFilesChange } from "./recentFiles";
-  import { saveDocumentAs, isPersistenceAvailable } from "./persistence";
+  import { saveDocumentAs, saveNewDocumentToPath, openRecentFile, isPersistenceAvailable } from "./persistence";
+  import { projectState } from "./projectState.svelte";
+  import { createProject, projectNotebookPath, isProjectSupportAvailable } from "./projectFiles";
+  import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
+  import { notices, describeError } from "./notices.svelte";
   import { wordCount } from "./documentInsights";
   import { PAGE_SIZES, MARGIN_PRESETS } from "./pageFormat";
   import { AUTOSAVE_INTERVAL_MS } from "./autosave";
@@ -69,6 +73,7 @@
         ] satisfies NavItem[])
       : []),
     { kind: "section", id: "recovery", label: m.backstage.nav.recovery, icon: "recovery" },
+    { kind: "section", id: "project", label: m.backstage.nav.project, icon: "project" },
   ]);
   const secondaryItems = $derived<NavItem[]>([
     { kind: "section", id: "settings", label: m.backstage.nav.settings, icon: "settings" },
@@ -148,6 +153,44 @@
     return activeEditorState.editor ? wordCount(activeEditorState.editor) : 0;
   });
   const numberFormat = $derived(new Intl.NumberFormat(m.meta.intl));
+
+  // Proyecto (ADR-0008 §4), primera porción: ver projectFiles.ts/projectState.svelte.ts.
+  function folderName(path: string): string {
+    return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+  }
+  async function pickProjectFolder(): Promise<string | undefined> {
+    try {
+      const picked = await openFolderDialog({ directory: true });
+      return typeof picked === "string" ? picked : undefined;
+    } catch (e) {
+      notices.reportError(m.notice.projectFolderDialogFailed(describeError(e)));
+      return undefined;
+    }
+  }
+  async function onNewProject() {
+    const folder = await pickProjectFolder();
+    if (!folder) return;
+    if (await createProject(folder, folderName(folder))) await projectState.openFolder(folder);
+  }
+  async function onOpenProject() {
+    const folder = await pickProjectFolder();
+    if (folder) await projectState.openFolder(folder);
+  }
+  async function onNewNotebook() {
+    const project = projectState.current;
+    if (!project) return;
+    const title = m.backstage.project.untitledNotebook(project.notebooks.length + 1);
+    const doc = workspace.newDocument();
+    doc.title = title;
+    const path = await projectNotebookPath(project.folder, title);
+    if (await saveNewDocumentToPath(doc, path)) {
+      await projectState.refreshNotebooks();
+      backstage.close();
+    }
+  }
+  async function onOpenNotebook(path: string) {
+    if (await openRecentFile(path)) backstage.close();
+  }
 </script>
 
 <svelte:window onkeydown={onWindowKeydown} />
@@ -321,6 +364,54 @@
             </li>
           {/each}
         </ul>
+      {/if}
+    {:else if section === "project"}
+      <header class="bs-header"><h1>{m.backstage.nav.project}</h1></header>
+      <p class="bs-note">{m.backstage.project.intro}</p>
+      {#if !isProjectSupportAvailable()}
+        <p class="bs-note">{m.common.desktopOnlySentence}</p>
+      {:else if !projectState.current}
+        <div class="bs-actions">
+          <Button variant="primary" onclick={() => void onNewProject()}
+            >{m.backstage.project.newProject}</Button
+          >
+          <Button variant="default" onclick={() => void onOpenProject()}
+            >{m.backstage.project.openProject}</Button
+          >
+        </div>
+      {:else}
+        {@const project = projectState.current}
+        <dl class="bs-props">
+          <dt>{m.backstage.info.title}</dt>
+          <dd>{project.name}</dd>
+          <dt>{m.backstage.project.folder}</dt>
+          <dd class="mono">{project.folder}</dd>
+        </dl>
+        <div class="bs-actions">
+          <Button variant="primary" onclick={() => void onNewNotebook()}
+            >{m.backstage.project.newNotebook}</Button
+          >
+          <Button variant="default" onclick={() => projectState.close()}
+            >{m.backstage.project.closeProject}</Button
+          >
+        </div>
+        <section class="bs-block" aria-labelledby="bs-project-notebooks">
+          <h2 id="bs-project-notebooks">{m.backstage.project.notebooks}</h2>
+          {#if project.notebooks.length === 0}
+            <p class="bs-status">{m.backstage.project.noNotebooks}</p>
+          {:else}
+            <ul class="bs-recovery">
+              {#each project.notebooks as notebook (notebook.path)}
+                <li>
+                  <span class="bs-recovery-title">{notebook.name}</span>
+                  <Button variant="default" onclick={() => void onOpenNotebook(notebook.path)}
+                    >{m.backstage.nav.open}</Button
+                  >
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
       {/if}
     {:else if section === "settings"}
       <header class="bs-header"><h1>{m.backstage.nav.settings}</h1></header>

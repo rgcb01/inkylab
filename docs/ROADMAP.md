@@ -79,9 +79,11 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    Automation~~ y ~~interfaz en inglés (ADR-0009)~~ hechos; pendiente la
    escucha real con NVDA/Narrador.
 4. ADR-0008 (aceptado el 2026-11-17): ~~páginas conceptuales con formato
-   propio y orientación (`schemaVersion` 3)~~ y ~~capítulos
-   (`schemaVersion` 5)~~ hecho; pendiente la carpeta de proyecto (varios
-   documentos).
+   propio y orientación (`schemaVersion` 3)~~, ~~capítulos
+   (`schemaVersion` 5)~~ y ~~carpeta de proyecto (manifest.json +
+   notebooks/, primera porción)~~ hecho; pendientes las demás subcarpetas
+   del documento maestro, el paquete `.siproj` y recordar el último
+   proyecto abierto.
 5. M08–M09 con ADR-0007 (aceptado el 2026-11-17): ~~variables en un
    documento, grafo y diagnósticos~~, ~~unidades y dimensiones~~,
    ~~alcances por capítulo~~, ~~estados pendiente/obsoleto visibles~~,

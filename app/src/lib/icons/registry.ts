@@ -41,6 +41,7 @@ import FilePlusIcon from "phosphor-svelte/lib/FilePlusIcon";
 import FloppyDiskBackIcon from "phosphor-svelte/lib/FloppyDiskBackIcon";
 import FloppyDiskIcon from "phosphor-svelte/lib/FloppyDiskIcon";
 import FolderOpenIcon from "phosphor-svelte/lib/FolderOpenIcon";
+import FoldersIcon from "phosphor-svelte/lib/FoldersIcon";
 import FunctionIcon from "phosphor-svelte/lib/FunctionIcon";
 import ListBulletsIcon from "phosphor-svelte/lib/ListBulletsIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
@@ -160,6 +161,7 @@ export const iconRegistry = {
   arrowLeft: ArrowLeftIcon,
   recent: ClockCounterClockwiseIcon,
   recovery: LifebuoyIcon,
+  project: FoldersIcon,
   settings: GearSixIcon,
   about: InfoIcon,
   home: HouseIcon,

@@ -157,6 +157,13 @@ export const en: Messages = {
     newerSchema: (name: string) =>
       `${name} was created with a newer version of Scientific Ink. ` +
       "It was opened, but saving it with this version could lose data this version does not know about.",
+    projectCreateFailed: (folder: string, e: string) =>
+      `Could not create the project in ${folder}: ${e}`,
+    projectOpenFailed: (folder: string, e: string) =>
+      `Could not open the project in ${folder}: ${e}`,
+    projectManifestMissing: (folder: string) =>
+      `${folder} has no project manifest (manifest.json): it is not a project folder, or it is empty.`,
+    projectFolderDialogFailed: (e: string) => `Could not open the folder picker: ${e}`,
   },
 
   ribbon: {
@@ -453,6 +460,7 @@ export const en: Messages = {
       exportPdf: "Export to PDF",
       close: "Close",
       recovery: "Recovery",
+      project: "Project",
       settings: "Settings",
       about: "About",
     },
@@ -514,6 +522,19 @@ export const en: Messages = {
     iconsText: "Phosphor Icons (MIT)",
     components: "Components",
     componentsText: "Tauri, Svelte, Tiptap/ProseMirror, MathLive (MIT/Apache 2.0 licences)",
+    project: {
+      newProject: "New project…",
+      openProject: "Open project…",
+      intro:
+        "A project is a folder with several notebooks. Today it only organizes notebooks " +
+        "(ADR-0008); models, data, simulations and references arrive later.",
+      folder: "Folder",
+      notebooks: "Notebooks",
+      newNotebook: "New notebook",
+      noNotebooks: "This project has no notebooks yet.",
+      closeProject: "Close project",
+      untitledNotebook: (n: number) => `Notebook ${n}`,
+    },
   },
 
   recent: {

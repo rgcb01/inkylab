@@ -41,6 +41,22 @@ privado. Una versión anterior abre un archivo 5 con el aviso de esquema
 más nuevo (no conoce capítulos ni la visibilidad). Verificado en la app
 nativa (`app/scripts/native-chapters-check.mjs`).
 
+### Manifiesto de proyecto (ADR-0008 §4, versión propia desde 2026-11-20)
+
+Distinto del `schemaVersion` de cada `.engnb` de arriba: un **proyecto**
+(carpeta con varios cuadernos) tiene su propio `manifest.json`, con su
+propia versión:
+
+```json
+{ "schemaVersion": 1, "name": "Mi proyecto" }
+```
+
+Junto al manifiesto, una subcarpeta `notebooks/` con los `.engnb` del
+proyecto (de las subcarpetas del documento maestro — `notebooks/`,
+`models/`, `datasets/`, `simulations/`, `publications/`, `assets/`,
+`references/` — esta porción solo crea y usa `notebooks/`). Sin paquete
+comprimido (`.siproj`) todavía. Ver `app/src/lib/shell/projectFiles.ts`.
+
 ### Esquema 4 (ADR-0007: cálculo vivo)
 
 Igual que la 3; cambian los bloques de cálculo dentro de `content`:
@@ -235,6 +251,18 @@ con motivo visible); el round-trip real de guardar/reabrir en disco se
 verifica aparte, a mano, contra la app nativa empaquetada, usando
 automatización de ventanas de Windows (UI real, no simulada) para manejar el
 diálogo del SO.
+
+Confirmado de nuevo con el selector de carpeta de proyecto (ADR-0008 §4): se
+probó interceptar `window.__TAURI_INTERNALS__.invoke` desde un script de
+automatización conectado a la app real (para simular la respuesta del
+diálogo sin abrirlo) — en esta versión de Tauri tanto esa propiedad como
+`window.__TAURI_INTERNALS__` mismo son de solo lectura a propósito (por
+seguridad), así que no es posible ni siquiera con ese rodeo. El flujo de
+interfaz completo se prueba con Tauri enteramente simulado en Playwright
+(`tests/e2e/project.spec.ts`); la app nativa verifica aparte que el plugin
+de filesystem real funciona para una carpeta cualquiera del usuario
+(`scripts/native-project-check.mjs`), llamando sus comandos directamente
+(mismo patrón que `export_pdf` en `native-table-pagination-check.mjs`).
 
 ## Principios
 

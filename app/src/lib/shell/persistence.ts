@@ -98,6 +98,34 @@ export async function saveDocument(doc: OpenDocument): Promise<boolean> {
   }
 }
 
+/**
+ * Primera escritura de `doc` en `path` (nunca guardado antes, o a una ruta
+ * nueva): el archivo se escribe ya con el título que da la ruta, pero
+ * `doc.title`/`doc.filePath` solo cambian si la escritura tuvo éxito — antes
+ * el título se renombraba aunque el guardado fallara, aparentando un
+ * guardado que no ocurrió. Comparte lógica entre `saveDocumentAs` (ruta del
+ * diálogo nativo) y `saveNewDocumentToPath` (ruta ya decidida, p. ej. un
+ * cuaderno nuevo dentro de un proyecto — ver `projectFiles.ts`, ADR-0008).
+ */
+async function saveAsNewFile(doc: OpenDocument, path: string): Promise<boolean> {
+  const newTitle = basenameWithoutExtension(path);
+  try {
+    await enqueueWrite(doc.id, () => writeAndMarkClean(path, doc, newTitle));
+  } catch (e) {
+    notices.reportError(m.notice.saveFailed(newTitle, path, describeError(e)));
+    return false;
+  }
+  doc.title = newTitle;
+  doc.filePath = path;
+  doc.recovered = false;
+  recordRecentFile(path, doc.title);
+  // Ahora el documento tiene un archivo real propio — cualquier borrador de
+  // recuperación de cuando todavía no se había guardado a mano ya no hace
+  // falta (ver crashRecovery.ts).
+  void clearRecoveryDraft(doc.id);
+  return true;
+}
+
 export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
   if (!isPersistenceAvailable()) return false;
   let path: string | null;
@@ -111,27 +139,15 @@ export async function saveDocumentAs(doc: OpenDocument): Promise<boolean> {
     return false;
   }
   if (!path) return false;
-  // El archivo se escribe ya con el título nuevo (así el `title` guardado
-  // coincide con el nombre real en disco), pero `doc.title`/`doc.filePath`
-  // solo cambian si la escritura tuvo éxito — antes el título se renombraba
-  // aunque el guardado fallara, aparentando un guardado que no ocurrió.
-  const newTitle = basenameWithoutExtension(path);
-  const target = path;
-  try {
-    await enqueueWrite(doc.id, () => writeAndMarkClean(target, doc, newTitle));
-  } catch (e) {
-    notices.reportError(m.notice.saveFailed(newTitle, target, describeError(e)));
-    return false;
-  }
-  doc.title = newTitle;
-  doc.filePath = target;
-  doc.recovered = false;
-  recordRecentFile(target, doc.title);
-  // Ahora el documento tiene un archivo real propio — cualquier borrador de
-  // recuperación de cuando todavía no se había guardado a mano ya no hace
-  // falta (ver crashRecovery.ts).
-  void clearRecoveryDraft(doc.id);
-  return true;
+  return saveAsNewFile(doc, path);
+}
+
+/** Guarda un documento recién creado directamente en `path`, sin pasar por
+    el diálogo nativo (ADR-0008: un cuaderno nuevo dentro de un proyecto ya
+    sabe dónde va, en `<proyecto>/notebooks/`). */
+export async function saveNewDocumentToPath(doc: OpenDocument, path: string): Promise<boolean> {
+  if (!isPersistenceAvailable()) return false;
+  return saveAsNewFile(doc, path);
 }
 
 /**
