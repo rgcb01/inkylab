@@ -84,12 +84,13 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    notebooks/, primera porción)~~ hecho; pendientes las demás subcarpetas
    del documento maestro, el paquete `.siproj` y recordar el último
    proyecto abierto.
-5. M08–M09 con ADR-0007 (aceptado el 2026-11-17): ~~variables en un
-   documento, grafo y diagnósticos~~, ~~unidades y dimensiones~~,
-   ~~alcances por capítulo~~, ~~estados pendiente/obsoleto visibles~~,
-   ~~referencias guardadas por id~~, ~~contratos mínimos del Core~~ y
-   ~~visibilidad "pública" intermedia (por página)~~ hecho; pendiente la
-   referencia calificada explícita (`capA.V`).
+5. ~~M08–M09 con ADR-0007 (aceptado el 2026-11-17)~~ — hecho: variables en
+   un documento, grafo y diagnósticos; unidades y dimensiones; alcances
+   por capítulo; estados pendiente/obsoleto visibles; referencias
+   guardadas por id; contratos mínimos del Core; visibilidad "pública"
+   intermedia (por página); referencia calificada explícita (`capA.V`).
+   Pendiente, fuera de este punto: subcapítulos reales y mutabilidad
+   `constante | variable` (ver ADR-0007).
 6. M05: ~~partir tablas largas entre hojas por filas~~ hecho; pendiente
    partir párrafos largos por líneas y líneas sueltas (huérfanas/viudas).
 

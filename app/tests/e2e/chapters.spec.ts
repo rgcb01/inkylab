@@ -13,7 +13,14 @@ import { newDocument } from "./ribbonTestUtils";
  * `app/scripts/native-chapters-check.mjs`.
  */
 
-type ReqBlock = { id: string; source: string; scope: number; page: number; visibility: string };
+type ReqBlock = {
+  id: string;
+  source: string;
+  scope: number;
+  page: number;
+  visibility: string;
+  chapterTitle?: string;
+};
 type Req = { blocks: ReqBlock[]; locale: string };
 
 async function installSheetMock(page: Page) {
@@ -160,6 +167,28 @@ test("cada cálculo manda su capítulo (scope) al núcleo; aumenta en cada capí
     ["d := 4", 2],
   ]);
   expect(req.blocks.every((b: ReqBlock) => b.visibility === "public")).toBe(true);
+});
+
+test("cada cálculo manda el título de su capítulo (referencia calificada, ADR-0007 §3)", async ({
+  page,
+}) => {
+  await installSheetMock(page);
+  await page.goto("/");
+  await newDocument(page);
+  await addCalc(page, "a := 1"); // sin capítulo todavía: sin título
+  await addChapter(page, "Ensayo A");
+  await addCalc(page, "b := 2");
+  await addChapter(page); // sin título
+  await addCalc(page, "c := 3");
+
+  await expect.poll(async () => (await lastRequest(page))?.blocks.length).toBe(3);
+  const req = await lastRequest(page);
+  const titles = req.blocks.map((b: ReqBlock) => [b.source, b.chapterTitle]);
+  expect(titles).toEqual([
+    ["a := 1", undefined],
+    ["b := 2", "Ensayo A"],
+    ["c := 3", undefined],
+  ]);
 });
 
 test("elegir visibilidad en el inspector la manda al núcleo y muestra la insignia (salvo pública)", async ({

@@ -2121,6 +2121,44 @@ capturado en `docs/screenshots/calculation-visibility-native.png`.
 punto del backlog 5; subcapítulos reales (hoy "pública" solo llega hasta
 las páginas de un capítulo, no hay más niveles).
 
+## ADR-0007: referencia calificada explícita (esta sesión)
+
+Pedido: "Seguir" — último punto pendiente del backlog 5.
+
+**Qué hay**: `capítulo.nombre` (p. ej. `EnsayoA.R`) nombra explícitamente
+la **pública** de otro capítulo, sin tener que marcarla Global para verla
+desde fuera. `expression.rs` tokeniza un punto pegado entre dos nombres
+(sin espacios, y sin confundirse con un decimal) como un único nombre
+opaco; `sheet.rs` lo interpreta: el calificador es el título del
+capítulo, **solo** cuando ese título es él solo un nombre válido (nunca
+una conversión inventada a partir de un título con espacios); dos
+capítulos con el mismo título calificable hacen ambiguo el calificador.
+Nunca alcanza una privada de ese capítulo (la visibilidad privada no se
+puede violar con una referencia). Se resuelve de nuevo cada vez por
+calificador + nombre: no participa todavía de las referencias por id
+(§2) ni de ningún sombreado por página — documentado como pendiente.
+
+**Verificación**: `cargo test --workspace` 74/74 (8 pruebas nuevas: el
+tokenizador trata `capA.V` como un nombre opaco y sigue sin romper
+decimales ni espacios; resolución entre capítulos, calificador
+desconocido, calificador ambiguo entre dos capítulos con el mismo
+título, nunca alcanza una privada, nombre que el capítulo no define,
+una global no necesita ni admite calificarse, y un título con espacio no
+se puede calificar) y clippy limpio. 295/295 Playwright (`chapters.spec.ts`:
+nueva prueba de que cada bloque manda el título de su capítulo al
+núcleo). `npm run check` y `npm run lint` limpios. **Nativo**
+(`scripts/native-calculation-qualified-ref-check.mjs`, núcleo real): dos
+capítulos "EnsayoA"/"EnsayoB" con su propio `R` cada uno; `EnsayoB`
+define `total := EnsayoA.R + R` y da `14.7` (4.7 calificada + 10
+propia); cambiar a un capítulo inexistente (`NoExiste.R`) da el
+diagnóstico correcto, no un valor inventado — capturado en
+`docs/screenshots/calculation-qualified-ref-native.png`.
+
+**Pendiente**: con esto se cierra el backlog 5 completo de ADR-0007.
+Quedan, documentados en el propio ADR como fuera de esta porción:
+subcapítulos reales (hoy solo hay capítulos planos) y la mutabilidad
+`constante | variable`.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

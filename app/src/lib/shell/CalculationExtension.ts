@@ -50,6 +50,11 @@ type SheetBlock = {
   scope: number;
   page: number;
   visibility: Visibility;
+  /** Título del capítulo al que pertenece (ADR-0007 §3, referencia
+      calificada `capítulo.nombre`): el que escribió quien tituló el
+      capítulo, tal cual — el núcleo decide si es, él solo, un nombre
+      válido para poder calificarlo. Ausente sin título o sin capítulos. */
+  chapterTitle?: string;
   /** A qué id resolvió este bloque cada nombre que usa la última vez
       (ADR-0007 §2: referencias por id). Solo dura la sesión de edición
       (`refsCache` en `sheetPlugin`): no se guarda en el archivo — si hace
@@ -69,9 +74,11 @@ function collectBlocks(doc: PMNode, refsOf: (id: string) => Record<string, strin
   const out: SheetBlock[] = [];
   let scope = 0;
   let page = 0;
+  let chapterTitle: string | undefined;
   doc.descendants((node) => {
     if (node.type.name === "chapterStart") {
       scope += 1;
+      chapterTitle = String(node.attrs.title ?? "").trim() || undefined;
       return false;
     }
     if (node.type.name === "pageStart") {
@@ -87,6 +94,7 @@ function collectBlocks(doc: PMNode, refsOf: (id: string) => Record<string, strin
           scope,
           page,
           visibility: node.attrs.visibility as Visibility,
+          chapterTitle,
           refs: refsOf(id),
         });
       }

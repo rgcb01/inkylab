@@ -73,12 +73,22 @@
 //! cuando cambia uno; la evaluación completa es determinista, así que un
 //! bloque que no depende del cambio da siempre el mismo resultado.
 //!
+//! **Referencia calificada** (quinta porción, ADR-0007 §3): `capítulo.nombre`
+//! (`expression.rs` la tokeniza como un único nombre opaco) nombra
+//! explícitamente la **pública** de un capítulo que no es ni el propio ni
+//! una global — para eso, no hace falta marcar nada `Global`. `capítulo` es
+//! el título del capítulo, SOLO si ese título es él solo un nombre válido
+//! (`is_valid_name`); dos capítulos con el mismo título calificable hacen
+//! ambiguo ese calificador. Nunca alcanza una **privada** de ese capítulo
+//! (la visibilidad privada no se viola con una referencia, documento
+//! maestro §03). Se resuelve siempre de nuevo por calificador+nombre, sin
+//! participar todavía de las referencias por id (§2) ni del sombreado por
+//! página — eso queda para cuando haya un caso real que lo pida.
+//!
 //! Fuera de esta porción (documentado como pendiente, ADR-0007): la
-//! referencia calificada explícita (`capA.V`) para nombrar un alcance que
-//! no es ni el propio ni un global único; y la mutabilidad
-//! `constante | variable` (cada nombre tiene una única definición
-//! autoritativa, como en una hoja de cálculo — no hay reasignación
-//! secuencial en el tiempo).
+//! mutabilidad `constante | variable` (cada nombre tiene una única
+//! definición autoritativa, como en una hoja de cálculo — no hay
+//! reasignación secuencial en el tiempo).
 
 use crate::expression::{is_reserved, is_valid_name, parse, EvalError, Expr, Lang};
 use crate::units::{is_unit, Quantity};
@@ -107,6 +117,12 @@ pub struct SheetBlock {
     /// hay marca de página antes de él). Solo importa para `Visibility::Private`.
     pub page: usize,
     pub visibility: Visibility,
+    /// Título del capítulo al que pertenece (`scope`), si tiene uno. Es el
+    /// calificador de una referencia explícita (`capA.V`, ADR-0007 §3) SOLO
+    /// cuando es, él solo, un nombre válido (`is_valid_name`) — un título
+    /// con espacios u otra puntuación simplemente no se puede calificar
+    /// (no se inventa una conversión a partir de él).
+    pub chapter_title: Option<String>,
     /// A qué id resolvió este bloque cada nombre que usa, la última vez que
     /// se evaluó (aprendido de `BlockResult::resolved_refs`; vacío si nunca
     /// se evaluó, p. ej. recién abierto el documento). Permite sobrevivir a
@@ -122,6 +138,7 @@ impl SheetBlock {
             scope: 0,
             page: 0,
             visibility: Visibility::Public,
+            chapter_title: None,
             refs: HashMap::new(),
         }
     }
@@ -129,6 +146,12 @@ impl SheetBlock {
     /// Pertenece al capítulo `scope` (0 = sin capítulos / el implícito).
     pub fn in_chapter(mut self, scope: usize) -> Self {
         self.scope = scope;
+        self
+    }
+
+    /// Título del capítulo al que pertenece (ver el campo `chapter_title`).
+    pub fn with_chapter_title(mut self, title: impl Into<String>) -> Self {
+        self.chapter_title = Some(title.into());
         self
     }
 
@@ -173,6 +196,10 @@ pub enum SheetError {
     Duplicate(String),
     /// Usa un nombre que ningún bloque visible define.
     Undefined(String),
+    /// La parte de capítulo de una referencia calificada (`capítulo.nombre`)
+    /// no corresponde a un único capítulo con ese título (ninguno, o más de
+    /// uno repiten el mismo título calificable).
+    UnknownChapter(String),
     /// Forma parte de una definición circular: los nombres del ciclo.
     Cycle(Vec<String>),
     /// Usa un nombre cuya definición tiene un error.
@@ -203,6 +230,12 @@ impl SheetError {
             }
             (Lang::Es, SheetError::Undefined(n)) => format!("«{n}» no está definida"),
             (Lang::En, SheetError::Undefined(n)) => format!("'{n}' is not defined"),
+            (Lang::Es, SheetError::UnknownChapter(q)) => {
+                format!("«{q}» no corresponde a un único capítulo")
+            }
+            (Lang::En, SheetError::UnknownChapter(q)) => {
+                format!("'{q}' does not match a single chapter")
+            }
             (Lang::Es, SheetError::Cycle(names)) => {
                 format!("Definición circular: {}", cycle_text(names))
             }
@@ -353,6 +386,21 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
         }
     }
 
+    // Capítulo al que apunta cada calificador posible (ADR-0007 §3): el
+    // título de un capítulo, SOLO si ese título es él solo un nombre válido
+    // (nunca una conversión inventada a partir de un título con espacios).
+    // Dos capítulos distintos con el mismo título calificable hacen que ese
+    // calificador sea ambiguo (más de un capítulo en el conjunto).
+    let mut qualifier_to_chapter: HashMap<&str, HashSet<usize>> = HashMap::new();
+    for b in blocks {
+        if let Some(title) = &b.chapter_title {
+            let title = title.trim();
+            if is_valid_name(title) {
+                qualifier_to_chapter.entry(title).or_default().insert(b.scope);
+            }
+        }
+    }
+
     let mut value: Vec<Option<Result<Quantity, SheetError>>> = vec![None; n];
 
     // Errores que no dependen de nadie: sintaxis, nombres, duplicados.
@@ -412,6 +460,46 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
         let scope = blocks[i].scope;
         let page = blocks[i].page;
         for u in &uses[i] {
+            // Referencia calificada (`capítulo.nombre`, ADR-0007 §3): se
+            // resuelve aparte, siempre de nuevo por calificador+nombre —
+            // todavía no participa de las referencias por id (§2) ni del
+            // sombreado por página/capítulo, que son del ámbito propio.
+            // Nunca alcanza una privada de ese capítulo (la visibilidad
+            // privada no se puede violar con una referencia, documento
+            // maestro §03): solo busca entre sus públicas.
+            if let Some((qualifier, name)) = u.split_once('.') {
+                let chapters = qualifier_to_chapter.get(qualifier);
+                let target = match chapters {
+                    Some(s) if s.len() == 1 => *s.iter().next().unwrap(),
+                    _ => {
+                        value[i] = Some(Err(SheetError::UnknownChapter(qualifier.to_string())));
+                        continue 'blocks;
+                    }
+                };
+                match public_definers.get(&(target, name)) {
+                    Some(v) if v.len() == 1 => {
+                        let d = v[0];
+                        // Deliberadamente sin `resolved_refs[i]` aquí: la
+                        // referencia calificada no participa todavía de las
+                        // referencias por id (§2, ver el comentario de
+                        // arriba) — nada la leería de vuelta.
+                        resolved[i].insert(u.clone(), d);
+                        if !deps[i].contains(&d) {
+                            deps[i].push(d);
+                            users[d].push(i);
+                        }
+                    }
+                    Some(_) => {
+                        value[i] = Some(Err(SheetError::Dependency(u.clone())));
+                        continue 'blocks;
+                    }
+                    None => {
+                        value[i] = Some(Err(SheetError::Undefined(u.clone())));
+                        continue 'blocks;
+                    }
+                }
+                continue;
+            }
             if let Some(stored_id) = blocks[i].refs.get(u) {
                 let valid = id_to_index
                     .get(stored_id.as_str())
@@ -1070,6 +1158,102 @@ mod tests {
         ];
         let out = evaluate_sheet(&blocks);
         assert_eq!(out[1].value, Err(SheetError::Undefined("R".into())));
+    }
+
+    // ── Referencia calificada (ADR-0007 §3, quinta porción) ──────────────
+
+    #[test]
+    fn a_qualified_reference_reaches_a_public_definition_of_another_chapter() {
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7")
+                .in_chapter(0)
+                .with_chapter_title("EnsayoA"),
+            SheetBlock::new("b-r", "R := 10")
+                .in_chapter(1)
+                .with_chapter_title("EnsayoB"),
+            SheetBlock::new("b-use", "ambas := EnsayoA.R + R")
+                .in_chapter(1)
+                .with_chapter_title("EnsayoB"),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(val(&r[2]), 14.7); // 4.7 (capítulo A, calificada) + 10 (propia)
+    }
+
+    #[test]
+    fn a_chapter_title_that_is_not_a_single_valid_name_cannot_be_qualified() {
+        // "Ensayo A" tiene un espacio: no es, él solo, un nombre válido, así
+        // que ese capítulo no se puede calificar (sin inventar una
+        // conversión a partir del título).
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7")
+                .in_chapter(0)
+                .with_chapter_title("Ensayo A"),
+            SheetBlock::new("use", "EnsayoA.R * 2").in_chapter(1),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(
+            out[1].value,
+            Err(SheetError::UnknownChapter("EnsayoA".into()))
+        );
+    }
+
+    #[test]
+    fn an_unknown_qualifier_is_a_diagnostic() {
+        let blocks = vec![SheetBlock::new("v", "V := NoExiste.R * 2")];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(
+            out[0].value,
+            Err(SheetError::UnknownChapter("NoExiste".into()))
+        );
+    }
+
+    #[test]
+    fn two_chapters_with_the_same_qualifiable_title_make_it_ambiguous() {
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 1").in_chapter(0).with_chapter_title("Cap"),
+            SheetBlock::new("b-r", "R := 2").in_chapter(1).with_chapter_title("Cap"),
+            SheetBlock::new("use", "Cap.R * 2").in_chapter(2),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(r[2].value, Err(SheetError::UnknownChapter("Cap".into())));
+    }
+
+    #[test]
+    fn a_qualified_reference_never_reaches_a_private_definition() {
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7")
+                .in_chapter(0)
+                .with_chapter_title("Cap")
+                .private(),
+            SheetBlock::new("use", "Cap.R * 2").in_chapter(1),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(out[1].value, Err(SheetError::Undefined("Cap.R".into())));
+    }
+
+    #[test]
+    fn a_qualified_reference_to_a_name_the_chapter_does_not_define_is_undefined() {
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7").in_chapter(0).with_chapter_title("Cap"),
+            SheetBlock::new("use", "Cap.NoExiste * 2").in_chapter(1),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(out[1].value, Err(SheetError::Undefined("Cap.NoExiste".into())));
+    }
+
+    #[test]
+    fn a_global_definition_does_not_need_qualifying_and_is_not_reachable_through_a_chapter_qualifier() {
+        // La calificación es para nombrar una pública ajena, no una global
+        // (que ya se ve por su nombre solo desde cualquier capítulo).
+        let blocks = vec![
+            SheetBlock::new("g", "Vref := 5")
+                .in_chapter(0)
+                .with_chapter_title("Cap")
+                .global(),
+            SheetBlock::new("use", "Cap.Vref * 2").in_chapter(1),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(out[1].value, Err(SheetError::Undefined("Cap.Vref".into())));
     }
 
     // ── Referencias por id (ADR-0007 §2, tercera porción) ────────────────

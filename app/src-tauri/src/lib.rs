@@ -12,6 +12,7 @@ fn file_schema_version() -> u32 {
 // de Rust (`crates/engineering-core/src/sheet.rs`), nunca en TypeScript
 // (ADR-0001, CLAUDE.md). Mensajes en el idioma de la interfaz (ADR-0009).
 #[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct SheetBlockDto {
     id: String,
     source: String,
@@ -26,6 +27,10 @@ struct SheetBlockDto {
     /// "private" | "public" (por defecto) | "global" — ADR-0007 §3.
     #[serde(default = "default_visibility")]
     visibility: String,
+    /// Título del capítulo al que pertenece, si tiene uno (ADR-0007 §3,
+    /// referencia calificada `capítulo.nombre`).
+    #[serde(default)]
+    chapter_title: Option<String>,
     /// A qué id resolvió este bloque cada nombre que usa la última vez
     /// (ADR-0007 §2: referencias por id, para sobrevivir a un renombrado o
     /// a un traslado). Solo dura la sesión de edición: el frontend lo
@@ -71,10 +76,13 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
     let blocks: Vec<SheetBlock> = blocks
         .into_iter()
         .map(|b| {
-            let block = SheetBlock::new(b.id, b.source)
+            let mut block = SheetBlock::new(b.id, b.source)
                 .in_chapter(b.scope)
                 .in_page(b.page)
                 .with_refs(b.refs);
+            if let Some(title) = b.chapter_title {
+                block = block.with_chapter_title(title);
+            }
             match b.visibility.as_str() {
                 "global" => block.global(),
                 "private" => block.private(),

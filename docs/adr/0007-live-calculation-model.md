@@ -188,6 +188,43 @@ inventar subcapítulos que el producto todavía no tiene:
   único; subcapítulos reales (hoy "pública" solo llega hasta las páginas,
   no hay más niveles bajo un capítulo).
 
+## Referencia calificada explícita (§3, quinta porción) implementada (2026-11-21)
+
+Último punto pendiente del backlog de ADR-0007: nombrar la pública de un
+capítulo que no es ni el propio ni una global única, en vez de tener que
+marcarla Global para que se vea desde fuera.
+
+- **Sintaxis `capítulo.nombre`** (`expression.rs`): un punto pegado, sin
+  espacios, entre dos nombres — se tokeniza como un único nombre opaco
+  ("capA.V"), sin que el parser de expresiones conozca su significado;
+  `sheet.rs` es quien lo interpreta al resolver. Un decimal (`3.5`) no
+  cambia: solo un punto que sigue inmediatamente a un nombre (no a una
+  cifra) y precede a otro nombre forma una referencia calificada.
+- **El calificador es el título del capítulo**, SOLO cuando ese título es
+  él solo un nombre válido (`is_valid_name`) — nunca una conversión
+  inventada a partir de un título con espacios u otra puntuación: ese
+  capítulo simplemente no se puede calificar hasta que se le dé un título
+  de una sola palabra válida. Dos capítulos con el mismo título calificable
+  hacen ambiguo ese calificador (mismo diagnóstico `UnknownChapter` que un
+  calificador inexistente: "no corresponde a un único capítulo").
+- **Solo alcanza la pública de ese capítulo**, nunca una privada suya (la
+  visibilidad privada no se puede violar con una referencia, documento
+  maestro §03) ni necesita alcanzar una global (ya se ve por su nombre
+  solo, sin calificar — para eso no existe esta sintaxis).
+- **Se resuelve de nuevo cada vez**, por calificador + nombre: no participa
+  todavía de las referencias por id (§2) ni de ningún sombreado por
+  página — queda documentado como pendiente para cuando haya un caso real
+  que lo pida (p. ej. sobrevivir a que el capítulo cambie de título).
+- Verificado con el núcleo real en la app nativa
+  (`scripts/native-calculation-qualified-ref-check.mjs`): dos capítulos
+  "EnsayoA"/"EnsayoB", cada uno con su propio `R`; `EnsayoB` define
+  `total := EnsayoA.R + R` y da `14.7` (4.7 calificada + 10 propia);
+  cambiar la fórmula a un capítulo inexistente (`NoExiste.R`) da el
+  diagnóstico, no un valor inventado.
+- Pendiente (documento maestro): subcapítulos reales (hoy solo hay
+  capítulos planos — hereda la misma limitación de la visibilidad
+  "pública"); mutabilidad `constante | variable`.
+
 ## Estados pendiente/obsoleto (§5) implementados (2026-11-20)
 
 El núcleo recalcula rápido, pero el plugin espera `DEBOUNCE_MS` (150 ms,

@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M04, M05, M06, M07 y M08 en curso (M00–M03 cerrados)
+- Referencia calificada explicita capitulo.nombre: nombra la publica de otro capitulo sin marcarla Global (ADR-0007 §3).
 - Visibilidad de cálculo de tres niveles: privada (su página), pública por defecto (todo su capítulo) y global (ADR-0007 §3, esquema 6).
 
 - ADR-0008: carpeta de proyecto (primera porcion). Un proyecto es una carpeta con manifest.json y una subcarpeta notebooks/ con sus .engnb; seccion Proyecto nueva en Archivo/Inicio para crear o abrir uno, crear un cuaderno (se guarda directo en notebooks/) y reabrir uno de la lista. Solo notebooks/ por ahora, sin paquete .siproj ni ultimo proyecto recordado. 294/294 pruebas con Tauri simulado de punta a punta; verificado en nativo que el plugin de filesystem real crea y lee el manifiesto y el cuaderno en una carpeta cualquiera del usuario.

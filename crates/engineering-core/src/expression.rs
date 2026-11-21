@@ -7,6 +7,10 @@
 //! `sheet.rs`). Añade potencias `^`, notación científica (`4.7e3`),
 //! variables, constantes (`pi`, `e`) y funciones de un argumento (`sqrt`,
 //! `sin`, `cos`, `tan`, `exp`, `ln`, `log10`, `abs`). Sin unidades todavía.
+//! Tercera porción (ADR-0007 §3): una referencia calificada `capítulo.nombre`
+//! (un solo punto pegado, sin espacios) se tokeniza como un único nombre —
+//! aquí es opaco, como cualquier otro `Var`; `sheet.rs` es quien conoce el
+//! significado del punto (a qué capítulo se refiere).
 //!
 //! Parser propio (no un crate de evaluación de strings): el árbol es la base
 //! sobre la que se añaden unidades y alcances (ADR-0005, ADR-0007).
@@ -503,6 +507,21 @@ fn tokenize(input: &str) -> Result<Vec<Token>, EvalError> {
             while i < chars.len() && is_name_char(chars[i]) {
                 i += 1;
             }
+            // Referencia calificada `capítulo.nombre` (ADR-0007 §3): un
+            // punto pegado, seguido de otro nombre — nunca un error de
+            // tipeo ni un número (que ya se tokeniza aparte arriba).
+            if i < chars.len() && chars[i] == '.' {
+                let after = i + 1;
+                if after < chars.len() && is_name_start(chars[after]) {
+                    let mut j = after;
+                    while j < chars.len() && is_name_char(chars[j]) {
+                        j += 1;
+                    }
+                    tokens.push(Token::Ident(chars[start..j].iter().collect()));
+                    i = j;
+                    continue;
+                }
+            }
             tokens.push(Token::Ident(chars[start..i].iter().collect()));
         } else {
             return Err(EvalError::UnexpectedCharacter(c));
@@ -795,6 +814,23 @@ mod tests {
         };
         let expected = 10.0 / 2.0 + std::f64::consts::PI * 2.0 - 2.0;
         assert!((e.eval(&lookup).unwrap().value - expected).abs() < 1e-12);
+    }
+
+    #[test]
+    fn qualified_names_tokenize_as_a_single_opaque_name() {
+        // "capA.V" es un único nombre (sheet.rs le da significado); aquí se
+        // trata exactamente como cualquier otro nombre, sin partirlo.
+        let e = parse("capA.V * 2").unwrap();
+        assert_eq!(e.variables(), vec!["capA.V"]);
+        let lookup = |n: &str| (n == "capA.V").then(|| Quantity::number(5.0));
+        assert_eq!(e.eval(&lookup).unwrap().value, 10.0);
+        // Un punto no pegado a dos nombres sigue siendo un carácter
+        // inesperado (ni número, ni referencia calificada).
+        assert_eq!(evaluate("capA. V"), Err(EvalError::UnexpectedCharacter('.')));
+        assert_eq!(evaluate("capA .V"), Err(EvalError::UnexpectedCharacter('.')));
+        // Los decimales no cambian: "3.5" sigue siendo un número, no "3" y
+        // un punto calificando "5" (que ni siquiera empieza por letra).
+        assert_eq!(evaluate("3.5").unwrap(), 3.5);
     }
 
     #[test]
