@@ -182,11 +182,11 @@ nativo: `app/scripts/native-pagination-check.mjs`.
   (A4 210 × 297 mm, Carta 215.9 × 279.4 mm), con borde por dentro de esa
   medida y 16 px de separación (escala con el zoom).
 - **Regla de corte**: las unidades son los bloques de primer nivel
-  (párrafo, título, ecuación en bloque, cálculo, tabla, cita, salto) y,
-  en las listas, cada elemento de primer nivel. Si una unidad no cabe
-  entera en el área útil (entre el margen superior y el inferior) de su
-  hoja, empieza en el área útil de la siguiente. La primera unidad de una
-  hoja nunca se empuja (evita hojas vacías).
+  (párrafo, título, ecuación en bloque, cálculo, cita, salto) y, en las
+  listas y las tablas, cada elemento/fila de primer nivel (ver más abajo).
+  Si una unidad no cabe entera en el área útil (entre el margen superior
+  y el inferior) de su hoja, empieza en el área útil de la siguiente. La
+  primera unidad de una hoja nunca se empuja (evita hojas vacías).
 - **Cómo se aplica**: relleno superior en la unidad que empieza hoja
   (clase `page-start`, decoración de ProseMirror), no un elemento extra en
   el documento. Se recalcula tras cada cambio, al cambiar formato o
@@ -197,6 +197,32 @@ nativo: `app/scripts/native-pagination-check.mjs`.
   dentro de listas, tablas o citas está deshabilitado con su motivo. En
   pantalla: línea discontinua con la etiqueta "Salto de página".
 - **Barra de estado**: "Página X de N" (X = hoja del cursor).
+
+### Tablas partidas entre hojas (M05, continuación — implementado)
+
+Antes, una tabla que no cabía entera pasaba COMPLETA a la hoja siguiente
+(desperdiciando lo que quedaba de la anterior); ahora se parte por filas,
+como ya pasaba con los elementos de una lista.
+
+- Cada fila de una tabla de primer nivel es su propia unidad de corte.
+- **Defecto real encontrado y verificado antes de implementarlo**: una
+  fila (`<tr>`) ignora su propio `padding` (CSS2 §17.6.1.1 — comprobado
+  con una página de prueba: 50 px de relleno en un `<tr>` no cambia su
+  alto). El mecanismo de siempre (relleno superior) no podía ir en la
+  fila; va en sus celdas (`tr.page-start > td/th`), que sí lo respetan y
+  heredan la misma variable CSS — el efecto visual es idéntico. Lo mismo
+  en impresión (`tr.page-start.page-start-break`, con el margen de página
+  en vez del relleno de pantalla).
+- **Límite**: no repite el encabezado de la tabla en la hoja siguiente
+  (pendiente); una sola fila más alta que el área útil no se parte por
+  líneas (igual que un párrafo así, límite general de la paginación).
+- Pruebas: `app/tests/e2e/table-pagination.spec.ts`; nativo:
+  `app/scripts/native-table-pagination-check.mjs` (exportado a PDF real
+  con `export_pdf`, no solo el de Playwright).
+- **Líneas sueltas (huérfanas/viudas)**: siguen sin control dedicado;
+  solo aplicarían a texto partido por líneas dentro de un párrafo o una
+  fila, que esta porción no hace (una fila entera que no cabe empieza
+  hoja nueva, nunca se corta a la mitad de su contenido).
 
 ## Páginas con formato propio y orientación (ADR-0008, implementadas — primera porción)
 

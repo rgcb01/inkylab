@@ -16,12 +16,21 @@ import {
  *
  * El contenido sigue siendo UN solo ProseMirror (selección, deshacer,
  * portapapeles y navegación intactos). Tras cada cambio se miden las
- * "unidades" de corte (bloques de primer nivel y, dentro de las listas,
- * cada elemento de primer nivel); a la primera que no cabe en el área útil
- * de su hoja se le da un relleno superior (`padding-top` vía decoración
- * de nodo) que lleva su contenido al inicio del área útil de la hoja
- * siguiente. Detrás del texto, DocumentEditor.svelte dibuja una hoja por
- * página con su separación; el editor es transparente.
+ * "unidades" de corte (bloques de primer nivel; dentro de una lista, cada
+ * elemento de primer nivel; dentro de una tabla, cada fila — M05,
+ * continuación: partir tablas entre hojas); a la primera que no cabe en
+ * el área útil de su hoja se le da un relleno superior (`padding-top` vía
+ * decoración de nodo) que lleva su contenido al inicio del área útil de
+ * la hoja siguiente. Detrás del texto, DocumentEditor.svelte dibuja una
+ * hoja por página con su separación; el editor es transparente.
+ *
+ * Fila de tabla: `padding-top` en el propio `<tr>` no tiene efecto visual
+ * (las filas de tabla no admiten relleno, CSS2 §17.6.1.1 — comprobado: un
+ * `<tr>` con 50px de relleno no cambia de alto). La decoración sigue yendo
+ * en el `<tr>` (igual código que para un `<li>`); DocumentEditor.svelte y
+ * print.css trasladan el relleno a sus celdas con un selector hijo
+ * (`tr.page-start > td/th`), heredando la misma variable CSS. Límite
+ * conocido: no repite el encabezado de la tabla en la hoja siguiente.
  *
  * Páginas conceptuales (ADR-0008, PageStartExtension.ts): cada marca de
  * página nueva empieza una sección con su propio formato. Las hojas se
@@ -34,9 +43,10 @@ import {
  * no se mueve y su posición "natural" es la medida menos los rellenos
  * actuales, sin cálculos de márgenes colapsados.
  *
- * Límite conocido (DOCUMENT_DESIGN.md §Paginación): una unidad más alta
- * que el área útil (un párrafo de más de una página, una tabla larga) no
- * se parte por líneas ni filas: empieza en página nueva y sobresale.
+ * Límite conocido (DOCUMENT_DESIGN.md §Paginación): una tabla se parte
+ * por filas, pero una unidad más alta que el área útil por sí sola (un
+ * párrafo de más de una página, o una sola fila de tabla más alta que una
+ * hoja) no se parte por líneas: empieza en página nueva y sobresale.
  */
 
 /** Geometría de una hoja en px CSS sin zoom. */
@@ -288,6 +298,18 @@ function collectStructure(state: EditorState): Structure {
     if (node.type.name === "bulletList" || node.type.name === "orderedList") {
       node.forEach((_item, itemOffset) => {
         units.push({ pos: offset + 1 + itemOffset, forced: forceNext, sec });
+        forceNext = false;
+      });
+      return;
+    }
+    if (node.type.name === "table") {
+      // Cada fila es su propia unidad (como cada elemento de una lista):
+      // una tabla que no cabe entera se parte entre dos de sus filas, en
+      // vez de pasar entera a la hoja siguiente. El relleno de corte va a
+      // las celdas de la fila (ver el comentario de módulo): el `<tr>`
+      // decorado es solo dónde vive, no dónde se ve.
+      node.forEach((_row, rowOffset) => {
+        units.push({ pos: offset + 1 + rowOffset, forced: forceNext, sec });
         forceNext = false;
       });
       return;

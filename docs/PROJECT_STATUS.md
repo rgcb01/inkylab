@@ -1913,6 +1913,37 @@ ambos ven `Vref` global (=12); cambiar la R de A recalcula solo a A
 visibles; cuaderno como jerarquía propia (hoy es la secuencia de
 capítulos); carpeta de proyecto.
 
+## M05: tablas partidas entre hojas (esta sesión)
+
+Pedido: "dale" (a paginación fina, punto 5 del backlog anterior —
+primero tablas, lo más autocontenido y de mayor valor inmediato).
+
+**Qué hay**: una tabla que no cabe entera en una hoja se parte por filas
+(cada fila es su propia unidad de corte, igual que ya pasaba con los
+elementos de una lista), en vez de pasar completa a la hoja siguiente.
+
+**Defecto real comprobado antes de escribir código** (con una página de
+prueba aparte, no adivinado): una fila de tabla (`<tr>`) ignora su propio
+`padding` — el mecanismo existente de relleno superior no podía
+aplicarse ahí. Se resolvió aplicando el relleno a las celdas de la fila
+(`tr.page-start > td/th`), que heredan la misma variable CSS que la fila
+decorada; mismo ajuste en `print.css` para el salto real. Ningún cambio
+en la lógica de medición o en `computePageLayout` — la fila usa
+exactamente el mismo camino que ya tenían los elementos de lista.
+
+**Verificación**: 288/288 Playwright (`table-pagination.spec.ts` nuevo:
+tabla chica sin partir, tabla de 40 filas partida sin perder ninguna,
+recálculo al cambiar márgenes, PDF sin encoger con varias páginas;
+comprobado que las dos primeras fallan de verdad sin el ajuste de CSS).
+**Nativo** (`native-table-pagination-check.mjs`): tabla de 40 filas en 3
+hojas, corte limpio entre la fila 17 y la 18 (captura
+`docs/screenshots/table-pagination-native.png`), exportada a PDF real
+con el comando `export_pdf` de la app (PrintToPdf de WebView2, no el de
+Playwright) sin error.
+
+**Pendiente**: repetir el encabezado de la tabla en cada hoja; partir un
+párrafo largo por líneas; líneas sueltas (huérfanas/viudas).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

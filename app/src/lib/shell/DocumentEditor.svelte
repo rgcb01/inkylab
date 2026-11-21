@@ -204,6 +204,15 @@
   .editor-slot :global(.tiptap .page-start) {
     padding-top: var(--page-break-pad) !important;
   }
+  /* Fila de tabla: una fila (`<tr>`) ignora su propio relleno (CSS2
+     §17.6.1.1, comprobado). La decoración sigue en la fila; el relleno de
+     corte se hereda (variable CSS) y se aplica a sus celdas, que sí lo
+     respetan — el efecto visual es el mismo: el contenido de esa fila
+     baja hasta el margen superior de la hoja siguiente. */
+  .editor-slot :global(.tiptap tr.page-start > td),
+  .editor-slot :global(.tiptap tr.page-start > th) {
+    padding-top: var(--page-break-pad) !important;
+  }
   /* Texto de una página conceptual con otro ancho o margen que el
      documento (pagination.ts): márgenes laterales relativos al relleno del
      editor. */

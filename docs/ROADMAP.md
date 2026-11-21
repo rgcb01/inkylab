@@ -86,7 +86,8 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    documento, grafo y diagnósticos~~, ~~unidades y dimensiones~~ y
    ~~alcances por capítulo~~ hecho; pendientes referencias guardadas por
    id, estados pendiente/obsoleto y contratos mínimos del Core.
-6. M05: partir párrafos y tablas largos entre hojas; líneas sueltas.
+6. M05: ~~partir tablas largas entre hojas por filas~~ hecho; pendiente
+   partir párrafos largos por líneas y líneas sueltas (huérfanas/viudas).
 
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.

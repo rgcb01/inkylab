@@ -62,6 +62,14 @@
     break-before: page;
     padding-top: var(--page-margin) !important;
   }
+  /* Fila de tabla que empieza hoja real: lo mismo, pero en sus celdas (ver
+     el comentario de módulo de pagination.ts — una fila ignora su propio
+     relleno). break-before sí funciona en una fila (es de fragmentación,
+     no del modelo de caja de tabla), así que se queda en el `<tr>`. */
+  .editor-slot.active .tiptap tr.page-start.page-start-break > td,
+  .editor-slot.active .tiptap tr.page-start.page-start-break > th {
+    padding-top: var(--page-margin) !important;
+  }
 
   /* La hoja es el papel: sin borde ni sombra. Mide lo que el lienzo de
      impresión: una hoja más ancha (página horizontal) que se saliera
