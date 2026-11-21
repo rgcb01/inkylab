@@ -23,7 +23,14 @@ struct BlockResultDto {
     id: String,
     defines: Option<String>,
     uses: Vec<String>,
+    /// Valor en SI.
     value: Option<f64>,
+    /// Valor en la unidad mostrada y esa unidad (`29.375`, `mW`); la unidad
+    /// es "" si no tiene dimensión.
+    display_value: Option<f64>,
+    unit: String,
+    /// Dimensión en unidades base SI (`kg·m²/s³`), para el inspector.
+    dimension: String,
     error: Option<String>,
 }
 
@@ -31,6 +38,7 @@ struct BlockResultDto {
 fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<BlockResultDto> {
     use engineering_core::expression::Lang;
     use engineering_core::sheet::{SheetBlock, evaluate_sheet};
+    use engineering_core::units::format;
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
     let blocks: Vec<SheetBlock> = blocks
         .into_iter()
@@ -39,15 +47,27 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
     evaluate_sheet(&blocks)
         .into_iter()
         .map(|r| {
-            let (value, error) = match r.value {
-                Ok(v) => (Some(v), None),
-                Err(e) => (None, Some(e.message(lang))),
+            let (value, display_value, unit, dimension, error) = match r.value {
+                Ok(q) => {
+                    let (shown, unit) = format(q);
+                    (Some(q.value), Some(shown), unit, q.dim.to_string(), None)
+                }
+                Err(e) => (
+                    None,
+                    None,
+                    String::new(),
+                    String::new(),
+                    Some(e.message(lang)),
+                ),
             };
             BlockResultDto {
                 id: r.id,
                 defines: r.defines,
                 uses: r.uses,
                 value,
+                display_value,
+                unit,
+                dimension,
                 error,
             }
         })

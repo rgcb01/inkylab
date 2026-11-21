@@ -67,8 +67,42 @@ que evalúa expresiones aisladas, sin variables.
   `^`, notación científica, `pi`, `e` y funciones de un argumento.
 - **Mostrar**: 6 cifras significativas; el valor completo en el título y
   en el inspector (§7).
-- Pendiente: unidades (§6), alcances por capítulo (necesita ADR-0008
-  cuaderno), estados pendiente/obsoleto visibles, sistemas simultáneos.
+- Pendiente: alcances por capítulo (necesita ADR-0008 cuaderno), estados
+  pendiente/obsoleto visibles, sistemas simultáneos.
+
+## Unidades (§6) implementadas (2026-11-20)
+
+`crates/engineering-core/src/units.rs`, sin crate externo (evaluado contra
+`uom`/`dimensioned` — comprueban dimensiones en tiempo de compilación, no
+sirven para una unidad que escribe el usuario en tiempo de ejecución — y
+`rink-core` — unidades en tiempo de ejecución, pero con un parser propio
+que reemplazaría el nuestro).
+
+- **Dimensión**: los 7 exponentes base SI (`Dim`); magnitud = valor en SI
+  coherentes + dimensión (`Quantity`). Multiplicar, dividir y elevar a
+  potencia componen la dimensión; una potencia que no da exponentes
+  enteros (`sqrt(2 m)`) es diagnóstico, no un número inventado.
+- **Escribir una unidad**: pegada a un número (`4.7 kΩ`, `9.81 m/s^2`,
+  `3 m^2`, `50 s^-1`); el exponente tras una unidad es solo de esa unidad.
+  28 unidades con nombre (base, derivadas del SI con nombre propio, y de
+  uso común fuera del SI: min, h, L, bar, eV, rad, deg) con los 20
+  prefijos del SI. Normaliza el signo de ohmio (U+2126) a Ω.
+- **Nombres sueltos**: una variable del documento gana a una unidad con el
+  mismo nombre (`s := 3` hace que `s` dentro de esa expresión sea la
+  variable, no el segundo); si no hay variable, es la unidad (`9.81
+  m/s^2` sin que exista una variable `s`).
+- **Diagnósticos**: sumar o restar dimensiones distintas, una función que
+  solo admite valores sin unidades recibiendo unidades, un exponente con
+  unidades, una potencia que no da exponentes enteros.
+- **Mostrar**: unidad con nombre si la dimensión la tiene (N, J, W, V,
+  Ω…), con el prefijo de ingeniería (potencias de 1000) que deja la
+  mantisa entre 1 y 1000; si no, la composición en unidades base
+  (`kg·m²/(s³·A)`, con paréntesis cuando el denominador tiene más de un
+  factor — una forma sin paréntesis se lee mal, encontrado verificando el
+  inspector en la app nativa). El valor guardado no depende de cómo se
+  muestra (§7).
+- Pendiente: temperaturas con cero desplazado (°C, °F), unidad elegida
+  por quien escribe para mostrar un resultado, unidades imperiales.
 
 ## Prueba de aceptación (del documento maestro)
 

@@ -13,6 +13,7 @@ pub const FILE_SCHEMA_VERSION: u32 = 4;
 
 pub mod expression;
 pub mod sheet;
+pub mod units;
 
 /// Identidad estable de un bloque del documento (ver docs/DOCUMENT_MODEL.md).
 ///

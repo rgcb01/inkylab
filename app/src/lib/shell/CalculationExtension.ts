@@ -5,7 +5,12 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { m, i18n } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
-import { calculationResults, formatValue, type CalcResult } from "./calculationResults.svelte";
+import {
+  calculationResults,
+  formatResult,
+  fullResult,
+  type CalcResult,
+} from "./calculationResults.svelte";
 
 /**
  * Bloque de cálculo (M08) con cálculo vivo del documento (ADR-0007,
@@ -138,8 +143,8 @@ function createCalculationNodeView() {
         return;
       }
       if (r.value !== null) {
-        result.textContent = formatValue(r.value);
-        result.title = String(r.value);
+        result.textContent = formatResult(r);
+        result.title = fullResult(r);
         result.classList.remove("calculation-result-error");
         result.classList.add("calculation-result-ok");
       } else {

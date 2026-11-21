@@ -23,6 +23,7 @@
 //! bloque que no depende del cambio da siempre el mismo resultado.
 
 use crate::expression::{is_reserved, is_valid_name, parse, EvalError, Expr, Lang};
+use crate::units::{is_unit, Quantity};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 /// Un bloque de cálculo tal como está en el documento.
@@ -116,7 +117,8 @@ pub struct BlockResult {
     pub defines: Option<String>,
     /// Nombres que usa, en orden de aparición (sin constantes).
     pub uses: Vec<String>,
-    pub value: Result<f64, SheetError>,
+    /// Magnitud en SI con su dimensión (`units::format` la presenta).
+    pub value: Result<Quantity, SheetError>,
 }
 
 struct Parsed {
@@ -174,7 +176,7 @@ pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
     };
 
     let n = blocks.len();
-    let mut value: Vec<Option<Result<f64, SheetError>>> = vec![None; n];
+    let mut value: Vec<Option<Result<Quantity, SheetError>>> = vec![None; n];
 
     // Errores que no dependen de nadie: sintaxis, nombres, duplicados.
     for (i, p) in parsed.iter().enumerate() {
@@ -197,6 +199,8 @@ pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
         }
         for u in &uses[i] {
             match (definers.get(u.as_str()), unique_definer(u)) {
+                // Sin variable con ese nombre: una unidad (`s` en `m/s`).
+                (None, _) if is_unit(u) => {}
                 (None, _) => {
                     value[i] = Some(Err(SheetError::Undefined(u.clone())));
                     break;
@@ -224,7 +228,7 @@ pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
     let mut queue: VecDeque<usize> = (0..n)
         .filter(|&i| value[i].is_none() && pending[i] == 0)
         .collect();
-    let mut values: HashMap<String, f64> = HashMap::new();
+    let mut values: HashMap<String, Quantity> = HashMap::new();
     while let Some(i) = queue.pop_front() {
         let result = evaluate_block(&parsed[i], &deps[i], &parsed, &value, &values);
         if let (Ok(v), Some(name)) = (&result, &parsed[i].defines) {
@@ -316,9 +320,9 @@ fn evaluate_block(
     p: &Parsed,
     deps: &[usize],
     parsed: &[Parsed],
-    value: &[Option<Result<f64, SheetError>>],
-    values: &HashMap<String, f64>,
-) -> Result<f64, SheetError> {
+    value: &[Option<Result<Quantity, SheetError>>],
+    values: &HashMap<String, Quantity>,
+) -> Result<Quantity, SheetError> {
     // Una dependencia con error: el diagnóstico es "depende de", no el suyo.
     for &d in deps {
         if let Some(Err(_)) = &value[d] {
@@ -369,7 +373,7 @@ mod tests {
     }
 
     fn val(r: &BlockResult) -> f64 {
-        r.value.clone().unwrap()
+        r.value.clone().unwrap().value
     }
 
     #[test]
@@ -474,6 +478,35 @@ mod tests {
         assert_eq!(dependents_of(&blocks, 0), vec![0, 2, 4]);
         assert_eq!(dependents_of(&blocks, 3), vec![3, 4]);
         assert_eq!(dependents_of(&blocks, 1), vec![1, 2, 4]);
+    }
+
+    #[test]
+    fn variables_carry_units() {
+        use crate::units::{format, unit};
+        let r = sheet(&[
+            "R := 4.7 kΩ",
+            "I := 2.5 mA",
+            "V := I * R",
+            "P := V * I",
+            "V + 1 m",
+        ]);
+        let v = r[2].value.clone().unwrap();
+        assert!((v.value - 11.75).abs() < 1e-9);
+        assert_eq!(v.dim, unit("V").unwrap().dim);
+        let (shown, symbol) = format(r[3].value.clone().unwrap());
+        assert!((shown - 29.375).abs() < 1e-9);
+        assert_eq!(symbol, "mW");
+        assert!(matches!(
+            r[4].value,
+            Err(SheetError::Expr(EvalError::IncompatibleUnits(_, _)))
+        ));
+        // Una unidad usada como nombre no es «no definida».
+        let r = sheet(&["d := 100 m", "t := 9.58 s", "d / t / (m/s)"]);
+        assert!((val(&r[2]) - 100.0 / 9.58).abs() < 1e-9);
+        assert_eq!(r[2].uses, vec!["d", "t", "m", "s"]);
+        // Una variable del documento gana a la unidad del mismo nombre.
+        let r = sheet(&["s := 3", "s * 2"]);
+        assert_eq!(val(&r[1]), 6.0);
     }
 
     #[test]

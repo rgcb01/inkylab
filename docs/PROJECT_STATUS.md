@@ -1830,6 +1830,40 @@ cambios; I := P / 10 da «Circular definition» en P, V e I y «Depends on
 **Pendiente de ADR-0007**: unidades, alcances por capítulo, referencias
 guardadas por id, estados pendiente/obsoleto visibles.
 
+## ADR-0007: unidades (esta sesión)
+
+Continuación directa de la porción anterior (pedido: "sigue" → unidades,
+lo siguiente del roadmap). `crates/engineering-core/src/units.rs`, sin
+crate externo (se evaluó `uom`, `dimensioned` y `rink-core` como pide el
+ADR; ninguno encaja con unidades que escribe el usuario en tiempo de
+ejecución con nuestro propio parser). 7 dimensiones base SI, 28 unidades
+con nombre, 20 prefijos del SI; unidades pegadas a un número (`4.7 kΩ`,
+`9.81 m/s^2`); nombres sueltos resueltos como variable del documento o,
+si no existe, como unidad. Diagnósticos dimensionales (unidades
+incompatibles, función o exponente que no admite unidades, potencia no
+entera). El resultado se muestra en una unidad legible con prefijo de
+ingeniería; el valor guardado sigue en SI. Documento de demostración
+ampliado con fuerza, velocidad y energía con unidades reales.
+
+**Defecto real encontrado y corregido verificando en nativo**: la
+dimensión de V se mostraba "kg·m²/s³·A" en el inspector — se lee como
+(kg·m²/s³)·A, con A en el numerador, no como la dimensión real (A también
+divide). Corregido: paréntesis cuando el denominador tiene más de un
+factor. Ninguna prueba existente lo detectaba; se añadió una.
+
+**Verificación**: 44/44 pruebas del núcleo (incluida la del defecto
+anterior), clippy limpio, svelte-check y eslint limpios, 279/279
+Playwright. **Nativo** (`native-units-check.mjs`, núcleo real): R=4.7 kΩ,
+I=2.5 mA → V=11.75 V; F = 75 kg · 9.81 m/s² = 735.75 N; v = 36 km/1 h =
+10 m/s; E = ½·75 kg·v² = 3.75 kJ; `2 m + 3 s` → "Incompatible units: m
+and s"; `sqrt(16 m^2)` = 4 m; inspector con unidad "V" y dimensión
+"kg·m²/(s³·A)". Documento de prueba cerrado sin guardar.
+
+**Pendiente de ADR-0007**: alcances por capítulo, referencias guardadas
+por id, estados pendiente/obsoleto visibles. Pendiente de unidades:
+temperaturas con cero desplazado, unidad de presentación elegida por el
+usuario, unidades imperiales.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

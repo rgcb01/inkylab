@@ -57,7 +57,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Expresión evaluable | Parcial | Árbol de expresión en Rust (`expression.rs`): `+ - * / ^`, notación científica, `pi`, `e`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`, `log10`, `abs`. Sin unidades. |
 | Variables, alcances global/público/privado | Parcial | Variables `nombre := expr` en un ámbito (el documento), con id de bloque estable (`sheet.rs`, ADR-0007). Sin alcances por capítulo ni visibilidad. |
 | Grafo reactivo, estados pendiente/obsoleto/válido/inválido | Parcial | Grafo de dependencias en orden topológico (el orden del documento no importa), ciclos como diagnóstico; se recalcula todo el documento (determinista: lo independiente no cambia). Sin estados pendiente/obsoleto visibles. |
-| Unidades y dimensiones | No iniciado | ADR-0007. |
+| Unidades y dimensiones | Parcial | 7 dimensiones base SI, prefijos, unidades derivadas con nombre (`units.rs`); valor en SI, se muestra en una unidad legible con prefijo de ingeniería. Suma/resta de dimensiones distintas es diagnóstico. Sin °C/°F (cero desplazado) ni unidades imperiales. |
 | Diagnósticos | Parcial | Por bloque y en el idioma de la interfaz: sintaxis, no definida, definida dos veces, nombre reservado o inválido, definición circular (con el ciclo real), depende de un error, resultado no finito. |
 
 ## 04 · Proyectos, portabilidad e InkVersion

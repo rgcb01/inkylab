@@ -15,7 +15,14 @@ export type CalcResult = {
   defines: string | null;
   /** Nombres que usa, en orden. */
   uses: string[];
+  /** Valor en SI. */
   value: number | null;
+  /** Valor en la unidad mostrada (`29.375` para 0.029375 W) y esa unidad
+      (`mW`; "" sin dimensión). Los elige el núcleo (units.rs). */
+  displayValue?: number | null;
+  unit?: string;
+  /** Dimensión en unidades base SI (`kg·m²/s³`; `1` sin dimensión). */
+  dimension?: string;
   /** Diagnóstico en el idioma de la interfaz. */
   error: string | null;
 };
@@ -61,4 +68,18 @@ export const calculationResults = {
  */
 export function formatValue(v: number): string {
   return String(Number(v.toPrecision(6)));
+}
+
+/** Resultado para mostrar: valor redondeado y su unidad (`29.375 mW`). */
+export function formatResult(r: CalcResult): string {
+  const v = r.displayValue ?? r.value;
+  if (v === null || v === undefined) return "";
+  return r.unit ? `${formatValue(v)} ${r.unit}` : formatValue(v);
+}
+
+/** Lo mismo con todas las cifras. */
+export function fullResult(r: CalcResult): string {
+  const v = r.displayValue ?? r.value;
+  if (v === null || v === undefined) return "";
+  return r.unit ? `${v} ${r.unit}` : String(v);
 }

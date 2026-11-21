@@ -15,11 +15,26 @@ type Req = { blocks: { id: string; source: string }[]; locale: string };
 
 const RESULTS: Record<
   string,
-  { value?: number; error?: string; defines?: string; uses?: string[] }
+  {
+    value?: number;
+    displayValue?: number;
+    unit?: string;
+    dimension?: string;
+    error?: string;
+    defines?: string;
+    uses?: string[];
+  }
 > = {
   "R := 4.7": { value: 4.7, defines: "R" },
   "I := 2.5": { value: 2.5, defines: "I" },
   "V := I * R": { value: 11.75, defines: "V", uses: ["I", "R"] },
+  "P := 11.75 V * 2.5 mA": {
+    value: 0.029375,
+    displayValue: 29.375,
+    unit: "mW",
+    dimension: "kg·m²/s³",
+    defines: "P",
+  },
   "V / 3": { value: 3.9166666666666665, uses: ["V"] },
   "x * 2": { error: "«x» no está definida", uses: ["x"] },
 };
@@ -39,7 +54,7 @@ async function installSheetMock(page: Page) {
       },
       unregisterCallback() {},
       async invoke(cmd: string, args: Record<string, unknown>) {
-        if (cmd === "file_schema_version") return 3;
+        if (cmd === "file_schema_version") return 4;
         if (cmd === "plugin:event|listen") return next++;
         if (cmd === "plugin:fs|read_dir") return [];
         if (cmd === "evaluate_sheet") {
@@ -52,6 +67,9 @@ async function installSheetMock(page: Page) {
               defines: r.defines ?? null,
               uses: r.uses ?? [],
               value: r.value ?? null,
+              displayValue: r.displayValue ?? r.value ?? null,
+              unit: r.unit ?? "",
+              dimension: r.dimension ?? "1",
               error: r.error ?? null,
             };
           });
@@ -166,4 +184,20 @@ test("pegar un cálculo duplicado le da otra identidad", async ({ page }) => {
     .toBe(2);
   const ids = (await lastRequest(page)).blocks.map((b) => b.id);
   expect(ids).toContain(id);
+});
+
+test("el resultado lleva la unidad que elige el núcleo; el inspector, unidad y dimensión", async ({
+  page,
+}) => {
+  await installSheetMock(page);
+  await page.goto("/");
+  await newDocument(page);
+  await addCalc(page, "P := 11.75 V * 2.5 mA");
+  const result = blocks(page).first().locator(".calculation-result");
+  await expect(result).toHaveText("29.375 mW");
+  await expect(result).toHaveAttribute("title", "29.375 mW");
+  await blocks(page).first().locator(".calculation-equals").click();
+  const inspector = page.getByRole("complementary", { name: "Propiedades del documento" });
+  await expect(inspector.locator("code", { hasText: /^mW$/ })).toBeVisible();
+  await expect(inspector.getByText("kg·m²/s³")).toBeVisible();
 });

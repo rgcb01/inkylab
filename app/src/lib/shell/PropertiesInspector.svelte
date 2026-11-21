@@ -20,7 +20,7 @@
     type PageFormatOverrides,
   } from "./pageFormat";
   import { pageStartAt } from "./PageStartExtension";
-  import { calculationResults } from "./calculationResults.svelte";
+  import { calculationResults, fullResult } from "./calculationResults.svelte";
   import Checkbox from "$lib/ui/Checkbox.svelte";
   import { tick } from "svelte";
   import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
@@ -190,7 +190,7 @@
           {#if calc}
             <PropertyField label={m.inspector.value}>
               {#if calc.value !== null}
-                <code class="inspector-code" title={String(calc.value)}>{String(calc.value)}</code>
+                <code class="inspector-code" title={fullResult(calc)}>{fullResult(calc)}</code>
               {:else}
                 <span class="inspector-value calc-error">{calc.error}</span>
               {/if}
@@ -212,8 +212,17 @@
             {/if}
           {/if}
           <PropertyField label={m.inspector.units}>
-            <span class="inspector-value muted">{m.inspector.noUnits}</span>
+            {#if calc?.unit}
+              <code class="inspector-code">{calc.unit}</code>
+            {:else}
+              <span class="inspector-value muted">{m.inspector.noUnits}</span>
+            {/if}
           </PropertyField>
+          {#if calc?.dimension && calc.dimension !== "1"}
+            <PropertyField label={m.inspector.dimension}>
+              <code class="inspector-code">{calc.dimension}</code>
+            </PropertyField>
+          {/if}
           <p class="inspector-hint">{m.inspector.calcHint}</p>
         {:else if selection.kind === "heading"}
           <PropertyField label={m.inspector.level}>

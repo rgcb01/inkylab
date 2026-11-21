@@ -11,6 +11,7 @@
 //! Parser propio (no un crate de evaluación de strings): el árbol es la base
 //! sobre la que se añaden unidades y alcances (ADR-0005, ADR-0007).
 
+use crate::units::{is_unit, unit, Dim, Quantity};
 use std::fmt;
 
 /// Error real de evaluación, con suficiente detalle para mostrarlo al
@@ -36,6 +37,23 @@ pub enum EvalError {
     /// El resultado no es un real finito (raíz de un negativo, ln(0),
     /// desbordamiento).
     NotFinite,
+    /// Suma o resta de magnitudes de distinta dimensión (`2 m + 3 s`).
+    IncompatibleUnits(String, String),
+    /// Una función que solo admite valores sin unidades (`sin(2 m)`).
+    FunctionNeedsDimensionless(String, String),
+    /// Un exponente con unidades (`2 ^ (3 m)`).
+    ExponentNeedsDimensionless(String),
+    /// Potencia o raíz que no da exponentes enteros (`sqrt(2 m)`).
+    NonIntegralPower(String),
+}
+
+/// Dimensión para un mensaje: «sin unidades» en lugar de `1`.
+fn dim_text(d: &str, lang: Lang) -> String {
+    match (d, lang) {
+        ("1", Lang::Es) => "sin unidades".into(),
+        ("1", Lang::En) => "no units".into(),
+        _ => d.to_string(),
+    }
 }
 
 /// Profundidad máxima del árbol (paréntesis, signos y operaciones
@@ -107,6 +125,32 @@ impl EvalError {
             (Lang::En, EvalError::UnknownFunction(n)) => format!("Unknown function: '{n}'"),
             (Lang::Es, EvalError::NotFinite) => "El resultado no es un número real finito".into(),
             (Lang::En, EvalError::NotFinite) => "The result is not a finite real number".into(),
+            (l, EvalError::IncompatibleUnits(a, b)) => {
+                let (a, b) = (dim_text(a, l), dim_text(b, l));
+                match l {
+                    Lang::Es => format!("Unidades incompatibles: {a} y {b}"),
+                    Lang::En => format!("Incompatible units: {a} and {b}"),
+                }
+            }
+            (l, EvalError::FunctionNeedsDimensionless(f, got)) => {
+                let got = dim_text(got, l);
+                match l {
+                    Lang::Es => format!("{f}() necesita un valor sin unidades (recibió {got})"),
+                    Lang::En => format!("{f}() needs a value without units (got {got})"),
+                }
+            }
+            (Lang::Es, EvalError::ExponentNeedsDimensionless(got)) => {
+                format!("El exponente debe ser sin unidades (es {got})")
+            }
+            (Lang::En, EvalError::ExponentNeedsDimensionless(got)) => {
+                format!("The exponent must have no units (it is {got})")
+            }
+            (Lang::Es, EvalError::NonIntegralPower(d)) => {
+                format!("Esa potencia de {d} no da unidades con exponentes enteros")
+            }
+            (Lang::En, EvalError::NonIntegralPower(d)) => {
+                format!("That power of {d} does not give whole unit exponents")
+            }
         }
     }
 }
@@ -148,6 +192,40 @@ impl Func {
         Func::ALL.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)
     }
 
+    pub fn name(self) -> &'static str {
+        Func::ALL
+            .iter()
+            .find(|(_, f)| *f == self)
+            .map(|(n, _)| *n)
+            .unwrap_or("")
+    }
+
+    /// Aplica la función a una magnitud: `abs` conserva la unidad, `sqrt`
+    /// la parte por la mitad; el resto solo admite valores sin unidades.
+    fn apply_quantity(self, q: Quantity) -> Result<Quantity, EvalError> {
+        match self {
+            Func::Abs => Ok(Quantity {
+                value: q.value.abs(),
+                dim: q.dim,
+            }),
+            Func::Sqrt => {
+                let dim = q
+                    .dim
+                    .pow(0.5)
+                    .ok_or_else(|| EvalError::NonIntegralPower(q.dim.to_string()))?;
+                Ok(Quantity {
+                    value: q.value.sqrt(),
+                    dim,
+                })
+            }
+            _ if !q.dim.is_none() => Err(EvalError::FunctionNeedsDimensionless(
+                self.name().to_string(),
+                q.dim.to_string(),
+            )),
+            _ => Ok(Quantity::number(self.apply(q.value))),
+        }
+    }
+
     fn apply(self, x: f64) -> f64 {
         match self {
             Func::Sqrt => x.sqrt(),
@@ -187,6 +265,11 @@ pub enum BinOp {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
     Num(f64),
+    /// Unidad escrita tras un número (`4.7 kΩ`): siempre la unidad, aunque
+    /// exista una variable con ese nombre.
+    Unit(String),
+    /// Un nombre: variable del documento, constante o, si no hay variable
+    /// con ese nombre, unidad (`9.81 m/s^2`: `s` es el segundo).
     Var(String),
     Neg(Box<Expr>),
     Bin(BinOp, Box<Expr>, Box<Expr>),
@@ -201,7 +284,7 @@ impl Expr {
         let mut stack = vec![self];
         while let Some(e) = stack.pop() {
             match e {
-                Expr::Num(_) => {}
+                Expr::Num(_) | Expr::Unit(_) => {}
                 Expr::Var(n) => {
                     if constant(n).is_none() && !out.contains(n) {
                         out.push(n.clone());
@@ -218,42 +301,124 @@ impl Expr {
         out
     }
 
-    /// Evalúa con `lookup` para los nombres que no son constantes.
-    pub fn eval(&self, lookup: &dyn Fn(&str) -> Option<f64>) -> Result<f64, EvalError> {
-        let value = self.eval_inner(lookup)?;
-        if value.is_finite() {
-            Ok(value)
+    /// Evalúa con `lookup` para las variables del documento. Devuelve la
+    /// magnitud en SI con su dimensión.
+    pub fn eval(&self, lookup: &dyn Fn(&str) -> Option<Quantity>) -> Result<Quantity, EvalError> {
+        let q = self.eval_inner(lookup)?;
+        if q.value.is_finite() {
+            Ok(q)
         } else {
             Err(EvalError::NotFinite)
         }
     }
 
-    fn eval_inner(&self, lookup: &dyn Fn(&str) -> Option<f64>) -> Result<f64, EvalError> {
-        Ok(match self {
-            Expr::Num(n) => *n,
-            Expr::Var(name) => constant(name)
-                .or_else(|| lookup(name))
-                .ok_or_else(|| EvalError::UndefinedVariable(name.clone()))?,
-            Expr::Neg(a) => -a.eval_inner(lookup)?,
-            Expr::Call(f, a) => f.apply(a.eval_inner(lookup)?),
-            Expr::Bin(op, a, b) => {
-                let x = a.eval_inner(lookup)?;
-                let y = b.eval_inner(lookup)?;
-                match op {
-                    BinOp::Add => x + y,
-                    BinOp::Sub => x - y,
-                    BinOp::Mul => x * y,
-                    BinOp::Div => {
-                        if y == 0.0 {
-                            return Err(EvalError::DivisionByZero);
-                        }
-                        x / y
+    /// Evaluación en post-orden con pila explícita: la profundidad del árbol
+    /// no consume pila del hilo (con unidades, cada nivel recursivo pesaba
+    /// lo bastante para desbordar 2 MB con 1 000 sumandos en debug).
+    fn eval_inner(&self, lookup: &dyn Fn(&str) -> Option<Quantity>) -> Result<Quantity, EvalError> {
+        enum Task<'a> {
+            Visit(&'a Expr),
+            Apply(&'a Expr),
+        }
+        let mut tasks = vec![Task::Visit(self)];
+        let mut vals: Vec<Quantity> = Vec::new();
+        while let Some(task) = tasks.pop() {
+            match task {
+                Task::Visit(e) => match e {
+                    Expr::Num(n) => vals.push(Quantity::number(*n)),
+                    Expr::Unit(name) => vals.push(
+                        unit(name).ok_or_else(|| EvalError::UndefinedVariable(name.clone()))?,
+                    ),
+                    Expr::Var(name) => vals.push(
+                        constant(name)
+                            .map(Quantity::number)
+                            .or_else(|| lookup(name))
+                            .or_else(|| unit(name))
+                            .ok_or_else(|| EvalError::UndefinedVariable(name.clone()))?,
+                    ),
+                    Expr::Neg(a) | Expr::Call(_, a) => {
+                        tasks.push(Task::Apply(e));
+                        tasks.push(Task::Visit(a));
                     }
-                    BinOp::Pow => x.powf(y),
+                    Expr::Bin(_, a, b) => {
+                        tasks.push(Task::Apply(e));
+                        tasks.push(Task::Visit(b));
+                        tasks.push(Task::Visit(a));
+                    }
+                },
+                Task::Apply(e) => {
+                    let result = match e {
+                        Expr::Neg(_) => {
+                            let q = vals.pop().expect("operando");
+                            Quantity {
+                                value: -q.value,
+                                dim: q.dim,
+                            }
+                        }
+                        Expr::Call(f, _) => f.apply_quantity(vals.pop().expect("argumento"))?,
+                        Expr::Bin(op, _, _) => {
+                            let y = vals.pop().expect("operando derecho");
+                            let x = vals.pop().expect("operando izquierdo");
+                            binary(*op, x, y)?
+                        }
+                        _ => unreachable!("solo nodos con hijos se aplican"),
+                    };
+                    vals.push(result);
                 }
             }
-        })
+        }
+        Ok(vals.pop().expect("un resultado"))
     }
+}
+
+/// Una operación binaria entre magnitudes, con su regla dimensional.
+fn binary(op: BinOp, x: Quantity, y: Quantity) -> Result<Quantity, EvalError> {
+    let overflow = || EvalError::NonIntegralPower(x.dim.to_string());
+    Ok(match op {
+        BinOp::Add | BinOp::Sub => {
+            if x.dim != y.dim {
+                return Err(EvalError::IncompatibleUnits(
+                    x.dim.to_string(),
+                    y.dim.to_string(),
+                ));
+            }
+            let value = if op == BinOp::Add {
+                x.value + y.value
+            } else {
+                x.value - y.value
+            };
+            Quantity { value, dim: x.dim }
+        }
+        BinOp::Mul => Quantity {
+            value: x.value * y.value,
+            dim: x.dim.times(y.dim).ok_or_else(overflow)?,
+        },
+        BinOp::Div => {
+            if y.value == 0.0 {
+                return Err(EvalError::DivisionByZero);
+            }
+            Quantity {
+                value: x.value / y.value,
+                dim: x.dim.per(y.dim).ok_or_else(overflow)?,
+            }
+        }
+        BinOp::Pow => {
+            if !y.dim.is_none() {
+                return Err(EvalError::ExponentNeedsDimensionless(y.dim.to_string()));
+            }
+            let dim = if x.dim.is_none() {
+                Dim::NONE
+            } else {
+                x.dim
+                    .pow(y.value)
+                    .ok_or_else(|| EvalError::NonIntegralPower(x.dim.to_string()))?
+            };
+            Quantity {
+                value: x.value.powf(y.value),
+                dim,
+            }
+        }
+    })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -449,10 +614,43 @@ impl Parser {
         Ok(base)
     }
 
-    // primary := NUMBER | NAME | NAME '(' expression ')' | '(' expression ')'
+    /// Unidad pegada a un número: `4.7 kΩ`, `3 m^2` (el exponente es solo de
+    /// la unidad). Solo si el nombre es una unidad y no una llamada.
+    fn parse_unit_suffix(&mut self) -> Result<Option<Node>, EvalError> {
+        let Some(Token::Ident(name)) = self.peek() else {
+            return Ok(None);
+        };
+        if !is_unit(name) || matches!(self.tokens.get(self.pos + 1), Some(Token::LParen)) {
+            return Ok(None);
+        }
+        let name = name.clone();
+        self.advance();
+        let unit_node = (Expr::Unit(name), 1);
+        if !matches!(self.peek(), Some(Token::Caret)) {
+            return Ok(Some(unit_node));
+        }
+        self.advance();
+        let negative = matches!(self.peek(), Some(Token::Minus));
+        if negative {
+            self.advance();
+        }
+        match self.advance() {
+            Some(Token::Number(p)) => {
+                let p = if negative { -p } else { p };
+                Ok(Some(bin(BinOp::Pow, unit_node, (Expr::Num(p), 1))?))
+            }
+            _ => Err(EvalError::UnexpectedEndOfInput),
+        }
+    }
+
+    // primary := NUMBER [UNIT ['^' ['-'] NUMBER]] | NAME | NAME '(' expression ')'
+    //          | '(' expression ')'
     fn parse_primary(&mut self) -> Result<Node, EvalError> {
         match self.advance() {
-            Some(Token::Number(n)) => Ok((Expr::Num(n), 1)),
+            Some(Token::Number(n)) => match self.parse_unit_suffix()? {
+                Some(u) => bin(BinOp::Mul, (Expr::Num(n), 1), u),
+                None => Ok((Expr::Num(n), 1)),
+            },
             Some(Token::Ident(name)) => {
                 if !matches!(self.peek(), Some(Token::LParen)) {
                     return Ok((Expr::Var(name), 1));
@@ -500,9 +698,15 @@ pub fn parse(input: &str) -> Result<Expr, EvalError> {
     Ok(expr)
 }
 
-/// Evalúa una expresión sin variables (solo constantes) y devuelve su valor.
-pub fn evaluate(input: &str) -> Result<f64, EvalError> {
+/// Evalúa una expresión sin variables (constantes y unidades) y devuelve su
+/// magnitud en SI.
+pub fn evaluate_quantity(input: &str) -> Result<Quantity, EvalError> {
     parse(input)?.eval(&|_| None)
+}
+
+/// Como `evaluate_quantity`, solo el valor en SI.
+pub fn evaluate(input: &str) -> Result<f64, EvalError> {
+    evaluate_quantity(input).map(|q| q.value)
 }
 
 #[cfg(test)]
@@ -576,13 +780,13 @@ mod tests {
         let e = parse("V / R + pi * R - sqrt(I)").unwrap();
         assert_eq!(e.variables(), vec!["V", "R", "I"]);
         let lookup = |n: &str| match n {
-            "V" => Some(10.0),
-            "R" => Some(2.0),
-            "I" => Some(4.0),
+            "V" => Some(Quantity::number(10.0)),
+            "R" => Some(Quantity::number(2.0)),
+            "I" => Some(Quantity::number(4.0)),
             _ => None,
         };
         let expected = 10.0 / 2.0 + std::f64::consts::PI * 2.0 - 2.0;
-        assert!((e.eval(&lookup).unwrap() - expected).abs() < 1e-12);
+        assert!((e.eval(&lookup).unwrap().value - expected).abs() < 1e-12);
     }
 
     #[test]
@@ -725,6 +929,72 @@ mod tests {
     }
 
     #[test]
+    fn units_after_numbers_and_as_names() {
+        let q = evaluate_quantity("2.5 mA * 4.7 kΩ").unwrap();
+        assert!((q.value - 11.75).abs() < 1e-9);
+        assert_eq!(q.dim, unit("V").unwrap().dim);
+        // `s` sin variable con ese nombre es el segundo.
+        let a = evaluate_quantity("9.81 m/s^2 * 75 kg").unwrap();
+        assert!((a.value - 735.75).abs() < 1e-9);
+        assert_eq!(a.dim, unit("N").unwrap().dim);
+        // El exponente tras una unidad es solo de la unidad.
+        let area = evaluate_quantity("3 m^2").unwrap();
+        assert_eq!(area.value, 3.0);
+        assert_eq!(area.dim, unit("m").unwrap().dim.pow(2.0).unwrap());
+        let per = evaluate_quantity("50 s^-1").unwrap();
+        assert_eq!(per.dim, unit("Hz").unwrap().dim);
+        // Velocidad: km/h a m/s.
+        let v = evaluate_quantity("36 km / 1 h").unwrap();
+        assert!((v.value - 10.0).abs() < 1e-9);
+        // Ángulos sin dimensión.
+        assert!((evaluate("sin(30 deg)").unwrap() - 0.5).abs() < 1e-12);
+        // Una unidad tras un número gana a una variable con el mismo nombre.
+        let lookup = |n: &str| (n == "V").then(|| Quantity::number(99.0));
+        let q = parse("3 V").unwrap().eval(&lookup).unwrap();
+        assert_eq!(q.value, 3.0);
+        assert_eq!(q.dim, unit("V").unwrap().dim);
+        // …y un nombre suelto es la variable si existe.
+        let q = parse("V * 2").unwrap().eval(&lookup).unwrap();
+        assert_eq!(q.value, 198.0);
+        assert!(q.dim.is_none());
+    }
+
+    #[test]
+    fn dimensional_errors() {
+        assert!(matches!(
+            evaluate("2 m + 3 s"),
+            Err(EvalError::IncompatibleUnits(_, _))
+        ));
+        assert!(matches!(
+            evaluate("2 m - 1"),
+            Err(EvalError::IncompatibleUnits(_, _))
+        ));
+        assert!(matches!(
+            evaluate("sin(2 m)"),
+            Err(EvalError::FunctionNeedsDimensionless(_, _))
+        ));
+        assert!(matches!(
+            evaluate("2 ^ (3 m)"),
+            Err(EvalError::ExponentNeedsDimensionless(_))
+        ));
+        assert!(matches!(
+            evaluate("sqrt(2 m)"),
+            Err(EvalError::NonIntegralPower(_))
+        ));
+        let r = evaluate_quantity("sqrt(16 m^2)").unwrap();
+        assert_eq!(r.value, 4.0);
+        assert_eq!(r.dim, unit("m").unwrap().dim);
+        assert_eq!(
+            evaluate("2 m + 3 s").unwrap_err().message(Lang::Es),
+            "Unidades incompatibles: m y s"
+        );
+        assert_eq!(
+            evaluate("2 m + 1").unwrap_err().message(Lang::En),
+            "Incompatible units: m and no units"
+        );
+    }
+
+    #[test]
     fn every_error_has_a_distinct_english_message() {
         let errors = [
             EvalError::EmptyExpression,
@@ -737,6 +1007,10 @@ mod tests {
             EvalError::UndefinedVariable("x".into()),
             EvalError::UnknownFunction("f".into()),
             EvalError::NotFinite,
+            EvalError::IncompatibleUnits("m".into(), "s".into()),
+            EvalError::FunctionNeedsDimensionless("sin".into(), "m".into()),
+            EvalError::ExponentNeedsDimensionless("m".into()),
+            EvalError::NonIntegralPower("m".into()),
         ];
         for e in &errors {
             let es = e.message(Lang::Es);

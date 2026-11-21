@@ -82,8 +82,8 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    propio y orientación (`schemaVersion` 3)~~ hecho; pendiente el cuaderno
    con capítulos y la carpeta de proyecto.
 5. M08–M09 con ADR-0007 (aceptado el 2026-11-17): ~~variables en un
-   documento, grafo y diagnósticos~~ hecho; pendientes unidades y
-   dimensiones, alcances por capítulo, referencias guardadas por id,
+   documento, grafo y diagnósticos~~ y ~~unidades y dimensiones~~ hecho;
+   pendientes alcances por capítulo, referencias guardadas por id,
    estados pendiente/obsoleto y contratos mínimos del Core.
 6. M05: partir párrafos y tablas largos entre hojas; líneas sueltas.
 
