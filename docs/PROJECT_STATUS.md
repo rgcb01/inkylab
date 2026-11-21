@@ -2218,6 +2218,55 @@ M08/M09 (subcapítulos, mutabilidad, sistemas simultáneos) o M05/M06.
 
 **Pendiente**: ejecutar el punto 6 y luego M10/M11 (ver ROADMAP.md).
 
+## M05: intento de partir párrafos largos por líneas — revertido (esta sesión)
+
+Pedido: punto 6 del backlog, primera mitad (partir párrafos largos; las
+huérfanas/viudas quedaron sin empezar).
+
+**Qué se intentó**: igual que una fila de tabla, tratar cada línea VISUAL
+de un párrafo como su propia unidad de corte (`pagination.ts`), decorando
+el resto de un párrafo que no cabe con un `<span>` en línea vuelto
+`display: block` (único mecanismo disponible: no hay nodo por línea, es
+solo ajuste visual del navegador). Para ubicar la posición de cada línea
+sin depender de coordenadas de pantalla (que solo resuelven lo visible en
+el viewport — primer defecto real encontrado y corregido: `posAtCoords`
+fallaba para casi todo un documento paginado largo), se implementó
+búsqueda binaria por `Range.getClientRects()` ajustada a límites de
+palabra.
+
+**Por qué se revirtió — defecto real no resuelto**: envolver el resto de
+un párrafo en un `<span>` de bloque cambia cuántas palabras caben en las
+líneas ANTERIORES al corte, de una forma que no es la misma función
+determinista en cada medición (confirmado con una reproducción aislada,
+fuera de la app: la misma partición de texto da un recuento de líneas
+distinto según detalles de qué nodos de texto rodean al `<span>`). Esto
+rompe el supuesto central de la paginación (que cada corte depende solo
+de lo que hay encima, de forma estable): la medición oscila entre dos o
+más estados sin converger nunca, en vez de estabilizarse en 1–2 pasadas
+como las demás unidades (filas, elementos de lista). Se probaron y
+descartaron, en orden: decoración por línea individual (crea un párrafo
+"texto − una línea sola − texto", el patrón que más reflowaba distinto);
+agrupar las líneas de un mismo tramo en una sola decoración (de corte real
+una página; necesario, pero no suficiente — un párrafo de muchas páginas
+seguía sin estabilizar); seguir el relleno ya aplicado por índice de línea
+en vez de por posición exacta (necesario para que el relleno no se
+pierda entre pasadas, tampoco suficiente por sí solo).
+
+**Decisión**: revertir `pagination.ts`, `DocumentEditor.svelte` y
+`print.css` a como estaban (`git checkout`); no se commiteó nada roto.
+Se queda únicamente un arreglo real e independiente encontrado en el
+camino: `table-pagination.spec.ts` "cambiar los márgenes recalcula dónde
+se parte la tabla" era intermitente de antes (7/15 fallos en 15 corridas
+seguidas, confirmado con el código SIN tocar) por una condición de
+`.poll()` que podía aprobar en falso a mitad de la relayout — corregida a
+esperar la condición real (ninguna fila fuera de hoja), ahora 40/40.
+
+**Pendiente, para un intento futuro con más tiempo**: una técnica que no
+dependa de `display: block` en mitad del flujo de texto (quizás medir con
+un elemento de maquetación aparte, fuera del documento, en vez de decorar
+el contenido real en vivo) antes de reintentar partir párrafos por
+líneas; huérfanas/viudas no se empezó.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -2227,8 +2276,12 @@ M08/M09 (subcapítulos, mutabilidad, sistemas simultáneos) o M05/M06.
 4. M00–M03, **M08 y M09 cerrados formalmente**. M04, M05, M06 y M07 en
    progreso avanzado (ver §Milestone actual arriba para el detalle real de
    cada uno — no asumir que dice "primera porción": varios ya van muy por
-   delante de eso). Próxima tarea concreta, decidida con el usuario el
-   2026-11-21: terminar el punto 6 del backlog de ROADMAP.md (párrafos
-   largos y líneas huérfanas/viudas, M05) y después empezar **M10**
-   (tablas con fórmulas y referencias reales al motor de cálculo de
-   `sheet.rs`) — ver ROADMAP.md §Backlog ordenado, punto 7.
+   delante de eso). El punto 6 del backlog (partir párrafos largos por
+   líneas, M05) se intentó esta sesión y se revirtió — defecto real de
+   CSS sin resolver, ver la sección propia arriba; huérfanas/viudas no se
+   empezó. Antes de reintentarlo hace falta una técnica distinta (no
+   decorar el texto en vivo con `display: block` en mitad del párrafo).
+   Decidido con el usuario el 2026-11-21: después de esto (resuelto o no),
+   el siguiente tramo es **M10** (tablas con fórmulas y referencias reales
+   al motor de cálculo de `sheet.rs`) y **M11** (graficación 2D) — ver
+   ROADMAP.md §Backlog ordenado, punto 7.

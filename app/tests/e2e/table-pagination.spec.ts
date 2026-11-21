@@ -107,11 +107,14 @@ test("cambiar los márgenes recalcula dónde se parte la tabla", async ({ page }
   await pasteHtml(page, table(40));
   const normal = await rowsInsideSheets(page, 25.4);
   await page.getByRole("combobox", { name: "Márgenes" }).selectOption("wide");
-  await expect
-    .poll(async () => (await rowsInsideSheets(page, 38.1)).sheets)
-    .not.toBe(normal.sheets - 1); // más margen, menos texto por hoja: no menos hojas
+  // Esperar a que la relayout realmente estabilice (no solo a que cambie
+  // el número de hojas, que podía ser igual al de antes a mitad de camino
+  // y dar un "aprobado" vacío — esta prueba resultó intermitente al
+  // medirla repetidas veces seguidas): condición directa sobre lo que
+  // importa, ninguna fila fuera de su hoja.
+  await expect.poll(async () => (await rowsInsideSheets(page, 38.1)).bad).toEqual([]);
   const wide = await rowsInsideSheets(page, 38.1);
-  expect(wide.bad).toEqual([]);
+  expect(wide.sheets).not.toBe(normal.sheets - 1); // más margen, menos texto por hoja: no menos hojas
   expect(wide.rows).toBe(41);
 });
 
