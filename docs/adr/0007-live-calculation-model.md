@@ -164,6 +164,54 @@ pantalla podría ya no ser el correcto:
   su dependiente "stale"; capturas en `docs/screenshots/`.
 - Pendiente: sistemas simultáneos (no forman parte de esta porción).
 
+## Referencias por id (§2) implementadas (2026-11-20)
+
+Hasta ahora un uso se resolvía por nombre en cada evaluación; esta porción
+le añade identidad estable (`sheet.rs`, módulo `contract.rs` para lo que ya
+era común con `expression.rs`):
+
+- **`SheetBlock::refs`**: a qué id resolvió cada bloque cada nombre que usa,
+  la última vez que se evaluó. No se guarda en el archivo — lo aprende y lo
+  manda de vuelta el frontend (`CalculationExtension.ts`, `refsCache`, por
+  editor), dura solo la sesión de edición.
+- **Sobrevive a un renombrado o a un traslado**: si un nombre deja de
+  resolver por sí solo (su definidor cambió de nombre, o el bloque se
+  trasladó a otro punto del documento) pero el id guardado sigue siendo un
+  definidor visible desde el mismo alcance, la referencia se evalúa igual
+  con su valor — nunca "no definida" por el simple hecho de haber cambiado
+  de nombre. El resultado dice qué nombre nuevo debería escribirse
+  (`BlockResult::renamed`) y el frontend reescribe el texto solo
+  (`applyRenames`), que dispara su propia reevaluación y queda estable.
+- **Nunca una reasignación silenciosa**: si el id guardado ya no existe o ya
+  no es visible desde el alcance actual (se borró, o el bloque se trasladó a
+  un capítulo con su propia definición privada del mismo nombre), el
+  resultado es "no definida" — **nunca** se cae a resolver por nombre y
+  usar en su lugar una definición distinta que por casualidad comparte el
+  nombre. Esto es justo lo que el documento maestro pedía evitar.
+- Sin referencia guardada (bloque recién escrito, o documento recién
+  abierto) se resuelve por nombre exactamente como antes: comportamiento
+  idéntico al de las porciones anteriores, probado.
+- Verificado con el núcleo real en la app nativa
+  (`scripts/native-calculation-refs-check.mjs`): renombrar `R` a `Rload`
+  deja `V` en `9.4` (nunca se rompe) y reescribe sola `V := Rload * 2`;
+  captura en `docs/screenshots/calculation-refs-native.png`.
+- Pendiente: persistir las referencias en el archivo (hoy solo duran la
+  sesión de edición — cerrar y reabrir las vuelve a aprender por nombre);
+  referencia calificada explícita (`capA.V`).
+
+## Contratos mínimos del Core (ADR-0006) implementados (2026-11-20)
+
+ADR-0006 pedía definir esto "junto con ADR-0007 (el primer servicio
+científico compartido)", no como una reestructuración aparte:
+
+- **`crates/engineering-core/src/contract.rs`**: un trait `Diagnostic`
+  (`message(&self, lang) -> String`) que nombra lo que ya era común entre
+  `expression::EvalError` y `sheet::SheetError` — el único motor real hoy.
+  Sin inventar contratos de entrada/salida genéricos sin un segundo motor
+  que confirme su forma (eso sería adivinar una abstracción, no nombrar una
+  que ya existe): queda documentado como el patrón a seguir cuando llegue
+  un motor nuevo (M13 electrónica, M14 mecánica, M15 numérico…).
+
 ## Prueba de aceptación (del documento maestro)
 
 Dos capítulos con V y R repetidos producen resultados independientes;

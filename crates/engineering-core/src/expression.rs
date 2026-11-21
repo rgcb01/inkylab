@@ -163,6 +163,14 @@ impl fmt::Display for EvalError {
 
 impl std::error::Error for EvalError {}
 
+impl crate::contract::Diagnostic for EvalError {
+    // Los métodos inherentes ganan siempre sobre los de un trait con el
+    // mismo nombre: esto llama al `message` de arriba, no se recursiona.
+    fn message(&self, lang: Lang) -> String {
+        self.message(lang)
+    }
+}
+
 /// Funciones de un argumento.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Func {

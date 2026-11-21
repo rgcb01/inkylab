@@ -25,6 +25,14 @@ export type CalcResult = {
   dimension?: string;
   /** Diagnóstico en el idioma de la interfaz. */
   error: string | null;
+  /** A qué id resolvió cada nombre que usa esta vez (ADR-0007 §2:
+      referencias por id). Lo mantiene `CalculationExtension.ts` entre
+      evaluaciones; no es un dato para mostrar. */
+  resolvedRefs?: Record<string, string>;
+  /** Pares (nombre escrito hoy → nombre nuevo) cuando una referencia
+      sobrevivió a un renombrado de su definidor: `CalculationExtension.ts`
+      reescribe el texto para que diga el nombre nuevo. */
+  renamed?: [string, string][];
 };
 
 const store = new WeakMap<object, Map<string, CalcResult>>();

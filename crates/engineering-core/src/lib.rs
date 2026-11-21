@@ -11,6 +11,7 @@
 /// anterior.
 pub const FILE_SCHEMA_VERSION: u32 = 5;
 
+pub mod contract;
 pub mod expression;
 pub mod sheet;
 pub mod units;

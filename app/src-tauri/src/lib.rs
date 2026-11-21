@@ -22,6 +22,13 @@ struct SheetBlockDto {
     /// Visible desde cualquier capítulo, no solo el suyo.
     #[serde(default)]
     global: bool,
+    /// A qué id resolvió este bloque cada nombre que usa la última vez
+    /// (ADR-0007 §2: referencias por id, para sobrevivir a un renombrado o
+    /// a un traslado). Solo dura la sesión de edición: el frontend lo
+    /// aprende de `resolved_refs` y lo manda de vuelta, nunca se guarda en
+    /// el archivo.
+    #[serde(default)]
+    refs: std::collections::HashMap<String, String>,
 }
 
 #[derive(serde::Serialize)]
@@ -39,6 +46,12 @@ struct BlockResultDto {
     /// Dimensión en unidades base SI (`kg·m²/s³`), para el inspector.
     dimension: String,
     error: Option<String>,
+    /// A qué id resolvió cada nombre que usa esta vez (para mandarlo de
+    /// vuelta como `refs` en la próxima evaluación).
+    resolved_refs: std::collections::HashMap<String, String>,
+    /// Pares (nombre escrito hoy → nombre nuevo) cuando una referencia
+    /// sobrevivió a un renombrado: el frontend reescribe el texto.
+    renamed: Vec<(String, String)>,
 }
 
 #[tauri::command]
@@ -50,7 +63,9 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
     let blocks: Vec<SheetBlock> = blocks
         .into_iter()
         .map(|b| {
-            let mut block = SheetBlock::new(b.id, b.source).in_chapter(b.scope);
+            let mut block = SheetBlock::new(b.id, b.source)
+                .in_chapter(b.scope)
+                .with_refs(b.refs);
             if b.global {
                 block = block.global();
             }
@@ -82,6 +97,8 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
                 unit,
                 dimension,
                 error,
+                resolved_refs: r.resolved_refs,
+                renamed: r.renamed,
             }
         })
         .collect()

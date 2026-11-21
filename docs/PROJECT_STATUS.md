@@ -1981,6 +1981,55 @@ warnings` sin avisos, sin cambios desde la porción anterior.
 
 **Pendiente**: sistemas simultáneos (fuera de esta porción).
 
+## ADR-0007: referencias por id; ADR-0006: contratos mínimos del Core (esta sesión)
+
+Pedido: "haz el 4 y 5" (puntos restantes del backlog: carpeta de proyecto —
+ver sección siguiente — y, de ADR-0007, referencias por id y contratos
+mínimos del Core).
+
+**Contratos mínimos del Core**: `crates/engineering-core/src/contract.rs`,
+un trait `Diagnostic` (`message(&self, lang) -> String`) que nombra lo que
+ya era común entre `expression::EvalError` y `sheet::SheetError`. Sin
+inventar un contrato de entrada/salida genérico sin un segundo motor real
+que confirme su forma (ADR-0006 lo pedía preparar "junto con ADR-0007", no
+como reestructuración aparte).
+
+**Referencias por id**: `SheetBlock::refs` (nombre usado → id de su
+definidor, aprendido de la evaluación anterior; no se guarda en el
+archivo, solo dura la sesión — `refsCache` en `CalculationExtension.ts`).
+Si un nombre deja de resolver por sí solo porque su definidor cambió de
+nombre o se trasladó, y el id guardado sigue siendo un definidor visible
+desde el mismo alcance, la referencia sobrevive (sigue evaluando con su
+valor) y el texto se reescribe solo con el nombre nuevo
+(`BlockResult::renamed`, `applyRenames`). Si el id ya no existe o ya no es
+visible, es "no definida" — **nunca** se cae a resolver por nombre y usar
+en su lugar una definición distinta que comparte el nombre por casualidad
+(la reasignación silenciosa que el documento maestro pedía evitar).
+
+**Defecto evitado durante el desarrollo**: la primera versión solo
+consultaba la referencia guardada cuando el nombre no resolvía por sí
+solo; un bloque trasladado a un capítulo con su propio `R` privado
+resolvía primero por nombre (encontraba el `R` nuevo) y nunca llegaba a
+mirar la referencia — exactamente la reasignación silenciosa que esto
+existe para evitar. Detectado por una prueba del núcleo antes de darlo por
+terminado; corregido dándole prioridad a la referencia guardada sobre la
+resolución por nombre.
+
+**Verificación**: 59/59 pruebas del núcleo (7 nuevas: sobrevive a un
+renombrado, no cae a otra definición al perder visibilidad, una referencia
+borrada es "no definida", global que se traslada y renombra a la vez…),
+clippy limpio. 292/292 Playwright (`calculation-refs.spec.ts` nuevo, con
+un núcleo simulado con la misma regla mínima, para probar el cableado del
+lado del cliente). **Nativo** (`native-calculation-refs-check.mjs`, núcleo
+real, sin simular nada): renombrar `R` a `Rload` deja `V` en `9.4` (nunca
+se rompe) y reescribe sola `V := Rload * 2`; captura en
+`docs/screenshots/calculation-refs-native.png`.
+
+**Pendiente**: persistir las referencias en el archivo (hoy solo duran la
+sesión de edición); visibilidad "pública" intermedia; referencia
+calificada explícita (`capA.V`); un segundo motor real que confirme la
+forma de un contrato de entrada/salida más amplio.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

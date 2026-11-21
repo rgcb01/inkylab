@@ -55,7 +55,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 |---|---|---|
 | Notación de presentación | Hecho | Ecuaciones en línea y en bloque (MathLive, ADR-0004), estructuras y símbolos desde la cinta. |
 | Expresión evaluable | Parcial | Árbol de expresión en Rust (`expression.rs`): `+ - * / ^`, notación científica, `pi`, `e`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`, `log10`, `abs`. |
-| Variables, alcances global/público/privado | Parcial | Variables `nombre := expr` con id de bloque estable (`sheet.rs`, ADR-0007); alcance por capítulo (privado por defecto, un ámbito más interno gana) y visibilidad global (cruza capítulos). Sin la visibilidad intermedia "pública" ni referencia calificada (`capA.V`). |
+| Variables, alcances global/público/privado | Parcial | Variables `nombre := expr` con id de bloque estable (`sheet.rs`, ADR-0007); alcance por capítulo (privado por defecto, un ámbito más interno gana) y visibilidad global (cruza capítulos). Referencias por id: sobreviven a un renombrado o traslado del definidor, sin reasignarse nunca en silencio a otra definición distinta (ADR-0007 §2) — aprendidas en la sesión, todavía no persistidas en el archivo. Sin la visibilidad intermedia "pública" ni referencia calificada (`capA.V`). |
 | Grafo reactivo, estados pendiente/obsoleto/válido/inválido | Parcial | Grafo de dependencias en orden topológico (el orden del documento no importa), ciclos como diagnóstico; se recalcula todo el documento (determinista: lo independiente no cambia). Pendiente/obsoleto visibles mientras se espera el resultado nuevo (ADR-0007 §5); sin sistemas simultáneos. |
 | Unidades y dimensiones | Parcial | 7 dimensiones base SI, prefijos, unidades derivadas con nombre (`units.rs`); valor en SI, se muestra en una unidad legible con prefijo de ingeniería. Suma/resta de dimensiones distintas es diagnóstico. Sin °C/°F (cero desplazado) ni unidades imperiales. |
 | Diagnósticos | Parcial | Por bloque y en el idioma de la interfaz: sintaxis, no definida, definida dos veces, nombre reservado o inválido, definición circular (con el ciclo real), depende de un error, resultado no finito. |
@@ -93,7 +93,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 |---|---|---|
 | Tauri + Svelte + Rust | Hecho | ADR-0001. |
 | Core separado (proyectos, identidades, persistencia) | Parcial | Un solo crate `engineering-core` (versión de esquema y expresiones); la persistencia vive en TypeScript (`persistence.ts`) porque solo escribe el JSON del documento. |
-| Contratos mínimos de módulos | No iniciado | El documento pide prepararlos desde ahora; ADR-0006 §Pendientes. |
+| Contratos mínimos de módulos | Parcial | `contract.rs`: trait `Diagnostic` compartido por `EvalError` y `SheetError`, los dos tipos de error del único motor real hoy; documentado como el patrón para un motor nuevo (M13+). Sin contratos de entrada/salida genéricos: no hay un segundo motor que confirme su forma todavía. |
 | Ink Manager, Workshop, SDK | No iniciado | |
 | Adaptadores a motores abiertos | No iniciado | |
 

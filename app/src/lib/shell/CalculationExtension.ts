@@ -39,7 +39,17 @@ declare module "@tiptap/core" {
 /** Espera tras la última tecla antes de evaluar el documento. */
 const DEBOUNCE_MS = 150;
 
-type SheetBlock = { id: string; source: string; scope: number; global: boolean };
+type SheetBlock = {
+  id: string;
+  source: string;
+  scope: number;
+  global: boolean;
+  /** A qué id resolvió este bloque cada nombre que usa la última vez
+      (ADR-0007 §2: referencias por id). Solo dura la sesión de edición
+      (`refsCache` en `sheetPlugin`): no se guarda en el archivo — si hace
+      falta, se vuelve a aprender resolviendo por nombre como siempre. */
+  refs: Record<string, string>;
+};
 
 /** Capítulo (ADR-0008) al que pertenece cada cálculo: 0 para lo que queda
     antes del primer `chapterStart` (el capítulo implícito — un documento
@@ -48,7 +58,7 @@ type SheetBlock = { id: string; source: string; scope: number; global: boolean }
     sus definiciones (ADR-0007 §3, sheet.rs). Recorre todo el documento
     (no solo el primer nivel): un cálculo puede estar dentro de una cita o
     una celda de tabla. */
-function collectBlocks(doc: PMNode): SheetBlock[] {
+function collectBlocks(doc: PMNode, refsOf: (id: string) => Record<string, string>): SheetBlock[] {
   const out: SheetBlock[] = [];
   let scope = 0;
   doc.descendants((node) => {
@@ -57,18 +67,72 @@ function collectBlocks(doc: PMNode): SheetBlock[] {
       return false;
     }
     if (node.type.name === "calculation") {
-      if (node.attrs.id)
+      if (node.attrs.id) {
+        const id = node.attrs.id as string;
         out.push({
-          id: node.attrs.id as string,
+          id,
           source: String(node.attrs.expression ?? ""),
           scope,
           global: node.attrs.global === true,
+          refs: refsOf(id),
         });
+      }
       return false;
     }
     return true;
   });
   return out;
+}
+
+/** Posición y nodo de cada bloque de cálculo del documento, por id (para
+    reescribir su expresión cuando una referencia sobrevive a un
+    renombrado — ver `applyRenames`). */
+function calculationPositions(doc: PMNode): Map<string, { pos: number; node: PMNode }> {
+  const out = new Map<string, { pos: number; node: PMNode }>();
+  doc.descendants((node, pos) => {
+    if (node.type.name === "calculation" && node.attrs.id) {
+      out.set(node.attrs.id as string, { pos, node });
+      return false;
+    }
+    return true;
+  });
+  return out;
+}
+
+/** Nombre `old` como identificador completo (no una subcadena de otro
+    nombre) en `text`, reemplazado por `next` — con cuidado de los nombres
+    griegos/con guion bajo que admite el núcleo (sheet.rs, `is_valid_name`),
+    no solo `\w` de ASCII. */
+function replaceIdentifier(text: string, oldName: string, next: string): string {
+  const escaped = oldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, "gu");
+  return text.replace(re, next);
+}
+
+/** Reescribe, en los bloques cuyo resultado trae `renamed`, el nombre viejo
+    por el nuevo en su expresión — así una referencia que sobrevivió a un
+    renombrado (ADR-0007 §2) se ve también en el texto, no solo en el
+    cálculo. Transacción propia, sin pisar lo que el usuario esté editando
+    en otro bloque. */
+function applyRenames(editor: Editor, results: CalcResult[]) {
+  const withRenames = results.filter((r) => r.renamed && r.renamed.length > 0);
+  if (withRenames.length === 0) return;
+  const positions = calculationPositions(editor.state.doc);
+  let tr = editor.state.tr;
+  let changed = false;
+  for (const r of withRenames) {
+    const found = positions.get(r.id);
+    if (!found) continue;
+    let expression = String(found.node.attrs.expression ?? "");
+    for (const [oldName, newName] of r.renamed!) {
+      expression = replaceIdentifier(expression, oldName, newName);
+    }
+    if (expression !== found.node.attrs.expression) {
+      tr = tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, expression });
+      changed = true;
+    }
+  }
+  if (changed) editor.view.dispatch(tr);
 }
 
 async function evaluateSheet(blocks: SheetBlock[]): Promise<CalcResult[]> {
@@ -97,17 +161,28 @@ function sheetPlugin(editor: Editor) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let lastSent = "";
       let seq = 0;
+      // Referencias por id (ADR-0007 §2): a qué id resolvió cada bloque
+      // cada nombre que usa, aprendido de la evaluación anterior — solo
+      // dura la sesión de edición (nunca se guarda en el archivo; ver el
+      // comentario de `SheetBlock::refs` en sheet.rs).
+      const refsCache = new Map<string, Record<string, string>>();
       const run = (force = false) => {
         timer = undefined;
         if (view.isDestroyed) return;
-        const blocks = collectBlocks(view.state.doc);
+        const blocks = collectBlocks(view.state.doc, (id) => refsCache.get(id) ?? {});
         const signature = JSON.stringify(blocks);
         if (!force && signature === lastSent) return;
         lastSent = signature;
         const mine = ++seq;
         void evaluateSheet(blocks).then((results) => {
           // Una respuesta vieja que llega tarde no pisa a una más nueva.
-          if (mine === seq && !view.isDestroyed) calculationResults.set(editor, results);
+          if (mine !== seq || view.isDestroyed) return;
+          for (const r of results) refsCache.set(r.id, r.resolvedRefs ?? {});
+          calculationResults.set(editor, results);
+          // Si alguna referencia sobrevivió a un renombrado, reescribe el
+          // texto para que diga el nombre nuevo (dispara su propio cambio
+          // de documento, que reevalúa una vez más y ya queda estable).
+          applyRenames(editor, results);
         });
       };
       const schedule = (delay = DEBOUNCE_MS) => {

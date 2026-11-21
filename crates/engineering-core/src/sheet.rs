@@ -26,11 +26,25 @@
 //! hoy con un solo ámbito — con un solo capítulo (el caso de antes) el
 //! comportamiento es idéntico al de antes, probado.
 //!
-//! Renombrar o borrar una definición nunca reasigna en silencio: dentro de
-//! su alcance no hay otra definición a la que caer (un duplicado es
-//! error). Las referencias se resuelven por nombre en cada evaluación, ya
-//! con la regla de alcance de arriba; guardarlas por id del bloque (para
-//! que sobrevivan a un renombrado) sigue pendiente (ADR-0007 §2).
+//! Borrar una definición nunca reasigna en silencio: dentro de su alcance no
+//! hay otra definición a la que caer (un duplicado es error). Las
+//! referencias se resuelven por nombre en cada evaluación, ya con la regla
+//! de alcance de arriba.
+//!
+//! **Referencias por id** (tercera porción, ADR-0007 §2): un bloque puede
+//! mandar, junto a su texto, qué id resolvió la última vez cada nombre que
+//! usa (`SheetBlock::refs`, aprendido en la evaluación anterior — no se
+//! guarda en el archivo, solo dura la sesión de edición). Si un nombre deja
+//! de resolver por sí solo (porque el bloque que lo definía cambió de
+//! nombre) pero ese id sigue siendo un definidor visible desde el mismo
+//! alcance, la referencia **sobrevive al renombrado**: se sigue evaluando
+//! con su valor y el resultado dice qué nombre nuevo debería escribirse en
+//! su lugar (`BlockResult::renamed`), para que el frontend reescriba el
+//! texto. Si el id ya no existe o ya no es visible (p. ej. se borró, o el
+//! bloque se movió a otro capítulo privado), no hay a qué cosa caer: es
+//! "no definida", nunca una reasignación muda a otra definición distinta
+//! que por casualidad comparte el nombre — eso (sobrevivir a un *traslado*
+//! entre capítulos) sigue sin decidirse y queda fuera de esta porción.
 //!
 //! Recalcular solo lo afectado: `dependents_of` da los bloques que cambian
 //! cuando cambia uno; la evaluación completa es determinista, así que un
@@ -58,6 +72,11 @@ pub struct SheetBlock {
     pub scope: usize,
     /// Visible desde cualquier capítulo (si no, solo desde el suyo).
     pub global: bool,
+    /// A qué id resolvió este bloque cada nombre que usa, la última vez que
+    /// se evaluó (aprendido de `BlockResult::resolved_refs`; vacío si nunca
+    /// se evaluó, p. ej. recién abierto el documento). Permite sobrevivir a
+    /// un renombrado — ver el comentario del módulo.
+    pub refs: HashMap<String, String>,
 }
 
 impl SheetBlock {
@@ -67,6 +86,7 @@ impl SheetBlock {
             source: source.into(),
             scope: 0,
             global: false,
+            refs: HashMap::new(),
         }
     }
 
@@ -79,6 +99,12 @@ impl SheetBlock {
     /// Visible desde cualquier capítulo, no solo el suyo.
     pub fn global(mut self) -> Self {
         self.global = true;
+        self
+    }
+
+    /// Últimas referencias conocidas (nombre usado → id de su definidor).
+    pub fn with_refs(mut self, refs: HashMap<String, String>) -> Self {
+        self.refs = refs;
         self
     }
 }
@@ -143,6 +169,14 @@ impl SheetError {
     }
 }
 
+impl crate::contract::Diagnostic for SheetError {
+    // Los métodos inherentes ganan siempre sobre los de un trait con el
+    // mismo nombre: esto llama al `message` de arriba, no se recursiona.
+    fn message(&self, lang: Lang) -> String {
+        self.message(lang)
+    }
+}
+
 fn cycle_text(names: &[String]) -> String {
     let mut parts: Vec<&str> = names.iter().map(String::as_str).collect();
     if let Some(first) = names.first() {
@@ -161,6 +195,13 @@ pub struct BlockResult {
     pub uses: Vec<String>,
     /// Magnitud en SI con su dimensión (`units::format` la presenta).
     pub value: Result<Quantity, SheetError>,
+    /// A qué id resolvió cada nombre que usa esta vez (para que el llamador
+    /// lo mande de vuelta como `SheetBlock::refs` en la próxima evaluación).
+    pub resolved_refs: HashMap<String, String>,
+    /// Pares (nombre escrito hoy en el texto → nombre nuevo de su
+    /// definidor) cuando una referencia sobrevivió a un renombrado: el
+    /// texto de este bloque debería reescribirse para usar el nombre nuevo.
+    pub renamed: Vec<(String, String)>,
 }
 
 struct Parsed {
@@ -214,6 +255,13 @@ struct Graph {
     /// Para cada bloque, a qué índice de bloque resuelve cada nombre que usa
     /// (los nombres ambiguos o no definidos no aparecen: ya son diagnóstico).
     resolved: Vec<HashMap<String, usize>>,
+    /// Para cada bloque, el id de definidor que resolvió cada nombre esta
+    /// vez (clave = nombre que debería quedar escrito, ver el comentario del
+    /// módulo sobre referencias por id).
+    resolved_refs: Vec<HashMap<String, String>>,
+    /// Para cada bloque, pares (nombre escrito hoy → nombre nuevo) cuando
+    /// una referencia sobrevivió a un renombrado.
+    renamed: Vec<Vec<(String, String)>>,
 }
 
 fn build_graph(blocks: &[SheetBlock]) -> Graph {
@@ -257,30 +305,78 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
         }
     }
 
+    let id_to_index: HashMap<&str, usize> = blocks
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.id.as_str(), i))
+        .collect();
+    // Visible desde `scope`: su propio capítulo, o cualquiera si es global.
+    let visible_from = |d: usize, scope: usize| blocks[d].scope == scope || blocks[d].global;
+
     // Grafo: arista definidor → usuario. El propio capítulo gana siempre
     // (sombreado); si no define el nombre, se busca una global única de
-    // cualquier capítulo. Ambiguo (local o global) o inexistente (y no es
-    // una unidad) es un diagnóstico inmediato (no hay a quién esperar).
+    // cualquier capítulo. Ambiguo (local o global) es un diagnóstico
+    // inmediato (no hay a quién esperar).
+    //
+    // Antes de resolver por nombre, si hay una referencia guardada para ese
+    // nombre (sobrevive a un renombrado o a un traslado — ver el comentario
+    // del módulo) se decide SOLO con ella, sin mirar siquiera si el nombre
+    // resolvería por sí solo a otra cosa: si el id sigue siendo un
+    // definidor visible, gana ella (aunque el nombre haya cambiado); si ya
+    // no existe o ya no es visible, es "no definida" — nunca se cae a lo
+    // que el nombre encuentre ahora por su cuenta (eso sería la reasignación
+    // silenciosa que esto existe para evitar). Sin referencia guardada para
+    // ese nombre, se resuelve por nombre exactamente como antes.
     let mut deps: Vec<Vec<usize>> = vec![Vec::new(); n];
     let mut users: Vec<Vec<usize>> = vec![Vec::new(); n];
     let mut resolved: Vec<HashMap<String, usize>> = vec![HashMap::new(); n];
-    for i in 0..n {
+    let mut resolved_refs: Vec<HashMap<String, String>> = vec![HashMap::new(); n];
+    let mut renamed: Vec<Vec<(String, String)>> = vec![Vec::new(); n];
+    'blocks: for i in 0..n {
         if value[i].is_some() {
             continue;
         }
         let scope = blocks[i].scope;
         for u in &uses[i] {
+            if let Some(stored_id) = blocks[i].refs.get(u) {
+                let valid = id_to_index
+                    .get(stored_id.as_str())
+                    .copied()
+                    .filter(|&d| visible_from(d, scope))
+                    .filter(|&d| parsed[d].defines.is_some());
+                match valid {
+                    Some(d) => {
+                        let new_name = parsed[d].defines.as_deref().unwrap();
+                        if new_name != u {
+                            renamed[i].push((u.clone(), new_name.to_string()));
+                        }
+                        resolved_refs[i].insert(new_name.to_string(), blocks[d].id.clone());
+                        resolved[i].insert(u.clone(), d);
+                        if !deps[i].contains(&d) {
+                            deps[i].push(d);
+                            users[d].push(i);
+                        }
+                        continue;
+                    }
+                    None => {
+                        value[i] = Some(Err(SheetError::Undefined(u.clone())));
+                        continue 'blocks;
+                    }
+                }
+            }
             let definer = match local_definers.get(&(scope, u.as_str())) {
                 Some(v) if v.len() == 1 => Some(Some(v[0])),
                 Some(_) => Some(None), // ambiguo en el propio capítulo
                 None => match global_definers.get(u.as_str()) {
                     Some(v) if v.len() == 1 => Some(Some(v[0])),
                     Some(_) => Some(None), // ambiguo entre globales
-                    None => None,          // nadie lo define: ¿una unidad?
+                    None => None,          // nadie lo define por nombre
                 },
             };
             match definer {
                 Some(Some(d)) => {
+                    let name = parsed[d].defines.clone().unwrap_or_else(|| u.clone());
+                    resolved_refs[i].insert(name, blocks[d].id.clone());
                     resolved[i].insert(u.clone(), d);
                     if !deps[i].contains(&d) {
                         deps[i].push(d);
@@ -289,12 +385,12 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
                 }
                 Some(None) => {
                     value[i] = Some(Err(SheetError::Dependency(u.clone())));
-                    break;
+                    continue 'blocks;
                 }
                 None if is_unit(u) => {} // `s` en `m/s`: la unidad, no una variable
                 None => {
                     value[i] = Some(Err(SheetError::Undefined(u.clone())));
-                    break;
+                    continue 'blocks;
                 }
             }
         }
@@ -307,6 +403,8 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
         deps,
         users,
         resolved,
+        resolved_refs,
+        renamed,
     }
 }
 
@@ -321,6 +419,8 @@ pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
         deps,
         users,
         resolved,
+        mut resolved_refs,
+        mut renamed,
     } = build_graph(blocks);
 
     // Orden topológico (Kahn) sobre los bloques sin diagnóstico previo; los
@@ -392,6 +492,8 @@ pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
             defines: parsed[i].defines.clone(),
             uses: uses[i].clone(),
             value: value[i].take().expect("todo bloque queda resuelto"),
+            resolved_refs: std::mem::take(&mut resolved_refs[i]),
+            renamed: std::mem::take(&mut renamed[i]),
         })
         .collect()
 }
@@ -765,5 +867,119 @@ mod tests {
         // ni un documento sin capítulos ni las pruebas de arriba cambian.
         let r = sheet(&["R := 4.7", "V := R * 2"]);
         assert_eq!(val(&r[1]), 9.4);
+    }
+
+    // ── Referencias por id (ADR-0007 §2, tercera porción) ────────────────
+
+    #[test]
+    fn every_successful_resolution_is_reported_so_the_caller_can_remember_it() {
+        // Sin `refs` todavía (documento recién abierto): se resuelve por
+        // nombre como siempre, y además se informa a qué id resolvió, listo
+        // para que el llamador lo mande de vuelta la próxima vez.
+        let blocks = vec![
+            SheetBlock::new("r", "R := 4.7"),
+            SheetBlock::new("v", "V := R * 2"),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(
+            out[1].resolved_refs.get("R").map(String::as_str),
+            Some("r")
+        );
+        assert!(out[1].renamed.is_empty());
+    }
+
+    #[test]
+    fn a_rename_is_undefined_without_a_stored_ref() {
+        // Sin referencia guardada (el caso de antes de esta porción):
+        // renombrar el definidor rompe a quien lo usaba, como siempre.
+        let blocks = vec![
+            SheetBlock::new("r", "Rload := 4.7"),
+            SheetBlock::new("v", "V := R * 2"),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(out[1].value, Err(SheetError::Undefined("R".into())));
+    }
+
+    #[test]
+    fn a_stored_ref_survives_a_rename_of_its_definer() {
+        // "v" ya sabía (de una evaluación anterior) que su "R" resolvía al
+        // bloque "r". Si "r" ahora define "Rload" en vez de "R", "v" sigue
+        // evaluando con su valor (no "no definida") y dice que debería
+        // reescribirse para decir "Rload".
+        let blocks = vec![
+            SheetBlock::new("r", "Rload := 4.7"),
+            SheetBlock::new("v", "V := R * 2").with_refs(HashMap::from([("R".into(), "r".into())])),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(val(&out[1]), 9.4);
+        assert_eq!(out[1].renamed, vec![("R".to_string(), "Rload".to_string())]);
+        assert_eq!(
+            out[1].resolved_refs.get("Rload").map(String::as_str),
+            Some("r")
+        );
+    }
+
+    #[test]
+    fn a_stored_ref_to_a_deleted_block_is_simply_undefined() {
+        // "v" recordaba un id que ya no existe en el documento (se borró el
+        // bloque que lo definía): no hay a qué caer, nunca una reasignación
+        // muda a otra definición distinta.
+        let blocks = vec![SheetBlock::new("v", "V := R * 2")
+            .with_refs(HashMap::from([("R".into(), "ya-no-existe".into())]))];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(out[0].value, Err(SheetError::Undefined("R".into())));
+    }
+
+    #[test]
+    fn a_stored_ref_no_longer_visible_from_this_scope_does_not_silently_reassign() {
+        // "v" (capítulo 1) recordaba el "R" del capítulo 0 (id "a-r"), de
+        // cuando compartían capítulo. Si "v" se traslada al capítulo 1, que
+        // tiene su propio "R" privado (id "b-r"), la referencia guardada ya
+        // no es visible desde ahí: el resultado es "no definida", NUNCA una
+        // reasignación silenciosa al "R" (distinto) del capítulo 1 — eso
+        // (sobrevivir a un traslado) sigue fuera de esta porción.
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7").in_chapter(0),
+            SheetBlock::new("b-r", "R := 10").in_chapter(1),
+            SheetBlock::new("v", "V := R * 2")
+                .in_chapter(1)
+                .with_refs(HashMap::from([("R".into(), "a-r".into())])),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(out[2].value, Err(SheetError::Undefined("R".into())));
+    }
+
+    #[test]
+    fn a_global_reference_survives_both_a_move_and_a_rename_together() {
+        // El definidor es global (visible desde cualquier capítulo) y se
+        // traslada de capítulo 0 a capítulo 2 a la vez que se renombra: el
+        // id sigue siendo visible (global), así que la referencia sigue
+        // funcionando y avisa del nombre nuevo.
+        let blocks = vec![
+            SheetBlock::new("v", "V := Vref * 2")
+                .in_chapter(1)
+                .with_refs(HashMap::from([("Vref".into(), "g".into())])),
+            SheetBlock::new("g", "VrefNew := 5").in_chapter(2).global(),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(val(&out[0]), 10.0);
+        assert_eq!(
+            out[0].renamed,
+            vec![("Vref".to_string(), "VrefNew".to_string())]
+        );
+    }
+
+    #[test]
+    fn a_rename_into_a_global_still_requires_visibility() {
+        // El id guardado sigue siendo un definidor real, pero ya no es
+        // global y el usuario está en otro capítulo: tampoco es visible.
+        let blocks = vec![
+            SheetBlock::new("g", "Rnew := 4.7").in_chapter(0), // ya no global
+            SheetBlock::new("v", "V := R * 2")
+                .in_chapter(1)
+                .with_refs(HashMap::from([("R".into(), "g".into())])),
+        ];
+        let out = evaluate_sheet(&blocks);
+        assert_eq!(out[1].value, Err(SheetError::Undefined("R".into())));
     }
 }
