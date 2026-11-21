@@ -277,6 +277,11 @@ function collectStructure(state: EditorState): Structure {
         orientation: node.attrs.orientation ?? null,
       });
       forceNext = false;
+    } else if (node.type.name === "chapterStart") {
+      // Un capítulo también empieza hoja nueva (ADR-0008); hereda el
+      // formato del documento salvo que una marca de página lo cambie.
+      sections.push({ pageSize: null, margins: null, orientation: null });
+      forceNext = false;
     }
     const sec = sections.length - 1;
     blocks.push({ pos: offset, sec });

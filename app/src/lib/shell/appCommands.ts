@@ -516,6 +516,26 @@ export function registerAppCommands() {
     },
   });
 
+  // Capítulo (ADR-0008, resto): empieza hoja nueva y delimita el alcance
+  // de sus cálculos (ADR-0007 §3). Mismos sitios válidos que el salto de
+  // página; el título se edita directamente en el marcador insertado.
+  commandRegistry.register({
+    id: "insert.newChapter",
+    label: () => m.cmd.newChapter,
+    icon: "newChapter",
+    description: () => m.desc.newChapter,
+    isEnabled: () => activeEditorState.editor?.can().setChapterStart() ?? false,
+    disabledReason: () =>
+      activeEditorState.editor ? m.reason.pageBreakPlace : m.common.noDocument,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      syncSelectionFromDOM(editor.view);
+      editor.view.focus();
+      editor.commands.setChapterStart();
+    },
+  });
+
   // Herramientas de tabla (pestaña contextual "Tabla"): comandos reales de
   // @tiptap/extension-table. Habilitados solo si se pueden ejecutar en la
   // selección actual (`can()`), con su motivo si no.

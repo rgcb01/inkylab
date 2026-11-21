@@ -86,6 +86,7 @@ export const en: Messages = {
     margins: (label: string) => `Margins: ${label}`,
     orientation: (label: string) => `Orientation: ${label}`,
     newPage: "New page",
+    newChapter: "New chapter",
     symbol: (glyph: string, name: string) => `${glyph} (${name})`,
     displayInline: "Inline",
     displayBlock: "Display",
@@ -107,6 +108,8 @@ export const en: Messages = {
     horizontalRule: "Horizontal separator between blocks.",
     newPage:
       "Starts a page on a new sheet that can have its own size, margins and orientation (Inspector › This page).",
+    newChapter:
+      "Starts a chapter on a new sheet. Variables you define inside it are private to that chapter unless you mark them Global.",
     mathInsert: "Inserted into the equation being edited, or into a new equation.",
     displayInline: "The equation sits inside the paragraph, with the text.",
     displayBlock: "The equation sits alone on its own centred line.",
@@ -287,6 +290,11 @@ export const en: Messages = {
     evaluationDesktopOnly: "Evaluation is only available in the desktop app",
   },
 
+  chapter: {
+    caption: "Chapter",
+    titleFieldLabel: "Chapter title",
+    titlePlaceholder: "Chapter title",
+  },
   document: {
     pageBreak: "Page break",
     newPage: (format: string) => (format ? `New page · ${format}` : "New page"),
@@ -339,6 +347,9 @@ export const en: Messages = {
   nav: {
     region: "Document navigation",
     title: "Navigation",
+    chapters: "Chapters",
+    untitledChapter: "(untitled chapter)",
+    chaptersEmpty: "No chapters yet. 'New chapter' (Insert) starts the first one.",
     outline: "Outline",
     emptyHeading: "(empty heading)",
     outlineEmpty: "No headings yet. Headings (Heading 1–3) appear here as an outline.",
@@ -381,6 +392,11 @@ export const en: Messages = {
     nothing: "Nothing",
     calcHint:
       "Type 'name := expression' to define a variable (R := 4.7 kΩ); any calculation in the document can use it. Units go after the number: 2.5 mA, 9.81 m/s^2.",
+    global: "Global",
+    globalHint: "Visible from any chapter (otherwise, only from its own).",
+    thisChapter: "Current chapter",
+    chapterTitle: "Title",
+    noChapterTitle: "(untitled)",
     level: "Level",
     headingLevel: "Heading level",
     listType: "Type",
@@ -559,6 +575,11 @@ export const en: Messages = {
     colStress: "Stress (MPa)",
     longText: "Long text and pagination",
     section: (n: number) => `Section ${n}`,
+    chapters: "Chapters and scopes",
+    chaptersIntro:
+      "'New chapter' (Insert) starts a page and is its own scope: a variable you define inside it is private to that chapter, even if you repeat it in another. This one is shared — it's marked Global in the inspector:",
+    chapterA: "Trial A",
+    chapterB: "Trial B",
     landscape: "Landscape page",
     landscapeIntro:
       "This page has its own format (Inspector › This page): A4 landscape for a wide table.",

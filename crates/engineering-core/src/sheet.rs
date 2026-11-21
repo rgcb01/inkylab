@@ -1,5 +1,4 @@
-//! Cálculo vivo de un documento (ADR-0007, primera porción: un solo ámbito,
-//! el documento).
+//! Cálculo vivo de un documento (ADR-0007).
 //!
 //! Cada bloque de cálculo es una expresión (`V / R`) o una definición
 //! (`R := 4.7`). Las definiciones se identifican por el bloque que las
@@ -13,14 +12,37 @@
 //! - definición circular (todos los bloques del ciclo lo indican);
 //! - dependencia con error (el error no se propaga como si fuera propio).
 //!
-//! Renombrar o borrar una definición nunca reasigna en silencio: con un solo
-//! ámbito no hay otra definición a la que caer (un duplicado es error).
-//! Las referencias se resuelven por nombre en cada evaluación; guardarlas
-//! por id del bloque es la porción siguiente (ADR-0007 §2).
+//! **Alcances por capítulo** (segunda porción, ADR-0007 §3): cada bloque
+//! pertenece a un capítulo (`scope`, un índice — 0 si el documento no tiene
+//! capítulos todavía, el caso de antes). Por defecto una definición es
+//! **privada**: solo la ven los bloques de su propio capítulo (el ámbito
+//! más interno gana, sin necesidad de marcar nada — así dos capítulos
+//! pueden repetir `V` y `R` y dar resultados independientes, la prueba de
+//! aceptación del documento maestro). Marcar un bloque **global**
+//! (`SheetBlock::global`) la hace visible desde cualquier capítulo que no
+//! tenga su propia definición local de ese nombre. Dos definiciones que
+//! compiten por el mismo nombre desde el mismo punto de vista (mismo
+//! capítulo, o globales de capítulos distintos) son `Duplicate`, igual que
+//! hoy con un solo ámbito — con un solo capítulo (el caso de antes) el
+//! comportamiento es idéntico al de antes, probado.
+//!
+//! Renombrar o borrar una definición nunca reasigna en silencio: dentro de
+//! su alcance no hay otra definición a la que caer (un duplicado es
+//! error). Las referencias se resuelven por nombre en cada evaluación, ya
+//! con la regla de alcance de arriba; guardarlas por id del bloque (para
+//! que sobrevivan a un renombrado) sigue pendiente (ADR-0007 §2).
 //!
 //! Recalcular solo lo afectado: `dependents_of` da los bloques que cambian
 //! cuando cambia uno; la evaluación completa es determinista, así que un
 //! bloque que no depende del cambio da siempre el mismo resultado.
+//!
+//! Fuera de esta porción (documentado como pendiente, ADR-0007): la
+//! referencia calificada explícita (`capA.V`) para nombrar un alcance que
+//! no es ni el propio ni un global único; la visibilidad intermedia
+//! "pública" del documento maestro (aquí solo hay privada/global); y la
+//! mutabilidad `constante | variable` (cada nombre tiene una única
+//! definición autoritativa, como en una hoja de cálculo — no hay
+//! reasignación secuencial en el tiempo).
 
 use crate::expression::{is_reserved, is_valid_name, parse, EvalError, Expr, Lang};
 use crate::units::{is_unit, Quantity};
@@ -31,6 +53,11 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub struct SheetBlock {
     pub id: String,
     pub source: String,
+    /// Capítulo al que pertenece (índice; 0 si el documento no tiene
+    /// capítulos — equivalente a un solo ámbito, el comportamiento de antes).
+    pub scope: usize,
+    /// Visible desde cualquier capítulo (si no, solo desde el suyo).
+    pub global: bool,
 }
 
 impl SheetBlock {
@@ -38,7 +65,21 @@ impl SheetBlock {
         Self {
             id: id.into(),
             source: source.into(),
+            scope: 0,
+            global: false,
         }
+    }
+
+    /// Pertenece al capítulo `scope` (0 = sin capítulos / el implícito).
+    pub fn in_chapter(mut self, scope: usize) -> Self {
+        self.scope = scope;
+        self
+    }
+
+    /// Visible desde cualquier capítulo, no solo el suyo.
+    pub fn global(mut self) -> Self {
+        self.global = true;
+        self
     }
 }
 
@@ -51,9 +92,10 @@ pub enum SheetError {
     InvalidName(String),
     /// Intenta redefinir una constante o función.
     Reserved(String),
-    /// El nombre se define en más de un bloque (todos lo indican).
+    /// El nombre compite con otra definición visible desde el mismo punto
+    /// (mismo capítulo, o global de otro capítulo): todas lo indican.
     Duplicate(String),
-    /// Usa un nombre que ningún bloque define.
+    /// Usa un nombre que ningún bloque visible define.
     Undefined(String),
     /// Forma parte de una definición circular: los nombres del ciclo.
     Cycle(Vec<String>),
@@ -154,28 +196,52 @@ fn parse_block(source: &str) -> Parsed {
     }
 }
 
-/// Evalúa todos los bloques de un documento. Devuelve un resultado por
-/// bloque, en el mismo orden.
-pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
+/// El grafo de un documento: a qué bloque resuelve cada nombre que usa cada
+/// bloque (ya con la regla de alcance — local antes que global), y los
+/// diagnósticos que no dependen de evaluar nada (sintaxis, nombres,
+/// duplicados, no definida). Construido una sola vez y compartido por
+/// `evaluate_sheet` y `dependents_of`, así los dos ven exactamente la misma
+/// resolución de nombres.
+struct Graph {
+    parsed: Vec<Parsed>,
+    uses: Vec<Vec<String>>,
+    /// `value[i]`: diagnóstico ya decidido sin evaluar (si lo hay).
+    value: Vec<Option<Result<Quantity, SheetError>>>,
+    /// Bloque del que depende cada bloque (sin repetir), por índice.
+    deps: Vec<Vec<usize>>,
+    /// Bloques que usan a cada bloque (la arista inversa de `deps`).
+    users: Vec<Vec<usize>>,
+    /// Para cada bloque, a qué índice de bloque resuelve cada nombre que usa
+    /// (los nombres ambiguos o no definidos no aparecen: ya son diagnóstico).
+    resolved: Vec<HashMap<String, usize>>,
+}
+
+fn build_graph(blocks: &[SheetBlock]) -> Graph {
+    let n = blocks.len();
     let parsed: Vec<Parsed> = blocks.iter().map(|b| parse_block(&b.source)).collect();
     let uses: Vec<Vec<String>> = parsed
         .iter()
         .map(|p| p.expr.as_ref().map(Expr::variables).unwrap_or_default())
         .collect();
 
-    // Quién define cada nombre.
-    let mut definers: HashMap<&str, Vec<usize>> = HashMap::new();
+    // Quién define cada nombre, por capítulo (incluye privadas y globales:
+    // dos definiciones del mismo nombre en el mismo capítulo siempre
+    // chocan, sea cual sea su visibilidad) y, aparte, solo las globales,
+    // por nombre, sin importar el capítulo (visibles desde cualquier otro).
+    let mut local_definers: HashMap<(usize, &str), Vec<usize>> = HashMap::new();
+    let mut global_definers: HashMap<&str, Vec<usize>> = HashMap::new();
     for (i, p) in parsed.iter().enumerate() {
-        if let Some(n) = &p.defines {
-            definers.entry(n.as_str()).or_default().push(i);
+        if let Some(name) = &p.defines {
+            local_definers
+                .entry((blocks[i].scope, name.as_str()))
+                .or_default()
+                .push(i);
+            if blocks[i].global {
+                global_definers.entry(name.as_str()).or_default().push(i);
+            }
         }
     }
-    let unique_definer = |name: &str| match definers.get(name) {
-        Some(v) if v.len() == 1 => Some(v[0]),
-        _ => None,
-    };
 
-    let n = blocks.len();
     let mut value: Vec<Option<Result<Quantity, SheetError>>> = vec![None; n];
 
     // Errores que no dependen de nadie: sintaxis, nombres, duplicados.
@@ -183,41 +249,79 @@ pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
         if let Err(e) = &p.expr {
             value[i] = Some(Err(e.clone()));
         } else if let Some(name) = &p.defines {
-            if definers[name.as_str()].len() > 1 {
+            let local_conflict = local_definers[&(blocks[i].scope, name.as_str())].len() > 1;
+            let global_conflict = blocks[i].global && global_definers[name.as_str()].len() > 1;
+            if local_conflict || global_conflict {
                 value[i] = Some(Err(SheetError::Duplicate(name.clone())));
             }
         }
     }
 
-    // Grafo: arista definidor → usuario. Usar algo inexistente o duplicado
-    // es un diagnóstico inmediato (no hay a quién esperar).
+    // Grafo: arista definidor → usuario. El propio capítulo gana siempre
+    // (sombreado); si no define el nombre, se busca una global única de
+    // cualquier capítulo. Ambiguo (local o global) o inexistente (y no es
+    // una unidad) es un diagnóstico inmediato (no hay a quién esperar).
     let mut deps: Vec<Vec<usize>> = vec![Vec::new(); n];
     let mut users: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let mut resolved: Vec<HashMap<String, usize>> = vec![HashMap::new(); n];
     for i in 0..n {
         if value[i].is_some() {
             continue;
         }
+        let scope = blocks[i].scope;
         for u in &uses[i] {
-            match (definers.get(u.as_str()), unique_definer(u)) {
-                // Sin variable con ese nombre: una unidad (`s` en `m/s`).
-                (None, _) if is_unit(u) => {}
-                (None, _) => {
-                    value[i] = Some(Err(SheetError::Undefined(u.clone())));
-                    break;
-                }
-                (Some(_), None) => {
-                    value[i] = Some(Err(SheetError::Dependency(u.clone())));
-                    break;
-                }
-                (Some(_), Some(d)) => {
+            let definer = match local_definers.get(&(scope, u.as_str())) {
+                Some(v) if v.len() == 1 => Some(Some(v[0])),
+                Some(_) => Some(None), // ambiguo en el propio capítulo
+                None => match global_definers.get(u.as_str()) {
+                    Some(v) if v.len() == 1 => Some(Some(v[0])),
+                    Some(_) => Some(None), // ambiguo entre globales
+                    None => None,          // nadie lo define: ¿una unidad?
+                },
+            };
+            match definer {
+                Some(Some(d)) => {
+                    resolved[i].insert(u.clone(), d);
                     if !deps[i].contains(&d) {
                         deps[i].push(d);
                         users[d].push(i);
                     }
                 }
+                Some(None) => {
+                    value[i] = Some(Err(SheetError::Dependency(u.clone())));
+                    break;
+                }
+                None if is_unit(u) => {} // `s` en `m/s`: la unidad, no una variable
+                None => {
+                    value[i] = Some(Err(SheetError::Undefined(u.clone())));
+                    break;
+                }
             }
         }
     }
+
+    Graph {
+        parsed,
+        uses,
+        value,
+        deps,
+        users,
+        resolved,
+    }
+}
+
+/// Evalúa todos los bloques de un documento. Devuelve un resultado por
+/// bloque, en el mismo orden.
+pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
+    let n = blocks.len();
+    let Graph {
+        parsed,
+        uses,
+        mut value,
+        deps,
+        users,
+        resolved,
+    } = build_graph(blocks);
 
     // Orden topológico (Kahn) sobre los bloques sin diagnóstico previo; los
     // bloques ya resueltos (con error) cuentan como hechos y su usuario
@@ -228,11 +332,21 @@ pub fn evaluate_sheet(blocks: &[SheetBlock]) -> Vec<BlockResult> {
     let mut queue: VecDeque<usize> = (0..n)
         .filter(|&i| value[i].is_none() && pending[i] == 0)
         .collect();
-    let mut values: HashMap<String, Quantity> = HashMap::new();
+    // Valor de cada bloque por su propio índice — nunca por nombre, así un
+    // nombre privado repetido en dos capítulos no se confunde entre sí
+    // (cada bloque consulta solo los índices que `resolved` le indicó).
+    let mut values_by_index: Vec<Option<Quantity>> = vec![None; n];
     while let Some(i) = queue.pop_front() {
-        let result = evaluate_block(&parsed[i], &deps[i], &parsed, &value, &values);
-        if let (Ok(v), Some(name)) = (&result, &parsed[i].defines) {
-            values.insert(name.clone(), *v);
+        let result = evaluate_block(
+            &parsed[i],
+            &deps[i],
+            &parsed,
+            &value,
+            &resolved[i],
+            &values_by_index,
+        );
+        if let Ok(v) = &result {
+            values_by_index[i] = Some(*v);
         }
         value[i] = Some(result);
         for &u in &users[i] {
@@ -321,7 +435,8 @@ fn evaluate_block(
     deps: &[usize],
     parsed: &[Parsed],
     value: &[Option<Result<Quantity, SheetError>>],
-    values: &HashMap<String, Quantity>,
+    resolved: &HashMap<String, usize>,
+    values_by_index: &[Option<Quantity>],
 ) -> Result<Quantity, SheetError> {
     // Una dependencia con error: el diagnóstico es "depende de", no el suyo.
     for &d in deps {
@@ -332,26 +447,24 @@ fn evaluate_block(
         }
     }
     let expr = p.expr.as_ref().map_err(Clone::clone)?;
-    expr.eval(&|name| values.get(name).copied())
+    expr.eval(&|name| resolved.get(name).and_then(|&idx| values_by_index[idx]))
         .map_err(SheetError::Expr)
 }
 
 /// Bloques (por índice) cuyo resultado puede cambiar si cambia el bloque
 /// `changed`: él mismo y todo lo que depende de él, directa o
-/// indirectamente. Es lo que hay que recalcular.
+/// indirectamente (ya con la resolución real de alcances: un bloque de
+/// otro capítulo que repite el mismo nombre en privado NO es dependiente).
+/// Es lo que hay que recalcular.
 pub fn dependents_of(blocks: &[SheetBlock], changed: usize) -> Vec<usize> {
-    let parsed: Vec<Parsed> = blocks.iter().map(|b| parse_block(&b.source)).collect();
+    let Graph { users, .. } = build_graph(blocks);
     let mut out = vec![changed];
-    let mut names: Vec<String> = parsed[changed].defines.iter().cloned().collect();
-    while let Some(name) = names.pop() {
-        for (i, p) in parsed.iter().enumerate() {
-            if out.contains(&i) {
-                continue;
-            }
-            let uses = p.expr.as_ref().map(Expr::variables).unwrap_or_default();
-            if uses.contains(&name) {
-                out.push(i);
-                names.extend(p.defines.iter().cloned());
+    let mut stack = vec![changed];
+    while let Some(i) = stack.pop() {
+        for &u in &users[i] {
+            if !out.contains(&u) {
+                out.push(u);
+                stack.push(u);
             }
         }
     }
@@ -542,5 +655,115 @@ mod tests {
             SheetError::Cycle(vec!["a".into(), "b".into()]).message(Lang::Es),
             "Definición circular: a -> b -> a"
         );
+    }
+
+    // ── Alcances por capítulo (ADR-0007 §3, segunda porción) ─────────────
+
+    fn sheet_scoped(blocks: Vec<SheetBlock>) -> Vec<BlockResult> {
+        evaluate_sheet(&blocks)
+    }
+
+    #[test]
+    fn two_chapters_with_the_same_names_are_independent() {
+        // Prueba de aceptación exacta del documento maestro: dos capítulos
+        // con V y R repetidos dan resultados independientes.
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7").in_chapter(0),
+            SheetBlock::new("a-i", "I := 2").in_chapter(0),
+            SheetBlock::new("a-v", "V := I * R").in_chapter(0),
+            SheetBlock::new("b-r", "R := 10").in_chapter(1),
+            SheetBlock::new("b-i", "I := 3").in_chapter(1),
+            SheetBlock::new("b-v", "V := I * R").in_chapter(1),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(val(&r[0]), 4.7);
+        assert_eq!(val(&r[2]), 9.4); // capítulo A: 2 * 4.7
+        assert_eq!(val(&r[3]), 10.0);
+        assert_eq!(val(&r[5]), 30.0); // capítulo B: 3 * 10, no 9.4
+    }
+
+    #[test]
+    fn a_global_definition_is_visible_from_other_chapters_and_updates_them() {
+        let make = |vref: f64| {
+            vec![
+                SheetBlock::new("g", format!("Vref := {vref}"))
+                    .in_chapter(0)
+                    .global(),
+                SheetBlock::new("a-r", "R := 4.7").in_chapter(1),
+                SheetBlock::new("a-v", "V := Vref / R").in_chapter(1),
+                SheetBlock::new("b-r", "R := 10").in_chapter(2),
+                SheetBlock::new("b-v", "V := Vref / R").in_chapter(2),
+            ]
+        };
+        let before = sheet_scoped(make(10.0));
+        assert!((val(&before[2]) - 10.0 / 4.7).abs() < 1e-9);
+        assert_eq!(val(&before[4]), 1.0);
+        // Cambiar la global actualiza a sus dos dependientes, uno por
+        // capítulo; lo que no depende de ella (R de cada capítulo) no cambia.
+        let after = sheet_scoped(make(20.0));
+        assert!((val(&after[2]) - 20.0 / 4.7).abs() < 1e-9);
+        assert_eq!(val(&after[4]), 2.0);
+        assert_eq!(before[1], after[1]);
+        assert_eq!(before[3], after[3]);
+    }
+
+    #[test]
+    fn a_chapter_can_shadow_a_global_with_its_own_private_definition() {
+        // El ámbito más interno gana (sombreado permitido): el capítulo que
+        // define su propio R ignora el R global, sin pedirlo explícitamente.
+        let blocks = vec![
+            SheetBlock::new("g", "R := 100").in_chapter(0).global(),
+            SheetBlock::new("a-use", "R * 2").in_chapter(1), // ve el global: 200
+            SheetBlock::new("b-r", "R := 5").in_chapter(2),  // su propio R
+            SheetBlock::new("b-use", "R * 2").in_chapter(2), // ve el suyo: 10
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(val(&r[1]), 200.0);
+        assert_eq!(val(&r[3]), 10.0);
+    }
+
+    #[test]
+    fn two_globals_with_the_same_name_are_an_ambiguous_duplicate() {
+        let blocks = vec![
+            SheetBlock::new("a", "V := 1").in_chapter(0).global(),
+            SheetBlock::new("b", "V := 2").in_chapter(1).global(),
+            SheetBlock::new("c-use", "V * 2").in_chapter(2),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(r[0].value, Err(SheetError::Duplicate("V".into())));
+        assert_eq!(r[1].value, Err(SheetError::Duplicate("V".into())));
+        assert_eq!(r[2].value, Err(SheetError::Dependency("V".into())));
+    }
+
+    #[test]
+    fn a_private_definition_in_another_chapter_is_simply_undefined() {
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7").in_chapter(0),
+            SheetBlock::new("b-use", "R * 2").in_chapter(1),
+        ];
+        let r = sheet_scoped(blocks);
+        assert_eq!(r[1].value, Err(SheetError::Undefined("R".into())));
+    }
+
+    #[test]
+    fn dependents_of_respects_scope() {
+        // Cambiar el R privado del capítulo A no afecta al R (ni al V) del
+        // capítulo B, aunque compartan nombre.
+        let blocks = vec![
+            SheetBlock::new("a-r", "R := 4.7").in_chapter(0),
+            SheetBlock::new("a-v", "V := R * 2").in_chapter(0),
+            SheetBlock::new("b-r", "R := 10").in_chapter(1),
+            SheetBlock::new("b-v", "V := R * 2").in_chapter(1),
+        ];
+        assert_eq!(dependents_of(&blocks, 0), vec![0, 1]);
+        assert_eq!(dependents_of(&blocks, 2), vec![2, 3]);
+    }
+
+    #[test]
+    fn documents_without_chapters_behave_exactly_as_before() {
+        // scope=0 para todos (el valor por defecto de SheetBlock::new):
+        // ni un documento sin capítulos ni las pruebas de arriba cambian.
+        let r = sheet(&["R := 4.7", "V := R * 2"]);
+        assert_eq!(val(&r[1]), 9.4);
     }
 }

@@ -39,7 +39,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Dirección | Estado | Evidencia / nota |
 |---|---|---|
 | Documento independiente | Hecho | Un `.engnb` = un documento de flujo continuo. |
-| Cuaderno / capítulos / proyecto compuesto | No iniciado | ADR-0008 (aceptado). |
+| Cuaderno / capítulos / proyecto compuesto | Parcial | Capítulos reales (marca de bloque, identidad propia, empiezan hoja nueva, delimitan alcance de cálculo; esquema 5, ADR-0008). Sin jerarquía de proyecto (varios documentos) ni carpeta/paquete. |
 | Configuración por página (tamaño, orientación, fondo, retícula, columnas) | Parcial | Tamaño, márgenes y orientación por documento y **por página** (ADR-0008, esquema 3); sin fondo, retícula ni columnas. |
 | Páginas conceptuales frente a físicas | Parcial | Implementadas como marcas «Página nueva» con identidad y formato propio (ADR-0008, esquema 3); las físicas siguen siendo de vista. Falta la jerarquía cuaderno/capítulos. |
 | Regiones libres y anotaciones | No iniciado | |
@@ -54,8 +54,8 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Dirección | Estado | Evidencia / nota |
 |---|---|---|
 | Notación de presentación | Hecho | Ecuaciones en línea y en bloque (MathLive, ADR-0004), estructuras y símbolos desde la cinta. |
-| Expresión evaluable | Parcial | Árbol de expresión en Rust (`expression.rs`): `+ - * / ^`, notación científica, `pi`, `e`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`, `log10`, `abs`. Sin unidades. |
-| Variables, alcances global/público/privado | Parcial | Variables `nombre := expr` en un ámbito (el documento), con id de bloque estable (`sheet.rs`, ADR-0007). Sin alcances por capítulo ni visibilidad. |
+| Expresión evaluable | Parcial | Árbol de expresión en Rust (`expression.rs`): `+ - * / ^`, notación científica, `pi`, `e`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`, `log10`, `abs`. |
+| Variables, alcances global/público/privado | Parcial | Variables `nombre := expr` con id de bloque estable (`sheet.rs`, ADR-0007); alcance por capítulo (privado por defecto, un ámbito más interno gana) y visibilidad global (cruza capítulos). Sin la visibilidad intermedia "pública" ni referencia calificada (`capA.V`). |
 | Grafo reactivo, estados pendiente/obsoleto/válido/inválido | Parcial | Grafo de dependencias en orden topológico (el orden del documento no importa), ciclos como diagnóstico; se recalcula todo el documento (determinista: lo independiente no cambia). Sin estados pendiente/obsoleto visibles. |
 | Unidades y dimensiones | Parcial | 7 dimensiones base SI, prefijos, unidades derivadas con nombre (`units.rs`); valor en SI, se muestra en una unidad legible con prefijo de ingeniería. Suma/resta de dimensiones distintas es diagnóstico. Sin °C/°F (cero desplazado) ni unidades imperiales. |
 | Diagnósticos | Parcial | Por bloque y en el idioma de la interfaz: sintaxis, no definida, definida dos veces, nombre reservado o inválido, definición circular (con el ciclo real), depende de un error, resultado no finito. |

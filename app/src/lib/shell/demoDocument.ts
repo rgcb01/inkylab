@@ -1,5 +1,6 @@
 import { m } from "../i18n/index.svelte";
 import { emptyHeaderFooter, type HeaderFooter } from "./headerFooter";
+import { newId } from "./uniqueIds";
 
 /**
  * Documento de demostración (pedido del usuario): lo que abre «Nuevo
@@ -8,9 +9,11 @@ import { emptyHeaderFooter, type HeaderFooter } from "./headerFooter";
  * listas anidadas, citas, ecuaciones en línea y en bloque (fracciones,
  * potencias, raíces, integrales, sumatorias, matrices, casos, griegas),
  * cálculos con variables (ADR-0007), potencias y funciones (también dos
- * con error, para ver los diagnósticos), tablas,
- * línea horizontal, salto de página, una página horizontal con formato
- * propio (ADR-0008) y varias hojas de texto para la paginación.
+ * con error, para ver los diagnósticos), dos capítulos que repiten los
+ * mismos nombres con valores propios (alcances privados) y una variable
+ * marcada Global que ambos usan, tablas, línea horizontal, salto de
+ * página, una página horizontal con formato propio (ADR-0008) y varias
+ * hojas de texto para la paginación.
  *
  * Es contenido normal del documento (el mismo HTML que guarda el editor):
  * se puede editar o borrar, y el documento empieza sin cambios. Los
@@ -37,8 +40,10 @@ const lorem = (i: number, n = 2) =>
   Array.from({ length: n }, (_, k) => LOREM[(i + k) % LOREM.length]).join(" ");
 const inline = (latex: string) => `<span data-math-inline data-latex="${esc(latex)}"></span>`;
 const block = (latex: string) => `<div data-math-block data-latex="${esc(latex)}"></div>`;
-const calc = (expression: string) =>
-  `<div data-calculation data-expression="${esc(expression)}"></div>`;
+const calc = (expression: string, global = false) =>
+  `<div data-calculation data-expression="${esc(expression)}"${global ? ' data-global="true"' : ""}></div>`;
+const chapter = (title: string) =>
+  `<div data-chapter-start data-chapter-id="${newId()}" data-chapter-title="${esc(title)}"></div>`;
 
 export function demoDocumentContent(): string {
   const d = m.demo;
@@ -99,6 +104,25 @@ export function demoDocumentContent(): string {
     calc("1 / 0"),
     calc("x * 2"),
     calc("2 m + 3 s"),
+  );
+
+  // Capítulos y alcances (ADR-0007/0008): dos capítulos repiten R, I y V
+  // con valores propios (privados, sin chocar); una definición marcada
+  // Global cruza a los dos.
+  parts.push(
+    `<h2>${esc(d.chapters)}</h2>`,
+    p(esc(d.chaptersIntro)),
+    calc("Vref := 12 V", true),
+    chapter(d.chapterA),
+    calc("R := 4.7 kΩ"),
+    calc("I := 2.5 mA"),
+    calc("V := I * R"),
+    calc("Vref - V"),
+    chapter(d.chapterB),
+    calc("R := 10 kΩ"),
+    calc("I := 3 mA"),
+    calc("V := I * R"),
+    calc("Vref - V"),
   );
 
   parts.push(

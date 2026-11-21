@@ -59,6 +59,24 @@ de página manual es un nodo del contenido.
   retícula, columnas y encabezado/pie por página. Ver
   DOCUMENT_DESIGN.md §Páginas con formato propio.
 
+## Capítulos implementados (2026-11-20)
+
+- **Representación**: igual decisión que la página — una marca de bloque
+  (`ChapterStartExtension.ts`), no un contenedor; el contenido entre
+  marcas es el capítulo. Tiene `id` estable y un título editable en su
+  propio campo (nunca contenido normal de párrafo). Empieza siempre hoja
+  nueva, con el formato del documento (una página sin overrides para la
+  paginación; una marca de página posterior dentro del capítulo sí puede
+  cambiarlo).
+- **Esquema 5**: `data-chapter-start`/`data-chapter-id`/`data-chapter-title`
+  + `data-global` en un cálculo (ADR-0007 §3).
+- **Navegación**: sección «Capítulos» propia en el panel, con la lista en
+  orden y clic para ir a cada uno.
+- Fuera de esta porción: cuaderno como secuencia navegable con jerarquía
+  propia (hoy la secuencia de capítulos ES el documento, sin un nivel de
+  "cuaderno" separado ni "sección" entre cuaderno y capítulo); carpeta de
+  proyecto / paquete; herencia de encabezado y pie por capítulo.
+
 ## Consecuencias
 
 - La paginación de vista actual no cambia: solo aprende a empezar hoja en

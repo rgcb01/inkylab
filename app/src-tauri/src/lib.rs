@@ -15,6 +15,13 @@ fn file_schema_version() -> u32 {
 struct SheetBlockDto {
     id: String,
     source: String,
+    /// Capítulo al que pertenece (ADR-0007/0008); 0 si el documento no
+    /// tiene capítulos todavía.
+    #[serde(default)]
+    scope: usize,
+    /// Visible desde cualquier capítulo, no solo el suyo.
+    #[serde(default)]
+    global: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -42,7 +49,13 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
     let blocks: Vec<SheetBlock> = blocks
         .into_iter()
-        .map(|b| SheetBlock::new(b.id, b.source))
+        .map(|b| {
+            let mut block = SheetBlock::new(b.id, b.source).in_chapter(b.scope);
+            if b.global {
+                block = block.global();
+            }
+            block
+        })
         .collect();
     evaluate_sheet(&blocks)
         .into_iter()

@@ -167,6 +167,7 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "insert.pageBreak", size: "large" },
             { command: "insert.newPage", size: "large" },
+            { command: "insert.newChapter", size: "large" },
           ],
         },
         {
@@ -252,6 +253,7 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "insert.pageBreak", size: "large" },
             { command: "insert.newPage", size: "large" },
+            { command: "insert.newChapter", size: "large" },
           ],
         },
       ],

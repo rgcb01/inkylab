@@ -1864,6 +1864,55 @@ por id, estados pendiente/obsoleto visibles. Pendiente de unidades:
 temperaturas con cero desplazado, unidad de presentación elegida por el
 usuario, unidades imperiales.
 
+## ADR-0008 (capítulos) y ADR-0007 (alcances por capítulo) (esta sesión)
+
+Pedido: "dale al punto 1 y 2" (cuaderno/capítulos, y alcances por
+capítulo — lo siguiente del roadmap tras unidades).
+
+**Qué hay**: «Capítulo nuevo» (Insertar, Disposición, paleta) inserta una
+marca con título editable que empieza hoja nueva, con identidad estable
+(`ChapterStartExtension.ts`, mismo patrón que la página y el cálculo).
+Navegación tiene una sección «Capítulos» propia con la lista en orden y
+clic para ir a cada uno. Una variable definida dentro de un capítulo es
+**privada** por defecto (solo la ven cálculos de ese capítulo, aunque el
+nombre se repita en otro); marcarla **Global** (casilla del inspector,
+insignia visible en el bloque) la hace visible desde cualquier capítulo
+sin definición local propia. Toda la resolución vive en Rust (`sheet.rs`:
+grafo compartido, evaluación por índice de bloque, nunca por nombre
+global). Inspector con sección «Capítulo actual». Esquema de archivo 5.
+Documento de demostración con dos capítulos que repiten R/I/V y una
+global que ambos usan.
+
+**Defecto real encontrado y corregido escribiendo las pruebas**: la
+dimensión de un cálculo marcado Global no aparecía en texto plano del
+documento (su vista propia reemplaza lo que generaría `renderHTML`, igual
+que ya pasaba con la expresión); se añadió una insignia «Global» visible
+en el propio bloque (útil además para quien lee el documento, no solo
+para la prueba). Un comando de inserción de capítulo (como el de página)
+ejecutado justo después de escribir en el campo de un cálculo con
+`.fill()` simulado podía insertarse en un lugar distinto al esperado: con
+tecleo real (como un usuario de verdad) el orden es correcto; no se
+encontró evidencia de que afecte al uso real de la app, pero queda
+anotado por si reaparece.
+
+**Verificación**: 51/51 pruebas del núcleo (18 de `sheet.rs`, incluida la
+prueba de aceptación exacta del documento maestro: dos capítulos con los
+mismos nombres dan resultados independientes, y que cambiar una global
+actualiza solo a sus dependientes), clippy, svelte-check y eslint
+limpios, 284/284 Playwright (`chapters.spec.ts` nuevo: capítulo nuevo y
+navegación, capítulo→alcance enviado al núcleo, casilla Global, capítulo
+actual en el inspector, pegado duplicado). **Nativo**
+(`native-chapters-check.mjs`, núcleo real): Ensayo A (R=4.7, I=2.5) da
+V=11.75; Ensayo B (R=10, I=3, mismos nombres) da V=30, independiente;
+ambos ven `Vref` global (=12); cambiar la R de A recalcula solo a A
+(V=117.5); el borrador guarda las dos marcas de capítulo y
+`data-global="true"`; documento de prueba cerrado sin guardar.
+
+**Pendiente**: visibilidad "pública" intermedia y referencia calificada
+(`capA.V`); referencias guardadas por id; estados pendiente/obsoleto
+visibles; cuaderno como jerarquía propia (hoy es la secuencia de
+capítulos); carpeta de proyecto.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.

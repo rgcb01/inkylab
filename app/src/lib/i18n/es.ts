@@ -91,6 +91,7 @@ export const es = {
     margins: (label: string) => `Márgenes: ${label}`,
     orientation: (label: string) => `Orientación: ${label}`,
     newPage: "Página nueva",
+    newChapter: "Capítulo nuevo",
     symbol: (glyph: string, name: string) => `${glyph} (${name})`,
     displayInline: "En línea",
     displayBlock: "En bloque",
@@ -111,6 +112,8 @@ export const es = {
     horizontalRule: "Separador horizontal entre bloques.",
     newPage:
       "Empieza una página en hoja nueva que puede tener su propio tamaño, márgenes y orientación (Inspector › Esta página).",
+    newChapter:
+      "Empieza un capítulo en hoja nueva. Las variables que defines dentro son privadas a su capítulo, salvo que las marques Global.",
     mathInsert: "Se inserta en la ecuación en edición, o en una ecuación nueva.",
     displayInline: "La ecuación va dentro del párrafo, con el texto.",
     displayBlock: "La ecuación va sola en su propia línea, centrada.",
@@ -293,6 +296,11 @@ export const es = {
     evaluationDesktopOnly: "Evaluación solo disponible en la aplicación de escritorio",
   },
 
+  chapter: {
+    caption: "Capítulo",
+    titleFieldLabel: "Título del capítulo",
+    titlePlaceholder: "Título del capítulo",
+  },
   document: {
     pageBreak: "Salto de página",
     /** Marca de una página nueva; `format`: lo que fija (vacío: como el documento). */
@@ -349,6 +357,9 @@ export const es = {
   nav: {
     region: "Navegación de documentos",
     title: "Navegación",
+    chapters: "Capítulos",
+    untitledChapter: "(capítulo sin título)",
+    chaptersEmpty: "Sin capítulos todavía. «Capítulo nuevo» (Insertar) empieza el primero.",
     outline: "Esquema",
     emptyHeading: "(título vacío)",
     outlineEmpty: "Sin títulos todavía. Los títulos (Título 1–3) aparecen aquí como esquema.",
@@ -391,6 +402,11 @@ export const es = {
     nothing: "Nada",
     calcHint:
       "Escribe «nombre := expresión» para definir una variable (R := 4.7 kΩ); cualquier cálculo del documento puede usarla. Las unidades van tras el número: 2.5 mA, 9.81 m/s^2.",
+    global: "Global",
+    globalHint: "Visible desde cualquier capítulo (si no, solo desde el suyo).",
+    thisChapter: "Capítulo actual",
+    chapterTitle: "Título",
+    noChapterTitle: "(sin título)",
     level: "Nivel",
     headingLevel: "Nivel de título",
     listType: "Tipo",
@@ -569,6 +585,11 @@ export const es = {
     colStress: "Esfuerzo (MPa)",
     longText: "Texto largo y paginación",
     section: (n: number) => `Sección ${n}`,
+    chapters: "Capítulos y alcances",
+    chaptersIntro:
+      "«Capítulo nuevo» (Insertar) empieza una página y es su propio alcance: una variable que defines dentro es privada a su capítulo, aunque la repitas en otro. Esta sí es compartida — está marcada Global en el inspector:",
+    chapterA: "Ensayo A",
+    chapterB: "Ensayo B",
     landscape: "Página horizontal",
     landscapeIntro:
       "Esta página tiene formato propio (Inspector › Esta página): A4 horizontal para una tabla ancha.",

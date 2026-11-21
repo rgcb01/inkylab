@@ -67,8 +67,7 @@ que evalúa expresiones aisladas, sin variables.
   `^`, notación científica, `pi`, `e` y funciones de un argumento.
 - **Mostrar**: 6 cifras significativas; el valor completo en el título y
   en el inspector (§7).
-- Pendiente: alcances por capítulo (necesita ADR-0008 cuaderno), estados
-  pendiente/obsoleto visibles, sistemas simultáneos.
+- Pendiente: estados pendiente/obsoleto visibles, sistemas simultáneos.
 
 ## Unidades (§6) implementadas (2026-11-20)
 
@@ -103,6 +102,37 @@ que reemplazaría el nuestro).
   muestra (§7).
 - Pendiente: temperaturas con cero desplazado (°C, °F), unidad elegida
   por quien escribe para mostrar un resultado, unidades imperiales.
+
+## Alcances por capítulo (§3) implementados (2026-11-20)
+
+Ahora que ADR-0008 tiene capítulos reales (ver ese ADR), `sheet.rs` los usa
+como ámbito:
+
+- **Un bloque pertenece a un capítulo** (`SheetBlock::scope`, un índice; 0
+  = antes del primer capítulo o sin capítulos — el ámbito único de la
+  porción anterior, probado que no cambia). **Privado por defecto**:
+  visible solo desde su propio capítulo — el ámbito más interno gana, sin
+  marcar nada, así dos capítulos pueden repetir un nombre (`V`, `R`) y dar
+  resultados independientes: **la prueba de aceptación exacta del
+  documento maestro**, probada (`two_chapters_with_the_same_names_are_independent`).
+  **Global** (`SheetBlock::global`) lo hace visible desde cualquier
+  capítulo sin definición local propia; un capítulo con su propia
+  definición la usa igual, aunque exista una global del mismo nombre
+  (sombreado, sin pedirlo). Dos definiciones que compiten por el mismo
+  nombre desde el mismo punto (mismo capítulo, o globales de capítulos
+  distintos) son `Duplicate`, el mismo diagnóstico de siempre.
+- **Evaluación por índice, no por nombre**: cada bloque consulta solo el
+  índice de su propio definidor resuelto (`resolved: HashMap<nombre,
+  índice>`, calculado una vez por `build_graph`), nunca un mapa
+  nombre→valor compartido — así un nombre privado repetido en dos
+  capítulos nunca se confunde entre sí, ni por accidente de orden de
+  evaluación.
+- **Grafo compartido**: `evaluate_sheet` y `dependents_of` usan la misma
+  construcción del grafo (`build_graph`), así ven exactamente la misma
+  resolución de nombres.
+- Pendiente (documento maestro): visibilidad "pública" intermedia (hoy
+  solo privado/global) y referencia calificada explícita (`capA.V`) para
+  nombrar un alcance que no es ni el propio ni un global único.
 
 ## Prueba de aceptación (del documento maestro)
 

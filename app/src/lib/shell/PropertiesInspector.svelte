@@ -20,6 +20,7 @@
     type PageFormatOverrides,
   } from "./pageFormat";
   import { pageStartAt } from "./PageStartExtension";
+  import { documentChapters } from "./ChapterStartExtension";
   import { calculationResults, fullResult } from "./calculationResults.svelte";
   import Checkbox from "$lib/ui/Checkbox.svelte";
   import { tick } from "svelte";
@@ -70,6 +71,35 @@
     editor.commands.updatePageStart(page.pos, { [key]: next });
   }
 
+  // Capítulo que contiene el cursor (ADR-0008): el último antes de él, si
+  // el documento tiene alguno. Delimita el alcance de sus cálculos
+  // (ADR-0007 §3) — de solo lectura aquí; el título se edita en el propio
+  // marcador del documento.
+  const currentChapter = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    if (!editor) return null;
+    const chapters = documentChapters(editor.state.doc);
+    const from = editor.state.selection.from;
+    let current: (typeof chapters)[number] | null = null;
+    for (const c of chapters) if (c.pos < from) current = c;
+    return current;
+  });
+
+  // Visibilidad del cálculo seleccionado (ADR-0007 §3): se lee del propio
+  // nodo (no viaja en el resultado de `evaluate_sheet`, que no la necesita).
+  const calcGlobal = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    if (!editor || selection?.kind !== "calculation") return false;
+    return editor.state.doc.nodeAt(selection.pos)?.attrs.global === true;
+  });
+  function setCalcGlobal(value: boolean) {
+    const editor = activeEditorState.editor;
+    if (!editor || selection?.kind !== "calculation") return;
+    editor.commands.setCalculationGlobal(selection.pos, value);
+  }
+
   // Contexto real de la selección del editor activo (D03). `version` sube
   // en cada transacción, incluidos cambios de selección.
   const selection = $derived.by((): SelectionContext | undefined => {
@@ -103,6 +133,7 @@
   const fmt = (mm: number) => Math.round(mm * 10) / 10;
   let openDoc = $state(true);
   let openPage = $state(true);
+  let openChapter = $state(true);
   let openThisPage = $state(true);
   let openSel = $state(true);
   let openHeaderFooter = $state(false);
@@ -209,6 +240,13 @@
                   >{calc.usedBy.length ? calc.usedBy.join(", ") : m.inspector.nothing}</span
                 >
               </PropertyField>
+              <div class="inspector-check">
+                <Checkbox
+                  label={m.inspector.global}
+                  bind:checked={() => calcGlobal, (v) => setCalcGlobal(v)}
+                />
+              </div>
+              <p class="inspector-hint">{m.inspector.globalHint}</p>
             {/if}
           {/if}
           <PropertyField label={m.inspector.units}>
@@ -270,6 +308,19 @@
         <code class="inspector-code">{doc.id.slice(0, 8)}</code>
       </PropertyField>
     </InspectorSection>
+
+    {#if currentChapter}
+      <InspectorSection title={m.inspector.thisChapter} bind:open={openChapter}>
+        <PropertyField label={m.inspector.chapterTitle}>
+          <span class="inspector-value" title={currentChapter.title || m.inspector.noChapterTitle}
+            >{currentChapter.title || m.inspector.noChapterTitle}</span
+          >
+        </PropertyField>
+        <PropertyField label={m.inspector.identifier}>
+          <code class="inspector-code">{currentChapter.id.slice(0, 8)}</code>
+        </PropertyField>
+      </InspectorSection>
+    {/if}
 
     {#if currentPage}
       {@const page = currentPage}

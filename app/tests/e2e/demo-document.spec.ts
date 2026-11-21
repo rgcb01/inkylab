@@ -30,17 +30,28 @@ test("Nuevo documento abre la demostración con todo lo que el documento sabe ha
   await openNew(page);
   const e = editor(page);
   await expect(e.locator("h1")).toHaveText("Documento de demostración");
-  await expect(e.locator("h2")).toHaveCount(5);
+  await expect(e.locator("h2")).toHaveCount(6);
   expect(await e.locator("h3").count()).toBeGreaterThanOrEqual(7);
   for (const tag of ["strong", "em", "u", "s", "blockquote", "ol", "hr"])
     await expect(e.locator(tag).first()).toBeVisible();
   await expect(e.locator("ul ul li")).toHaveCount(2);
   await expect(e.locator("math-field.math-inline-field")).toHaveCount(6);
   await expect(e.locator("math-field.math-block-field")).toHaveCount(9);
-  await expect(e.locator(".calculation-block")).toHaveCount(14);
+  await expect(e.locator(".calculation-block")).toHaveCount(23);
   await expect(e.locator("table")).toHaveCount(2);
   await expect(e.locator(".page-break")).toHaveCount(1);
   await expect(e.locator(".page-start-marker")).toHaveText("Página nueva · Horizontal");
+
+  // Capítulos y alcances (ADR-0007/0008): dos capítulos, una global.
+  await expect(e.locator(".chapter-start-marker")).toHaveCount(2);
+  const chapterTitles = await e
+    .locator(".chapter-title-input")
+    .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
+  expect(chapterTitles).toEqual(["Ensayo A", "Ensayo B"]);
+  await expect(e.locator(".calculation-global-badge:not([hidden])")).toHaveCount(1);
+  const nav = page.getByRole("navigation", { name: "Navegación de documentos" });
+  await expect(nav.getByText("Ensayo A", { exact: true })).toBeVisible();
+  await expect(nav.getByText("Ensayo B", { exact: true })).toBeVisible();
   // Las ecuaciones conservan su LaTeX (fracciones, potencias, matrices…).
   const latex = await e
     .locator("math-field")

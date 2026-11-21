@@ -230,6 +230,45 @@ Código: `app/src/lib/shell/PageStartExtension.ts` (marca), `pagination.ts`
   márgenes menores, el texto de esa primera hoja queda a la altura del
   margen del documento.
 
+## Capítulos (ADR-0008, resto del punto 1 del roadmap — implementado)
+
+Código: `app/src/lib/shell/ChapterStartExtension.ts` (marca y título),
+`pagination.ts` (también empieza hoja nueva), `CalculationExtension.ts`
+(alcance de sus cálculos), `NavigationPane.svelte` (lista y navega),
+`PropertiesInspector.svelte` (capítulo actual, visibilidad). Pruebas:
+`app/tests/e2e/chapters.spec.ts`; nativo:
+`app/scripts/native-chapters-check.mjs`.
+
+- **Capítulo nuevo** (Insertar › Capítulos, Disposición › Saltos, paleta):
+  marca de bloque con título editable (campo propio, como la expresión de
+  un cálculo) e identidad estable. Empieza siempre en hoja nueva (como una
+  página sin formato propio: hereda el del documento salvo que una marca
+  de página dentro del capítulo lo cambie). En pantalla: un filete de
+  acento, «CAPÍTULO» y el título en grande.
+- **Navegación**: sección «Capítulos» propia (antes del esquema de
+  títulos), con la lista en orden; un clic lleva al capítulo y enfoca su
+  título.
+- **Alcance de cálculo** (ADR-0007 §3): una variable definida dentro de un
+  capítulo es **privada** por defecto — solo la ven los cálculos de ese
+  mismo capítulo, aunque el nombre se repita en otro (el ámbito más
+  interno gana, sin marcar nada). Marcarla **Global** (casilla del
+  inspector; insignia visible en el propio bloque) la hace visible desde
+  cualquier capítulo que no tenga su propia definición local de ese
+  nombre. El contenido antes del primer capítulo es un capítulo implícito
+  (`scope` 0) — un documento sin capítulos se comporta exactamente como
+  antes de esta porción.
+- **Inspector**: sección «Capítulo actual» (título, identificador) cuando
+  el cursor está dentro de uno; para un cálculo que define algo, la
+  casilla «Global» y su nota.
+- **Esquema de archivo 5**: `data-chapter-start` con `data-chapter-id` y
+  `data-chapter-title`; `data-global="true"` en un cálculo. Ver
+  FILE_FORMAT.md.
+- **Límites** (pendientes de ADR-0007/0008): la visibilidad "pública"
+  intermedia del documento maestro y la referencia calificada (`capA.V`)
+  no existen — solo privado/global; sin jerarquía de proyecto (varios
+  documentos) ni carpeta/paquete; un capítulo no tiene todavía su propio
+  encabezado/pie.
+
 Límites conocidos (no se simulan):
 
 - Una unidad más alta que el área útil (un párrafo de más de una hoja, una

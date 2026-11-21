@@ -10,6 +10,7 @@
   import { activeEditorState } from "./activeEditorState.svelte";
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
   import { PageStart } from "./PageStartExtension";
+  import { ChapterStart } from "./ChapterStartExtension";
   import { Pagination, requestRelayout } from "./pagination";
   import { PAGE_GAP_PX } from "./pageFormat";
   import { m } from "$lib/i18n/index.svelte";
@@ -46,6 +47,7 @@
         PageBreak,
         PageBreakKeymap,
         PageStart,
+        ChapterStart,
         Pagination.configure({
           format: () => ({
             pageSize: doc.pageSize,

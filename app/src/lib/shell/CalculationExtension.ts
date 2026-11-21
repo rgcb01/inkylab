@@ -31,6 +31,7 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     calculation: {
       insertCalculation: () => ReturnType;
+      setCalculationGlobal: (pos: number, value: boolean) => ReturnType;
     };
   }
 }
@@ -38,14 +39,34 @@ declare module "@tiptap/core" {
 /** Espera tras la última tecla antes de evaluar el documento. */
 const DEBOUNCE_MS = 150;
 
-type SheetBlock = { id: string; source: string };
+type SheetBlock = { id: string; source: string; scope: number; global: boolean };
 
+/** Capítulo (ADR-0008) al que pertenece cada cálculo: 0 para lo que queda
+    antes del primer `chapterStart` (el capítulo implícito — un documento
+    sin capítulos es todo él ese 0, igual que antes de esta porción), 1
+    para el contenido del primero, 2 para el del segundo… Es el alcance de
+    sus definiciones (ADR-0007 §3, sheet.rs). Recorre todo el documento
+    (no solo el primer nivel): un cálculo puede estar dentro de una cita o
+    una celda de tabla. */
 function collectBlocks(doc: PMNode): SheetBlock[] {
   const out: SheetBlock[] = [];
+  let scope = 0;
   doc.descendants((node) => {
-    if (node.type.name === "calculation" && node.attrs.id)
-      out.push({ id: node.attrs.id as string, source: String(node.attrs.expression ?? "") });
-    return node.type.name !== "calculation";
+    if (node.type.name === "chapterStart") {
+      scope += 1;
+      return false;
+    }
+    if (node.type.name === "calculation") {
+      if (node.attrs.id)
+        out.push({
+          id: node.attrs.id as string,
+          source: String(node.attrs.expression ?? ""),
+          scope,
+          global: node.attrs.global === true,
+        });
+      return false;
+    }
+    return true;
   });
   return out;
 }
@@ -132,11 +153,21 @@ function createCalculationNodeView() {
     result.className = "calculation-result";
     result.setAttribute("role", "status");
 
-    dom.append(input, equals, result);
+    // Visibilidad (ADR-0007 §3): insignia visible cuando el bloque es
+    // global — no viaja en `renderHTML` (este NodeView sustituye por
+    // completo lo que generaría al mostrarse; `data-global` sigue
+    // guardándose para el archivo, ver `renderHTML` del nodo).
+    const globalBadge = document.createElement("span");
+    globalBadge.className = "calculation-global-badge";
+    globalBadge.textContent = m.inspector.global;
+    globalBadge.title = m.inspector.globalHint;
+
+    dom.append(globalBadge, input, equals, result);
 
     const render = () => {
       const r = calculationResults.get(editor, node.attrs.id as string);
       dom.classList.toggle("calculation-defines", !!r?.defines);
+      globalBadge.hidden = node.attrs.global !== true;
       if (!r) {
         result.textContent = "";
         result.removeAttribute("title");
@@ -204,6 +235,15 @@ export const Calculation = Node.create({
           "data-expression": attributes.expression,
         }),
       },
+      // Visibilidad (ADR-0007 §3): privado a su capítulo (por defecto) o
+      // visible desde cualquier capítulo. Sin efecto en un bloque que no
+      // define nada (una expresión sin `:=`).
+      global: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-global") === "true",
+        renderHTML: (attributes: { global: boolean }) =>
+          attributes.global ? { "data-global": "true" } : {},
+      },
     };
   },
 
@@ -222,6 +262,15 @@ export const Calculation = Node.create({
       // porción, y que resultó estar también en MathBlockExtension).
       insertCalculation: () => (props) =>
         insertBlockAtom(this.name, { expression: "", id: newId() })(props),
+      setCalculationGlobal:
+        (pos, value) =>
+        ({ state, tr, dispatch }) => {
+          const node = state.doc.nodeAt(pos);
+          if (!node || node.type.name !== "calculation") return false;
+          if (dispatch)
+            dispatch(tr.setNodeMarkup(pos, undefined, { ...node.attrs, global: value }));
+          return true;
+        },
     };
   },
 

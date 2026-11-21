@@ -55,7 +55,10 @@ test("Alt, N, S inserta un salto de página sin escribir letras en la página", 
     Ecuación: "E",
     "Ecuación en bloque": "B",
     Tabla: "T",
-    Cálculo: "C",
+    // "Capítulo nuevo" (ADR-0008) se procesa antes en la misma pestaña y
+    // se queda con "C"; "Cálculo" cae a su siguiente letra disponible.
+    "Capítulo nuevo": "C",
+    Cálculo: "A",
     "Salto de página": "S",
   };
   for (const [name, key] of Object.entries(expected))

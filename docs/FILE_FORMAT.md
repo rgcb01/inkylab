@@ -17,7 +17,31 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 4, desde ADR-0007: cálculo vivo)
+### Esquema actual (versión 5, desde ADR-0008: capítulos y alcances)
+
+Igual que la 4; añade los **capítulos** dentro de `content` y la
+visibilidad de un cálculo:
+
+```html
+<div data-chapter-start data-chapter-id="<uuid>" data-chapter-title="Ensayo A"></div>
+<div data-calculation data-calc-id="<uuid>" data-expression="R := 4.7" data-global="true"></div>
+```
+
+Desde la marca `data-chapter-start` hasta la siguiente (de cualquier tipo)
+o el final es un capítulo: empieza en hoja nueva y es el alcance de las
+definiciones que contiene (ADR-0007 §3). `data-chapter-id`: identidad
+estable (misma regla que las páginas y los cálculos — sin id o repetida
+por un pegado, recibe una nueva al leerse). `data-chapter-title`: texto
+libre, puede faltar (capítulo sin título). `data-global="true"` en un
+cálculo lo hace visible desde cualquier capítulo, no solo el suyo
+(ausente = privado, el valor por defecto). **Migración 4 → 5**: no hay que
+reescribir nada; un archivo sin marcas de capítulo es un único capítulo
+implícito (exactamente el comportamiento de antes) y sin `data-global` es
+privado. Una versión anterior abre un archivo 5 con el aviso de esquema
+más nuevo (no conoce capítulos ni la visibilidad). Verificado en la app
+nativa (`app/scripts/native-chapters-check.mjs`).
+
+### Esquema 4 (ADR-0007: cálculo vivo)
 
 Igual que la 3; cambian los bloques de cálculo dentro de `content`:
 
@@ -28,10 +52,8 @@ Igual que la 3; cambian los bloques de cálculo dentro de `content`:
 `data-calc-id`: identidad estable del bloque (las definiciones se
 identifican por él). Un bloque sin id (archivos 1–3) recibe uno al leerse;
 uno con el id de otro (pegado) recibe uno nuevo. `data-expression` puede
-ser una definición `nombre := expresión`. **Migración 3 → 4**: no hay que
-reescribir nada. Una versión anterior abre un archivo 4 con el aviso de
-esquema más nuevo (no conoce las definiciones). Verificado en la app
-nativa (`app/scripts/native-calculation-sheet-check.mjs`).
+ser una definición `nombre := expresión`. Verificado en la app nativa
+(`app/scripts/native-calculation-sheet-check.mjs`).
 
 ### Esquema 3 (ADR-0008: orientación y páginas con formato propio)
 

@@ -13,13 +13,13 @@ import { m } from "../i18n/index.svelte";
 export type SelectionContext =
   | { kind: "table"; rows: number; columns: number; row: number; column: number }
   | { kind: "mathInline" | "mathBlock"; latex: string }
-  | { kind: "calculation"; expression: string; id: string }
+  | { kind: "calculation"; expression: string; id: string; pos: number }
   | { kind: "heading"; level: number }
   | { kind: "listItem"; ordered: boolean }
   | { kind: "blockquote" }
   | { kind: "paragraph" };
 
-function contextFromNode(node: PMNode): SelectionContext | undefined {
+function contextFromNode(node: PMNode, pos: number): SelectionContext | undefined {
   switch (node.type.name) {
     case "mathInline":
     case "mathBlock":
@@ -29,6 +29,7 @@ function contextFromNode(node: PMNode): SelectionContext | undefined {
         kind: "calculation",
         expression: String(node.attrs.expression ?? ""),
         id: String(node.attrs.id ?? ""),
+        pos,
       };
     default:
       return undefined;
@@ -37,15 +38,16 @@ function contextFromNode(node: PMNode): SelectionContext | undefined {
 
 export function describeSelection(editor: Editor): SelectionContext {
   const { selection } = editor.state;
-  // Selección de nodo (ecuación o cálculo seleccionados como objeto).
+  // Selección de nodo (ecuación o cálculo seleccionados como objeto): su
+  // posición es la del propio nodo (`selection.from`).
   const selectedNode = (selection as { node?: PMNode }).node;
   if (selectedNode) {
-    const ctx = contextFromNode(selectedNode);
+    const ctx = contextFromNode(selectedNode, selection.from);
     if (ctx) return ctx;
   }
   const $from = selection.$from;
   // Átomo en línea justo después del cursor (p. ej. ecuación en línea).
-  const after = $from.nodeAfter && contextFromNode($from.nodeAfter);
+  const after = $from.nodeAfter && contextFromNode($from.nodeAfter, $from.pos);
   if (after) return after;
 
   for (let depth = $from.depth; depth > 0; depth--) {

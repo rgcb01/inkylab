@@ -233,6 +233,47 @@
     outline: 2px solid var(--document-accent);
     outline-offset: 2px;
   }
+  /* Capítulo (ADR-0008): marca prominente — título grande editable con una
+     regla de acento encima, como la portadilla de un capítulo impreso. */
+  .editor-slot :global(.tiptap .chapter-start-marker) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 0 0.75em 0;
+    padding-top: var(--space-2);
+    border-top: 3px solid var(--document-accent);
+  }
+  .editor-slot :global(.tiptap .chapter-caption) {
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--document-text-secondary);
+  }
+  .editor-slot :global(.tiptap .chapter-title-input) {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 1px 0;
+    font-family: var(--font-family-document);
+    font-size: 1.8em;
+    font-weight: var(--font-weight-semibold);
+    color: var(--document-text);
+  }
+  .editor-slot :global(.tiptap .chapter-title-input::placeholder) {
+    color: var(--document-text-secondary);
+    opacity: 1;
+  }
+  .editor-slot :global(.tiptap .chapter-title-input:focus) {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 0 0 1px var(--document-accent);
+  }
+  .editor-slot :global(.tiptap .chapter-start-marker.ProseMirror-selectednode) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
+  }
   .editor-slot :global(.tiptap .page-break) {
     display: flex;
     align-items: center;
@@ -484,5 +525,20 @@
     color: var(--document-error-text);
     font-family: var(--font-family-ui);
     font-size: var(--font-size-sm);
+  }
+  /* Visibilidad global (ADR-0007 §3): insignia discreta, visible desde
+     cualquier capítulo (si no, solo lo sabe el suyo). */
+  .editor-slot :global(.calculation-global-badge) {
+    flex-shrink: 0;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--document-accent);
+    color: var(--document-accent);
+    font-family: var(--font-family-ui);
+    font-size: 10px;
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: default;
   }
 </style>

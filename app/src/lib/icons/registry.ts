@@ -72,6 +72,7 @@ import PushPinSlashIcon from "phosphor-svelte/lib/PushPinSlashIcon";
 import FileTextIcon from "phosphor-svelte/lib/FileTextIcon";
 import ListIcon from "phosphor-svelte/lib/ListIcon";
 import NotebookIcon from "phosphor-svelte/lib/NotebookIcon";
+import BookOpenIcon from "phosphor-svelte/lib/BookOpenIcon";
 import FlaskIcon from "phosphor-svelte/lib/FlaskIcon";
 import ClipboardTextIcon from "phosphor-svelte/lib/ClipboardTextIcon";
 import TextStrikethroughIcon from "phosphor-svelte/lib/TextStrikethroughIcon";
@@ -125,6 +126,7 @@ export const iconRegistry = {
   calculation: CalculatorIcon,
   pageBreak: ArrowLineDownIcon,
   newPage: FilesIcon,
+  newChapter: BookOpenIcon,
   orientation: DeviceRotateIcon,
   horizontalRule: MinusIcon,
   pageHeader: AlignTopIcon,
