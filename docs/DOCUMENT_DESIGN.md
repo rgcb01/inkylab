@@ -403,7 +403,7 @@ pruebas de regresión, en vez de reconstruir algo que ya funcionaba.
   pero no tiene prueba dedicada todavía); copiar/pegar una tabla con
   celdas de cálculo.
 
-## Gráfica de función (M11, primera porción — implementado)
+## Gráfica de función (M11 — implementado; ver ADR-0010)
 
 Primer bloque de contenido científico que se DIBUJA, no solo se calcula:
 `y = f(x)` en un rango, muestreado con el mismo núcleo del cálculo vivo
@@ -420,25 +420,36 @@ SVG propio (sin librería de gráficos — decisión completa en
   resto. Eje X en `x=0` y eje Y en `y=0` cuando caen dentro del rango;
   una etiqueta con el valor en cada esquina (sin ticks intermedios
   todavía).
-- **Sin variables del documento todavía**: la expresión solo usa su
-  propia variable independiente (`x` por defecto) y constantes (`pi`,
-  `e`…) — cualquier otro nombre da "no definida", el mismo diagnóstico
-  que un cálculo que usa algo que no existe. Referenciar una variable
-  definida en OTRO bloque (`y = R * x`) queda pendiente: necesita
-  integrarse con el grafo de alcances de `sheet.rs`, no solo con el
-  evaluador de expresiones (ver ADR-0010 §Pendiente).
-- **Esquema 7** (migración 6 → 7): nuevo bloque `div[data-plot]`; un
-  archivo sin ninguno simplemente no tiene gráficas (comportamiento
-  idéntico a antes). Ver FILE_FORMAT.md.
-- Verificado con el núcleo real en la app nativa
-  (`app/scripts/native-plot-check.mjs`, captura en
-  `docs/screenshots/plot-native.png`): una parábola (`x^2`) de una sola
-  curva; `1 / x` cortada en dos ramas en `x=0`; una expresión que no
-  parsea muestra el diagnóstico real del núcleo.
+- **Referenciar una variable de otro cálculo** (segunda porción,
+  2026-11-21): `y = R * x` ve el `R` definido en un cálculo del
+  documento, con la MISMA regla de alcance (capítulo/página, ADR-0007 §3)
+  que vería un cálculo puesto en su lugar — privada de su página, luego
+  pública de su capítulo, luego global. Un nombre que no resuelve (no
+  definido, ambiguo, o depende de un bloque con error) es el diagnóstico
+  de TODA la gráfica (sin curva), igual que un cálculo con esa misma
+  duda. La gráfica se vuelve a trazar sola cuando cambia el cálculo que
+  referencia, no solo cuando se edita ella misma. Todavía sin la
+  referencia calificada por capítulo (`capítulo.nombre`) ni las
+  referencias por id que sobreviven a un renombrado (ver ADR-0010
+  §Pendiente).
+- **Esquema 7** (migración 6 → 7, sin cambios en esta segunda porción):
+  nuevo bloque `div[data-plot]`; un archivo sin ninguno simplemente no
+  tiene gráficas (comportamiento idéntico a antes). Ver FILE_FORMAT.md.
+- Verificado con el núcleo real en la app nativa:
+  `app/scripts/native-plot-check.mjs` (captura en
+  `docs/screenshots/plot-native.png`: una parábola de una sola curva,
+  `1/x` cortada en dos ramas, un error de parseo real) y
+  `app/scripts/native-plot-refs-check.mjs` (captura en
+  `docs/screenshots/plot-refs-native.png`: una gráfica que referencia un
+  cálculo, su reactividad al cambiar ese cálculo, y "no está definida"
+  real al referenciar un nombre inexistente).
 - Pruebas: `app/tests/e2e/plot.spec.ts` (cableado del lado cliente con
-  `evaluate_plot` simulado, más una prueba de axe); Rust:
-  `crates/engineering-core/src/plot.rs` (6 pruebas del muestreo).
-- Pendiente (fuera de esta porción, ver ADR-0010): referenciar variables
-  de otros cálculos; datasets (puntos propios, no una función); gráficos
-  estadísticos; personalización (color, título, ejes, resolución);
-  integración con el inspector de propiedades.
+  `evaluate_plots` simulado, por lotes, más una prueba de axe); Rust:
+  `crates/engineering-core/src/plot.rs` (9 pruebas del muestreo) y
+  `crates/engineering-core/src/sheet.rs` (6 pruebas de
+  `resolve_plot_context`).
+- Pendiente (fuera de esta porción, ver ADR-0010): referencia calificada
+  por capítulo y referencias por id desde una gráfica; datasets (puntos
+  propios, no una función); gráficos estadísticos; personalización
+  (color, título, ejes, resolución); integración con el inspector de
+  propiedades.

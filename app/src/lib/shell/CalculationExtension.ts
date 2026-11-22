@@ -5,6 +5,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { m, i18n } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
+import { collectDocumentSheet, type SheetBlock, type Visibility } from "./documentSheet";
 import {
   calculationResults,
   formatResult,
@@ -39,71 +40,7 @@ declare module "@tiptap/core" {
 /** Espera tras la última tecla antes de evaluar el documento. */
 const DEBOUNCE_MS = 150;
 
-/** Visibilidad de una definición (ADR-0007 §3, documento maestro §03):
-    `private` (solo su página), `public` (todo su capítulo — el valor por
-    defecto, el comportamiento de siempre) o `global` (cualquier capítulo). */
-export type Visibility = "private" | "public" | "global";
-
-type SheetBlock = {
-  id: string;
-  source: string;
-  scope: number;
-  page: number;
-  visibility: Visibility;
-  /** Título del capítulo al que pertenece (ADR-0007 §3, referencia
-      calificada `capítulo.nombre`): el que escribió quien tituló el
-      capítulo, tal cual — el núcleo decide si es, él solo, un nombre
-      válido para poder calificarlo. Ausente sin título o sin capítulos. */
-  chapterTitle?: string;
-  /** A qué id resolvió este bloque cada nombre que usa la última vez
-      (ADR-0007 §2: referencias por id). Solo dura la sesión de edición
-      (`refsCache` en `sheetPlugin`): no se guarda en el archivo — si hace
-      falta, se vuelve a aprender resolviendo por nombre como siempre. */
-  refs: Record<string, string>;
-};
-
-/** Capítulo (ADR-0008) al que pertenece cada cálculo: 0 para lo que queda
-    antes del primer `chapterStart` (el capítulo implícito — un documento
-    sin capítulos es todo él ese 0, igual que antes de esta porción), 1
-    para el contenido del primero, 2 para el del segundo… Es el alcance de
-    sus definiciones (ADR-0007 §3, sheet.rs). `page` es lo mismo pero con
-    `pageStart` (ADR-0008): la página dentro de la que cae, para la
-    visibilidad `private`. Recorre todo el documento (no solo el primer
-    nivel): un cálculo puede estar dentro de una cita o una celda de tabla. */
-function collectBlocks(doc: PMNode, refsOf: (id: string) => Record<string, string>): SheetBlock[] {
-  const out: SheetBlock[] = [];
-  let scope = 0;
-  let page = 0;
-  let chapterTitle: string | undefined;
-  doc.descendants((node) => {
-    if (node.type.name === "chapterStart") {
-      scope += 1;
-      chapterTitle = String(node.attrs.title ?? "").trim() || undefined;
-      return false;
-    }
-    if (node.type.name === "pageStart") {
-      page += 1;
-      return false;
-    }
-    if (node.type.name === "calculation") {
-      if (node.attrs.id) {
-        const id = node.attrs.id as string;
-        out.push({
-          id,
-          source: String(node.attrs.expression ?? ""),
-          scope,
-          page,
-          visibility: node.attrs.visibility as Visibility,
-          chapterTitle,
-          refs: refsOf(id),
-        });
-      }
-      return false;
-    }
-    return true;
-  });
-  return out;
-}
+export type { Visibility };
 
 /** Posición y nodo de cada bloque de cálculo del documento, por id (para
     reescribir su expresión cuando una referencia sobrevive a un
@@ -190,7 +127,7 @@ function sheetPlugin(editor: Editor) {
       const run = (force = false) => {
         timer = undefined;
         if (view.isDestroyed) return;
-        const blocks = collectBlocks(view.state.doc, (id) => refsCache.get(id) ?? {});
+        const { calc: blocks } = collectDocumentSheet(view.state.doc, (id) => refsCache.get(id) ?? {});
         const signature = JSON.stringify(blocks);
         if (!force && signature === lastSent) return;
         lastSent = signature;

@@ -1,14 +1,23 @@
-//! Muestreo de una función para graficarla (M11, primera porción): evalúa
-//! la MISMA expresión del cálculo vivo (`expression.rs`) en muchos puntos
-//! de una variable independiente, reusando el mismo parser y evaluador —
-//! nunca una copia del álgebra en TypeScript (ADR-0001, CLAUDE.md).
+//! Muestreo de una función para graficarla (M11): evalúa la MISMA expresión
+//! del cálculo vivo (`expression.rs`) en muchos puntos de una variable
+//! independiente, reusando el mismo parser y evaluador — nunca una copia
+//! del álgebra en TypeScript (ADR-0001, CLAUDE.md).
 //!
-//! Primera porción: solo la variable independiente y constantes (`pi`,
-//! `e`...); cualquier otro nombre da "no definida", igual que en un cálculo
-//! que usa algo que no existe. Referenciar una variable definida en otro
-//! bloque del documento (`y = R * x`) queda para una porción futura —
-//! necesita integrarse con el grafo de `sheet.rs`, no solo con el
-//! evaluador de expresiones.
+//! **Primera porción**: solo la variable independiente y constantes (`pi`,
+//! `e`...); cualquier otro nombre daba "no definida".
+//!
+//! **Segunda porción** (referenciar variables de otros cálculos, ADR-0010):
+//! `sample_function` recibe además un `context` — lo que resolvió
+//! `sheet::resolve_plot_context` para los demás nombres que usa la
+//! expresión, con la misma regla de alcance (capítulo/página) que un bloque
+//! de cálculo. Este módulo sigue sin saber nada de documentos ni de
+//! capítulos: solo evalúa con el `context` que le dan, igual que
+//! `expression.rs` evalúa con el `lookup` que le pasa `sheet.rs` — así se
+//! mantiene la separación de capas (`plot.rs` nunca depende de `sheet.rs`).
+//! Un nombre que ni es la variable ni está en `context` sigue dando "no
+//! definida" en cada punto (la resolución real ya ocurrió antes, en
+//! `resolve_plot_context`; si llega aquí es porque se llamó sin ella, p. ej.
+//! en estas pruebas).
 
 use crate::expression::{self, EvalError};
 use crate::units::Quantity;
@@ -23,17 +32,26 @@ pub struct Sample {
     pub y: Result<f64, EvalError>,
 }
 
+/// Nombres que usa `source` (sin constantes), para que el llamador sepa qué
+/// resolver contra el documento antes de muestrear (`sheet::resolve_plot_context`).
+pub fn variables_of(source: &str) -> Result<Vec<String>, EvalError> {
+    Ok(expression::parse(source)?.variables())
+}
+
 /// Evalúa `source` en `steps + 1` puntos repartidos uniformemente entre
 /// `from` y `to` (incluidos ambos extremos), sustituyendo `variable` por
-/// cada `x`. Un error de la propia expresión (no parsea) se devuelve una
-/// sola vez, antes de muestrear nada; un error solo en un punto (fuera de
-/// dominio) queda en el `Sample` de ese punto, sin afectar a los demás.
+/// cada `x`; cualquier otro nombre se busca en `context` (constante entre
+/// puntos: no cambia con `x`). Un error de la propia expresión (no parsea)
+/// se devuelve una sola vez, antes de muestrear nada; un error solo en un
+/// punto (fuera de dominio) queda en el `Sample` de ese punto, sin afectar a
+/// los demás.
 pub fn sample_function(
     source: &str,
     variable: &str,
     from: f64,
     to: f64,
     steps: usize,
+    context: &dyn Fn(&str) -> Option<Quantity>,
 ) -> Result<Vec<Sample>, EvalError> {
     let expr = expression::parse(source)?;
     let steps = steps.max(1);
@@ -41,7 +59,7 @@ pub fn sample_function(
     for i in 0..=steps {
         let x = from + (to - from) * (i as f64) / (steps as f64);
         let y = expr
-            .eval(&|name| (name == variable).then(|| Quantity::number(x)))
+            .eval(&|name| if name == variable { Some(Quantity::number(x)) } else { context(name) })
             .map(|q| q.value);
         out.push(Sample { x, y });
     }
@@ -52,9 +70,15 @@ pub fn sample_function(
 mod tests {
     use super::*;
 
+    /// Sin contexto (equivalente a la primera porción): ningún otro nombre
+    /// resuelve, solo la variable que recorre y las constantes.
+    fn no_context(_: &str) -> Option<Quantity> {
+        None
+    }
+
     #[test]
     fn samples_a_simple_function_at_each_point() {
-        let samples = sample_function("x^2", "x", -2.0, 2.0, 4).unwrap();
+        let samples = sample_function("x^2", "x", -2.0, 2.0, 4, &no_context).unwrap();
         let ys: Vec<f64> = samples.iter().map(|s| s.y.clone().unwrap()).collect();
         assert_eq!(ys, vec![4.0, 1.0, 0.0, 1.0, 4.0]);
         assert_eq!(samples.first().unwrap().x, -2.0);
@@ -63,13 +87,13 @@ mod tests {
 
     #[test]
     fn a_parse_error_is_returned_once_before_sampling_anything() {
-        let err = sample_function("x +", "x", 0.0, 1.0, 10).unwrap_err();
+        let err = sample_function("x +", "x", 0.0, 1.0, 10, &no_context).unwrap_err();
         assert_eq!(err, EvalError::UnexpectedEndOfInput);
     }
 
     #[test]
     fn a_domain_error_at_one_point_does_not_break_the_rest_of_the_curve() {
-        let samples = sample_function("1 / x", "x", -1.0, 1.0, 4).unwrap();
+        let samples = sample_function("1 / x", "x", -1.0, 1.0, 4, &no_context).unwrap();
         // x = 0 cae justo en el medio con 4 pasos (-1, -0.5, 0, 0.5, 1).
         assert_eq!(samples[2].x, 0.0);
         assert_eq!(samples[2].y, Err(EvalError::DivisionByZero));
@@ -79,22 +103,51 @@ mod tests {
 
     #[test]
     fn constants_work_without_being_the_swept_variable() {
-        let samples = sample_function("pi * x", "x", 0.0, 1.0, 1).unwrap();
+        let samples = sample_function("pi * x", "x", 0.0, 1.0, 1, &no_context).unwrap();
         assert!((samples[1].y.clone().unwrap() - std::f64::consts::PI).abs() < 1e-12);
     }
 
     #[test]
-    fn a_name_that_is_not_the_variable_or_a_constant_is_undefined() {
-        let samples = sample_function("R * x", "x", 0.0, 1.0, 1).unwrap();
+    fn a_name_that_is_not_the_variable_or_a_constant_is_undefined_without_context() {
+        let samples = sample_function("R * x", "x", 0.0, 1.0, 1, &no_context).unwrap();
         assert_eq!(samples[0].y, Err(EvalError::UndefinedVariable("R".into())));
         assert_eq!(samples[1].y, Err(EvalError::UndefinedVariable("R".into())));
     }
 
     #[test]
     fn zero_steps_is_treated_as_one_so_both_endpoints_are_sampled() {
-        let samples = sample_function("x", "x", 2.0, 5.0, 0).unwrap();
+        let samples = sample_function("x", "x", 2.0, 5.0, 0, &no_context).unwrap();
         assert_eq!(samples.len(), 2);
         assert_eq!(samples[0].x, 2.0);
         assert_eq!(samples[1].x, 5.0);
+    }
+
+    // ── Referenciar variables de otro cálculo (segunda porción, ADR-0010) ─
+
+    #[test]
+    fn a_name_resolved_by_context_is_used_at_every_point() {
+        // "R" no es la variable que recorre ("x") ni una constante: viene
+        // del `context`, como si otro bloque del documento definiera
+        // "R := 4.7" y la gráfica dijera "R * x".
+        let ctx = |name: &str| (name == "R").then(|| Quantity::number(4.7));
+        let samples = sample_function("R * x", "x", 0.0, 2.0, 2, &ctx).unwrap();
+        assert_eq!(samples[0].y, Ok(0.0));
+        assert!((samples[2].y.clone().unwrap() - 9.4).abs() < 1e-12);
+    }
+
+    #[test]
+    fn context_value_is_constant_across_every_sample_unlike_the_swept_variable() {
+        let ctx = |name: &str| (name == "k").then(|| Quantity::number(3.0));
+        let samples = sample_function("k + x", "x", 0.0, 3.0, 3, &ctx).unwrap();
+        let ys: Vec<f64> = samples.iter().map(|s| s.y.clone().unwrap()).collect();
+        assert_eq!(ys, vec![3.0, 4.0, 5.0, 6.0]);
+    }
+
+    #[test]
+    fn variables_of_lists_names_the_caller_must_resolve() {
+        assert_eq!(variables_of("R * x + k").unwrap(), vec!["R", "x", "k"]);
+        // Sin otros nombres (el caso de antes): lista vacía salvo la propia
+        // variable que recorre, que el llamador ya sabe que es la suya.
+        assert_eq!(variables_of("sin(x) * pi").unwrap(), vec!["x"]);
     }
 }

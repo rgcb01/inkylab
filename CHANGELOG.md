@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M04, M05, M06 y M07 en curso (M00–M03, M08, M09 cerrados)
+- M11 (segunda porcion): grafica que referencia una variable de otro calculo del documento (y = R * x), con la misma regla de alcance que un calculo (ADR-0010); evaluate_plots reemplaza a evaluate_plot, por lotes como evaluate_sheet.
 - M11 (primera porcion): grafica de funcion y = f(x), SVG propio sin libreria de graficos, muestreada con el mismo nucleo del calculo vivo (ADR-0010).
 - M10: formulas y referencias reales al motor de calculo dentro de celdas de tabla (hallazgo, no construccion); corregido un defecto de paginacion con zoom distinto de 100% encontrado al verificarlo.
 - M05: los párrafos largos se parten por líneas entre hojas (como ya pasaba con tablas y listas); uno de exactamente 2 líneas nunca se parte, a propósito, para no dejar una huérfana/viuda.

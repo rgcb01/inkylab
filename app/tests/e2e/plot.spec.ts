@@ -3,18 +3,31 @@ import AxeBuilder from "@axe-core/playwright";
 import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
 /**
- * Gráfica de función (M11, primera porción) — DOCUMENT_DESIGN.md §Gráfica
- * de función. El navegador no tiene el núcleo de Rust, así que
- * `evaluate_plot` responde con muestras fijas (o rechaza, para el error de
- * una expresión que no parsea) y se registra cada petición. El muestreo
- * real (`sample_function`) lo prueban las pruebas de
- * `crates/engineering-core/src/plot.rs` y, en la app nativa,
+ * Gráfica de función (M11) — DOCUMENT_DESIGN.md §Gráfica de función. El
+ * navegador no tiene el núcleo de Rust, así que `evaluate_plots` (el
+ * comando por lotes: todos los cálculos y todas las gráficas del documento
+ * juntos, ADR-0010 segunda porción) responde con muestras fijas por id de
+ * gráfica, y se registra cada petición. El muestreo real (`sample_function`,
+ * `resolve_plot_context`) lo prueban las pruebas de
+ * `crates/engineering-core/src/{plot,sheet}.rs` y, en la app nativa,
  * `app/scripts/native-plot-check.mjs`.
  */
 
-type PlotReq = { expression: string; variable: string; from: number; to: number; steps: number };
+type PlotReq = {
+  id: string;
+  expression: string;
+  variable: string;
+  from: number;
+  to: number;
+  scope: number;
+  page: number;
+};
 type PlotSample = { x: number; y: number | null; error: string | null };
-type MockConfig = { samples: PlotSample[] } | { reject: string };
+/** `samples`: una gráfica con curva; `error`: el núcleo respondió pero esa
+    gráfica no se pudo evaluar (p. ej. no parsea, o una referencia que no
+    resuelve) — sigue siendo una respuesta normal de `evaluate_plots`.
+    `reject`: el propio `invoke` falla (IPC), para probar ese otro camino. */
+type MockConfig = { samples: PlotSample[] } | { error: string } | { reject: string };
 
 async function installPlotMock(page: Page, config: MockConfig) {
   await page.addInitScript((cfg: MockConfig) => {
@@ -38,11 +51,16 @@ async function installPlotMock(page: Page, config: MockConfig) {
         if (cmd === "file_schema_version") return 7;
         if (cmd === "plugin:event|listen") return next++;
         if (cmd === "plugin:fs|read_dir") return [];
-        if (cmd === "evaluate_plot") {
-          (w.__plotRequests as PlotReq[]).push(args as unknown as PlotReq);
+        if (cmd === "evaluate_plots") {
+          const plots = (args.plots as PlotReq[]) ?? [];
+          // En estas pruebas siempre hay a lo sumo una gráfica en el lote.
+          if (plots[0]) (w.__plotRequests as PlotReq[]).push(plots[0]);
           const current = w.__plotConfig as MockConfig;
           if ("reject" in current) throw new Error(current.reject);
-          return current.samples;
+          if ("error" in current) {
+            return plots.map((p) => ({ id: p.id, samples: [], error: current.error }));
+          }
+          return plots.map((p) => ({ id: p.id, samples: current.samples, error: null }));
         }
         return null;
       },
@@ -50,7 +68,7 @@ async function installPlotMock(page: Page, config: MockConfig) {
   }, config);
 }
 
-/** Cambia la respuesta de `evaluate_plot` sin recargar la página. */
+/** Cambia la respuesta de `evaluate_plots` sin recargar la página. */
 const setPlotMock = (page: Page, config: MockConfig) =>
   page.evaluate((cfg) => {
     (window as unknown as { __plotConfig: MockConfig }).__plotConfig = cfg;
@@ -148,12 +166,24 @@ test("un punto fuera de dominio corta la curva en vez de romperla", async ({ pag
 });
 
 test("una expresión que no parsea muestra el error del núcleo, sin curva", async ({ page }) => {
-  await installPlotMock(page, { reject: "La expresión está vacía" });
+  await installPlotMock(page, { error: "La expresión está vacía" });
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();
   await insertPlot(page);
   await expect(blocks(page).locator(".plot-error")).toContainText("La expresión está vacía");
+  await expect(blocks(page).locator(".plot-canvas polyline")).toHaveCount(0);
+});
+
+test("una petición que falla por completo (IPC) también muestra un error, sin curva", async ({
+  page,
+}) => {
+  await installPlotMock(page, { reject: "fallo de comunicación" });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect(blocks(page).locator(".plot-error")).toContainText("fallo de comunicación");
   await expect(blocks(page).locator(".plot-canvas polyline")).toHaveCount(0);
 });
 
@@ -180,7 +210,7 @@ test("sin violaciones de axe, con la curva trazada o con un error de dominio", a
     .analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 
-  await setPlotMock(page, { reject: "La expresión está vacía" });
+  await setPlotMock(page, { error: "La expresión está vacía" });
   const exprInput = blocks(page).locator(".plot-expression");
   await exprInput.fill("");
   await expect(blocks(page).locator(".plot-error")).toBeVisible();
@@ -189,6 +219,78 @@ test("sin violaciones de axe, con la curva trazada o con un error de dominio", a
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
+test("una gráfica manda también los cálculos del documento (ADR-0010, para poder referenciarlos)", async ({
+  page,
+}) => {
+  // `evaluate_plots` necesita ver TODOS los cálculos del documento para
+  // poder resolver una referencia como "R * x" — este test no comprueba la
+  // resolución en sí (eso es sheet.rs y la verificación nativa), solo que
+  // el frontend efectivamente los manda junto con la gráfica, en el mismo
+  // lote (ver `collectDocumentSheet` y `plotPlugin`).
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    let next = 1;
+    w.isTauri = true;
+    w.__plotBlocksSeen = [] as { id: string; source: string }[];
+    w.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+      transformCallback(cb: unknown) {
+        const id = next++;
+        w[`_${id}`] = cb;
+        return id;
+      },
+      unregisterCallback() {},
+      async invoke(cmd: string, args: Record<string, unknown>) {
+        if (cmd === "file_schema_version") return 7;
+        if (cmd === "plugin:event|listen") return next++;
+        if (cmd === "plugin:fs|read_dir") return [];
+        if (cmd === "evaluate_sheet") {
+          const req = args as unknown as { blocks: { id: string }[] };
+          return req.blocks.map((b) => ({
+            id: b.id,
+            defines: null,
+            uses: [],
+            value: null,
+            displayValue: null,
+            unit: "",
+            dimension: "",
+            error: null,
+          }));
+        }
+        if (cmd === "evaluate_plots") {
+          const req = args as unknown as {
+            blocks: { id: string; source: string }[];
+            plots: { id: string }[];
+          };
+          w.__plotBlocksSeen = req.blocks;
+          return req.plots.map((p) => ({ id: p.id, samples: [{ x: 0, y: 0, error: null }], error: null }));
+        }
+        return null;
+      },
+    };
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Cálculo", exact: true }).click();
+  const calcInput = editor(page).locator(".calculation-block").last().locator("input");
+  await calcInput.click();
+  await calcInput.fill("R := 4.7");
+  await insertPlot(page);
+  await blocks(page).locator(".plot-expression").fill("R * x");
+
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __plotBlocksSeen: { source: string }[] }).__plotBlocksSeen.some(
+            (b) => b.source === "R := 4.7",
+          ),
+      ),
+    )
+    .toBe(true);
 });
 
 test("sin documento abierto, el comando de gráfica está deshabilitado", async ({ page }) => {

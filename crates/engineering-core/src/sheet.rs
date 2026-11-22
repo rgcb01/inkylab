@@ -721,6 +721,85 @@ fn evaluate_block(
         .map_err(SheetError::Expr)
 }
 
+/// Resuelve, para una gráfica (M11, segunda porción — ADR-0010), el valor
+/// de cada nombre de `names` salvo `sweep_name` (la variable que la gráfica
+/// recorre ella misma, nunca una definición del documento) contra los
+/// bloques de cálculo del documento, con la MISMA regla de alcance que un
+/// bloque de cálculo (privada de su página > pública de su capítulo >
+/// global) desde el punto (`scope`, `page`) de la gráfica — así `y = R * x`
+/// ve el `R` visible desde donde está la gráfica, exactamente como lo vería
+/// un cálculo puesto en su lugar.
+///
+/// Para una gráfica basta con poder evaluarla o no (no hay "depende de" por
+/// bloque, como con un cálculo): el primer nombre que no resuelve detiene
+/// la resolución y es el diagnóstico de toda la gráfica — nunca una
+/// reasignación ni un valor parcial. Deliberadamente fuera de esta porción
+/// (seguirán dando "no definida" aunque existan en el documento, ver el
+/// comentario del módulo): la referencia calificada por capítulo
+/// (`capítulo.nombre`, §3) y las referencias por id que sobreviven a un
+/// renombrado (§2) — ninguna tiene todavía un caso real que la pida desde
+/// una gráfica.
+pub fn resolve_plot_context(
+    blocks: &[SheetBlock],
+    scope: usize,
+    page: usize,
+    sweep_name: &str,
+    names: &[String],
+) -> Result<HashMap<String, Quantity>, SheetError> {
+    let results = evaluate_sheet(blocks);
+    let mut private_definers: HashMap<(usize, usize, &str), Vec<usize>> = HashMap::new();
+    let mut public_definers: HashMap<(usize, &str), Vec<usize>> = HashMap::new();
+    let mut global_definers: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (i, r) in results.iter().enumerate() {
+        if let Some(name) = &r.defines {
+            match blocks[i].visibility {
+                Visibility::Private => private_definers
+                    .entry((blocks[i].scope, blocks[i].page, name.as_str()))
+                    .or_default()
+                    .push(i),
+                Visibility::Public => public_definers
+                    .entry((blocks[i].scope, name.as_str()))
+                    .or_default()
+                    .push(i),
+                Visibility::Global => global_definers.entry(name.as_str()).or_default().push(i),
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    for name in names {
+        if name == sweep_name {
+            continue;
+        }
+        // El ámbito más interno gana, igual que en `build_graph`: privada de
+        // la propia página, luego pública del propio capítulo, luego global.
+        // Ambiguo en cualquier nivel detiene la cascada (no cae al próximo
+        // nivel): es "depende de", igual que un cálculo con esa misma duda.
+        let definer = match private_definers.get(&(scope, page, name.as_str())) {
+            Some(v) if v.len() == 1 => Some(v[0]),
+            Some(_) => return Err(SheetError::Dependency(name.clone())),
+            None => match public_definers.get(&(scope, name.as_str())) {
+                Some(v) if v.len() == 1 => Some(v[0]),
+                Some(_) => return Err(SheetError::Dependency(name.clone())),
+                None => match global_definers.get(name.as_str()) {
+                    Some(v) if v.len() == 1 => Some(v[0]),
+                    Some(_) => return Err(SheetError::Dependency(name.clone())),
+                    None => None,
+                },
+            },
+        };
+        match definer {
+            Some(d) => match &results[d].value {
+                Ok(q) => {
+                    out.insert(name.clone(), *q);
+                }
+                Err(_) => return Err(SheetError::Dependency(name.clone())),
+            },
+            None => return Err(SheetError::Undefined(name.clone())),
+        }
+    }
+    Ok(out)
+}
+
 /// Bloques (por índice) cuyo resultado puede cambiar si cambia el bloque
 /// `changed`: él mismo y todo lo que depende de él, directa o
 /// indirectamente (ya con la resolución real de alcances: un bloque de
@@ -1354,6 +1433,68 @@ mod tests {
             out[0].renamed,
             vec![("Vref".to_string(), "VrefNew".to_string())]
         );
+    }
+
+    // ── Contexto para una gráfica (ADR-0010, segunda porción) ────────────
+
+    #[test]
+    fn a_plot_sees_a_public_definition_of_its_own_chapter() {
+        let blocks = vec![SheetBlock::new("r", "R := 4.7").in_chapter(0)];
+        let ctx = resolve_plot_context(&blocks, 0, 0, "x", &["R".into(), "x".into()]).unwrap();
+        assert_eq!(ctx.get("R").unwrap().value, 4.7);
+        // "x" es la variable que recorre la gráfica: nunca se resuelve aquí.
+        assert!(!ctx.contains_key("x"));
+    }
+
+    #[test]
+    fn a_plot_does_not_see_a_private_definition_of_another_page() {
+        let blocks = vec![SheetBlock::new("r", "R := 4.7")
+            .in_chapter(0)
+            .in_page(0)
+            .private()];
+        let err = resolve_plot_context(&blocks, 0, 1, "x", &["R".into()]).unwrap_err();
+        assert_eq!(err, SheetError::Undefined("R".into()));
+    }
+
+    #[test]
+    fn a_plot_sees_a_global_definition_from_any_chapter() {
+        let blocks = vec![SheetBlock::new("g", "Vref := 5").in_chapter(0).global()];
+        let ctx = resolve_plot_context(&blocks, 7, 0, "x", &["Vref".into()]).unwrap();
+        assert_eq!(ctx.get("Vref").unwrap().value, 5.0);
+    }
+
+    #[test]
+    fn a_plot_referencing_an_undefined_name_fails_as_a_whole() {
+        let blocks: Vec<SheetBlock> = vec![];
+        let err = resolve_plot_context(&blocks, 0, 0, "x", &["R".into()]).unwrap_err();
+        assert_eq!(err, SheetError::Undefined("R".into()));
+    }
+
+    #[test]
+    fn a_plot_referencing_a_block_with_an_error_reports_dependency() {
+        let blocks = vec![SheetBlock::new("k", "k := 1 / 0")];
+        let err = resolve_plot_context(&blocks, 0, 0, "x", &["k".into()]).unwrap_err();
+        assert_eq!(err, SheetError::Dependency("k".into()));
+    }
+
+    #[test]
+    fn a_plot_referencing_a_duplicate_name_reports_dependency() {
+        let blocks = vec![
+            SheetBlock::new("a", "V := 1"),
+            SheetBlock::new("b", "V := 2"),
+        ];
+        let err = resolve_plot_context(&blocks, 0, 0, "x", &["V".into()]).unwrap_err();
+        assert_eq!(err, SheetError::Dependency("V".into()));
+    }
+
+    #[test]
+    fn a_plot_with_units_gets_the_quantity_in_si_units_too() {
+        use crate::units::unit;
+        let blocks = vec![SheetBlock::new("r", "R := 4.7 kΩ")];
+        let ctx = resolve_plot_context(&blocks, 0, 0, "x", &["R".into()]).unwrap();
+        let r = ctx.get("R").unwrap();
+        assert!((r.value - 4700.0).abs() < 1e-9);
+        assert_eq!(r.dim, unit("Ω").unwrap().dim);
     }
 
     #[test]

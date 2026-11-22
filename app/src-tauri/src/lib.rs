@@ -122,11 +122,16 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
         .collect()
 }
 
-// M11 (primera porción): muestreo de una función para graficarla. Mismo
-// evaluador del cálculo vivo (`engineering_core::plot`, que reusa
-// `expression.rs`), nunca una copia en TypeScript (ADR-0001, CLAUDE.md).
-// Sin variables del documento todavía — solo la variable independiente y
-// constantes; ver el comentario del módulo `plot.rs`.
+// M11: muestreo de funciones para graficarlas. Mismo evaluador del cálculo
+// vivo (`engineering_core::plot`, que reusa `expression.rs`), nunca una
+// copia en TypeScript (ADR-0001, CLAUDE.md).
+//
+// Segunda porción (ADR-0010): una gráfica puede referenciar una variable
+// definida en un cálculo del documento (`y = R * x`), con la misma regla de
+// alcance que un cálculo — así que, igual que `evaluate_sheet`, el
+// frontend manda TODOS los cálculos del documento junto con las gráficas a
+// evaluar; se resuelve el documento una sola vez (`evaluate_sheet`) y se
+// comparte entre todas las gráficas del lote, no una vez por gráfica.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PlotSampleDto {
@@ -135,37 +140,115 @@ struct PlotSampleDto {
     error: Option<String>,
 }
 
-#[tauri::command]
-fn evaluate_plot(
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PlotRequestDto {
+    id: String,
     expression: String,
     variable: String,
     from: f64,
     to: f64,
+    /// Punto (capítulo, página) de la gráfica en el documento — de dónde
+    /// parte la resolución de alcance de las variables que referencia.
+    #[serde(default)]
+    scope: usize,
+    #[serde(default)]
+    page: usize,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlotResultDto {
+    id: String,
+    samples: Vec<PlotSampleDto>,
+    /// Diagnóstico de toda la gráfica (no parsea, o una referencia que no
+    /// resuelve): a diferencia de un error de dominio en un punto (que va
+    /// en su `Sample`), detiene el muestreo entero — `samples` queda vacío.
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn evaluate_plots(
+    blocks: Vec<SheetBlockDto>,
+    plots: Vec<PlotRequestDto>,
     steps: usize,
     locale: Option<String>,
-) -> Result<Vec<PlotSampleDto>, String> {
+) -> Vec<PlotResultDto> {
     use engineering_core::expression::Lang;
-    use engineering_core::plot::sample_function;
+    use engineering_core::plot::{sample_function, variables_of};
+    use engineering_core::sheet::{resolve_plot_context, SheetBlock};
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
-    sample_function(&expression, &variable, from, to, steps)
-        .map(|samples| {
-            samples
-                .into_iter()
-                .map(|s| match s.y {
-                    Ok(y) => PlotSampleDto {
-                        x: s.x,
-                        y: Some(y),
-                        error: None,
-                    },
-                    Err(e) => PlotSampleDto {
-                        x: s.x,
-                        y: None,
-                        error: Some(e.message(lang)),
-                    },
-                })
-                .collect()
+    let sheet_blocks: Vec<SheetBlock> = blocks
+        .into_iter()
+        .map(|b| {
+            let mut block = SheetBlock::new(b.id, b.source)
+                .in_chapter(b.scope)
+                .in_page(b.page)
+                .with_refs(b.refs);
+            if let Some(title) = b.chapter_title {
+                block = block.with_chapter_title(title);
+            }
+            match b.visibility.as_str() {
+                "global" => block.global(),
+                "private" => block.private(),
+                _ => block,
+            }
         })
-        .map_err(|e| e.message(lang))
+        .collect();
+    plots
+        .into_iter()
+        .map(|p| {
+            let names = match variables_of(&p.expression) {
+                Ok(n) => n,
+                Err(e) => {
+                    return PlotResultDto {
+                        id: p.id,
+                        samples: Vec::new(),
+                        error: Some(e.message(lang)),
+                    };
+                }
+            };
+            let context =
+                match resolve_plot_context(&sheet_blocks, p.scope, p.page, &p.variable, &names) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        return PlotResultDto {
+                            id: p.id,
+                            samples: Vec::new(),
+                            error: Some(e.message(lang)),
+                        };
+                    }
+                };
+            match sample_function(&p.expression, &p.variable, p.from, p.to, steps, &|name| {
+                context.get(name).copied()
+            }) {
+                Ok(samples) => PlotResultDto {
+                    id: p.id,
+                    samples: samples
+                        .into_iter()
+                        .map(|s| match s.y {
+                            Ok(y) => PlotSampleDto {
+                                x: s.x,
+                                y: Some(y),
+                                error: None,
+                            },
+                            Err(e) => PlotSampleDto {
+                                x: s.x,
+                                y: None,
+                                error: Some(e.message(lang)),
+                            },
+                        })
+                        .collect(),
+                    error: None,
+                },
+                Err(e) => PlotResultDto {
+                    id: p.id,
+                    samples: Vec::new(),
+                    error: Some(e.message(lang)),
+                },
+            }
+        })
+        .collect()
 }
 
 // M05 — Exportar a PDF: imprime la vista actual (disposición de impresión
@@ -273,7 +356,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             file_schema_version,
             evaluate_sheet,
-            evaluate_plot,
+            evaluate_plots,
             export_pdf
         ])
         .run(tauri::generate_context!())

@@ -1,0 +1,109 @@
+import type { Node as PMNode } from "@tiptap/pm/model";
+
+/**
+ * Recorrido único del documento que reúne, en el mismo paso (los contadores
+ * de capítulo/página son secuenciales: dos recorridos separados podrían
+ * desincronizarse), los bloques de cálculo (`SheetBlock`, para
+ * `evaluate_sheet`) y las gráficas (`PlotNode`, para `evaluate_plots`,
+ * ADR-0010 segunda porción) — cada gráfica necesita su propio (capítulo,
+ * página) para que una referencia a una variable del documento (`y = R * x`)
+ * se resuelva con la misma regla de alcance que vería un cálculo puesto en
+ * su lugar (ver `crates/engineering-core/src/sheet.rs::resolve_plot_context`).
+ */
+
+/** Visibilidad de una definición (ADR-0007 §3, documento maestro §03):
+    `private` (solo su página), `public` (todo su capítulo — el valor por
+    defecto, el comportamiento de siempre) o `global` (cualquier capítulo). */
+export type Visibility = "private" | "public" | "global";
+
+export type SheetBlock = {
+  id: string;
+  source: string;
+  scope: number;
+  page: number;
+  visibility: Visibility;
+  /** Título del capítulo al que pertenece (ADR-0007 §3, referencia
+      calificada `capítulo.nombre`): el que escribió quien tituló el
+      capítulo, tal cual — el núcleo decide si es, él solo, un nombre
+      válido para poder calificarlo. Ausente sin título o sin capítulos. */
+  chapterTitle?: string;
+  /** A qué id resolvió este bloque cada nombre que usa la última vez
+      (ADR-0007 §2: referencias por id). Solo dura la sesión de edición: no
+      se guarda en el archivo — si hace falta, se vuelve a aprender
+      resolviendo por nombre como siempre. */
+  refs: Record<string, string>;
+};
+
+export type PlotNode = {
+  id: string;
+  expression: string;
+  variable: string;
+  from: number;
+  to: number;
+  /** Capítulo y página de la gráfica (ADR-0008): de dónde parte la
+      resolución de alcance de las variables que referencia, exactamente
+      como la vería un cálculo puesto en su lugar. */
+  scope: number;
+  page: number;
+};
+
+/** Capítulo (ADR-0008) al que pertenece cada bloque: 0 para lo que queda
+    antes del primer `chapterStart` (el capítulo implícito — un documento
+    sin capítulos es todo él ese 0, igual que antes de esta porción), 1
+    para el contenido del primero, 2 para el del segundo… Es el alcance de
+    sus definiciones (ADR-0007 §3, sheet.rs). `page` es lo mismo pero con
+    `pageStart` (ADR-0008): la página dentro de la que cae, para la
+    visibilidad `private`. Recorre todo el documento (no solo el primer
+    nivel): un bloque puede estar dentro de una cita o una celda de tabla. */
+export function collectDocumentSheet(
+  doc: PMNode,
+  refsOf: (id: string) => Record<string, string>,
+): { calc: SheetBlock[]; plots: PlotNode[] } {
+  const calc: SheetBlock[] = [];
+  const plots: PlotNode[] = [];
+  let scope = 0;
+  let page = 0;
+  let chapterTitle: string | undefined;
+  doc.descendants((node) => {
+    if (node.type.name === "chapterStart") {
+      scope += 1;
+      chapterTitle = String(node.attrs.title ?? "").trim() || undefined;
+      return false;
+    }
+    if (node.type.name === "pageStart") {
+      page += 1;
+      return false;
+    }
+    if (node.type.name === "calculation") {
+      if (node.attrs.id) {
+        const id = node.attrs.id as string;
+        calc.push({
+          id,
+          source: String(node.attrs.expression ?? ""),
+          scope,
+          page,
+          visibility: node.attrs.visibility as Visibility,
+          chapterTitle,
+          refs: refsOf(id),
+        });
+      }
+      return false;
+    }
+    if (node.type.name === "plot") {
+      if (node.attrs.id) {
+        plots.push({
+          id: node.attrs.id as string,
+          expression: String(node.attrs.expression ?? ""),
+          variable: String(node.attrs.variable ?? "x"),
+          from: Number(node.attrs.from ?? -10),
+          to: Number(node.attrs.to ?? 10),
+          scope,
+          page,
+        });
+      }
+      return false;
+    }
+    return true;
+  });
+  return { calc, plots };
+}

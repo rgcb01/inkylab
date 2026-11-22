@@ -55,14 +55,16 @@ documento completo es rápido a la escala actual).
 **M10 — Tablas profesionales**: primera porción implementada
 (2026-11-21) — tablas con fórmulas y referencias reales al motor de
 cálculo. Ver sección propia abajo.
-**M11 — Graficación científica**: primera porción implementada
+**M11 — Graficación científica**: primera y segunda porción implementadas
 (2026-11-21) — gráfica de función `y = f(x)`, SVG propio sin librería de
-gráficos (ADR-0010). Ver sección propia abajo. Pendiente: referenciar
-variables de otros cálculos, datasets, gráficos estadísticos,
+gráficos (ADR-0010), y la gráfica puede referenciar una variable de otro
+cálculo del documento (`y = R * x`) con la misma regla de alcance que un
+cálculo. Ver sección propia abajo. Pendiente: referencia calificada por
+capítulo y por id desde una gráfica, datasets, gráficos estadísticos,
 personalización.
 
-**Próximo rumbo**: con M08–M10 hechos y la primera porción de M11 lista,
-sigue profundizar M11 (datasets, referencias a variables del documento) o
+**Próximo rumbo**: con M08–M10 hechos y dos porciones de M11 listas, sigue
+profundizar M11 (datasets, gráficos estadísticos, personalización) o
 empezar M12 (diagramas vectoriales) — a decidir con el usuario. Ver
 ROADMAP.md §Backlog ordenado.
 
@@ -2445,6 +2447,72 @@ datasets (puntos propios, no una función); gráficos estadísticos;
 personalización (color, título, ejes, resolución, ticks intermedios);
 integración con el inspector de propiedades.
 
+## M11: referenciar una variable de otro cálculo, segunda porción (esta sesión)
+
+Pedido: "Seguir en M11" — tras cerrar la primera porción de M11, el
+usuario eligió profundizar M11 (en vez de pasar a M12) entre las dos
+opciones ofrecidas. De lo pendiente en ADR-0010, esta porción ataca
+referenciar una variable de otro cálculo (`y = R * x`): es lo que más
+valor de dominio demuestra (un ingeniero normalmente grafica una
+magnitud YA definida en el documento, no solo una función aislada) y lo
+que obliga a la integración arquitectónica real que quedó señalada como
+pendiente (con el grafo de `sheet.rs`, no solo el evaluador de
+expresiones) — datasets/estadísticos/personalización no tienen esa
+dependencia y quedan igual de disponibles después.
+
+**Diseño**: la gráfica se integra con `sheet.rs` sin convertirse ella
+misma en un nodo más del grafo de cálculo (no define nada, no tiene
+`id` que otros bloques puedan referenciar) — nuevo
+`sheet::resolve_plot_context(blocks, scope, page, sweep_name, names)`
+evalúa el documento una vez y resuelve cada nombre que usa la gráfica
+(salvo la variable que recorre) con la MISMA cascada de alcance que un
+cálculo (privada → pública → global); el primer nombre que no resuelve
+detiene la gráfica entera (su diagnóstico), nunca un valor parcial.
+`plot::sample_function` gana un parámetro `context` para esos nombres
+(constante entre muestras, a diferencia de la variable que sí cambia por
+punto) — `plot.rs` sigue sin saber nada de documentos ni capítulos, la
+resolución real vive en `sheet.rs`. El comando Tauri `evaluate_plot`
+(uno por gráfica) se reemplaza por `evaluate_plots` (por lotes, igual
+que `evaluate_sheet`): el frontend manda TODOS los cálculos y TODAS las
+gráficas juntos, y el documento se resuelve una sola vez compartida
+entre todas. Del lado TypeScript, `PlotExtension.ts` deja de evaluarse
+sola por nodo: un plugin compartido nuevo (`plotPlugin`, mismo patrón
+que `sheetPlugin` de `CalculationExtension`) recoge el documento entero
+tras cada cambio (`documentSheet.ts`, nuevo, un solo recorrido
+compartido entre ambas extensiones) y guarda el resultado en
+`plotResults.svelte.ts` (nuevo store, paralelo a
+`calculationResults.svelte.ts`). Efecto importante: una gráfica ahora se
+vuelve a trazar sola cuando cambia el CÁLCULO que referencia, no solo
+cuando se edita ella misma.
+
+**Verificación**: `cargo test --workspace` 90/90 (3 pruebas nuevas en
+`plot.rs` para `context`/`variables_of`, 6 nuevas en `sheet.rs` para
+`resolve_plot_context`: pública del propio capítulo, privada de otra
+página da "no definida", global desde cualquier capítulo, nombre que
+nadie define, bloque con error da "depende de", nombre duplicado da
+"depende de", magnitud con unidades en SI). `plot.spec.ts` actualizado
+al comando por lotes (`evaluate_plots`) más una prueba nueva que
+confirma que el frontend manda los cálculos del documento junto con la
+gráfica — 14/14. Suite completa: 303/306 (3 fallan, `zoom.spec.ts` a 50
+%/150 %/200 % de zoom — la misma intermitencia de antes, confirmada no
+relacionada con una repetición ×2 de ese archivo solo). `cargo clippy
+--workspace`, `npm run lint` y `svelte-check` limpios. **Nativo**
+(`scripts/native-plot-refs-check.mjs`, nuevo, motor de cálculo real de
+WebView2, captura en `docs/screenshots/plot-refs-native.png`): un
+cálculo `R := 4.7` con una gráfica `R * x` debajo traza con el valor
+real (sin error); cambiar el cálculo a `R := 10` SIN tocar la gráfica
+vuelve a trazar la curva sola, con los puntos cambiados — confirma la
+reactividad del plugin compartido; referenciar `NoExiste * x` muestra
+"no está definida", el diagnóstico real del núcleo. `native-plot-check.mjs`
+(primera porción) se volvió a correr sin cambios: sigue dando los mismos
+resultados, sin regresión.
+
+**Pendiente** (fuera de esta porción, ver ADR-0010 §Pendiente):
+referencia calificada por capítulo (`capítulo.nombre`) y referencias por
+id que sobreviven a un renombrado, ninguna de las dos desde una gráfica
+todavía; datasets; gráficos estadísticos; personalización; integración
+con el inspector de propiedades.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -2461,9 +2529,11 @@ integración con el inspector de propiedades.
    puede dejar 1 sola línea de un lado). **M10** (tablas con fórmulas y
    referencias reales) quedó hecho — era un hallazgo, no una construcción
    (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
-   fórmulas). **M11** (graficación 2D): primera porción hecha — gráfica
-   de función `y = f(x)`, SVG propio (ADR-0010, ver la sección propia
-   arriba); pendiente datasets, gráficos estadísticos y referenciar
-   variables de otros cálculos. Siguiente: seguir profundizando M11 o
-   pasar a M12 (diagramas vectoriales) — ver ROADMAP.md §Backlog
-   ordenado, punto 7.
+   fórmulas). **M11** (graficación 2D): primera y segunda porción
+   hechas — gráfica de función `y = f(x)`, SVG propio (ADR-0010), y la
+   gráfica puede referenciar una variable de otro cálculo del documento
+   con la misma regla de alcance que un cálculo (ver las dos secciones
+   propias arriba); pendiente datasets, gráficos estadísticos,
+   personalización y la referencia calificada/por id desde una gráfica.
+   Siguiente: seguir profundizando M11 o pasar a M12 (diagramas
+   vectoriales) — ver ROADMAP.md §Backlog ordenado, punto 7.

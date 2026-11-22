@@ -53,7 +53,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 | M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. | S | Hecho |
 | M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | En progreso avanzado |
 | M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | Parcial — **M08–M09 cerrados**; M07 (autoría matemática) sigue en progreso |
-| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (gráfica de función hecha; datasets y estadísticos pendientes) |
+| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (gráfica de función con referencias a cálculos hecha; datasets y estadísticos pendientes) |
 | M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |
 | M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. | XL | Pendiente |
 | M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. | L | Pendiente |
@@ -113,9 +113,11 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      porción: Tab dentro del campo de un cálculo, prueba dedicada de
      paginación de filas con cálculo, copiar/pegar.
    - **M11**: graficación 2D de funciones y datasets. ~~Primera porción
-     (gráfica de `y = f(x)`, SVG propio, ADR-0010)~~ hecha; pendiente:
-     referenciar variables de otros cálculos, datasets, gráficos
-     estadísticos, personalización (ver ADR-0010 §Pendiente).
+     (gráfica de `y = f(x)`, SVG propio, ADR-0010)~~ y ~~segunda porción
+     (referenciar una variable de otro cálculo del documento, misma regla
+     de alcance que `sheet.rs`)~~ hechas; pendiente: referencia calificada
+     por capítulo y referencias por id desde una gráfica, datasets,
+     gráficos estadísticos, personalización (ver ADR-0010 §Pendiente).
 
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.

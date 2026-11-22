@@ -1,21 +1,28 @@
-import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
+import { Node, mergeAttributes, type Editor, type NodeViewRendererProps } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { m, i18n } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
+import { collectDocumentSheet, type SheetBlock, type PlotNode } from "./documentSheet";
+import { plotResults, type PlotResult, type PlotSample } from "./plotResults.svelte";
 
 /**
- * Bloque de gráfica de función (M11, primera porción): traza `y = f(x)` en
- * un rango, muestreando con el mismo núcleo del cálculo vivo
- * (`engineering-core::plot`, que reusa `expression.rs`) — nada de álgebra
- * duplicada en TypeScript (ADR-0001).
+ * Bloque de gráfica de función (M11): traza `y = f(x)` en un rango,
+ * muestreando con el mismo núcleo del cálculo vivo (`engineering-core::plot`,
+ * que reusa `expression.rs`) — nada de álgebra duplicada en TypeScript
+ * (ADR-0001).
  *
- * A diferencia de `CalculationExtension`, cada gráfica se evalúa SOLA (su
- * expresión, su rango): no participa todavía de un grafo compartido con el
- * resto del documento, así que no hace falta un plugin que recoja todos
- * los bloques a la vez. **Pendiente, fuera de esta porción**: referenciar
- * una variable definida en otro cálculo del documento (`y = R * x`) — eso
- * sí necesitaría integrarse con `sheet.rs`, igual que `CalculationExtension`.
+ * **Segunda porción** (referenciar variables de otros cálculos, ADR-0010):
+ * a diferencia de la primera porción, ahora SÍ hay un plugin compartido
+ * (`plotPlugin`, igual que `sheetPlugin` de `CalculationExtension`): tras
+ * cada cambio del documento manda TODOS los cálculos y TODAS las gráficas
+ * juntos a `evaluate_plots`, que resuelve el documento una sola vez y
+ * comparte el resultado entre todas las gráficas del lote — así `y = R * x`
+ * ve la `R` de un cálculo del documento, con la misma regla de alcance
+ * (capítulo/página) que vería un cálculo puesto en su lugar. Esto también
+ * hace que una gráfica se vuelva a muestrear sola cuando cambia el cálculo
+ * que referencia, no solo cuando se edita ella misma.
  */
 
 declare module "@tiptap/core" {
@@ -26,7 +33,8 @@ declare module "@tiptap/core" {
   }
 }
 
-/** Espera tras la última tecla antes de volver a muestrear. */
+/** Espera tras el último cambio del documento antes de volver a muestrear
+    todas las gráficas (igual que `CalculationExtension`'s `sheetPlugin`). */
 const DEBOUNCE_MS = 200;
 /** Resolución fija de esta porción (sin control en la interfaz todavía). */
 const SAMPLE_STEPS = 200;
@@ -35,30 +43,86 @@ const VIEW_W = 560;
 const VIEW_H = 260;
 const PAD = 28;
 
-type PlotSampleDto = { x: number; y: number | null; error: string | null };
+type PlotRequestDto = {
+  id: string;
+  expression: string;
+  variable: string;
+  from: number;
+  to: number;
+  scope: number;
+  page: number;
+};
 
-async function evaluatePlot(
-  expression: string,
-  variable: string,
-  from: number,
-  to: number,
-): Promise<{ samples: PlotSampleDto[]; error: string | null }> {
+async function evaluatePlots(blocks: SheetBlock[], plots: PlotNode[]): Promise<PlotResult[]> {
   if (!(typeof window !== "undefined" && isTauri())) {
-    return { samples: [], error: m.math.evaluationDesktopOnly };
+    return plots.map((p) => ({ id: p.id, samples: [], error: m.math.evaluationDesktopOnly }));
   }
+  const requests: PlotRequestDto[] = plots.map((p) => ({
+    id: p.id,
+    expression: p.expression,
+    variable: p.variable,
+    from: p.from,
+    to: p.to,
+    scope: p.scope,
+    page: p.page,
+  }));
   try {
-    const samples = await invoke<PlotSampleDto[]>("evaluate_plot", {
-      expression,
-      variable,
-      from,
-      to,
+    return await invoke<PlotResult[]>("evaluate_plots", {
+      blocks,
+      plots: requests,
       steps: SAMPLE_STEPS,
       locale: i18n.locale,
     });
-    return { samples, error: null };
   } catch (e) {
-    return { samples: [], error: String(e) };
+    const error = String(e);
+    return plots.map((p) => ({ id: p.id, samples: [], error }));
   }
+}
+
+/** Evalúa todas las gráficas del documento cuando cambian los cálculos, las
+    gráficas (expresión o rango) o el idioma — igual que `sheetPlugin`, pero
+    guardando en `plotResults` en vez de `calculationResults`. */
+function plotPlugin(editor: Editor) {
+  return new Plugin({
+    key: new PluginKey("plotSheet"),
+    view(view) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let lastSent = "";
+      let seq = 0;
+      const run = (force = false) => {
+        timer = undefined;
+        if (view.isDestroyed) return;
+        // Las referencias por id (ADR-0007 §2) son cosa de un cálculo que
+        // referencia a otro cálculo, no de una gráfica: aquí basta resolver
+        // siempre por nombre (sin `refs`), ver el comentario del módulo.
+        const { calc, plots } = collectDocumentSheet(view.state.doc, () => ({}));
+        const signature = JSON.stringify({ calc, plots });
+        if (!force && signature === lastSent) return;
+        lastSent = signature;
+        if (plots.length === 0) return;
+        const mine = ++seq;
+        void evaluatePlots(calc, plots).then((results) => {
+          if (mine !== seq || view.isDestroyed) return;
+          plotResults.set(editor, results);
+        });
+      };
+      const schedule = (delay = DEBOUNCE_MS) => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(run, delay);
+      };
+      schedule(0);
+      const offLocale = i18n.onChange(() => run(true));
+      return {
+        update(v, prev) {
+          if (v.state.doc !== prev.doc) schedule();
+        },
+        destroy() {
+          if (timer) clearTimeout(timer);
+          offLocale();
+        },
+      };
+    },
+  });
 }
 
 /** Mapea un punto (x, y) del dominio al viewBox del SVG (origen abajo a la
@@ -83,8 +147,6 @@ const svgNS = "http://www.w3.org/2000/svg";
 function createPlotNodeView() {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let seq = 0;
 
     const dom = document.createElement("div");
     dom.className = "plot-block";
@@ -136,17 +198,17 @@ function createPlotNodeView() {
 
     dom.append(header, svg, errorBanner);
 
-    function renderCurve(result: { samples: PlotSampleDto[]; error: string | null }) {
+    function renderCurve(samples: PlotSample[], error: string | null) {
       svg.replaceChildren();
-      if (result.error) {
+      if (error) {
         errorBanner.hidden = false;
-        errorBanner.textContent = `${m.plot.errorPrefix} ${result.error}`;
+        errorBanner.textContent = `${m.plot.errorPrefix} ${error}`;
         return;
       }
       errorBanner.hidden = true;
       const from = Number(node.attrs.from);
       const to = Number(node.attrs.to);
-      const values = result.samples
+      const values = samples
         .map((s) => s.y)
         .filter((y): y is number => y !== null && Number.isFinite(y));
       let yMin = values.length ? Math.min(...values) : -1;
@@ -202,7 +264,7 @@ function createPlotNodeView() {
         svg.appendChild(poly);
         current = [];
       };
-      for (const s of result.samples) {
+      for (const s of samples) {
         if (s.y === null || !Number.isFinite(s.y)) {
           flush();
           continue;
@@ -227,24 +289,18 @@ function createPlotNodeView() {
       corner(formatTick(yMin), PAD - 4, VIEW_H - PAD, "end");
     }
 
-    const scheduleEvaluate = (immediate = false) => {
-      if (timer) clearTimeout(timer);
-      const run = () => {
-        timer = undefined;
-        const mine = ++seq;
-        void evaluatePlot(
-          String(node.attrs.expression),
-          String(node.attrs.variable),
-          Number(node.attrs.from),
-          Number(node.attrs.to),
-        ).then((result) => {
-          if (mine !== seq) return;
-          renderCurve(result);
-        });
-      };
-      if (immediate) run();
-      else timer = setTimeout(run, DEBOUNCE_MS);
+    const render = () => {
+      const id = node.attrs.id as string;
+      const r = plotResults.get(editor, id);
+      if (!r) {
+        svg.replaceChildren();
+        errorBanner.hidden = true;
+        return;
+      }
+      renderCurve(r.samples, r.error);
     };
+    const unsubscribe = plotResults.subscribe(editor, render);
+    render();
 
     const commit = (attrs: Record<string, unknown>) => {
       const pos = getPos();
@@ -254,42 +310,30 @@ function createPlotNodeView() {
       );
     };
 
-    exprInput.addEventListener("input", () => {
-      commit({ expression: exprInput.value });
-      scheduleEvaluate();
-    });
+    // El plugin compartido (`plotPlugin`) ve cualquier cambio del documento
+    // y vuelve a muestrear todas las gráficas: no hace falta pedirlo aquí.
+    exprInput.addEventListener("input", () => commit({ expression: exprInput.value }));
     const commitNumber = (input: HTMLInputElement, key: "from" | "to") => {
       const value = Number(input.value);
       if (!Number.isFinite(value)) return;
       commit({ [key]: value });
-      scheduleEvaluate();
     };
     fromInput.addEventListener("input", () => commitNumber(fromInput, "from"));
     toInput.addEventListener("input", () => commitNumber(toInput, "to"));
-
-    scheduleEvaluate(true);
-    // Un error de dominio se muestra en el idioma de la interfaz (igual
-    // que un cálculo): si cambia, se vuelve a pedir para traducirlo.
-    const offLocale = i18n.onChange(() => scheduleEvaluate(true));
 
     return {
       dom,
       update(updatedNode: typeof node) {
         if (updatedNode.type.name !== node.type.name) return false;
-        const changed =
-          updatedNode.attrs.expression !== node.attrs.expression ||
-          updatedNode.attrs.from !== node.attrs.from ||
-          updatedNode.attrs.to !== node.attrs.to;
         node = updatedNode;
         if (exprInput.value !== node.attrs.expression) exprInput.value = node.attrs.expression;
         if (Number(fromInput.value) !== node.attrs.from) fromInput.value = String(node.attrs.from);
         if (Number(toInput.value) !== node.attrs.to) toInput.value = String(node.attrs.to);
-        if (changed) scheduleEvaluate();
+        render();
         return true;
       },
       destroy() {
-        if (timer) clearTimeout(timer);
-        offLocale();
+        unsubscribe();
       },
       stopEvent: () => true,
     };
@@ -367,7 +411,7 @@ export const Plot = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [uniqueIdPlugin(this.name)];
+    return [uniqueIdPlugin(this.name), plotPlugin(this.editor)];
   },
 
   addNodeView() {
