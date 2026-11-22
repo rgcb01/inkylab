@@ -53,7 +53,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 | M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. | S | Hecho |
 | M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | En progreso avanzado |
 | M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | Parcial — **M08–M09 cerrados**; M07 (autoría matemática) sigue en progreso |
-| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | **Siguiente objetivo** (M10 primero: fórmulas/referencias en tablas) |
+| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **siguiente: M11** (graficación 2D) |
 | M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |
 | M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. | XL | Pendiente |
 | M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. | L | Pendiente |
@@ -106,10 +106,13 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
 7. **Siguiente tramo** (decidido con el usuario, 2026-11-21): con M08–M09
    cerrados, pasar a M10–M11 en vez de seguir profundizando el modelo de
    cálculo — mostrar valor de dominio demostrable.
-   - **M10**: tablas con fórmulas y referencias reales al motor de
-     cálculo (`sheet.rs`) — hoy una tabla es contenido estático, sin
-     vínculo con las variables del documento.
-   - **M11**: graficación 2D de funciones y datasets.
+   - ~~**M10**: tablas con fórmulas y referencias reales al motor de
+     cálculo~~ — hecho: era un hallazgo, no una construcción (una celda ya
+     admitía un bloque de cálculo real sin ningún cambio de código, ver
+     DOCUMENT_DESIGN.md §Tablas con fórmulas). Pendiente, fuera de esta
+     porción: Tab dentro del campo de un cálculo, prueba dedicada de
+     paginación de filas con cálculo, copiar/pegar.
+   - **M11** (siguiente): graficación 2D de funciones y datasets.
 
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.

@@ -237,8 +237,9 @@ coordenadas de pantalla.
   no cabe se decora **en línea** (`Decoration.inline`, clase
   `page-start-line`, vuelta `display: block` para que el `padding-top`
   tenga efecto): no hay nodo que cubra solo el resto de un párrafo.
-- **Tres defectos reales encontrados y corregidos antes de darlo por
-  terminado**:
+- **Cuatro defectos reales encontrados y corregidos antes de darlo por
+  terminado** (el cuarto, durante la verificación de M10 — una corrida
+  completa de la batería con zoom distinto de 100 % lo reveló):
   1. Ubicar una línea por coordenadas de pantalla (`posAtCoords`) solo
      resuelve lo que cae dentro del viewport visible — para un párrafo de
      varias hojas, casi todo él está fuera en cualquier momento dado
@@ -261,6 +262,17 @@ coordenadas de pantalla.
      cubre). Corregido sin partir nunca un párrafo de 2 líneas: pasa
      entero a la hoja siguiente, como antes de esta porción. Con 3+
      líneas siempre queda más de 1 línea de un lado.
+  4. Con zoom distinto de 100 %, el clon de medición (defecto 2) es hijo
+     del mismo contenedor que el párrafo real, así que el transform de
+     zoom de un ancestro lo escala A ÉL TAMBIÉN. Darle como ancho
+     `rect.width` (ya pintado, con el zoom aplicado) lo escala una
+     segunda vez — a 50 % queda la mitad de angosto de lo real (ajusta
+     líneas de más que no existen), a 150 % más ancho de lo real
+     (podría ajustar de menos). Invisible a 100 % zoom (ninguna escala
+     de más), por eso no se vio hasta correr la batería con zoom
+     distinto. Corregido declarando el ancho del clon SIN zoom
+     (`rect.width / scale`, el mismo `scale` que ya usa `measure()` para
+     cada medida que sale de este módulo).
 - Pruebas: `app/tests/e2e/pagination.spec.ts`; nativo:
   `app/scripts/native-paragraph-lines-check.mjs` (párrafo de 1400 palabras
   repartido en varias hojas, núcleo de layout real de WebView2).
@@ -348,3 +360,45 @@ Límites conocidos (no se simulan):
 - Huérfanas/viudas completas (un párrafo de 3+ líneas puede dejar 1 sola
   línea de un lado) y "conservar con el siguiente" quedan pendientes.
 - Hojas una debajo de otra; varias hojas lado a lado, pendiente.
+
+## Tablas con fórmulas (M10, primera porción — implementado)
+
+Hallazgo, no construcción: una celda de tabla ya admitía un bloque de
+cálculo real sin ningún cambio de código, por cómo están hechas ambas
+piezas — esta porción lo confirma con el núcleo real y lo deja con
+pruebas de regresión, en vez de reconstruir algo que ya funcionaba.
+
+- **Por qué ya funcionaba**: el esquema de celda de
+  `@tiptap/extension-table` (`content: "block+"`) ya admite cualquier
+  nodo de grupo `block`, el cálculo incluido; y `CalculationExtension.ts`
+  recoge los bloques recorriendo **todo** el documento con
+  `doc.descendants` (no una lista aparte por fuera de las tablas), así que
+  una celda se trata exactamente igual que un párrafo suelto. El alcance
+  (ADR-0007 §3: privado/público/global, referencia calificada) tampoco
+  distingue "dentro de una tabla": una celda hereda el alcance de dónde
+  vive (capítulo, página) como cualquier otro bloque.
+- **Confirmado en ambos sentidos**: una celda que define una variable
+  (`R := 4.7`) se usa desde otra celda de la misma tabla y desde fuera de
+  la tabla; un cálculo fuera de la tabla usa una variable definida dentro.
+  El orden en que se evalúan sigue el orden del documento (fila por fila,
+  celda por celda, como se leería la tabla).
+- **Borrar el definidor** (una celda, su columna o su fila) deja a quien
+  lo usaba "no definida", igual que borrar cualquier otro bloque — nada
+  truena, no hay un caso especial para "dentro de una tabla".
+- **Pendiente de automatizar con Playwright, no de implementar**: la
+  pestaña contextual de tabla a veces no reacciona al clic sintético de
+  Playwright **sobre el propio bloque de cálculo** (sí reacciona a un clic
+  en la celda) — un hallazgo de la prueba, no de la función; verificado
+  con el núcleo real y clics reales en la app nativa, donde sí funciona
+  siempre (`scripts/native-table-formulas-check.mjs`,
+  captura en `docs/screenshots/table-formulas-native.png`).
+- Pruebas: `app/tests/e2e/table-formulas.spec.ts` (cableado del lado
+  cliente, con `evaluate_sheet` simulado); nativo, con el núcleo real:
+  `app/scripts/native-table-formulas-check.mjs`.
+- Pendiente (fuera de esta porción): navegación con Tab cuando el foco
+  está dentro del campo de un cálculo (es un `<input>` nativo, no parte
+  del contenido editable de ProseMirror — Tab hace foco del navegador,
+  no "celda siguiente"); paginación de una fila con un cálculo adentro
+  (debería funcionar ya, cada fila es su propia unidad de paginación,
+  pero no tiene prueba dedicada todavía); copiar/pegar una tabla con
+  celdas de cálculo.

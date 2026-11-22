@@ -22,8 +22,9 @@ conceptuales con formato propio (ADR-0008) — ver sección abajo.
 márgenes reales, orientación y formato por página, encabezados/pies/
 numeración, zoom y ajustar al ancho, paginación real de vista (incluida
 la partición de tablas largas entre hojas) e impresión/PDF vectorial —
-ver sección abajo. Pendiente: partir párrafos largos entre hojas y líneas
-huérfanas/viudas (punto 6 del backlog, ROADMAP.md).
+ver sección abajo. Partir párrafos largos entre hojas hecho (punto 6 del
+backlog, ROADMAP.md); pendiente solo el resto de huérfanas/viudas (un
+párrafo de 3+ líneas puede dejar 1 sola línea de un lado).
 **M06 — Persistencia local**: en progreso avanzado. Guardar/guardar
 como/abrir `.engnb` real en disco, autoguardado, recuperación ante cierre
 inesperado (borradores ilegibles se apartan, nunca se borran), seis
@@ -51,12 +52,15 @@ espera el resultado nuevo (ADR-0007 §5). Pendiente: caché explícita y
 cancelación de cálculos caros (sin necesidad todavía — evaluar el
 documento completo es rápido a la escala actual).
 
+**M10 — Tablas profesionales**: primera porción implementada
+(2026-11-21) — tablas con fórmulas y referencias reales al motor de
+cálculo. Ver sección propia abajo.
+
 **Próximo rumbo (decidido con el usuario, 2026-11-21)**: con M08/M09
-cerrados, el núcleo científico es sólido; toca el punto 6 del backlog
-(párrafos largos y huérfanas/viudas, M05) y después saltar a **M10**
-(tablas con fórmulas y referencias reales al motor de cálculo) y **M11**
-(gráficas 2D) — mostrar valor de dominio demostrable en vez de seguir
-profundizando el modelo de cálculo. Ver ROADMAP.md §Backlog ordenado.
+cerrados y el punto 6 del backlog y M10 hechos, el núcleo científico es
+sólido y las tablas ya son contenido vivo; sigue **M11** (gráficas 2D) —
+mostrar valor de dominio demostrable en vez de seguir profundizando el
+modelo de cálculo. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -2315,6 +2319,74 @@ seguir dejando 1 sola línea si la ruptura cae justo en la primera o la
 última línea) — con esto, el punto 6 del backlog queda cerrado salvo ese
 resto, documentado como tal.
 
+## M10: tablas con fórmulas y referencias reales (esta sesión)
+
+Pedido: "Vuelve a intentar el 6 y haz el 10" — con el punto 6 cerrado
+(sección anterior), este es el 10: "tablas con fórmulas y referencias
+reales al motor de cálculo (`sheet.rs`) — hoy una tabla es contenido
+estático, sin vínculo con las variables del documento" (ROADMAP.md,
+punto 7 del backlog).
+
+**Hallazgo, no construcción**: investigando por dónde empezar, resultó
+que una celda de tabla YA admitía un bloque de cálculo real sin ningún
+cambio de código — el esquema de celda de `@tiptap/extension-table`
+(`content: "block+"`) ya acepta cualquier nodo de grupo `block`, y
+`CalculationExtension.ts` ya recoge los bloques recorriendo **todo** el
+documento con `doc.descendants` (nunca una lista aparte por fuera de las
+tablas). Detalle completo, con lo que queda pendiente fuera de esta
+porción (Tab dentro del campo de un cálculo, prueba dedicada de
+paginación de una fila con cálculo, copiar/pegar): ver
+DOCUMENT_DESIGN.md §Tablas con fórmulas.
+
+**Verificado con el núcleo real en la app nativa**
+(`scripts/native-table-formulas-check.mjs`, captura en
+`docs/screenshots/table-formulas-native.png`): una celda que define `R`
+se usa desde la celda vecina de la misma tabla (`EnLaTabla := R * 2`) y
+desde un cálculo fuera de la tabla (`FueraDeLaTabla := R * 3`); borrar la
+columna donde vive `R` (comando real del ribbon, "Eliminar columna") deja
+a ambos dependientes "no definida" ("`'R' is not defined`" en inglés, la
+app estaba en ese idioma en esta corrida), sin que nada truene.
+
+**Un defecto real de la PRUEBA (no de la función), encontrado armando el
+script nativo**: la pestaña contextual de tabla no se llama "Tabla" por
+accesibilidad, sino "Herramientas de tabla Tabla" (rótulo de contexto +
+nombre de pestaña, `TABLE_TAB` en `ribbonTestUtils.ts`) — un `getByRole`
+buscando solo "Tabla" nunca la encuentra y el intento de borrar la
+columna colgaba 30s esperándola. Además, "Eliminar columna" vive dentro
+de un botón-menú "Eliminar" (como Word), no es un botón directo.
+
+**Un defecto real de PAGINACIÓN, encontrado corriendo la batería
+completa con zoom distinto de 100 % antes de cerrar esta porción** (no
+relacionado con tablas — es el cuarto defecto del punto 6, ver
+DOCUMENT_DESIGN.md §Párrafos partidos por líneas): el clon de medición de
+`measureParagraphLines` es hijo del mismo contenedor que el párrafo real,
+así que el transform de zoom de un ancestro lo escala a él también;
+declararle como ancho `rect.width` (ya pintado, con el zoom aplicado) lo
+escalaba una segunda vez, partiendo párrafos de 2 líneas que no debían
+partirse (a 50 % de zoom) o dejando de partir los que sí debían (a
+150 %). Invisible a 100 % zoom, por eso no se vio al cerrar el punto 6.
+**Corregido** declarando el ancho del clon sin zoom (`rect.width /
+scale`, el mismo `scale` que ya usa `measure()` para cada medida que sale
+de este módulo) — una línea en `pagination.ts`.
+
+**Pruebas**: `app/tests/e2e/table-formulas.spec.ts` (dos pruebas nuevas,
+cableado del lado cliente con `evaluate_sheet` simulado: cálculo dentro
+de una celda evaluado igual que fuera; borrar la columna del definidor lo
+saca de la hoja sin romper el resto) — 10/10 en repetición. Suite
+completa: 297 pasan, 1 falla (`zoom.spec.ts`, doble clic a 50 % de zoom —
+intermitente de antes, sin relación, ya documentado en la sesión
+anterior); `pagination.spec.ts`/`table-pagination.spec.ts` 51/51
+(repetido 3 veces) tras la corrección del defecto de zoom. `cargo test
+--workspace` 74/74 (sin cambios de Rust en esta porción). `npm run
+lint` y `svelte-check` limpios.
+
+**Pendiente** (fuera de esta porción, ver DOCUMENT_DESIGN.md §Tablas con
+fórmulas): Tab dentro del campo de un cálculo (hoy hace foco del
+navegador, no celda siguiente — es un `<input>` nativo fuera del
+contenido editable de ProseMirror); prueba dedicada de paginación de una
+fila con un cálculo adentro; copiar/pegar una tabla con celdas de
+cálculo.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -2328,7 +2400,8 @@ resto, documentado como tal.
    líneas, M05) quedó hecho tras un reintento con otra técnica (medir
    sobre un clon oculto de solo texto, ver la sección propia arriba);
    pendiente solo el resto de huérfanas/viudas (un párrafo de 3+ líneas
-   puede dejar 1 sola línea de un lado). Decidido con el usuario el
-   2026-11-21: el siguiente tramo es **M10** (tablas con fórmulas y
-   referencias reales al motor de cálculo de `sheet.rs`) y **M11**
-   (graficación 2D) — ver ROADMAP.md §Backlog ordenado, punto 7.
+   puede dejar 1 sola línea de un lado). **M10** (tablas con fórmulas y
+   referencias reales) quedó hecho — era un hallazgo, no una construcción
+   (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
+   fórmulas). Siguiente tramo: **M11** (graficación 2D) — ver ROADMAP.md
+   §Backlog ordenado, punto 7.

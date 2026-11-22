@@ -110,7 +110,7 @@ ya estaba hecho; ver la auditoría de roadmap de esa fecha.)*
 | Guardar/abrir `.engnb` y recuperar borradores | Hecho |
 | Ecuaciones, variables y unidades básicas | Hecho (ecuaciones MathLive; variables con alcances de tres niveles, referencia calificada y unidades con 7 dimensiones SI — ADR-0007, M08/M09 cerrados) |
 | Cálculos vivos, alcances y diagnósticos | Hecho (grafo reactivo, pendiente/obsoleto visibles, diagnósticos bilingües — M08/M09 cerrados) |
-| Tablas, gráficas y diagramas esenciales | Parcial (tablas reales con partición entre hojas; sin fórmulas/referencias al motor de cálculo — M10 — ni gráficas ni diagramas) |
+| Tablas, gráficas y diagramas esenciales | Parcial (tablas reales con partición entre hojas y fórmulas/referencias al motor de cálculo — M10, hecho; sin gráficas ni diagramas — M11, siguiente) |
 | PDF/impresión | Hecho (básico) |
 | Inglés/español, temas, teclado y zoom | Hecho (ADR-0009: diccionario tipado; falta idioma del documento separado) |
 
@@ -130,7 +130,10 @@ ya estaba hecho; ver la auditoría de roadmap de esa fecha.)*
    ~~`forced-colors`~~ (hechos); falta la prueba con lector de pantalla.
 5. ~~M08–M09 con el modelo de ADR-0007~~ (cerrados 2026-11-21: variables,
    alcances de tres niveles, referencia calificada, unidades, grafo
-   reactivo). **Siguiente**: M10 (tablas con fórmulas y referencias
-   reales al motor de cálculo) y M11 (gráficas 2D) — el núcleo científico
-   ya es sólido, toca mostrar valor de dominio demostrable en vez de
+   reactivo). ~~M10 (tablas con fórmulas y referencias reales al motor de
+   cálculo)~~ (hecho 2026-11-21 — un hallazgo, no una construcción: una
+   celda ya admitía un bloque de cálculo real sin ningún cambio de código,
+   ver DOCUMENT_DESIGN.md §Tablas con fórmulas). **Siguiente**: M11
+   (gráficas 2D) — el núcleo científico ya es sólido y las tablas ya son
+   contenido vivo, toca mostrar valor de dominio demostrable en vez de
    seguir profundizando el modelo de cálculo.

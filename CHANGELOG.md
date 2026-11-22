@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M04, M05, M06 y M07 en curso (M00–M03, M08, M09 cerrados)
+- M10: formulas y referencias reales al motor de calculo dentro de celdas de tabla (hallazgo, no construccion); corregido un defecto de paginacion con zoom distinto de 100% encontrado al verificarlo.
 - M05: los párrafos largos se parten por líneas entre hojas (como ya pasaba con tablas y listas); uno de exactamente 2 líneas nunca se parte, a propósito, para no dejar una huérfana/viuda.
 - Referencia calificada explicita capitulo.nombre: nombra la publica de otro capitulo sin marcarla Global (ADR-0007 §3).
 - Visibilidad de cálculo de tres niveles: privada (su página), pública por defecto (todo su capítulo) y global (ADR-0007 §3, esquema 6).

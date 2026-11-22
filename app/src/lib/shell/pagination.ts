@@ -445,10 +445,21 @@ function scaleOf(view: EditorView): { rect: DOMRect; scale: number } | null {
     Devuelve, por línea, su posición ProseMirror (hallada en el párrafo
     REAL, por estructura de nodos de texto — nunca por coordenadas) y su
     borde superior relativo al inicio del párrafo. Menos de dos líneas (o
-    sin texto): nada que partir. */
+    sin texto): nada que partir.
+
+    Defecto real encontrado con zoom distinto de 100 %: el clon es hijo
+    del mismo contenedor, así que CUALQUIER transform de zoom en un
+    ancestro lo escala a él también — darle como ancho el `rect.width` ya
+    pintado (post-zoom) lo escala DOS veces (la propia declaración más el
+    transform heredado), quedando más angosto de lo real a menos de 100 %
+    y más ancho a más de 100 %, con líneas de más o de menos que no
+    existen en el párrafo real. Se corrige dividiendo por `scale` para
+    declarar el ancho SIN zoom, igual que ya se hace con cada medida que
+    sale de este módulo (`measure`, más abajo). */
 function measureParagraphLines(
   view: EditorView,
   el: HTMLElement,
+  scale: number,
 ): { pos: number; offsetTop: number; height: number }[] | undefined {
   const fullText = el.textContent ?? "";
   if (!fullText.trim()) return undefined;
@@ -474,7 +485,7 @@ function measureParagraphLines(
   const clone = document.createElement("p");
   clone.style.cssText =
     "position:fixed;visibility:hidden;pointer-events:none;" +
-    `left:-99999px;top:0;margin:0;padding:0;border:0;width:${rect.width}px;`;
+    `left:-99999px;top:0;margin:0;padding:0;border:0;width:${rect.width / scale}px;`;
   clone.textContent = fullText;
   el.parentElement?.appendChild(clone);
   try {
@@ -558,7 +569,7 @@ function measure(
     if (!(el instanceof HTMLElement)) continue;
     const r = el.getBoundingClientRect();
     if (u.paragraph) {
-      const lines = measureParagraphLines(view, el);
+      const lines = measureParagraphLines(view, el, sc.scale);
       if (lines) {
         const node = view.state.doc.nodeAt(u.pos);
         const paraEnd = node ? u.pos + node.nodeSize - 1 : u.pos;
