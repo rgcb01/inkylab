@@ -3,7 +3,8 @@
 ## Estado
 
 Aceptado e implementado (M11, primera porción, 2026-11-21; segunda
-porción —referenciar variables de otros cálculos—, 2026-11-21).
+porción —referenciar variables de otros cálculos—, 2026-11-21; tercera
+porción —datasets, puntos propios—, 2026-11-22).
 
 ## Contexto
 
@@ -132,27 +133,78 @@ que la gráfica se integra con `sheet.rs`, no con un lookup aparte:
   edita ella misma — antes cada gráfica se evaluaba aislada (sin plugin
   compartido) porque no había nada más de qué depender.
 
+### Tercera porción: dataset de puntos propios
+
+El resto del alcance de M11 pide graficar datos reales, no solo una
+función — un dataset no es álgebra: son los números que alguien escribió.
+Se integra en el MISMO bloque de gráfica (`kind: "function" | "dataset"`),
+no un tipo de nodo nuevo, porque ambos comparten cabecera, lienzo SVG y
+reactividad; cambia qué controles se muestran y cómo se obtienen las
+muestras:
+
+- **`engineering_core::plot::parse_points(source) -> Result<Vec<DataPoint>,
+  PointsError>`** (nuevo, en `plot.rs`): una línea por punto, `x, y` (coma
+  y/o espacio como separador); nunca pasa por `expression.rs` — cada
+  coordenada es un número literal (`f64::parse`), no una expresión. La
+  primera línea con una forma distinta a "dos números" detiene todo el
+  dataset (`PointsError::InvalidLine(línea, texto)`, 1-based); sin ninguna
+  línea con datos es `PointsError::Empty`. Bilingüe vía `message(lang)`
+  (ADR-0009), igual patrón que `EvalError`/`SheetError`.
+- **Comando Tauri `evaluate_plots`**: `PlotRequestDto` gana `kind` (por
+  defecto `"function"`, retrocompatible) y `points`; si `kind == "dataset"`
+  el handler llama a `parse_points` directo — nunca a `sheet.rs` ni a
+  `expression.rs` — y devuelve cada punto como un `PlotSampleDto` normal
+  (mismo DTO que una función: no hizo falta uno nuevo). Deliberadamente sin
+  poder referenciar un cálculo del documento desde un dataset todavía (sin
+  caso real que lo pida, mismo criterio que el resto de "Pendiente").
+- **`documentSheet.ts`/`PlotExtension.ts`**: `PlotNode` gana `kind` y
+  `points`; el `<select>` de tipo (función/datos) alterna, en la cabecera,
+  entre los campos de función (expresión, desde, hasta) y un `<textarea>`
+  de puntos más la casilla "Unir puntos" (`connect`) — un atributo más del
+  nodo, sin cambio de esquema (aditivo, igual criterio que el salto de
+  página manual de M05).
+- **Dibujo**: un dataset no tiene un dominio continuo que fije el eje X
+  como una función (`from`/`to`); los límites de AMBOS ejes se calculan de
+  los propios puntos (mínimo/máximo + 8 % de margen, igual fórmula que ya
+  usaba el eje Y de una función). Se dibujan como marcadores (`<circle
+  class="plot-point">`), nunca como una `<polyline>` continua — el orden de
+  las filas no implica una curva; `connect` agrega el polígono que los une
+  SIN quitar los marcadores (se ven ambos a la vez). El marco común (borde,
+  ejes en 0, etiquetas de las 4 esquinas) se factorizó en `drawFrame`,
+  compartido entre una curva de función y un dataset, para no duplicar esa
+  parte entre los dos modos.
+
 ## Verificado
 
-- `crates/engineering-core/src/plot.rs`: 9 pruebas (muestreo correcto,
-  error de parseo una sola vez, error de dominio en un punto sin romper
-  el resto, constantes, nombre no definido sin contexto, `steps=0`
-  tratado como 1, un nombre resuelto por `context` se usa en cada punto,
-  el valor de `context` es constante entre muestras a diferencia de la
-  variable que recorre, `variables_of` lista los nombres a resolver).
-- `crates/engineering-core/src/sheet.rs`: 6 pruebas nuevas de
+- `crates/engineering-core/src/plot.rs`: 16 pruebas — 9 de `sample_function`
+  (muestreo correcto, error de parseo una sola vez, error de dominio en un
+  punto sin romper el resto, constantes, nombre no definido sin contexto,
+  `steps=0` tratado como 1, un nombre resuelto por `context` se usa en cada
+  punto, el valor de `context` es constante entre muestras a diferencia de
+  la variable que recorre, `variables_of` lista los nombres a resolver) y
+  7 nuevas de `parse_points` (tercera porción: comas, espacios, líneas en
+  blanco ignoradas, espacios de más recortados, dataset vacío, línea
+  inválida con su número de línea, línea con tres números también
+  rechazada).
+- `crates/engineering-core/src/sheet.rs`: 6 pruebas de
   `resolve_plot_context` (pública del propio capítulo, privada de otra
   página da "no definida", global desde cualquier capítulo, nombre que
   nadie define, bloque con error da "depende de", nombre duplicado da
   "depende de", magnitud con unidades en SI).
-- `app/tests/e2e/plot.spec.ts`: inserción y cableado con `evaluate_plots`
-  simulado (expresión/rango por defecto, pedir de nuevo al editar,
-  cortar la curva en el hueco, mostrar el error del núcleo sin curva,
-  distinguir un error por punto de un fallo de IPC completo, comando
-  deshabilitado sin documento, UNA prueba nueva que confirma que el
+- `app/tests/e2e/plot.spec.ts`: 13 pruebas — inserción y cableado con
+  `evaluate_plots` simulado (expresión/rango por defecto, pedir de nuevo
+  al editar, cortar la curva en el hueco, mostrar el error del núcleo sin
+  curva, distinguir un error por punto de un fallo de IPC completo,
+  comando deshabilitado sin documento, una prueba que confirma que el
   frontend manda los cálculos del documento junto con la gráfica en el
-  mismo lote), más una prueba de axe (WCAG 2 A/AA) con la curva trazada y
-  con un error visible.
+  mismo lote, axe con la curva trazada y con un error visible) más 5
+  nuevas de la tercera porción (alternar tipo oculta/muestra los campos
+  correctos, un dataset manda sus puntos y se dibuja como marcadores sin
+  curva, "Unir puntos" agrega la curva sin quitar los marcadores, un
+  dataset vacío/mal formado muestra el error real sin marcadores, axe sin
+  violaciones con un dataset trazado y unido). Suite completa:
+  310/311 (falla `zoom.spec.ts` a 150 % de zoom, intermitencia
+  pre-existente sin relación con esta porción).
 - Verificado con el núcleo real en la app nativa:
   - `app/scripts/native-plot-check.mjs` (sin cambios, captura en
     `docs/screenshots/plot-native.png`): `x^2` entre -2 y 2 es una
@@ -167,6 +219,14 @@ que la gráfica se integra con `sheet.rs`, no con un lookup aparte:
     plugin compartido); referenciar `NoExiste * x` muestra "no está
     definida", el mismo diagnóstico real que un cálculo con el mismo
     problema.
+  - `app/scripts/native-plot-dataset-check.mjs` (nuevo, tercera porción,
+    captura en `docs/screenshots/plot-dataset-native.png`): tres puntos
+    reales (`0,0 / 1,1 / 2,4`) se dibujan como tres marcadores sin curva;
+    activar "Unir puntos" agrega el polígono real SIN quitar los
+    marcadores; una línea mal formada (`hola`) muestra el diagnóstico real
+    con su número de línea ("Line 2 is invalid: 'hola' (expected 'x,
+    y')"). Los dos scripts anteriores se volvieron a correr sin cambios:
+    mismos resultados, sin regresión.
 
 ## Pendiente (fuera de esta porción)
 
@@ -174,9 +234,11 @@ que la gráfica se integra con `sheet.rs`, no con un lookup aparte:
   §3) y **referencias por id que sobreviven a un renombrado** (§2) desde
   una gráfica: `resolve_plot_context` resuelve siempre por nombre simple,
   sin ninguna de las dos — sin caso real que las pida todavía.
-- **Datasets** (puntos propios, no una función) y **gráficos
-  estadísticos** (barras, dispersión con regresión…): el resto del
-  alcance de M11.
+- **Referenciar un cálculo del documento desde un dataset**: `parse_points`
+  solo lee números literales, nunca pasa por `sheet.rs` — sin caso real
+  que lo pida todavía.
+- **Gráficos estadísticos** (barras, dispersión con regresión…): el resto
+  del alcance de M11.
 - **Personalización**: color de la curva, título, etiquetas de los ejes,
   número de muestras configurable, ticks intermedios reales (hoy solo las
   4 esquinas).

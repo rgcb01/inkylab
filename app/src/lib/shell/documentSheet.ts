@@ -34,12 +34,20 @@ export type SheetBlock = {
   refs: Record<string, string>;
 };
 
+/** "function" (`y = f(x)`, por defecto) o "dataset" (puntos propios,
+    tercera porción de ADR-0010). */
+export type PlotKind = "function" | "dataset";
+
 export type PlotNode = {
   id: string;
+  kind: PlotKind;
   expression: string;
   variable: string;
   from: number;
   to: number;
+  /** Puntos de un dataset (`kind === "dataset"`): una línea por punto,
+      "x, y". Vacío/ignorado para una función. */
+  points: string;
   /** Capítulo y página de la gráfica (ADR-0008): de dónde parte la
       resolución de alcance de las variables que referencia, exactamente
       como la vería un cálculo puesto en su lugar. */
@@ -93,10 +101,12 @@ export function collectDocumentSheet(
       if (node.attrs.id) {
         plots.push({
           id: node.attrs.id as string,
+          kind: node.attrs.kind === "dataset" ? "dataset" : "function",
           expression: String(node.attrs.expression ?? ""),
           variable: String(node.attrs.variable ?? "x"),
           from: Number(node.attrs.from ?? -10),
           to: Number(node.attrs.to ?? 10),
+          points: String(node.attrs.points ?? ""),
           scope,
           page,
         });

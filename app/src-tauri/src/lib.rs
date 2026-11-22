@@ -132,6 +132,11 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
 // frontend manda TODOS los cálculos del documento junto con las gráficas a
 // evaluar; se resuelve el documento una sola vez (`evaluate_sheet`) y se
 // comparte entre todas las gráficas del lote, no una vez por gráfica.
+//
+// Tercera porción (ADR-0010): `kind == "dataset"` grafica puntos propios
+// (`points`, parseados por `engineering_core::plot::parse_points`) en vez de
+// muestrear una función — nunca pasa por `sheet.rs` ni por `expression.rs`,
+// porque no hay álgebra que resolver, solo números literales.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PlotSampleDto {
@@ -144,16 +149,28 @@ struct PlotSampleDto {
 #[serde(rename_all = "camelCase")]
 struct PlotRequestDto {
     id: String,
+    /// "function" (por defecto) o "dataset" (tercera porción, ADR-0010):
+    /// decide si se usa `expression`/`variable`/`from`/`to` o `points`.
+    #[serde(default = "default_plot_kind")]
+    kind: String,
     expression: String,
     variable: String,
     from: f64,
     to: f64,
+    /// Puntos propios de un dataset (`kind == "dataset"`): una línea por
+    /// punto, "x, y". Ignorado para una función.
+    #[serde(default)]
+    points: String,
     /// Punto (capítulo, página) de la gráfica en el documento — de dónde
     /// parte la resolución de alcance de las variables que referencia.
     #[serde(default)]
     scope: usize,
     #[serde(default)]
     page: usize,
+}
+
+fn default_plot_kind() -> String {
+    "function".into()
 }
 
 #[derive(serde::Serialize)]
@@ -175,7 +192,7 @@ fn evaluate_plots(
     locale: Option<String>,
 ) -> Vec<PlotResultDto> {
     use engineering_core::expression::Lang;
-    use engineering_core::plot::{sample_function, variables_of};
+    use engineering_core::plot::{parse_points, sample_function, variables_of};
     use engineering_core::sheet::{resolve_plot_context, SheetBlock};
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
     let sheet_blocks: Vec<SheetBlock> = blocks
@@ -198,6 +215,27 @@ fn evaluate_plots(
     plots
         .into_iter()
         .map(|p| {
+            if p.kind == "dataset" {
+                return match parse_points(&p.points) {
+                    Ok(points) => PlotResultDto {
+                        id: p.id,
+                        samples: points
+                            .into_iter()
+                            .map(|pt| PlotSampleDto {
+                                x: pt.x,
+                                y: Some(pt.y),
+                                error: None,
+                            })
+                            .collect(),
+                        error: None,
+                    },
+                    Err(e) => PlotResultDto {
+                        id: p.id,
+                        samples: Vec::new(),
+                        error: Some(e.message(lang)),
+                    },
+                };
+            }
             let names = match variables_of(&p.expression) {
                 Ok(n) => n,
                 Err(e) => {

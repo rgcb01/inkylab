@@ -632,6 +632,51 @@
     box-shadow: 0 0 0 1px var(--document-accent);
     outline: none;
   }
+  /* Dataset (tercera porción, ADR-0010): mismo estilo que el resto de la
+     cabecera de la gráfica, con el campo de puntos ocupando su propia
+     línea (no cabe inline como la expresión o el rango). */
+  .editor-slot :global(.plot-kind) {
+    background: transparent;
+    border: 1px solid var(--document-rule);
+    border-radius: var(--radius-sm);
+    padding: 1px var(--space-1);
+    color: var(--document-text);
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.plot-function-fields:not([hidden])),
+  .editor-slot :global(.plot-dataset-fields:not([hidden])) {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .editor-slot :global(.plot-points) {
+    width: 100%;
+    max-width: 320px;
+    resize: vertical;
+    background: transparent;
+    border: 1px solid var(--document-rule);
+    border-radius: var(--radius-sm);
+    padding: var(--space-1);
+    color: var(--document-text);
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.plot-points:focus) {
+    border-color: var(--document-accent);
+    background: var(--document-table-header-bg);
+    box-shadow: 0 0 0 1px var(--document-accent);
+    outline: none;
+  }
+  .editor-slot :global(.plot-connect-label) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--document-text-secondary);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+  }
   .editor-slot :global(.plot-canvas) {
     display: block;
     width: 100%;
@@ -650,6 +695,9 @@
     fill: none;
     stroke: var(--document-accent);
     stroke-width: 1.75;
+  }
+  .editor-slot :global(.plot-point) {
+    fill: var(--document-accent);
   }
   .editor-slot :global(.plot-tick) {
     font-family: var(--font-family-ui);

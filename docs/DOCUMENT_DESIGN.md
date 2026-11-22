@@ -432,24 +432,44 @@ SVG propio (sin librería de gráficos — decisión completa en
   referencia calificada por capítulo (`capítulo.nombre`) ni las
   referencias por id que sobreviven a un renombrado (ver ADR-0010
   §Pendiente).
-- **Esquema 7** (migración 6 → 7, sin cambios en esta segunda porción):
+- **Dataset de puntos propios** (tercera porción, 2026-11-22): el mismo
+  bloque alterna, con un selector "Tipo" en la cabecera, entre "Función"
+  (lo de arriba) y "Datos" — puntos escritos a mano, una línea por punto
+  (`x, y`, separados por coma y/o espacio), sin ninguna función de por
+  medio. Se dibujan como marcadores sueltos (nunca una curva continua: el
+  orden de las filas no implica una); la casilla "Unir puntos" agrega el
+  polígono que los conecta SIN quitar los marcadores. Los límites de ambos
+  ejes se calculan de los propios puntos (no hay un rango "Desde/Hasta"
+  como en una función). Una línea que no es exactamente "dos números"
+  detiene TODO el dataset con su diagnóstico (número de línea incluido),
+  igual criterio que un error de parseo de una función. Todavía sin poder
+  referenciar un cálculo del documento desde un dataset (ver ADR-0010
+  §Pendiente).
+- **Esquema 7** (migración 6 → 7, sin cambios desde la segunda porción):
   nuevo bloque `div[data-plot]`; un archivo sin ninguno simplemente no
-  tiene gráficas (comportamiento idéntico a antes). Ver FILE_FORMAT.md.
+  tiene gráficas (comportamiento idéntico a antes). Los atributos de la
+  tercera porción (`kind`, `points`, `connect`) son aditivos, sin subir de
+  esquema — un archivo sin ellos es una gráfica de función de siempre. Ver
+  FILE_FORMAT.md.
 - Verificado con el núcleo real en la app nativa:
   `app/scripts/native-plot-check.mjs` (captura en
   `docs/screenshots/plot-native.png`: una parábola de una sola curva,
-  `1/x` cortada en dos ramas, un error de parseo real) y
+  `1/x` cortada en dos ramas, un error de parseo real),
   `app/scripts/native-plot-refs-check.mjs` (captura en
   `docs/screenshots/plot-refs-native.png`: una gráfica que referencia un
   cálculo, su reactividad al cambiar ese cálculo, y "no está definida"
-  real al referenciar un nombre inexistente).
+  real al referenciar un nombre inexistente) y
+  `app/scripts/native-plot-dataset-check.mjs` (captura en
+  `docs/screenshots/plot-dataset-native.png`: tres marcadores reales,
+  "Unir puntos" agregando el polígono sin quitarlos, y el diagnóstico real
+  de una línea mal formada).
 - Pruebas: `app/tests/e2e/plot.spec.ts` (cableado del lado cliente con
-  `evaluate_plots` simulado, por lotes, más una prueba de axe); Rust:
-  `crates/engineering-core/src/plot.rs` (9 pruebas del muestreo) y
-  `crates/engineering-core/src/sheet.rs` (6 pruebas de
-  `resolve_plot_context`).
+  `evaluate_plots` simulado, por lotes, más pruebas de axe para función y
+  para dataset); Rust: `crates/engineering-core/src/plot.rs` (16 pruebas:
+  muestreo de función y `parse_points`) y `crates/engineering-core/src/sheet.rs`
+  (6 pruebas de `resolve_plot_context`).
 - Pendiente (fuera de esta porción, ver ADR-0010): referencia calificada
-  por capítulo y referencias por id desde una gráfica; datasets (puntos
-  propios, no una función); gráficos estadísticos; personalización
-  (color, título, ejes, resolución); integración con el inspector de
-  propiedades.
+  por capítulo y referencias por id desde una gráfica; referenciar un
+  cálculo del documento desde un dataset; gráficos estadísticos;
+  personalización (color, título, ejes, resolución); integración con el
+  inspector de propiedades.

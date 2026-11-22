@@ -110,13 +110,13 @@ ya estaba hecho; ver la auditoría de roadmap de esa fecha.)*
 | Guardar/abrir `.engnb` y recuperar borradores | Hecho |
 | Ecuaciones, variables y unidades básicas | Hecho (ecuaciones MathLive; variables con alcances de tres niveles, referencia calificada y unidades con 7 dimensiones SI — ADR-0007, M08/M09 cerrados) |
 | Cálculos vivos, alcances y diagnósticos | Hecho (grafo reactivo, pendiente/obsoleto visibles, diagnósticos bilingües — M08/M09 cerrados) |
-| Tablas, gráficas y diagramas esenciales | Parcial (tablas reales con partición entre hojas y fórmulas/referencias al motor de cálculo — M10, hecho; gráfica de función con referencias a cálculos del documento — M11, hecho; sin datasets, estadísticos ni diagramas) |
+| Tablas, gráficas y diagramas esenciales | Parcial (tablas reales con partición entre hojas y fórmulas/referencias al motor de cálculo — M10, hecho; gráfica de función con referencias a cálculos del documento y dataset de puntos propios — M11, hecho; sin estadísticos ni diagramas) |
 | PDF/impresión | Hecho (básico) |
 | Inglés/español, temas, teclado y zoom | Hecho (ADR-0009: diccionario tipado; falta idioma del documento separado) |
 
 ## Brechas que el documento manda cerrar antes de motores especializados
 
-*(actualizado 2026-11-21)*
+*(actualizado 2026-11-22)*
 
 1. **Paginación**: ~~encabezados, pies y numeración~~, ~~tablas largas
    entre hojas~~, ~~párrafos largos por líneas~~ (hecho); falta el resto de
@@ -134,8 +134,9 @@ ya estaba hecho; ver la auditoría de roadmap de esa fecha.)*
    cálculo)~~ (hecho 2026-11-21 — un hallazgo, no una construcción: una
    celda ya admitía un bloque de cálculo real sin ningún cambio de código,
    ver DOCUMENT_DESIGN.md §Tablas con fórmulas). **M11** (gráficas 2D) en
-   progreso: ~~gráfica de función `y = f(x)`, SVG propio (ADR-0010)~~ y
+   progreso: ~~gráfica de función `y = f(x)`, SVG propio (ADR-0010)~~,
    ~~referenciar una variable de otro cálculo del documento (`y = R * x`,
-   misma regla de alcance que `sheet.rs`)~~ hechas; pendiente referencia
-   calificada por capítulo y por id desde una gráfica, datasets y
-   gráficos estadísticos.
+   misma regla de alcance que `sheet.rs`)~~ y ~~dataset de puntos propios
+   (marcadores, unión opcional)~~ hechas; pendiente referencia calificada
+   por capítulo y por id desde una gráfica, referenciar un cálculo desde
+   un dataset y gráficos estadísticos.

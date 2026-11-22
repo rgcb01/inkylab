@@ -312,6 +312,12 @@ export const es = {
     from: "Desde",
     to: "Hasta",
     errorPrefix: "Error de la gráfica:",
+    kind: "Tipo de gráfica",
+    kindFunction: "Función",
+    kindDataset: "Datos",
+    points: "Puntos",
+    pointsPlaceholder: "x, y por línea",
+    connectPoints: "Unir puntos",
   },
 
   chapter: {

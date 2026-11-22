@@ -55,18 +55,21 @@ documento completo es rápido a la escala actual).
 **M10 — Tablas profesionales**: primera porción implementada
 (2026-11-21) — tablas con fórmulas y referencias reales al motor de
 cálculo. Ver sección propia abajo.
-**M11 — Graficación científica**: primera y segunda porción implementadas
-(2026-11-21) — gráfica de función `y = f(x)`, SVG propio sin librería de
-gráficos (ADR-0010), y la gráfica puede referenciar una variable de otro
-cálculo del documento (`y = R * x`) con la misma regla de alcance que un
-cálculo. Ver sección propia abajo. Pendiente: referencia calificada por
-capítulo y por id desde una gráfica, datasets, gráficos estadísticos,
-personalización.
+**M11 — Graficación científica**: primera, segunda y tercera porción
+implementadas (2026-11-21/22) — gráfica de función `y = f(x)`, SVG propio
+sin librería de gráficos (ADR-0010); la gráfica puede referenciar una
+variable de otro cálculo del documento (`y = R * x`) con la misma regla de
+alcance que un cálculo; y el mismo bloque alterna a un dataset de puntos
+propios (`x, y` escritos a mano), dibujado como marcadores con unión
+opcional. Ver sección propia abajo. Pendiente: referencia calificada por
+capítulo y por id desde una gráfica, referenciar un cálculo desde un
+dataset, gráficos estadísticos, personalización.
 
-**Próximo rumbo**: con M08–M10 hechos y dos porciones de M11 listas, sigue
-profundizar M11 (datasets, gráficos estadísticos, personalización) o
-empezar M12 (diagramas vectoriales) — a decidir con el usuario. Ver
-ROADMAP.md §Backlog ordenado.
+**Próximo rumbo**: con M08–M10 hechos y tres porciones de M11 listas,
+sigue profundizar M11 (estadísticos, personalización) o empezar M12
+(diagramas vectoriales) — el usuario pidió avanzar en ambos; esta sesión
+sigue con M11 y abre M12 con su ADR de arquitectura. Ver ROADMAP.md
+§Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -2510,8 +2513,108 @@ resultados, sin regresión.
 **Pendiente** (fuera de esta porción, ver ADR-0010 §Pendiente):
 referencia calificada por capítulo (`capítulo.nombre`) y referencias por
 id que sobreviven a un renombrado, ninguna de las dos desde una gráfica
-todavía; datasets; gráficos estadísticos; personalización; integración
-con el inspector de propiedades.
+todavía; datasets, gráficos estadísticos y personalización (sección
+siguiente para datasets, hecho en esta misma sesión).
+
+## M11: dataset de puntos propios, tercera porción (esta sesión)
+
+Pedido: "M11 y M12" — el usuario pidió seguir en ambos (no elegir uno). De
+lo pendiente en ADR-0010, esta porción ataca datasets (puntos propios, no
+una función): es lo siguiente en el backlog del roadmap y, a diferencia de
+referencia calificada/por id (sin caso real todavía), es alcance central
+de M11 que un ingeniero usa de verdad (graficar mediciones, no solo una
+fórmula). M12 se abre en paralelo con su ADR de arquitectura (ver abajo),
+dejando su primera porción de código para el siguiente paso.
+
+**Diseño**: el mismo bloque de gráfica alterna, con un selector "Tipo" en
+la cabecera, entre "Función" (lo de antes) y "Datos" — nunca un tipo de
+nodo nuevo, porque ambos comparten cabecera, lienzo SVG y reactividad.
+Nuevo `engineering_core::plot::parse_points(source) ->
+Result<Vec<DataPoint>, PointsError>`: una línea por punto, `x, y` (coma
+y/o espacio); nunca pasa por `expression.rs` — un dataset no es álgebra,
+son los números que alguien escribió. La primera línea con una forma
+distinta a "dos números" detiene TODO el dataset con su diagnóstico
+(número de línea incluido, bilingüe vía `message(lang)`, mismo patrón que
+`EvalError`/`SheetError`). `evaluate_plots` gana `kind`/`points` en su
+DTO de petición (retrocompatible: `kind` por defecto `"function"`); para
+`kind == "dataset"` el handler llama a `parse_points` directo, sin tocar
+`sheet.rs` — sin poder referenciar un cálculo del documento desde un
+dataset todavía (sin caso real que lo pida). Del lado TypeScript,
+`PlotNode` gana `kind`/`points`; el dibujo de un dataset no tiene un
+dominio continuo (`from`/`to`) que fije el eje X como una función: los
+límites de AMBOS ejes se calculan de los propios puntos. Se dibujan como
+marcadores (`<circle class="plot-point">`), nunca como una curva continua
+— el orden de las filas no implica una curva; la casilla "Unir puntos"
+agrega el polígono que los conecta SIN quitar los marcadores. El marco
+común (borde, ejes en 0, etiquetas de las 4 esquinas) se factorizó
+(`drawFrame`) para compartirlo entre función y dataset, en vez de
+duplicarlo. Atributos del nodo aditivos (`kind`, `points`, `connect`), sin
+cambio de esquema (igual criterio que el salto de página manual de M05).
+
+**Verificación**: `cargo test --workspace` 97/97 (7 pruebas nuevas en
+`plot.rs` para `parse_points`: comas, espacios, líneas en blanco
+ignoradas, espacios de más recortados, dataset vacío, línea inválida con
+su número, línea con tres números también rechazada). `plot.spec.ts`
+13/13 (5 pruebas nuevas: alternar tipo oculta/muestra los campos
+correctos, un dataset manda sus puntos y se dibuja como marcadores sin
+curva, "Unir puntos" agrega la curva sin quitar los marcadores, un
+dataset vacío/mal formado muestra el error real sin marcadores, axe sin
+violaciones con un dataset trazado y unido). Un defecto de CSS real
+encontrado y corregido durante esta verificación: la regla que daba
+`display:flex` a los grupos de campos de la cabecera tenía más
+especificidad que la regla `[hidden] { display:none }` del navegador, así
+que alternar a "Datos" no ocultaba de verdad los campos de función
+(visibles solo por CSS aunque `hidden` estuviera puesto) — corregido
+acotando esa regla con `:not([hidden])`. Suite completa: 310/311 (falla `zoom.spec.ts` a 150 % de zoom — la misma
+intermitencia pre-existente, sin relación con cálculo ni gráficas,
+documentada ya en la segunda porción). `cargo clippy --workspace`,
+`npm run lint` y `svelte-check` (0/3423 archivos con problemas) limpios.
+**Nativo** (`scripts/native-plot-dataset-check.mjs`, nuevo, motor real de
+WebView2, captura en `docs/screenshots/plot-dataset-native.png`): tres
+puntos reales (`0,0 / 1,1 / 2,4`) se dibujan como tres marcadores sin
+curva; activar "Unir puntos" agrega el polígono real SIN quitar los
+marcadores (3 círculos + 1 polígono); una línea mal formada (`hola`)
+muestra el diagnóstico real del núcleo con su número de línea
+("Line 2 is invalid: 'hola' (expected 'x, y')", interfaz en inglés en esa
+sesión del navegador — el mismo mensaje bilingüe real, no inventado).
+`native-plot-check.mjs` y `native-plot-refs-check.mjs` (primera y segunda
+porción) se volvieron a correr sin cambios: mismos resultados, sin
+regresión.
+
+**Pendiente** (fuera de esta porción, ver ADR-0010 §Pendiente):
+referenciar un cálculo del documento desde un dataset; gráficos
+estadísticos; personalización (color, título, ejes, resolución, ticks
+intermedios); integración con el inspector de propiedades.
+
+## M12: diagramas vectoriales, arquitectura (esta sesión, ADR-0011)
+
+El usuario pidió seguir en M11 Y pasar a M12, no elegir uno. M12 es un
+motor completo (geometría, selección, transformaciones, snapping,
+conectores, propiedades, serialización) — del tamaño de M11 entero o
+mayor, así que esta sesión lo ABRE con la decisión de arquitectura
+(ADR-0011), dejando la primera porción de código (insertar un rectángulo
+y una línea seleccionables, sin snapping ni restricciones todavía) para
+el siguiente paso de trabajo — "cambios pequeños y coherentes" (CLAUDE.md)
+sigue aplicando aunque el pedido abarque dos milestones.
+
+**Decisión** (ADR-0011, detalle completo ahí): SVG propio, sin librería de
+diagramas — mismas razones que ADR-0010 (caso de uso estático, sin
+presupuesto de GPU/bundle, consistencia visual, y una librería genérica
+de todas formas no modela objetos semánticos con propiedades/relaciones,
+que es el problema real que pide la skill `engineering-diagrams`). El
+modelo de objetos (geometría, snapping, restricciones, valores con
+unidad) vive en Rust EN CUANTO exista álgebra real que resolver — no
+antes: una forma simple sin restricciones es solo coordenadas, igual
+criterio YAGNI que ya evitó tocar Rust para la primera porción de tablas
+(M10). La interacción de arrastre en vivo se queda en TypeScript (vista
+previa local, sin round-trip a Rust por cada mouse-move); solo el commit
+final de una transformación se valida contra el modelo real cuando ese
+modelo exista.
+
+**Pendiente**: todo el código de M12 — la primera porción propuesta en
+ADR-0011 (rectángulo y línea seleccionables, arrastre + entrada numérica
+exacta, undo/redo, sin snapping/conectores/restricciones/cotas todavía)
+es el siguiente paso de trabajo, no hecha en esta sesión.
 
 ## Cómo reanudar
 
@@ -2529,11 +2632,17 @@ con el inspector de propiedades.
    puede dejar 1 sola línea de un lado). **M10** (tablas con fórmulas y
    referencias reales) quedó hecho — era un hallazgo, no una construcción
    (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
-   fórmulas). **M11** (graficación 2D): primera y segunda porción
-   hechas — gráfica de función `y = f(x)`, SVG propio (ADR-0010), y la
-   gráfica puede referenciar una variable de otro cálculo del documento
-   con la misma regla de alcance que un cálculo (ver las dos secciones
-   propias arriba); pendiente datasets, gráficos estadísticos,
-   personalización y la referencia calificada/por id desde una gráfica.
-   Siguiente: seguir profundizando M11 o pasar a M12 (diagramas
-   vectoriales) — ver ROADMAP.md §Backlog ordenado, punto 7.
+   fórmulas). **M11** (graficación 2D): primera, segunda y tercera
+   porción hechas — gráfica de función `y = f(x)`, SVG propio (ADR-0010),
+   la gráfica puede referenciar una variable de otro cálculo del
+   documento con la misma regla de alcance que un cálculo, y el mismo
+   bloque alterna a un dataset de puntos propios con marcadores y unión
+   opcional (ver las tres secciones propias arriba); pendiente gráficos
+   estadísticos, personalización, referenciar un cálculo desde un dataset
+   y la referencia calificada/por id desde una gráfica. **M12** (diagramas
+   vectoriales): arquitectura decidida (ADR-0011 — SVG propio, modelo de
+   objetos en Rust solo cuando haya álgebra real); sin código todavía.
+   Siguiente: la primera porción de M12 (rectángulo y línea
+   seleccionables, ver ADR-0011 §Primera porción propuesta) y/o seguir
+   profundizando M11 (estadísticos, personalización) — ver ROADMAP.md
+   §Backlog ordenado, punto 7.

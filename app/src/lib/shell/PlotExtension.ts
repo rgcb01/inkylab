@@ -23,6 +23,14 @@ import { plotResults, type PlotResult, type PlotSample } from "./plotResults.sve
  * (capítulo/página) que vería un cálculo puesto en su lugar. Esto también
  * hace que una gráfica se vuelva a muestrear sola cuando cambia el cálculo
  * que referencia, no solo cuando se edita ella misma.
+ *
+ * **Tercera porción** (datasets, ADR-0010): `kind` alterna entre "function"
+ * (lo de arriba) y "dataset" — puntos propios (`points`, una línea por
+ * punto "x, y") en vez de muestrear una función; el núcleo solo los parsea
+ * (`engineering_core::plot::parse_points`), sin pasar por `expression.rs`
+ * ni por `sheet.rs` (no hay álgebra ni referencias que resolver, solo
+ * números literales). Se dibujan como puntos sueltos, con un polígono que
+ * los une si `connect` está activo.
  */
 
 declare module "@tiptap/core" {
@@ -45,10 +53,12 @@ const PAD = 28;
 
 type PlotRequestDto = {
   id: string;
+  kind: string;
   expression: string;
   variable: string;
   from: number;
   to: number;
+  points: string;
   scope: number;
   page: number;
 };
@@ -59,10 +69,12 @@ async function evaluatePlots(blocks: SheetBlock[], plots: PlotNode[]): Promise<P
   }
   const requests: PlotRequestDto[] = plots.map((p) => ({
     id: p.id,
+    kind: p.kind,
     expression: p.expression,
     variable: p.variable,
     from: p.from,
     to: p.to,
+    points: p.points,
     scope: p.scope,
     page: p.page,
   }));
@@ -144,6 +156,71 @@ function toViewBox(
 
 const svgNS = "http://www.w3.org/2000/svg";
 
+/** Rango `[min, max]` con 8 % de margen arriba y abajo (la curva/los puntos
+    no tocan el borde); si todos los valores son iguales (o no hay ninguno),
+    un margen fijo de 1 a cada lado. */
+function withMargin(values: number[]): [number, number] {
+  let min = values.length ? Math.min(...values) : -1;
+  let max = values.length ? Math.max(...values) : 1;
+  if (min === max) {
+    min -= 1;
+    max += 1;
+  } else {
+    const margin = (max - min) * 0.08;
+    min -= margin;
+    max += margin;
+  }
+  return [min, max];
+}
+
+/** Marco común de una gráfica (borde, ejes en 0 si caen dentro del rango,
+    etiqueta de las 4 esquinas) — compartido entre una curva de función y un
+    dataset de puntos propios (tercera porción, ADR-0010). */
+function drawFrame(svg: SVGSVGElement, xMin: number, xMax: number, yMin: number, yMax: number) {
+  const border = document.createElementNS(svgNS, "rect");
+  border.setAttribute("x", String(PAD));
+  border.setAttribute("y", String(PAD));
+  border.setAttribute("width", String(VIEW_W - 2 * PAD));
+  border.setAttribute("height", String(VIEW_H - 2 * PAD));
+  border.setAttribute("class", "plot-border");
+  svg.appendChild(border);
+
+  if (xMin < 0 && xMax > 0) {
+    const [x0] = toViewBox(0, yMin, xMin, xMax, yMin, yMax);
+    const line = document.createElementNS(svgNS, "line");
+    line.setAttribute("x1", String(x0));
+    line.setAttribute("x2", String(x0));
+    line.setAttribute("y1", String(PAD));
+    line.setAttribute("y2", String(VIEW_H - PAD));
+    line.setAttribute("class", "plot-axis");
+    svg.appendChild(line);
+  }
+  if (yMin < 0 && yMax > 0) {
+    const [, y0] = toViewBox(xMin, 0, xMin, xMax, yMin, yMax);
+    const line = document.createElementNS(svgNS, "line");
+    line.setAttribute("x1", String(PAD));
+    line.setAttribute("x2", String(VIEW_W - PAD));
+    line.setAttribute("y1", String(y0));
+    line.setAttribute("y2", String(y0));
+    line.setAttribute("class", "plot-axis");
+    svg.appendChild(line);
+  }
+
+  const corner = (text: string, x: number, y: number, anchor: string) => {
+    const label = document.createElementNS(svgNS, "text");
+    label.setAttribute("x", String(x));
+    label.setAttribute("y", String(y));
+    label.setAttribute("text-anchor", anchor);
+    label.setAttribute("class", "plot-tick");
+    label.textContent = text;
+    svg.appendChild(label);
+  };
+  corner(formatTick(xMin), PAD, VIEW_H - PAD + 16, "start");
+  corner(formatTick(xMax), VIEW_W - PAD, VIEW_H - PAD + 16, "end");
+  corner(formatTick(yMax), PAD - 4, PAD + 4, "end");
+  corner(formatTick(yMin), PAD - 4, VIEW_H - PAD, "end");
+}
+
 function createPlotNodeView() {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
@@ -153,6 +230,19 @@ function createPlotNodeView() {
 
     const header = document.createElement("div");
     header.className = "plot-header";
+
+    const kindSelect = document.createElement("select");
+    kindSelect.className = "plot-kind";
+    kindSelect.setAttribute("aria-label", m.plot.kind);
+    const kindOption = (value: string, label: string) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      kindSelect.appendChild(option);
+    };
+    kindOption("function", m.plot.kindFunction);
+    kindOption("dataset", m.plot.kindDataset);
+    kindSelect.value = node.attrs.kind === "dataset" ? "dataset" : "function";
 
     const fLabel = document.createElement("span");
     fLabel.className = "plot-label";
@@ -184,7 +274,31 @@ function createPlotNodeView() {
     toInput.setAttribute("aria-label", m.plot.to);
     toInput.value = String(node.attrs.to);
 
-    header.append(fLabel, exprInput, fromLabel, fromInput, toLabel, toInput);
+    const functionFields = document.createElement("span");
+    functionFields.className = "plot-function-fields";
+    functionFields.append(fLabel, exprInput, fromLabel, fromInput, toLabel, toInput);
+
+    const pointsInput = document.createElement("textarea");
+    pointsInput.className = "plot-points";
+    pointsInput.rows = 3;
+    pointsInput.spellcheck = false;
+    pointsInput.setAttribute("aria-label", m.plot.points);
+    pointsInput.placeholder = m.plot.pointsPlaceholder;
+    pointsInput.value = node.attrs.points;
+
+    const connectLabel = document.createElement("label");
+    connectLabel.className = "plot-connect-label";
+    const connectInput = document.createElement("input");
+    connectInput.type = "checkbox";
+    connectInput.className = "plot-connect";
+    connectInput.checked = Boolean(node.attrs.connect);
+    connectLabel.append(connectInput, document.createTextNode(m.plot.connectPoints));
+
+    const datasetFields = document.createElement("span");
+    datasetFields.className = "plot-dataset-fields";
+    datasetFields.append(pointsInput, connectLabel);
+
+    header.append(kindSelect, functionFields, datasetFields);
 
     const svg = document.createElementNS(svgNS, "svg") as SVGSVGElement;
     svg.setAttribute("class", "plot-canvas");
@@ -198,6 +312,13 @@ function createPlotNodeView() {
 
     dom.append(header, svg, errorBanner);
 
+    const syncKindVisibility = () => {
+      const isDataset = node.attrs.kind === "dataset";
+      functionFields.hidden = isDataset;
+      datasetFields.hidden = !isDataset;
+    };
+    syncKindVisibility();
+
     function renderCurve(samples: PlotSample[], error: string | null) {
       svg.replaceChildren();
       if (error) {
@@ -208,49 +329,10 @@ function createPlotNodeView() {
       errorBanner.hidden = true;
       const from = Number(node.attrs.from);
       const to = Number(node.attrs.to);
-      const values = samples
-        .map((s) => s.y)
-        .filter((y): y is number => y !== null && Number.isFinite(y));
-      let yMin = values.length ? Math.min(...values) : -1;
-      let yMax = values.length ? Math.max(...values) : 1;
-      if (yMin === yMax) {
-        yMin -= 1;
-        yMax += 1;
-      } else {
-        // 8 % de margen arriba y abajo: la curva no toca el borde.
-        const margin = (yMax - yMin) * 0.08;
-        yMin -= margin;
-        yMax += margin;
-      }
-
-      const border = document.createElementNS(svgNS, "rect");
-      border.setAttribute("x", String(PAD));
-      border.setAttribute("y", String(PAD));
-      border.setAttribute("width", String(VIEW_W - 2 * PAD));
-      border.setAttribute("height", String(VIEW_H - 2 * PAD));
-      border.setAttribute("class", "plot-border");
-      svg.appendChild(border);
-
-      if (from < 0 && to > 0) {
-        const [x0] = toViewBox(0, yMin, from, to, yMin, yMax);
-        const line = document.createElementNS(svgNS, "line");
-        line.setAttribute("x1", String(x0));
-        line.setAttribute("x2", String(x0));
-        line.setAttribute("y1", String(PAD));
-        line.setAttribute("y2", String(VIEW_H - PAD));
-        line.setAttribute("class", "plot-axis");
-        svg.appendChild(line);
-      }
-      if (yMin < 0 && yMax > 0) {
-        const [, y0] = toViewBox(from, 0, from, to, yMin, yMax);
-        const line = document.createElementNS(svgNS, "line");
-        line.setAttribute("x1", String(PAD));
-        line.setAttribute("x2", String(VIEW_W - PAD));
-        line.setAttribute("y1", String(y0));
-        line.setAttribute("y2", String(y0));
-        line.setAttribute("class", "plot-axis");
-        svg.appendChild(line);
-      }
+      const [yMin, yMax] = withMargin(
+        samples.map((s) => s.y).filter((y): y is number => y !== null && Number.isFinite(y)),
+      );
+      drawFrame(svg, from, to, yMin, yMax);
 
       let current: string[] = [];
       const flush = () => {
@@ -273,20 +355,43 @@ function createPlotNodeView() {
         current.push(`${px},${py}`);
       }
       flush();
+    }
 
-      const corner = (text: string, x: number, y: number, anchor: string) => {
-        const label = document.createElementNS(svgNS, "text");
-        label.setAttribute("x", String(x));
-        label.setAttribute("y", String(y));
-        label.setAttribute("text-anchor", anchor);
-        label.setAttribute("class", "plot-tick");
-        label.textContent = text;
-        svg.appendChild(label);
-      };
-      corner(formatTick(from), PAD, VIEW_H - PAD + 16, "start");
-      corner(formatTick(to), VIEW_W - PAD, VIEW_H - PAD + 16, "end");
-      corner(formatTick(yMax), PAD - 4, PAD + 4, "end");
-      corner(formatTick(yMin), PAD - 4, VIEW_H - PAD, "end");
+    /** Dataset (tercera porción): sin dominio continuo, los límites de cada
+        eje vienen de los propios puntos; se dibujan como marcadores sueltos,
+        unidos por un polígono solo si `connect` está activo. */
+    function renderPoints(samples: PlotSample[], error: string | null, connect: boolean) {
+      svg.replaceChildren();
+      if (error) {
+        errorBanner.hidden = false;
+        errorBanner.textContent = `${m.plot.errorPrefix} ${error}`;
+        return;
+      }
+      errorBanner.hidden = true;
+      const points = samples.filter(
+        (s): s is PlotSample & { y: number } =>
+          s.y !== null && Number.isFinite(s.y) && Number.isFinite(s.x),
+      );
+      const [xMin, xMax] = withMargin(points.map((p) => p.x));
+      const [yMin, yMax] = withMargin(points.map((p) => p.y));
+      drawFrame(svg, xMin, xMax, yMin, yMax);
+
+      if (connect && points.length >= 2) {
+        const coords = points.map((p) => toViewBox(p.x, p.y, xMin, xMax, yMin, yMax).join(","));
+        const poly = document.createElementNS(svgNS, "polyline");
+        poly.setAttribute("points", coords.join(" "));
+        poly.setAttribute("class", "plot-curve");
+        svg.appendChild(poly);
+      }
+      for (const p of points) {
+        const [px, py] = toViewBox(p.x, p.y, xMin, xMax, yMin, yMax);
+        const circle = document.createElementNS(svgNS, "circle");
+        circle.setAttribute("cx", String(px));
+        circle.setAttribute("cy", String(py));
+        circle.setAttribute("r", "3.5");
+        circle.setAttribute("class", "plot-point");
+        svg.appendChild(circle);
+      }
     }
 
     const render = () => {
@@ -297,7 +402,11 @@ function createPlotNodeView() {
         errorBanner.hidden = true;
         return;
       }
-      renderCurve(r.samples, r.error);
+      if (node.attrs.kind === "dataset") {
+        renderPoints(r.samples, r.error, Boolean(node.attrs.connect));
+      } else {
+        renderCurve(r.samples, r.error);
+      }
     };
     const unsubscribe = plotResults.subscribe(editor, render);
     render();
@@ -320,6 +429,9 @@ function createPlotNodeView() {
     };
     fromInput.addEventListener("input", () => commitNumber(fromInput, "from"));
     toInput.addEventListener("input", () => commitNumber(toInput, "to"));
+    kindSelect.addEventListener("change", () => commit({ kind: kindSelect.value }));
+    pointsInput.addEventListener("input", () => commit({ points: pointsInput.value }));
+    connectInput.addEventListener("change", () => commit({ connect: connectInput.checked }));
 
     return {
       dom,
@@ -329,6 +441,13 @@ function createPlotNodeView() {
         if (exprInput.value !== node.attrs.expression) exprInput.value = node.attrs.expression;
         if (Number(fromInput.value) !== node.attrs.from) fromInput.value = String(node.attrs.from);
         if (Number(toInput.value) !== node.attrs.to) toInput.value = String(node.attrs.to);
+        const kind = node.attrs.kind === "dataset" ? "dataset" : "function";
+        if (kindSelect.value !== kind) kindSelect.value = kind;
+        if (pointsInput.value !== node.attrs.points) pointsInput.value = node.attrs.points;
+        if (connectInput.checked !== Boolean(node.attrs.connect)) {
+          connectInput.checked = Boolean(node.attrs.connect);
+        }
+        syncKindVisibility();
         render();
         return true;
       },
@@ -382,6 +501,28 @@ export const Plot = Node.create({
         default: 10,
         parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-to") ?? 10),
         renderHTML: (attributes: { to: number }) => ({ "data-to": attributes.to }),
+      },
+      // Tercera porción (datasets, ADR-0010): aditivo, sin cambio de
+      // esquema — un archivo sin estos atributos es una gráfica de función
+      // de siempre (igual criterio que el salto de página manual, M05).
+      kind: {
+        default: "function",
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-kind") === "dataset" ? "dataset" : "function",
+        renderHTML: (attributes: { kind: string }) =>
+          attributes.kind === "dataset" ? { "data-kind": "dataset" } : {},
+      },
+      points: {
+        default: "0, 0\n1, 1\n2, 4",
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-points") ?? "0, 0\n1, 1\n2, 4",
+        renderHTML: (attributes: { points: string }) => ({ "data-points": attributes.points }),
+      },
+      connect: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-connect") === "true",
+        renderHTML: (attributes: { connect: boolean }) =>
+          attributes.connect ? { "data-connect": "true" } : {},
       },
     };
   },

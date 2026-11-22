@@ -18,9 +18,17 @@
 //! definida" en cada punto (la resolución real ya ocurrió antes, en
 //! `resolve_plot_context`; si llega aquí es porque se llamó sin ella, p. ej.
 //! en estas pruebas).
+//!
+//! **Tercera porción** (datasets, ADR-0010): `parse_points` grafica puntos
+//! propios (`x, y`) en vez de una función — sin pasar por `expression.rs`,
+//! porque un dataset no es álgebra: son solo los números que alguien
+//! escribió. Deliberadamente sin poder referenciar un cálculo del documento
+//! todavía (sin caso real que lo pida, igual criterio que el resto de
+//! ADR-0010 §Pendiente).
 
-use crate::expression::{self, EvalError};
+use crate::expression::{self, EvalError, Lang};
 use crate::units::Quantity;
+use std::fmt;
 
 /// Un punto muestreado: su `x` y, si la expresión da un resultado válido
 /// ahí, su `y` — o el diagnóstico de por qué no (p. ej. división por cero
@@ -62,6 +70,89 @@ pub fn sample_function(
             .eval(&|name| if name == variable { Some(Quantity::number(x)) } else { context(name) })
             .map(|q| q.value);
         out.push(Sample { x, y });
+    }
+    Ok(out)
+}
+
+/// Un punto propio de un dataset (tercera porción, ADR-0010): solo números,
+/// nunca una expresión — a diferencia de `Sample`, que viene de evaluar una
+/// función.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DataPoint {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Por qué una línea de un dataset no se pudo leer.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PointsError {
+    /// Ninguna línea con datos (todo vacío o solo líneas en blanco).
+    Empty,
+    /// Línea (1-based) que no es exactamente dos números separados por coma
+    /// o espacio.
+    InvalidLine(usize, String),
+}
+
+impl PointsError {
+    pub fn message(&self, lang: Lang) -> String {
+        match (lang, self) {
+            (Lang::Es, PointsError::Empty) => "El conjunto de datos está vacío".into(),
+            (Lang::En, PointsError::Empty) => "The dataset is empty".into(),
+            (Lang::Es, PointsError::InvalidLine(n, text)) => {
+                format!("Línea {n} inválida: «{text}» (se esperaba «x, y»)")
+            }
+            (Lang::En, PointsError::InvalidLine(n, text)) => {
+                format!("Line {n} is invalid: '{text}' (expected 'x, y')")
+            }
+        }
+    }
+}
+
+impl fmt::Display for PointsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message(Lang::default()))
+    }
+}
+
+impl std::error::Error for PointsError {}
+
+impl crate::contract::Diagnostic for PointsError {
+    fn message(&self, lang: Lang) -> String {
+        self.message(lang)
+    }
+}
+
+/// Parsea un dataset: una línea por punto, `x, y` (coma y/o espacio como
+/// separador, espacios de más ignorados; líneas en blanco ignoradas). Nunca
+/// evalúa expresiones — cada coordenada es un número literal. La primera
+/// línea con una forma distinta a "dos números" detiene todo (el
+/// diagnóstico de TODO el dataset, igual criterio que un error de parseo de
+/// una función).
+pub fn parse_points(source: &str) -> Result<Vec<DataPoint>, PointsError> {
+    let mut out = Vec::new();
+    for (i, raw_line) in source.lines().enumerate() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = line
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let point = match parts.as_slice() {
+            [x, y] => match (x.parse::<f64>(), y.parse::<f64>()) {
+                (Ok(x), Ok(y)) => Some(DataPoint { x, y }),
+                _ => None,
+            },
+            _ => None,
+        };
+        match point {
+            Some(p) => out.push(p),
+            None => return Err(PointsError::InvalidLine(i + 1, raw_line.to_string())),
+        }
+    }
+    if out.is_empty() {
+        return Err(PointsError::Empty);
     }
     Ok(out)
 }
@@ -149,5 +240,56 @@ mod tests {
         // Sin otros nombres (el caso de antes): lista vacía salvo la propia
         // variable que recorre, que el llamador ya sabe que es la suya.
         assert_eq!(variables_of("sin(x) * pi").unwrap(), vec!["x"]);
+    }
+
+    // ── Dataset de puntos propios (tercera porción, ADR-0010) ─────────────
+
+    #[test]
+    fn parses_one_point_per_line_separated_by_comma() {
+        let points = parse_points("0, 0\n1, 1\n2, 4").unwrap();
+        assert_eq!(
+            points,
+            vec![
+                DataPoint { x: 0.0, y: 0.0 },
+                DataPoint { x: 1.0, y: 1.0 },
+                DataPoint { x: 2.0, y: 4.0 },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_space_also_separates_the_two_numbers_of_a_point() {
+        let points = parse_points("1 2\n3 4").unwrap();
+        assert_eq!(points, vec![DataPoint { x: 1.0, y: 2.0 }, DataPoint { x: 3.0, y: 4.0 }]);
+    }
+
+    #[test]
+    fn blank_lines_between_points_are_ignored() {
+        let points = parse_points("1,2\n\n   \n3,4\n").unwrap();
+        assert_eq!(points.len(), 2);
+    }
+
+    #[test]
+    fn extra_spaces_around_each_number_are_trimmed() {
+        let points = parse_points("  1.5 ,  -2.25  ").unwrap();
+        assert_eq!(points, vec![DataPoint { x: 1.5, y: -2.25 }]);
+    }
+
+    #[test]
+    fn an_empty_dataset_is_reported() {
+        assert_eq!(parse_points("").unwrap_err(), PointsError::Empty);
+        assert_eq!(parse_points("\n  \n").unwrap_err(), PointsError::Empty);
+    }
+
+    #[test]
+    fn a_line_that_is_not_exactly_two_numbers_is_reported_with_its_line_number() {
+        let err = parse_points("1,2\nhola\n3,4").unwrap_err();
+        assert_eq!(err, PointsError::InvalidLine(2, "hola".into()));
+    }
+
+    #[test]
+    fn a_line_with_three_numbers_is_also_rejected() {
+        let err = parse_points("1, 2, 3").unwrap_err();
+        assert_eq!(err, PointsError::InvalidLine(1, "1, 2, 3".into()));
     }
 }

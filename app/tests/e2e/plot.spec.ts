@@ -15,10 +15,12 @@ import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonT
 
 type PlotReq = {
   id: string;
+  kind: string;
   expression: string;
   variable: string;
   from: number;
   to: number;
+  points: string;
   scope: number;
   page: number;
 };
@@ -291,6 +293,116 @@ test("una gráfica manda también los cálculos del documento (ADR-0010, para po
       ),
     )
     .toBe(true);
+});
+
+// ── Dataset de puntos propios (tercera porción, ADR-0010) ────────────────
+
+test("cambiar el tipo a Datos muestra el campo de puntos y oculta función/rango", async ({
+  page,
+}) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+
+  await expect(blocks(page).locator(".plot-function-fields")).toBeVisible();
+  await expect(blocks(page).locator(".plot-dataset-fields")).toBeHidden();
+
+  await blocks(page).locator(".plot-kind").selectOption("dataset");
+  await expect(blocks(page).locator(".plot-function-fields")).toBeHidden();
+  await expect(blocks(page).locator(".plot-dataset-fields")).toBeVisible();
+  await expect.poll(async () => (await lastRequest(page))?.kind).toBe("dataset");
+});
+
+test("un dataset manda sus puntos y se dibuja como marcadores, no como una curva", async ({
+  page,
+}) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+      { x: 2, y: 4, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("dataset");
+  await blocks(page).locator(".plot-points").fill("0,0\n1,1\n2,4");
+  await expect.poll(async () => (await lastRequest(page))?.points).toBe("0,0\n1,1\n2,4");
+
+  await expect(blocks(page).locator(".plot-canvas circle.plot-point")).toHaveCount(3);
+  await expect(blocks(page).locator(".plot-canvas polyline.plot-curve")).toHaveCount(0);
+});
+
+test("unir puntos de un dataset agrega la curva que los conecta, sin quitar los marcadores", async ({
+  page,
+}) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+      { x: 2, y: 4, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("dataset");
+  await blocks(page).locator(".plot-points").fill("0,0\n1,1\n2,4");
+  await expect(blocks(page).locator(".plot-canvas circle.plot-point")).toHaveCount(3);
+
+  await blocks(page).locator(".plot-connect").check();
+  await expect(blocks(page).locator(".plot-canvas polyline.plot-curve")).toHaveCount(1);
+  await expect(blocks(page).locator(".plot-canvas circle.plot-point")).toHaveCount(3);
+});
+
+test("un dataset vacío o mal formado muestra el error del núcleo, sin marcadores", async ({
+  page,
+}) => {
+  await installPlotMock(page, { error: "El conjunto de datos está vacío" });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("dataset");
+  await blocks(page).locator(".plot-points").fill("");
+  await expect(blocks(page).locator(".plot-error")).toContainText(
+    "El conjunto de datos está vacío",
+  );
+  await expect(blocks(page).locator(".plot-canvas circle.plot-point")).toHaveCount(0);
+});
+
+test("sin violaciones de axe con un dataset trazado y con sus puntos unidos", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+      { x: 2, y: 4, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("dataset");
+  await blocks(page).locator(".plot-points").fill("0,0\n1,1\n2,4");
+  await blocks(page).locator(".plot-connect").check();
+  await expect(blocks(page).locator(".plot-canvas polyline.plot-curve")).toHaveCount(1);
+
+  const results = await new AxeBuilder({ page })
+    .include(".plot-block")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
 
 test("sin documento abierto, el comando de gráfica está deshabilitado", async ({ page }) => {

@@ -305,6 +305,12 @@ export const en: Messages = {
     from: "From",
     to: "To",
     errorPrefix: "Chart error:",
+    kind: "Chart type",
+    kindFunction: "Function",
+    kindDataset: "Data",
+    points: "Points",
+    pointsPlaceholder: "x, y per line",
+    connectPoints: "Connect points",
   },
 
   chapter: {
