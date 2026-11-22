@@ -55,12 +55,16 @@ documento completo es rápido a la escala actual).
 **M10 — Tablas profesionales**: primera porción implementada
 (2026-11-21) — tablas con fórmulas y referencias reales al motor de
 cálculo. Ver sección propia abajo.
+**M11 — Graficación científica**: primera porción implementada
+(2026-11-21) — gráfica de función `y = f(x)`, SVG propio sin librería de
+gráficos (ADR-0010). Ver sección propia abajo. Pendiente: referenciar
+variables de otros cálculos, datasets, gráficos estadísticos,
+personalización.
 
-**Próximo rumbo (decidido con el usuario, 2026-11-21)**: con M08/M09
-cerrados y el punto 6 del backlog y M10 hechos, el núcleo científico es
-sólido y las tablas ya son contenido vivo; sigue **M11** (gráficas 2D) —
-mostrar valor de dominio demostrable en vez de seguir profundizando el
-modelo de cálculo. Ver ROADMAP.md §Backlog ordenado.
+**Próximo rumbo**: con M08–M10 hechos y la primera porción de M11 lista,
+sigue profundizar M11 (datasets, referencias a variables del documento) o
+empezar M12 (diagramas vectoriales) — a decidir con el usuario. Ver
+ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -2387,6 +2391,60 @@ contenido editable de ProseMirror); prueba dedicada de paginación de una
 fila con un cálculo adentro; copiar/pegar una tabla con celdas de
 cálculo.
 
+## M11: gráfica de función, primera porción (esta sesión)
+
+Pedido: "Sigue" — con M10 cerrado, el siguiente tramo acordado era M11
+(graficación 2D de funciones y datasets, ROADMAP.md punto 7). Esta
+porción ataca la pieza más simple y demostrable: `y = f(x)` en un rango.
+
+**Decisión de diseño, antes de escribir código** (detalle completo y
+alternativas consideradas en [ADR-0010](adr/0010-function-plots.md)): SVG
+propio, construido a mano, sin ninguna librería de gráficos (Chart.js,
+D3, Plotly…) — el caso de uso (una curva 2D estática por documento) no
+necesita lo que esas librerías resuelven (series interactivas, zoom/pan,
+miles de puntos), y una la habría obligado a pelear contra la estética ya
+establecida (skill `professional-desktop-ui`) y el presupuesto de
+RAM/dependencias (CLAUDE.md). El muestreo numérico sí es núcleo real: un
+módulo nuevo, `crates/engineering-core/src/plot.rs`
+(`sample_function`), que reusa el parser/evaluador del cálculo vivo
+(`expression.rs`) — nunca álgebra duplicada en TypeScript (ADR-0001).
+
+**Qué hay**: bloque "Gráfica" (Insertar › Contenido científico, icono
+`ChartLineIcon`), con una cabecera editable (`f(x) = <expresión> Desde
+<desde> Hasta <hasta>`, por defecto `sin(x)` entre -10 y 10) y un lienzo
+SVG debajo. Cada gráfica se evalúa SOLA (expresión + rango propios, sin
+variables de otros bloques todavía — ver "Pendiente"), a diferencia de
+`CalculationExtension`, que sí necesita un plugin compartido porque
+participa de un grafo con el resto del documento. Un punto fuera de
+dominio (`1/x` en `x=0`) corta la curva en dos tramos en vez de romper el
+resto o dibujar a través del hueco. Nuevo comando Tauri `evaluate_plot`,
+que localiza el mensaje de error del núcleo antes de cruzar a
+TypeScript — el cliente nunca inventa un texto de diagnóstico. Esquema de
+archivo 6 → 7 (`div[data-plot]`); sin migración real que escribir (un
+archivo sin gráficas se comporta igual que antes).
+
+**Verificación**: `cargo test --workspace` 80/80 (6 pruebas nuevas en
+`plot.rs`: muestreo correcto, error de parseo una sola vez, error de
+dominio en un punto sin romper el resto, constantes, nombre no definido,
+`steps=0` tratado como 1). `plot.spec.ts` (nuevo): inserción y cableado
+con `evaluate_plot` simulado, 6 pruebas incluida una de axe (WCAG 2
+A/AA) con la curva trazada y con un error visible — todas 18/18 en
+repetición ×3. Suite completa: 302/304 (2 fallan, `zoom.spec.ts` a 50 %/
+200 % de zoom — intermitentes de antes, ya documentadas, sin relación).
+`cargo clippy --workspace`, `npm run lint` y `svelte-check` limpios.
+**Nativo** (`scripts/native-plot-check.mjs`, motor de layout/cálculo real
+de WebView2, captura en `docs/screenshots/plot-native.png`): una
+parábola (`x^2` entre -2 y 2) traza una sola curva; `1 / x` entre -1 y 1
+se corta en dos ramas justo en `x=0`; una expresión que no parsea (`x
++`) muestra el diagnóstico real del núcleo, no uno inventado.
+
+**Pendiente** (fuera de esta porción, ver ADR-0010 §Pendiente):
+referenciar una variable de otro cálculo del documento (necesita
+integrarse con el grafo de `sheet.rs`, no solo con el evaluador);
+datasets (puntos propios, no una función); gráficos estadísticos;
+personalización (color, título, ejes, resolución, ticks intermedios);
+integración con el inspector de propiedades.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -2403,5 +2461,9 @@ cálculo.
    puede dejar 1 sola línea de un lado). **M10** (tablas con fórmulas y
    referencias reales) quedó hecho — era un hallazgo, no una construcción
    (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
-   fórmulas). Siguiente tramo: **M11** (graficación 2D) — ver ROADMAP.md
-   §Backlog ordenado, punto 7.
+   fórmulas). **M11** (graficación 2D): primera porción hecha — gráfica
+   de función `y = f(x)`, SVG propio (ADR-0010, ver la sección propia
+   arriba); pendiente datasets, gráficos estadísticos y referenciar
+   variables de otros cálculos. Siguiente: seguir profundizando M11 o
+   pasar a M12 (diagramas vectoriales) — ver ROADMAP.md §Backlog
+   ordenado, punto 7.

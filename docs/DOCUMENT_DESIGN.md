@@ -402,3 +402,43 @@ pruebas de regresión, en vez de reconstruir algo que ya funcionaba.
   (debería funcionar ya, cada fila es su propia unidad de paginación,
   pero no tiene prueba dedicada todavía); copiar/pegar una tabla con
   celdas de cálculo.
+
+## Gráfica de función (M11, primera porción — implementado)
+
+Primer bloque de contenido científico que se DIBUJA, no solo se calcula:
+`y = f(x)` en un rango, muestreado con el mismo núcleo del cálculo vivo
+(`engineering-core::plot`, que reusa `expression.rs`) y dibujado en un
+SVG propio (sin librería de gráficos — decisión completa en
+[ADR-0010](adr/0010-function-plots.md)).
+
+- **Insertar › Contenido científico › Gráfica**: un bloque con una
+  cabecera (`f(x) = <expresión> Desde <rango> Hasta <rango>`, todos
+  editables) y el lienzo debajo. Por defecto `sin(x)` entre -10 y 10.
+- **Cómo se traza**: 201 puntos repartidos uniformemente en el rango; un
+  tramo con un punto fuera de dominio (`1/x` en `x=0`) se corta en dos
+  curvas en vez de dibujar una línea que atraviese el hueco o romper el
+  resto. Eje X en `x=0` y eje Y en `y=0` cuando caen dentro del rango;
+  una etiqueta con el valor en cada esquina (sin ticks intermedios
+  todavía).
+- **Sin variables del documento todavía**: la expresión solo usa su
+  propia variable independiente (`x` por defecto) y constantes (`pi`,
+  `e`…) — cualquier otro nombre da "no definida", el mismo diagnóstico
+  que un cálculo que usa algo que no existe. Referenciar una variable
+  definida en OTRO bloque (`y = R * x`) queda pendiente: necesita
+  integrarse con el grafo de alcances de `sheet.rs`, no solo con el
+  evaluador de expresiones (ver ADR-0010 §Pendiente).
+- **Esquema 7** (migración 6 → 7): nuevo bloque `div[data-plot]`; un
+  archivo sin ninguno simplemente no tiene gráficas (comportamiento
+  idéntico a antes). Ver FILE_FORMAT.md.
+- Verificado con el núcleo real en la app nativa
+  (`app/scripts/native-plot-check.mjs`, captura en
+  `docs/screenshots/plot-native.png`): una parábola (`x^2`) de una sola
+  curva; `1 / x` cortada en dos ramas en `x=0`; una expresión que no
+  parsea muestra el diagnóstico real del núcleo.
+- Pruebas: `app/tests/e2e/plot.spec.ts` (cableado del lado cliente con
+  `evaluate_plot` simulado, más una prueba de axe); Rust:
+  `crates/engineering-core/src/plot.rs` (6 pruebas del muestreo).
+- Pendiente (fuera de esta porción, ver ADR-0010): referenciar variables
+  de otros cálculos; datasets (puntos propios, no una función); gráficos
+  estadísticos; personalización (color, título, ejes, resolución);
+  integración con el inspector de propiedades.

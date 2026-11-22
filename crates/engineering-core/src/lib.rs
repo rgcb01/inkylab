@@ -9,10 +9,11 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 6;
+pub const FILE_SCHEMA_VERSION: u32 = 7;
 
 pub mod contract;
 pub mod expression;
+pub mod plot;
 pub mod sheet;
 pub mod units;
 
@@ -34,7 +35,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_6_since_public_private_visibility() {
+    fn file_schema_version_is_7_since_function_plots() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -43,10 +44,15 @@ mod tests {
         // `global` por bloque de cálculo. 5 → 6 (ADR-0007 §3): visibilidad
         // de tres niveles (`data-visibility`: private | public | global;
         // antes solo `data-global`) y la página (dentro del capítulo) como
-        // alcance de una privada. Cada versión anterior abre por migración
-        // en `documentPayload.ts::migratePayloadFields` (docs/FILE_FORMAT.md),
+        // alcance de una privada. 6 → 7 (M11, primera porción): bloque de
+        // gráfica de función (`div[data-plot]`) — un archivo de un esquema
+        // anterior simplemente no tiene ninguno; uno de este esquema abierto
+        // por una app más vieja perdería sus gráficas al guardar (por eso
+        // avisa `newerSchema`, no porque haya algo que migrar). Cada versión
+        // anterior abre por migración en
+        // `documentPayload.ts::migratePayloadFields` (docs/FILE_FORMAT.md),
         // probado en las pruebas e2e de persistencia.
-        assert_eq!(FILE_SCHEMA_VERSION, 6);
+        assert_eq!(FILE_SCHEMA_VERSION, 7);
     }
 
     #[test]

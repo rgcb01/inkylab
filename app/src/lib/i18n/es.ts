@@ -70,6 +70,7 @@ export const es = {
     equationBlock: "Ecuación en bloque",
     table: "Tabla",
     calculation: "Cálculo",
+    plot: "Gráfica",
     pageBreak: "Salto de página",
     horizontalRule: "Línea horizontal",
     mergeCells: "Combinar celdas",
@@ -302,6 +303,15 @@ export const es = {
     expression: "Expresión",
     expressionPlaceholder: "p. ej. (10 - 2 * 3) / 2",
     evaluationDesktopOnly: "Evaluación solo disponible en la aplicación de escritorio",
+  },
+
+  plot: {
+    name: "Gráfica",
+    expression: "Función",
+    expressionPlaceholder: "p. ej. sin(x)",
+    from: "Desde",
+    to: "Hasta",
+    errorPrefix: "Error de la gráfica:",
   },
 
   chapter: {

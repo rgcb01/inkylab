@@ -88,6 +88,7 @@ import AlignBottomIcon from "phosphor-svelte/lib/AlignBottomIcon";
 import HashIcon from "phosphor-svelte/lib/HashIcon";
 import PrinterIcon from "phosphor-svelte/lib/PrinterIcon";
 import FilePdfIcon from "phosphor-svelte/lib/FilePdfIcon";
+import ChartLineIcon from "phosphor-svelte/lib/ChartLineIcon";
 
 export type IconComponent = Component<IconComponentProps>;
 
@@ -125,6 +126,7 @@ export const iconRegistry = {
   equationBlock: FunctionIcon,
   table: TableIcon,
   calculation: CalculatorIcon,
+  plot: ChartLineIcon,
   pageBreak: ArrowLineDownIcon,
   newPage: FilesIcon,
   newChapter: BookOpenIcon,

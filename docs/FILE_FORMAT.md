@@ -17,7 +17,29 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 6, desde ADR-0007 §3: visibilidad de tres niveles)
+### Esquema actual (versión 7, desde M11: gráfica de función)
+
+Igual que la 6; añade un nuevo bloque dentro de `content`, la gráfica de
+función (M11, primera porción):
+
+```html
+<div data-plot data-plot-id="<uuid>" data-expression="sin(x)" data-variable="x" data-from="-10" data-to="10"></div>
+```
+
+`data-plot-id`: identidad estable (misma regla que un cálculo). `data-
+expression`: la función de `data-variable` (por defecto `x`); `data-from`/
+`data-to`: el rango que se traza. Se evalúa con el mismo núcleo que un
+cálculo (`engineering-core::plot`, que reusa `expression.rs`) pero SOLO
+con la variable independiente y constantes — todavía no referencia una
+variable definida en otro bloque del documento (pendiente, ver
+DOCUMENT_DESIGN.md §Gráfica de función). **Migración 6 → 7**: no hay que
+reescribir nada; un archivo sin ningún `data-plot` simplemente no tiene
+gráficas (comportamiento idéntico a antes). Una versión anterior abre un
+archivo 7 con el aviso de esquema más nuevo (no conoce `data-plot`: lo
+perdería al guardar). Verificado en la app nativa
+(`app/scripts/native-plot-check.mjs`).
+
+### Esquema 6 (ADR-0007 §3: visibilidad de tres niveles)
 
 Igual que la 5; cambia cómo se guarda la visibilidad de un cálculo (ya no
 solo privado/global) y añade la página como alcance de una privada:

@@ -122,6 +122,52 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
         .collect()
 }
 
+// M11 (primera porción): muestreo de una función para graficarla. Mismo
+// evaluador del cálculo vivo (`engineering_core::plot`, que reusa
+// `expression.rs`), nunca una copia en TypeScript (ADR-0001, CLAUDE.md).
+// Sin variables del documento todavía — solo la variable independiente y
+// constantes; ver el comentario del módulo `plot.rs`.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlotSampleDto {
+    x: f64,
+    y: Option<f64>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn evaluate_plot(
+    expression: String,
+    variable: String,
+    from: f64,
+    to: f64,
+    steps: usize,
+    locale: Option<String>,
+) -> Result<Vec<PlotSampleDto>, String> {
+    use engineering_core::expression::Lang;
+    use engineering_core::plot::sample_function;
+    let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
+    sample_function(&expression, &variable, from, to, steps)
+        .map(|samples| {
+            samples
+                .into_iter()
+                .map(|s| match s.y {
+                    Ok(y) => PlotSampleDto {
+                        x: s.x,
+                        y: Some(y),
+                        error: None,
+                    },
+                    Err(e) => PlotSampleDto {
+                        x: s.x,
+                        y: None,
+                        error: Some(e.message(lang)),
+                    },
+                })
+                .collect()
+        })
+        .map_err(|e| e.message(lang))
+}
+
 // M05 — Exportar a PDF: imprime la vista actual (disposición de impresión
 // que el frontend prepara antes, ver printLayout.svelte.ts y print.css) a un
 // PDF vectorial con PrintToPdf de WebView2, al tamaño exacto del papel del
@@ -227,6 +273,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             file_schema_version,
             evaluate_sheet,
+            evaluate_plot,
             export_pdf
         ])
         .run(tauri::generate_context!())

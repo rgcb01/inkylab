@@ -58,6 +58,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Ecuación en bloque": { tab: "Insertar", group: "Contenido científico" },
   Tabla: { tab: "Insertar", group: "Tablas" },
   Cálculo: { tab: "Insertar", group: "Contenido científico" },
+  Gráfica: { tab: "Insertar", group: "Contenido científico" },
   "Salto de página": { tab: "Insertar", group: "Páginas" },
   "Combinar celdas": { tab: TABLE_TAB, group: "Combinar" },
   "Dividir celda": { tab: TABLE_TAB, group: "Combinar" },

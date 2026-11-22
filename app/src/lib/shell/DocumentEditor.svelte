@@ -578,4 +578,88 @@
     letter-spacing: 0.04em;
     cursor: default;
   }
+
+  /* Gráfica de función (M11, primera porción) — misma sangría que un
+     cálculo (es contenido vivo, igual que él), pero con su propio lienzo
+     SVG debajo de la cabecera con la expresión y el rango. */
+  .editor-slot :global(.plot-block) {
+    margin: 0.5em 0 0.75em 0;
+    padding-left: var(--space-5);
+  }
+  .editor-slot :global(.plot-header) {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    font-family: var(--font-family-mono);
+    font-size: 14px;
+    margin-bottom: var(--space-2);
+  }
+  .editor-slot :global(.plot-label) {
+    color: var(--document-text-secondary);
+  }
+  .editor-slot :global(.plot-expression) {
+    field-sizing: content;
+    min-width: 6ch;
+    max-width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 1px var(--space-1);
+    color: var(--document-text);
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.plot-range-input) {
+    field-sizing: content;
+    width: 5ch;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 1px var(--space-1);
+    color: var(--document-text);
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.plot-expression:hover),
+  .editor-slot :global(.plot-range-input:hover) {
+    border-color: var(--document-rule);
+  }
+  .editor-slot :global(.plot-expression:focus),
+  .editor-slot :global(.plot-range-input:focus) {
+    border-color: var(--document-accent);
+    background: var(--document-table-header-bg);
+    box-shadow: 0 0 0 1px var(--document-accent);
+    outline: none;
+  }
+  .editor-slot :global(.plot-canvas) {
+    display: block;
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+  }
+  .editor-slot :global(.plot-border) {
+    fill: none;
+    stroke: var(--document-rule);
+  }
+  .editor-slot :global(.plot-axis) {
+    stroke: var(--document-text-secondary);
+    stroke-width: 1;
+  }
+  .editor-slot :global(.plot-curve) {
+    fill: none;
+    stroke: var(--document-accent);
+    stroke-width: 1.75;
+  }
+  .editor-slot :global(.plot-tick) {
+    font-family: var(--font-family-ui);
+    font-size: 10px;
+    fill: var(--document-text-secondary);
+  }
+  .editor-slot :global(.plot-error) {
+    color: var(--document-error-text);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+    margin-top: var(--space-1);
+  }
 </style>

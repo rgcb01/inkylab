@@ -65,6 +65,7 @@ export const en: Messages = {
     equationBlock: "Display equation",
     table: "Table",
     calculation: "Calculation",
+    plot: "Chart",
     pageBreak: "Page break",
     horizontalRule: "Horizontal line",
     mergeCells: "Merge cells",
@@ -295,6 +296,15 @@ export const en: Messages = {
     expression: "Expression",
     expressionPlaceholder: "e.g. (10 - 2 * 3) / 2",
     evaluationDesktopOnly: "Evaluation is only available in the desktop app",
+  },
+
+  plot: {
+    name: "Chart",
+    expression: "Function",
+    expressionPlaceholder: "e.g. sin(x)",
+    from: "From",
+    to: "To",
+    errorPrefix: "Chart error:",
   },
 
   chapter: {

@@ -190,6 +190,7 @@ export function ribbonTabs(): TabSpec[] {
             { command: "insert.equation", size: "large" },
             { command: "insert.equationBlock", size: "large" },
             { command: "insert.calculation", size: "large" },
+            { command: "insert.plot", size: "large" },
           ],
         },
         {

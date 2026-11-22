@@ -110,7 +110,7 @@ ya estaba hecho; ver la auditoría de roadmap de esa fecha.)*
 | Guardar/abrir `.engnb` y recuperar borradores | Hecho |
 | Ecuaciones, variables y unidades básicas | Hecho (ecuaciones MathLive; variables con alcances de tres niveles, referencia calificada y unidades con 7 dimensiones SI — ADR-0007, M08/M09 cerrados) |
 | Cálculos vivos, alcances y diagnósticos | Hecho (grafo reactivo, pendiente/obsoleto visibles, diagnósticos bilingües — M08/M09 cerrados) |
-| Tablas, gráficas y diagramas esenciales | Parcial (tablas reales con partición entre hojas y fórmulas/referencias al motor de cálculo — M10, hecho; sin gráficas ni diagramas — M11, siguiente) |
+| Tablas, gráficas y diagramas esenciales | Parcial (tablas reales con partición entre hojas y fórmulas/referencias al motor de cálculo — M10, hecho; gráfica de función — M11 primera porción, hecha; sin datasets, estadísticos ni diagramas) |
 | PDF/impresión | Hecho (básico) |
 | Inglés/español, temas, teclado y zoom | Hecho (ADR-0009: diccionario tipado; falta idioma del documento separado) |
 
@@ -133,7 +133,7 @@ ya estaba hecho; ver la auditoría de roadmap de esa fecha.)*
    reactivo). ~~M10 (tablas con fórmulas y referencias reales al motor de
    cálculo)~~ (hecho 2026-11-21 — un hallazgo, no una construcción: una
    celda ya admitía un bloque de cálculo real sin ningún cambio de código,
-   ver DOCUMENT_DESIGN.md §Tablas con fórmulas). **Siguiente**: M11
-   (gráficas 2D) — el núcleo científico ya es sólido y las tablas ya son
-   contenido vivo, toca mostrar valor de dominio demostrable en vez de
-   seguir profundizando el modelo de cálculo.
+   ver DOCUMENT_DESIGN.md §Tablas con fórmulas). **M11** (gráficas 2D) en
+   progreso: ~~gráfica de función `y = f(x)`, SVG propio (ADR-0010)~~
+   hecha; pendiente referenciar variables de otros cálculos, datasets y
+   gráficos estadísticos.
