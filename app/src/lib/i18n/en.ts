@@ -66,6 +66,7 @@ export const en: Messages = {
     table: "Table",
     calculation: "Calculation",
     plot: "Chart",
+    diagram: "Diagram",
     pageBreak: "Page break",
     horizontalRule: "Horizontal line",
     mergeCells: "Merge cells",
@@ -311,6 +312,22 @@ export const en: Messages = {
     points: "Points",
     pointsPlaceholder: "x, y per line",
     connectPoints: "Connect points",
+  },
+
+  diagram: {
+    name: "Diagram",
+    addRectangle: "Add rectangle",
+    addLine: "Add line",
+    delete: "Delete shape",
+    noSelection: "Select a shape to edit its values",
+    x: "X",
+    y: "Y",
+    width: "Width",
+    height: "Height",
+    x1: "X1",
+    y1: "Y1",
+    x2: "X2",
+    y2: "Y2",
   },
 
   chapter: {

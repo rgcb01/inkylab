@@ -473,3 +473,45 @@ SVG propio (sin librería de gráficos — decisión completa en
   cálculo del documento desde un dataset; gráficos estadísticos;
   personalización (color, título, ejes, resolución); integración con el
   inspector de propiedades.
+
+## Diagrama vectorial (M12, primera porción — ver ADR-0011)
+
+Primer bloque de M12 (motor de diagramas vectoriales): formas geométricas
+simples (rectángulo, línea) seleccionables y editables, dibujadas en un
+SVG propio (sin librería de diagramas — decisión completa en
+[ADR-0011](adr/0011-vector-diagrams.md)). Deliberadamente sin nada de
+álgebra real todavía: ni snapping, ni conectores, ni restricciones, ni
+cotas con unidad — ver ADR-0011 §Pendiente.
+
+- **Insertar › Contenido científico › Diagrama**: un bloque con una
+  barra de herramientas ("Agregar rectángulo", "Agregar línea", "Eliminar
+  forma") y el lienzo debajo. Trae un rectángulo de ejemplo ya colocado.
+- **Seleccionar**: clic en una forma la resalta (borde punteado) y
+  muestra sus valores exactos arriba (X/Y/Ancho/Alto de un rectángulo,
+  X1/Y1/X2/Y2 de una línea); clic en el lienzo vacío deselecciona.
+- **Mover**: arrastrar con el mouse (vista previa en vivo, sin tocar el
+  documento hasta soltar — un solo paso de deshacer por arrastre) o
+  escribir un valor exacto en cualquiera de los campos.
+- **Esquema**: nuevo bloque `div[data-diagram]`, aditivo, sin cambio de
+  esquema — un archivo sin ninguno simplemente no tiene diagramas (mismo
+  criterio que el salto de página manual de M05). Las formas se guardan
+  como JSON en un único atributo (`data-shapes`).
+- Verificado con el núcleo real en la app nativa:
+  `app/scripts/native-diagram-check.mjs` (captura en
+  `docs/screenshots/diagram-native.png`): insertar, seleccionar, arrastrar
+  con el mouse real de WebView2, deshacer, editar un campo numérico exacto
+  (el SVG real lo refleja), agregar y eliminar una línea.
+- Pruebas: `app/tests/e2e/diagram.spec.ts` (10 pruebas: selección,
+  deselección, arrastre con un solo paso de deshacer, entrada numérica
+  exacta, agregar/eliminar formas, axe). Sin pruebas de Rust: esta porción
+  no tiene álgebra real que mover a `engineering-core` (ver ADR-0011
+  §Decisión) — es geometría pura, igual que la primera porción de tablas
+  (M10) no tocó el núcleo.
+- Defecto real encontrado y corregido durante esta verificación (ribbon,
+  no del diagrama en sí): agregar un quinto comando a "Contenido
+  científico" recortaba ese grupo a 1024×600 — `CollapsibleRibbon.svelte`
+  no descontaba su propio `padding` horizontal al decidir si un grupo
+  entraba completo. Ver ADR-0011 §Primera porción implementada.
+- Pendiente (fuera de esta porción, ver ADR-0011 §Pendiente): snapping,
+  conectores, restricciones, cotas con unidad real, integración con el
+  inspector de propiedades, otras formas (círculo, polígono, texto).

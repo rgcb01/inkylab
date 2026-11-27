@@ -63,6 +63,16 @@
 
   /** Separador: 1 px + 4 px de margen a cada lado. */
   const SEPARATOR_WIDTH = 9;
+  /** `.ribbon-content` tiene su propio `padding` horizontal (`var(--space-2)`
+      a cada lado, 4+4 px — ver su CSS más abajo): `clientWidth` (de donde
+      sale `containerWidth`) lo INCLUYE, pero ese espacio no está disponible
+      para los grupos (vive antes/después de ellos en el cuadro de
+      contenido). Compararlo tal cual sobrestima el ancho libre en
+      exactamente ese padding — con suficientes grupos cerca del límite,
+      eso basta para recortar de verdad un grupo que el algoritmo creyó que
+      entraba completo (encontrado al agregar un quinto comando a
+      "Contenido científico", M12). */
+  const CONTENT_PADDING_X = 8;
 
   let containerWidth = $state(0);
   let widths = $state<Record<string, Partial<Record<RibbonGroupMode, number>>>>({});
@@ -89,7 +99,7 @@
     // pliega mientras otro menos importante sigue completo.
     for (let step = 1; step < ladder.length; step++) {
       for (const g of byPriorityAsc) {
-        if (totalWidth() <= containerWidth) return state;
+        if (totalWidth() <= containerWidth - CONTENT_PADDING_X) return state;
         state[g.id] = ladder[step];
       }
     }

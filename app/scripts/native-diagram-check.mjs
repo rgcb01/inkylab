@@ -1,0 +1,108 @@
+// Diagrama vectorial, primera porción (M12, ADR-0011) en la app NATIVA:
+// insertar crea un rectángulo real; seleccionarlo muestra sus valores
+// exactos; arrastrarlo con el mouse real de WebView2 lo mueve (un solo
+// paso de deshacer); un campo numérico lo mueve con precisión exacta;
+// "Agregar línea" crea una segunda forma seleccionada; "Eliminar forma" la
+// borra. Sin núcleo de Rust (geometría pura, ver ADR-0011): a diferencia
+// de plot/calculation, nada de esto pasa por `invoke`. Uso (desde app/):
+// node scripts/native-diagram-check.mjs <carpeta-salida>
+import { chromium } from "playwright-core";
+import { spawn } from "node:child_process";
+import path from "node:path";
+
+const outDir = path.resolve(process.argv[2] ?? ".");
+const exe = path.resolve("..", "target", "release", "app.exe");
+const out = {};
+
+let browser = await chromium.connectOverCDP("http://localhost:9333").catch(() => undefined);
+if (!browser) {
+  spawn(exe, [], {
+    detached: true,
+    stdio: "ignore",
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333" },
+  }).unref();
+}
+for (let i = 0; i < 100 && !browser; i++) {
+  browser = await chromium.connectOverCDP("http://localhost:9333").catch(() => undefined);
+  if (!browser) await new Promise((r) => setTimeout(r, 200));
+}
+const page = browser.contexts()[0].pages()[0];
+await page.getByRole("tab", { name: /^(Inicio|Home)$/ }).waitFor();
+await page.waitForTimeout(800);
+
+const mode = await page.evaluate(() => localStorage.getItem("scientific-ink.newDocument"));
+await page.evaluate(() => localStorage.setItem("scientific-ink.newDocument", "blank"));
+await page.keyboard.press("Control+n");
+await page.evaluate(
+  (m) =>
+    m === null
+      ? localStorage.removeItem("scientific-ink.newDocument")
+      : localStorage.setItem("scientific-ink.newDocument", m),
+  mode,
+);
+const slot = page.locator(".editor-slot.active");
+const editor = slot.locator(".tiptap");
+await editor.waitFor();
+
+const insertTab = () => page.getByRole("tab", { name: /^(Insertar|Insert)$/, exact: true });
+const panel = () => page.getByRole("tabpanel");
+
+await insertTab().click();
+await panel()
+  .getByRole("button", { name: /^(Diagrama|Diagram)$/, exact: true })
+  .click();
+const diagram = editor.locator(".diagram-block").last();
+const rect = diagram.locator("rect.diagram-shape").first();
+await rect.waitFor();
+out.initialRectCount = await diagram.locator("rect.diagram-shape").count();
+
+// Campos por posición, no por `aria-label` (bilingüe, ADR-0009: esta app
+// puede estar en inglés o español según la sesión) — para un rectángulo:
+// X, Y, Ancho/Width, Alto/Height, en ese orden.
+const field = (i) => diagram.locator(".diagram-field-input").nth(i);
+
+// Seleccionar: valores exactos del rectángulo por defecto.
+await rect.click();
+out.selectedFieldCount = await diagram.locator(".diagram-field-input").count();
+out.xBefore = await field(0).inputValue();
+out.yBefore = await field(1).inputValue();
+
+// Arrastrar con el mouse real: un solo paso de deshacer (igual criterio
+// que la verificación nativa de plot-dataset: ver el ANCHO/ALTO como
+// prueba de que el motor de arrastre real del WebView2 funciona, no solo
+// el sintético del navegador de inspección).
+await page.waitForTimeout(600); // separar del paso de deshacer de insertar
+const box = await rect.boundingBox();
+await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+await page.mouse.down();
+await page.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2 + 30, { steps: 5 });
+await page.mouse.up();
+out.xAfterDrag = await field(0).inputValue();
+out.yAfterDrag = await field(1).inputValue();
+await page.keyboard.press("Control+z");
+out.xAfterUndo = await field(0).inputValue();
+out.yAfterUndo = await field(1).inputValue();
+
+// Entrada numérica exacta.
+await field(2).fill("300");
+out.widthAttrAfterFieldEdit = await rect.getAttribute("width");
+
+await slot.screenshot({ path: path.join(outDir, "diagram-native.png") });
+
+// Agregar línea y eliminar forma.
+await diagram.getByRole("button", { name: /^(Agregar línea|Add line)$/ }).click();
+out.lineCount = await diagram.locator("line.diagram-shape").count();
+out.lineSelected = /diagram-shape-selected/.test(
+  (await diagram.locator("line.diagram-shape").getAttribute("class")) ?? "",
+);
+await diagram.getByRole("button", { name: /^(Eliminar forma|Delete shape)$/ }).click();
+out.lineCountAfterDelete = await diagram.locator("line.diagram-shape").count();
+
+// Cerrar sin guardar.
+await page.keyboard.press("Control+w");
+const dont = page.getByRole("button", { name: /^(No guardar|Don't save)$/ });
+if (await dont.isVisible({ timeout: 1500 }).catch(() => false)) await dont.click();
+await page.waitForTimeout(500);
+out.tabsAfter = await page.locator(".document-tab").count();
+console.log(JSON.stringify(out, null, 2));
+await browser.close();

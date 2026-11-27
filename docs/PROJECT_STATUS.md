@@ -65,11 +65,18 @@ opcional. Ver sección propia abajo. Pendiente: referencia calificada por
 capítulo y por id desde una gráfica, referenciar un cálculo desde un
 dataset, gráficos estadísticos, personalización.
 
-**Próximo rumbo**: con M08–M10 hechos y tres porciones de M11 listas,
-sigue profundizar M11 (estadísticos, personalización) o empezar M12
-(diagramas vectoriales) — el usuario pidió avanzar en ambos; esta sesión
-sigue con M11 y abre M12 con su ADR de arquitectura. Ver ROADMAP.md
-§Backlog ordenado.
+**M12 — Motor de diagramas vectoriales**: arquitectura decidida y primera
+porción implementada (2026-11-22, ADR-0011) — rectángulo y línea
+seleccionables, arrastre con vista previa (un solo paso de deshacer) y
+entrada numérica exacta, SVG propio, sin módulo de Rust todavía (sin
+álgebra real que mover ahí). Ver sección propia abajo. Pendiente: snapping,
+conectores, restricciones, cotas con unidad real, más formas, integración
+con el inspector de propiedades.
+
+**Próximo rumbo**: con M08–M10 hechos, tres porciones de M11 y la primera
+de M12 listas, sigue profundizar M11 (estadísticos, personalización) y/o
+M12 (snapping, conectores, restricciones) — el usuario pidió avanzar en
+ambos. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -2586,16 +2593,17 @@ referenciar un cálculo del documento desde un dataset; gráficos
 estadísticos; personalización (color, título, ejes, resolución, ticks
 intermedios); integración con el inspector de propiedades.
 
-## M12: diagramas vectoriales, arquitectura (esta sesión, ADR-0011)
+## M12: diagramas vectoriales, arquitectura y primera porción (esta sesión, ADR-0011)
 
 El usuario pidió seguir en M11 Y pasar a M12, no elegir uno. M12 es un
 motor completo (geometría, selección, transformaciones, snapping,
 conectores, propiedades, serialización) — del tamaño de M11 entero o
 mayor, así que esta sesión lo ABRE con la decisión de arquitectura
-(ADR-0011), dejando la primera porción de código (insertar un rectángulo
-y una línea seleccionables, sin snapping ni restricciones todavía) para
-el siguiente paso de trabajo — "cambios pequeños y coherentes" (CLAUDE.md)
-sigue aplicando aunque el pedido abarque dos milestones.
+(ADR-0011) y, confirmado con "Si m12", sigue con su primera porción de
+código en la misma sesión — "cambios pequeños y coherentes" (CLAUDE.md)
+sigue aplicando: la porción implementada es deliberadamente la más
+simple posible (formas sueltas, sin snapping ni restricciones), no todo
+M12 de una pasada.
 
 **Decisión** (ADR-0011, detalle completo ahí): SVG propio, sin librería de
 diagramas — mismas razones que ADR-0010 (caso de uso estático, sin
@@ -2611,10 +2619,62 @@ previa local, sin round-trip a Rust por cada mouse-move); solo el commit
 final de una transformación se valida contra el modelo real cuando ese
 modelo exista.
 
-**Pendiente**: todo el código de M12 — la primera porción propuesta en
-ADR-0011 (rectángulo y línea seleccionables, arrastre + entrada numérica
-exacta, undo/redo, sin snapping/conectores/restricciones/cotas todavía)
-es el siguiente paso de trabajo, no hecha en esta sesión.
+**Primera porción implementada**: `DiagramExtension.ts` (nuevo) — nodo
+átomo `diagram` (misma familia que `calculation`/`plot`), con un
+rectángulo y una línea como formas disponibles, guardadas como JSON en un
+único atributo (`shapes`, aditivo, sin cambio de esquema). Clic en una
+forma la selecciona (resaltado punteado) y muestra sus valores exactos;
+clic en el lienzo vacío deselecciona. Arrastrar mueve una forma con vista
+previa LOCAL mientras se arrastra (`renderShapes(preview)`, sin tocar el
+documento) y confirma con una única transacción al soltar — un solo paso
+de deshacer por arrastre. Cada campo numérico (X/Y/Ancho/Alto o
+X1/Y1/X2/Y2) confirma al teclear, sin debounce, igual que `from`/`to` de
+una gráfica. La selección (estado de interfaz, no un atributo del nodo) se
+guarda en un `Map` a nivel de módulo por id del diagrama — no por
+instancia de `NodeView` — para sobrevivir a que ProseMirror reconstruya la
+vista (encontrado deshaciendo justo después de arrastrar). Sin ningún
+cambio en `engineering-core`: no hay álgebra real todavía (geometría
+pura), consistente con la Decisión de ADR-0011.
+
+**Defecto real encontrado y corregido** (fuera del diagrama en sí):
+agregar un quinto comando ("Diagrama") al grupo "Contenido científico"
+del ribbon recortaba ese grupo a 1024×600
+(`ribbon-responsive.spec.ts`). Causa real: `CollapsibleRibbon.svelte`
+comparaba el ancho disponible contra el `clientWidth` de
+`.ribbon-content` tal cual, sin descontar el `padding` horizontal propio
+del contenedor (8 px reales — `var(--space-2)` a cada lado — que
+`clientWidth` incluye pero los grupos no pueden usar). Un defecto
+pre-existente, enmascarado hasta ahora por tener margen de sobra; recién
+visible al acercarse al límite con un comando más. Corregido restando ese
+padding antes de decidir si un grupo entra completo
+(`CONTENT_PADDING_X`); el umbral hand-tuned de
+`ribbon-overflow.spec.ts` (Portapapeles/Fuente/Documento en la galería)
+se corrió de 250 a 260px en consecuencia, con el porqué documentado en un
+comentario ahí mismo.
+
+**Verificación**: `app/tests/e2e/diagram.spec.ts` (nuevo) 10/10 (selección,
+deselección, arrastre con un solo paso de deshacer, entrada numérica
+exacta, agregar/eliminar rectángulo y línea, axe sin y con selección,
+comando deshabilitado sin documento). Las 47 pruebas de
+`ribbon-responsive.spec.ts`/`ribbon-overflow.spec.ts`/`ribbon-tabs.spec.ts`/
+`ribbon-home.spec.ts`/`ribbon-math.spec.ts` en verde tras el fix del
+padding. Suite completa: 320/321 (el único fallo es la intermitencia
+pre-existente de `zoom.spec.ts` a 150 % de zoom, documentada ya en la
+segunda porción de M11, sin relación). `cargo test --workspace` (97/97,
+sin cambios — esta porción no tocó Rust), `cargo clippy --workspace`,
+`npm run lint` y `svelte-check` (0/3425 archivos con problemas) limpios.
+**Nativo** (`app/scripts/native-diagram-check.mjs`, nuevo, captura en
+`docs/screenshots/diagram-native.png`): insertar, seleccionar (`X=40
+Y=40` reales), arrastrar con el mouse real de WebView2 (`X=90 Y=70`),
+deshacer (`X=40 Y=40` de nuevo), editar "Ancho" a 300 y confirmar que el
+`<rect>` real del SVG lo refleja, agregar y eliminar una línea. Los tres
+scripts nativos de gráficas (M11) se volvieron a correr sin cambios:
+mismos resultados, sin regresión del fix del ribbon.
+
+**Pendiente** (fuera de esta porción, ver ADR-0011 §Pendiente): snapping
+real, conectores entre objetos, restricciones explícitas, cotas y ángulos
+con valor real (`Quantity`), integración con el inspector de propiedades,
+serialización estable cuando el modelo deje de ser solo geometría.
 
 ## Cómo reanudar
 
@@ -2640,9 +2700,12 @@ es el siguiente paso de trabajo, no hecha en esta sesión.
    opcional (ver las tres secciones propias arriba); pendiente gráficos
    estadísticos, personalización, referenciar un cálculo desde un dataset
    y la referencia calificada/por id desde una gráfica. **M12** (diagramas
-   vectoriales): arquitectura decidida (ADR-0011 — SVG propio, modelo de
-   objetos en Rust solo cuando haya álgebra real); sin código todavía.
-   Siguiente: la primera porción de M12 (rectángulo y línea
-   seleccionables, ver ADR-0011 §Primera porción propuesta) y/o seguir
-   profundizando M11 (estadísticos, personalización) — ver ROADMAP.md
-   §Backlog ordenado, punto 7.
+   vectoriales): arquitectura decidida y primera porción hecha (ADR-0011 —
+   SVG propio; rectángulo y línea seleccionables, arrastre con vista
+   previa, entrada numérica exacta; sin módulo de Rust todavía, sin
+   álgebra real que mover ahí). De paso se corrigió un defecto real del
+   ribbon (`CollapsibleRibbon` no descontaba su propio padding al decidir
+   si un grupo entraba completo — ver la sección propia arriba). Siguiente:
+   snapping/conectores/restricciones de M12 y/o seguir profundizando M11
+   (estadísticos, personalización) — ver ROADMAP.md §Backlog ordenado,
+   punto 7.

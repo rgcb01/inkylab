@@ -2,11 +2,11 @@
 
 ## Estado
 
-Aceptada la arquitectura (2026-11-22). Sin implementar todavía: este ADR fija
-las dos decisiones de fondo antes de escribir la primera línea de M12, para
-no tener que re-discutirlas en cada porción (mismo motivo que ADR-0010 para
-M11). La primera porción real (ver "Primera porción propuesta") queda para
-el siguiente paso de trabajo.
+Aceptada la arquitectura (2026-11-22); primera porción implementada el mismo
+día (ver "Primera porción implementada"): rectángulo y línea, seleccionables,
+con arrastre en vivo y entrada numérica exacta — deliberadamente sin ningún
+cálculo real todavía, así que esta porción no tocó `engineering-core` (ver
+"Decisión" y "Por qué").
 
 ## Contexto
 
@@ -113,17 +113,82 @@ precedente directo en ADR-0010 (gráfica de función):
   esquema 7): un archivo sin ninguno simplemente no tiene diagramas, sin
   subir `FILE_SCHEMA_VERSION` por el solo hecho de añadir el tipo de nodo.
 
-## Primera porción propuesta (siguiente paso de trabajo, no hecha todavía)
+## Primera porción implementada (2026-11-22)
 
 Forma más simple posible, deliberadamente sin nada de lo anterior todavía
 (mismo criterio "el caso más simple primero" de M11): insertar un
 rectángulo y una línea, seleccionables, con arrastre en vivo (vista previa
 en TypeScript/SVG) y entrada numérica exacta de posición/tamaño (no solo
-arrastre), integrado con el undo/redo del documento (transacciones de
-ProseMirror, como cualquier otro atributo de nodo). Sin snapping, sin
+arrastre), integrado con el undo/redo del documento. Sin snapping, sin
 conectores, sin restricciones, sin cotas con unidad — cada uno, cuando
 llegue, es la porción que de verdad necesita tocar `engineering-core` por
 primera vez.
+
+- **`DiagramExtension.ts`** (nuevo): nodo átomo de bloque (`diagram`, misma
+  familia que `calculation`/`plot`/`mathBlock`). Sus formas (`RectShape`,
+  `LineShape`) se guardan como JSON en un único atributo `shapes` —
+  aditivo, sin cambio de esquema (un archivo sin `data-shapes` es un
+  diagrama vacío, igual criterio que el salto de página manual de M05).
+  Al insertar trae ya un rectángulo visible (igual que una gráfica trae
+  `sin(x)` por defecto) en vez de empezar completamente vacío.
+- **Selección**: clic en una forma la selecciona (resaltado punteado) y
+  muestra sus campos exactos en la cabecera; clic en el lienzo vacío
+  deselecciona. La selección es estado de interfaz, no un atributo del
+  nodo — pero se guarda en un `Map` a nivel de módulo, por id del
+  diagrama (no por instancia de `NodeView`), para que sobreviva a que
+  ProseMirror reconstruya la vista (encontrado deshaciendo justo después
+  de arrastrar: sin esto, el resaltado desaparecía aunque la forma
+  siguiera ahí).
+- **Arrastre**: `mousedown` en una forma guarda su geometría original y
+  engancha `mousemove`/`mouseup` en `window`; mientras se arrastra solo se
+  re-dibuja una vista previa LOCAL (`renderShapes(preview)`), sin tocar el
+  documento; recién al soltar el mouse se confirma con una única
+  transacción (`setNodeMarkup`) — un solo paso de deshacer por arrastre,
+  confirmado contra el motor de undo/redo real (prosemirror-history),
+  tanto en Playwright como en la app nativa.
+- **Entrada numérica exacta**: un campo por coordenada (X/Y/Ancho/Alto de
+  un rectángulo; X1/Y1/X2/Y2 de una línea), cada uno confirma al teclear
+  (mismo patrón sin debounce que `from`/`to` de una gráfica).
+- **Coordenadas en espacio del `viewBox`**: `clientToSvg` convierte un
+  punto del mouse (píxeles de pantalla) al espacio del `viewBox` SVG vía
+  `getScreenCTM().inverse()` — funciona sin importar a qué tamaño esté
+  renderizado el lienzo (zoom del documento, ancho de página).
+- **Defecto real encontrado y corregido durante la verificación** (fuera
+  del alcance de diagramas en sí, pero expuesto por esta porción): agregar
+  un quinto comando ("Diagrama") al grupo "Contenido científico" del
+  ribbon recortaba ese grupo a 1024×600 — `CollapsibleRibbon.svelte`
+  comparaba el ancho disponible contra el `clientWidth` de
+  `.ribbon-content` sin descontar el `padding` horizontal propio del
+  contenedor (8 px reales, pero no disponibles para los grupos). Corregido
+  restando ese padding antes de decidir si un grupo entra completo; el
+  umbral de `ribbon-overflow.spec.ts` (Portapapeles/Fuente/Documento) se
+  corrió de 250 a 260px en consecuencia (ver el comentario en ese archivo).
+
+## Verificado
+
+- `app/tests/e2e/diagram.spec.ts`: 10 pruebas — insertar crea un
+  rectángulo visible sin nada seleccionado; clic en una forma la
+  selecciona y muestra sus valores exactos; clic en el lienzo vacío
+  deselecciona; arrastrar mueve la forma y queda como UN solo paso de
+  deshacer (separado de la inserción, pasado el `newGroupDelay` de
+  `prosemirror-history`); editar un campo numérico mueve con precisión
+  exacta; "Agregar línea" crea una línea seleccionada con sus propios
+  campos; "Agregar rectángulo" agrega una segunda forma sin tocar la
+  primera; "Eliminar forma" la borra y vuelve a ocultar los campos; axe
+  (WCAG 2 A/AA) sin selección y con una forma seleccionada; el comando
+  está deshabilitado sin documento abierto. Sin ninguna prueba de Rust —
+  no hay módulo nuevo en `engineering-core` (consistente con la Decisión).
+- Verificado con la app nativa real (`app/scripts/native-diagram-check.mjs`,
+  nuevo, captura en `docs/screenshots/diagram-native.png`): insertar,
+  seleccionar (valores reales `X=40 Y=40`), arrastrar con el mouse real de
+  WebView2 (`X=90 Y=70` tras el arrastre), deshacer (`X=40 Y=40` de
+  nuevo), editar "Ancho" a 300 y confirmar que el `<rect>` real del SVG lo
+  refleja, agregar una línea (seleccionada) y eliminarla.
+- `cargo test --workspace`, `cargo clippy --workspace`, `npm run lint` y
+  `svelte-check` limpios (sin cambios en Rust, como ya señaló la
+  Decisión). Suite Playwright completa: 320/321 (el único fallo es la
+  intermitencia pre-existente de `zoom.spec.ts` a 150 % de zoom, sin
+  relación — documentada ya en ADR-0010).
 
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 

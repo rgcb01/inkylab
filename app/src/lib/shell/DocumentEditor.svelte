@@ -699,6 +699,107 @@
   .editor-slot :global(.plot-point) {
     fill: var(--document-accent);
   }
+
+  /* Diagrama vectorial (M12, primera porción) — misma sangría y familia
+     visual que una gráfica: cabecera con controles, lienzo SVG debajo. */
+  .editor-slot :global(.diagram-block) {
+    margin: 0.5em 0 0.75em 0;
+    padding-left: var(--space-5);
+  }
+  .editor-slot :global(.diagram-toolbar) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+  .editor-slot :global(.diagram-tool-button) {
+    background: transparent;
+    border: 1px solid var(--document-rule);
+    border-radius: var(--radius-sm);
+    padding: 2px var(--space-2);
+    color: var(--document-text);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+  }
+  .editor-slot :global(.diagram-tool-button:hover:not(:disabled)) {
+    border-color: var(--document-accent);
+  }
+  .editor-slot :global(.diagram-tool-button:disabled) {
+    color: var(--document-text-secondary);
+    cursor: not-allowed;
+  }
+  .editor-slot :global(.diagram-fields) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+    font-family: var(--font-family-mono);
+    font-size: 14px;
+    min-height: 1.6em;
+  }
+  .editor-slot :global(.diagram-field) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .editor-slot :global(.diagram-field-label) {
+    color: var(--document-text-secondary);
+  }
+  .editor-slot :global(.diagram-field-input) {
+    field-sizing: content;
+    width: 6ch;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 1px var(--space-1);
+    color: var(--document-text);
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.diagram-field-input:hover) {
+    border-color: var(--document-rule);
+  }
+  .editor-slot :global(.diagram-field-input:focus) {
+    border-color: var(--document-accent);
+    background: var(--document-table-header-bg);
+    box-shadow: 0 0 0 1px var(--document-accent);
+    outline: none;
+  }
+  .editor-slot :global(.diagram-no-selection) {
+    color: var(--document-text-secondary);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+  }
+  .editor-slot :global(.diagram-canvas) {
+    display: block;
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+  }
+  .editor-slot :global(.diagram-border) {
+    fill: none;
+    stroke: var(--document-rule);
+  }
+  .editor-slot :global(.diagram-shape) {
+    fill: var(--document-accent);
+    fill-opacity: 0.08;
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    cursor: move;
+  }
+  .editor-slot :global(.diagram-shape-selected) {
+    stroke-width: 2.5;
+    stroke-dasharray: 4 2;
+  }
+  .editor-slot :global(.diagram-shape-hitarea) {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14px;
+    pointer-events: stroke;
+    cursor: move;
+  }
   .editor-slot :global(.plot-tick) {
     font-family: var(--font-family-ui);
     font-size: 10px;

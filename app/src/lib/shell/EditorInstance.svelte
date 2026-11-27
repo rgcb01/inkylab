@@ -7,6 +7,7 @@
   import { MathBlock } from "./MathBlockExtension";
   import { Calculation } from "./CalculationExtension";
   import { Plot } from "./PlotExtension";
+  import { Diagram } from "./DiagramExtension";
   import { workspace, consumeFocusRequest, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
@@ -46,6 +47,7 @@
         MathBlock,
         Calculation,
         Plot,
+        Diagram,
         PageBreak,
         PageBreakKeymap,
         PageStart,

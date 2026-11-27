@@ -71,6 +71,7 @@ export const es = {
     table: "Tabla",
     calculation: "Cálculo",
     plot: "Gráfica",
+    diagram: "Diagrama",
     pageBreak: "Salto de página",
     horizontalRule: "Línea horizontal",
     mergeCells: "Combinar celdas",
@@ -318,6 +319,22 @@ export const es = {
     points: "Puntos",
     pointsPlaceholder: "x, y por línea",
     connectPoints: "Unir puntos",
+  },
+
+  diagram: {
+    name: "Diagrama",
+    addRectangle: "Agregar rectángulo",
+    addLine: "Agregar línea",
+    delete: "Eliminar forma",
+    noSelection: "Seleccioná una forma para editar sus valores",
+    x: "X",
+    y: "Y",
+    width: "Ancho",
+    height: "Alto",
+    x1: "X1",
+    y1: "Y1",
+    x2: "X2",
+    y2: "Y2",
   },
 
   chapter: {

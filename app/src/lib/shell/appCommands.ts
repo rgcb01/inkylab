@@ -629,6 +629,14 @@ export function registerAppCommands() {
     execute: () => activeEditorState.editor?.chain().focus().insertPlot().run(),
   });
 
+  commandRegistry.register({
+    id: "insert.diagram",
+    label: () => m.cmd.diagram,
+    icon: "diagram",
+    isEnabled: () => !!activeEditorState.editor,
+    execute: () => activeEditorState.editor?.chain().focus().insertDiagram().run(),
+  });
+
   registerRibbonRefinementCommands();
   registerHeaderFooterCommands();
   registerPrintCommands();

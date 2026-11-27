@@ -30,11 +30,19 @@ async function dragRibbonHandleTo(page: import("@playwright/test").Page, targetW
 test.describe("Ribbon: overflow responsivo", () => {
   // Desde R02 los comandos chicos se apilan en dos filas y los grupos
   // compactos ocupan menos: los anchos de prueba bajaron de 280 a 250/240.
-  test("a 250px se pliega primero el de menor prioridad (Documento); los demás siguen como botones", async ({
+  // Subió de 250 a 260 (M12): `CollapsibleRibbon` comparaba el ancho
+  // disponible con el `clientWidth` de `.ribbon-content` tal cual, sin
+  // descontar su propio `padding` horizontal (8px, real pero no disponible
+  // para los grupos) — un defecto real que agregar un quinto comando a
+  // "Contenido científico" (Diagrama) expuso como un recorte visible a
+  // 1024×600 (ribbon-responsive.spec.ts). Corregido restando ese padding
+  // antes de decidir si un grupo entra completo; el límite exacto de este
+  // ejemplo (Portapapeles/Fuente/Documento) se corrió esos mismos 8-10 px.
+  test("a 260px se pliega primero el de menor prioridad (Documento); los demás siguen como botones", async ({
     page,
   }) => {
     await page.goto("/gallery");
-    await dragRibbonHandleTo(page, 250);
+    await dragRibbonHandleTo(page, 260);
 
     await expect(page.getByRole("button", { name: "Pegar" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Copiar" })).toBeVisible();

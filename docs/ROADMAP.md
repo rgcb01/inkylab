@@ -53,7 +53,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 | M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. | S | Hecho |
 | M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | En progreso avanzado |
 | M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | Parcial — **M08–M09 cerrados**; M07 (autoría matemática) sigue en progreso |
-| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos y dataset de puntos propios hechos; estadísticos y personalización pendientes) |
+| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos y dataset de puntos propios hechos; estadísticos y personalización pendientes); **M12 en progreso** (arquitectura y primera porción —formas simples seleccionables— hechas; snapping/conectores/restricciones pendientes) |
 | M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |
 | M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. | XL | Pendiente |
 | M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. | L | Pendiente |
@@ -120,6 +120,12 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      referencia calificada por capítulo y referencias por id desde una
      gráfica, referenciar un cálculo desde un dataset, gráficos
      estadísticos, personalización (ver ADR-0010 §Pendiente).
+   - **M12**: motor de diagramas vectoriales. Arquitectura decidida y
+     ~~primera porción (rectángulo y línea seleccionables, arrastre con
+     vista previa, entrada numérica exacta, undo/redo)~~ hecha (ADR-0011);
+     pendiente snapping, conectores, restricciones, cotas con unidad real,
+     más formas, integración con el inspector de propiedades (ver
+     ADR-0011 §Pendiente).
 
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.

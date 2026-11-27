@@ -47,6 +47,7 @@ import ListBulletsIcon from "phosphor-svelte/lib/ListBulletsIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import ParagraphIcon from "phosphor-svelte/lib/ParagraphIcon";
+import PolygonIcon from "phosphor-svelte/lib/PolygonIcon";
 import QuotesIcon from "phosphor-svelte/lib/QuotesIcon";
 import SidebarSimpleIcon from "phosphor-svelte/lib/SidebarSimpleIcon";
 import SigmaIcon from "phosphor-svelte/lib/SigmaIcon";
@@ -127,6 +128,7 @@ export const iconRegistry = {
   table: TableIcon,
   calculation: CalculatorIcon,
   plot: ChartLineIcon,
+  diagram: PolygonIcon,
   pageBreak: ArrowLineDownIcon,
   newPage: FilesIcon,
   newChapter: BookOpenIcon,

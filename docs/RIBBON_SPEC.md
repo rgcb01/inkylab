@@ -87,7 +87,7 @@ español).
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
 | | Texto (6) | Línea horizontal |
-| | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo |
+| | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Quitar) |
 | Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado |
 | | Saltos (8) | Salto de página, Página nueva |
