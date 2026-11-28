@@ -659,6 +659,25 @@ ADR-0012 para la gramática completa y el porqué.
   profundo sin desbordar la pila, espacios entre tokens, comandos
   desconocidos). Suite completa de Rust: 126/126, `cargo fmt --check` y
   `cargo clippy --all-targets -- -D warnings` limpios.
+- **Revisión final de toda la rama** (subagente en modelo más capaz,
+  commits `53cc545`…`966677f`): encontró un bug real **Critical** — el
+  índice de `\sqrt[...]` perdía su profundidad real al envolverse
+  (reportaba 1 sin importar cuán profundo fuera), dejando que
+  `MAX_TREE_DEPTH` nunca se disparara entre varios niveles de
+  `\sqrt[...]` anidado; reproducido por el revisor como un abort real
+  del proceso en release con ~80 KB de LaTeX. Corregido (se conserva la
+  profundidad real del índice), con una prueba nueva que reproduce el
+  caso de forma segura. También corregidos: espacios sin saltar dentro
+  de un subíndice/base de `\log` con llaves, `\log_10` sin llaves
+  inconsistente con la regla de un-solo-token, y dos mensajes de error
+  falsos (`UnexpectedEndOfInput`/`UnknownCommand` cuando en realidad
+  quedaba texto o el comando sí era conocido). Se agregó además la
+  prueba real que faltaba del comando de Tauri (antes se afirmaba
+  "probado de punta a punta" sin tenerla). 5 pruebas nuevas de Rust + 3
+  del comando de Tauri; 131/131 + 3/3. Un hallazgo (un número partido
+  por un espacio, p. ej. "2 3", sigue multiplicando implícito en vez de
+  unirse) quedó deliberadamente sin corregir — MathLive no puede
+  producir esa entrada hoy; documentado en el ledger de la revisión.
 
 ### Pendiente / fuera de alcance de M07 (AST matemático)
 

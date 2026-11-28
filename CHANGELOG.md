@@ -4,7 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M07 en curso (M00–M06, M08, M09 cerrados)
-- M07: AST matemático real (ADR-0012) — traductor LaTeX → el mismo `Expr` del motor de cálculo de M08, en vez de un segundo AST paralelo; comando de Tauri `parse_math_latex`, sin integración visual todavía. 29 pruebas nuevas, 126/126 en la suite de Rust.
+- M07: AST matemático real (ADR-0012) — traductor LaTeX → el mismo `Expr` del motor de cálculo de M08, en vez de un segundo AST paralelo; comando de Tauri `parse_math_latex`, sin integración visual todavía. 29 pruebas nuevas, 126/126 en la suite de Rust. Revisión final de la rama encontró y corrigió un bug Critical real (profundidad del índice de `\sqrt[...]` descartada, dejaba sin disparar el límite de anidamiento) más 3 hallazgos Important (espacios sin saltar en subíndice/base de `\log`, mensajes de error falsos, comando de Tauri sin prueba propia) — 131/131 + 3/3 tras corregir.
 - **M05 cerrado formalmente**: reglas horizontal/vertical (referencia visual del ancho/alto/margen de la hoja del cursor, como en Word); superpuestas al margen de la hoja, nunca agrandan el lienzo ni se imprimen. 335/335 pruebas e2e.
 - M05: una tabla partida entre hojas repite su fila de encabezado al empezar hoja nueva (clon visual, no contenido real; sigue al encabezado si cambia). 332/332 pruebas e2e.
 - **M04 cerrado formalmente**: portapapeles real (Copiar/Cortar/Pegar en el ribbon, plugin nativo de Tauri para leer el portapapeles del sistema). Por decisión del usuario.
