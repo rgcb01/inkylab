@@ -259,6 +259,15 @@ test("Conectar crea un conector recortado en el borde de cada forma, no de centr
   await insertDiagram(page);
   await addSecondRectAlignedHorizontally(page);
 
+  // Pasado el `newGroupDelay` (500 ms) de prosemirror-history: crear el
+  // conector debe quedar como su PROPIO paso de deshacer, separado de los
+  // commits de `addSecondRectAlignedHorizontally` (y de la inserción del
+  // diagrama) — si no, el Ctrl+Z de abajo deshace de más y la aserción de
+  // "quedan 0 conectores" pasa igual aunque deshaga todo el diagrama
+  // (confirmado: sin esta espera, un solo Ctrl+Z aquí borra las DOS
+  // formas, no solo el conector).
+  await page.waitForTimeout(600);
+
   await blocks(page).getByRole("button", { name: "Conectar" }).click();
   await blocks(page).locator("rect.diagram-shape").first().click();
   await blocks(page).locator("rect.diagram-shape").nth(1).click();
@@ -270,10 +279,12 @@ test("Conectar crea un conector recortado en el borde de cada forma, no de centr
   await expect(connector).toHaveAttribute("x2", "300");
   await expect(connector).toHaveAttribute("y2", "90");
 
-  // Crear el conector es un commit más: deshacerlo quita solo el conector,
-  // mismo paso de deshacer que cualquier otro cambio de este bloque.
+  // Crear el conector es un commit más: deshacerlo quita solo el
+  // conector, no las formas que conecta (prueba de que el paso de
+  // deshacer es exactamente ese, no uno que se comió commits anteriores).
   await page.keyboard.press("Control+z");
   await expect(connector).toHaveCount(0);
+  await expect(blocks(page).locator("rect.diagram-shape")).toHaveCount(2);
 });
 
 test("el primer clic del modo Conectar resalta la forma de origen como pendiente", async ({
@@ -294,6 +305,28 @@ test("el primer clic del modo Conectar resalta la forma de origen como pendiente
     "aria-pressed",
     "true",
   );
+});
+
+test("marcar como pendiente una forma que ya estaba seleccionada igual muestra el resaltado de pendiente", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await addSecondRectAlignedHorizontally(page);
+
+  // rect2 queda SELECCIONADA (no solo agregada) por "Agregar rectángulo".
+  const rect2 = blocks(page).locator("rect.diagram-shape").nth(1);
+  await expect(rect2).toHaveClass(/diagram-shape-selected/);
+
+  // Entrar al modo Conectar y marcarla como origen pendiente: la clase de
+  // "pendiente" debe verse, no quedar tapada por la de "seleccionada" que
+  // sobrevivió de antes de activar el modo.
+  await blocks(page).getByRole("button", { name: "Conectar" }).click();
+  await rect2.click();
+
+  await expect(rect2).toHaveClass(/diagram-shape-pending/);
 });
 
 test("conectar una forma consigo misma no crea ningún conector y el modo sigue activo", async ({

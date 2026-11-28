@@ -324,7 +324,10 @@ function createDiagramNodeView() {
         if (shape.kind === "connector") continue;
         const selected = shape.id === currentSelection;
         const pending = shape.id === pendingConnectFrom;
-        const extraClass = selected ? " diagram-shape-selected" : pending ? " diagram-shape-pending" : "";
+        // `pending` gana sobre una selección que sobrevivió de antes de
+        // activar el modo Conectar: sin esto, marcar como origen una
+        // forma ya seleccionada no mostraba ningún cambio visual.
+        const extraClass = pending ? " diagram-shape-pending" : selected ? " diagram-shape-selected" : "";
         if (shape.kind === "rect") {
           const el = document.createElementNS(svgNS, "rect");
           el.setAttribute("x", String(shape.x));
