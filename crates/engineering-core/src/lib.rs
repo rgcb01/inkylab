@@ -13,6 +13,7 @@ pub const FILE_SCHEMA_VERSION: u32 = 7;
 
 pub mod contract;
 pub mod expression;
+pub mod math_latex;
 pub mod plot;
 pub mod sheet;
 pub mod units;
