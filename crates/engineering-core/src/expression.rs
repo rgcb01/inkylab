@@ -826,8 +826,14 @@ mod tests {
         assert_eq!(e.eval(&lookup).unwrap().value, 10.0);
         // Un punto no pegado a dos nombres sigue siendo un carácter
         // inesperado (ni número, ni referencia calificada).
-        assert_eq!(evaluate("capA. V"), Err(EvalError::UnexpectedCharacter('.')));
-        assert_eq!(evaluate("capA .V"), Err(EvalError::UnexpectedCharacter('.')));
+        assert_eq!(
+            evaluate("capA. V"),
+            Err(EvalError::UnexpectedCharacter('.'))
+        );
+        assert_eq!(
+            evaluate("capA .V"),
+            Err(EvalError::UnexpectedCharacter('.'))
+        );
         // Los decimales no cambian: "3.5" sigue siendo un número, no "3" y
         // un punto calificando "5" (que ni siquiera empieza por letra).
         assert_eq!(evaluate("3.5").unwrap(), 3.5);

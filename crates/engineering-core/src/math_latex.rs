@@ -1,6 +1,6 @@
 //! AST matemático de M07: traductor LaTeX → `Expr` (ADR-0012).
 
-use crate::expression::{EvalError, Lang};
+use crate::expression::{BinOp, EvalError, Expr, Func, Lang, MAX_NESTING_DEPTH, MAX_TREE_DEPTH};
 use std::fmt;
 
 /// Error al traducir LaTeX a `Expr`. No extiende `EvalError` (que ya se
@@ -185,10 +185,503 @@ fn greek_char(command: &str) -> Option<char> {
     TABLE.iter().find(|(n, _)| *n == command).map(|(_, c)| *c)
 }
 
+/// Resultado de traducir un LaTeX: una expresión suelta, o una ecuación
+/// con un solo `=` de nivel superior (ADR-0012).
+#[derive(Debug, Clone, PartialEq)]
+pub enum LatexAst {
+    Expr(Expr),
+    Equation { lhs: Expr, rhs: Expr },
+}
+
+impl LatexAst {
+    /// `Expr(e)` delega a `e.variables()`. `Equation{lhs,rhs}` es
+    /// `lhs.variables()` seguido de `rhs.variables()`, deduplicado entre
+    /// los dos lados, en orden de primera aparición (lhs primero).
+    pub fn variables(&self) -> Vec<String> {
+        match self {
+            LatexAst::Expr(e) => e.variables(),
+            LatexAst::Equation { lhs, rhs } => {
+                let mut out = lhs.variables();
+                for v in rhs.variables() {
+                    if !out.contains(&v) {
+                        out.push(v);
+                    }
+                }
+                out
+            }
+        }
+    }
+}
+
+/// Nodo con la profundidad de su subárbol — mismo propósito que el `Node`
+/// privado de `expression.rs::Parser` (cortar árboles que desbordarían la
+/// pila), reutilizando los mismos `MAX_NESTING_DEPTH`/`MAX_TREE_DEPTH`.
+type Node = (Expr, usize);
+
+fn bin(op: BinOp, a: Node, b: Node) -> Result<Node, LatexError> {
+    let depth = a.1.max(b.1) + 1;
+    if depth > MAX_TREE_DEPTH {
+        return Err(LatexError::Expr(EvalError::NestingTooDeep));
+    }
+    Ok((Expr::Bin(op, Box::new(a.0), Box::new(b.0)), depth))
+}
+
+struct Parser {
+    s: Scanner,
+    depth: usize,
+}
+
+impl Parser {
+    fn new(input: &str) -> Parser {
+        Parser {
+            s: Scanner::new(input),
+            depth: 0,
+        }
+    }
+
+    fn enter(&mut self) -> Result<(), LatexError> {
+        if self.depth >= MAX_NESTING_DEPTH {
+            return Err(LatexError::Expr(EvalError::NestingTooDeep));
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
+    /// `ecuación := expresión ('=' expresión)?`. Más de un `=` de nivel
+    /// superior es `Unsupported` (ADR-0012) — una ecuación con un solo
+    /// lado nunca tiene un segundo `=` suelto al final.
+    fn parse_equation(&mut self) -> Result<LatexAst, LatexError> {
+        let (lhs, _) = self.parse_expression()?;
+        self.s.skip_ws();
+        let ast = if self.s.peek() == Some('=') {
+            self.s.advance();
+            let (rhs, _) = self.parse_expression()?;
+            self.s.skip_ws();
+            if self.s.peek() == Some('=') {
+                return Err(LatexError::Unsupported("=".into()));
+            }
+            LatexAst::Equation { lhs, rhs }
+        } else {
+            LatexAst::Expr(lhs)
+        };
+        self.s.skip_ws();
+        if !self.s.eof() {
+            let rest: String = self.s.chars[self.s.pos..].iter().collect();
+            return Err(LatexError::Expr(EvalError::TrailingInput(rest)));
+        }
+        Ok(ast)
+    }
+
+    // expresión := término (('+' | '-') término)*
+    fn parse_expression(&mut self) -> Result<Node, LatexError> {
+        let mut left = self.parse_term()?;
+        loop {
+            self.s.skip_ws();
+            let op = match self.s.peek() {
+                Some('+') => BinOp::Add,
+                Some('-') => BinOp::Sub,
+                _ => break,
+            };
+            self.s.advance();
+            let right = self.parse_term()?;
+            left = bin(op, left, right)?;
+        }
+        Ok(left)
+    }
+
+    // término := factor (('\cdot'|'\times'|'\div') factor | factor_implícito)*
+    fn parse_term(&mut self) -> Result<Node, LatexError> {
+        let mut left = self.parse_unary()?;
+        loop {
+            self.s.skip_ws();
+            match self.s.peek() {
+                Some('*') => return Err(LatexError::Unsupported("*".into())),
+                Some('/') => return Err(LatexError::Unsupported("/".into())),
+                _ => {}
+            }
+            if let Some(op) = self.match_explicit_mul_op() {
+                let right = self.parse_unary()?;
+                left = bin(op, left, right)?;
+                continue;
+            }
+            if self.can_start_factor() {
+                let right = self.parse_unary()?;
+                left = bin(BinOp::Mul, left, right)?;
+                continue;
+            }
+            break;
+        }
+        Ok(left)
+    }
+
+    /// `\cdot`/`\times` → `Mul`; `\div` → `Div`. No consume nada si no
+    /// matchea (deja el `\` para que lo lea otra producción).
+    fn match_explicit_mul_op(&mut self) -> Option<BinOp> {
+        self.s.skip_ws();
+        if self.s.peek() != Some('\\') {
+            return None;
+        }
+        let save = self.s.pos;
+        self.s.advance();
+        match self.s.read_command().as_deref() {
+            Some("cdot") | Some("times") => Some(BinOp::Mul),
+            Some("div") => Some(BinOp::Div),
+            _ => {
+                self.s.pos = save;
+                None
+            }
+        }
+    }
+
+    /// ¿El siguiente token (sin consumirlo) puede empezar un `primario`?
+    /// Usado por `parse_term` para la multiplicación implícita. Nunca
+    /// `+`/`-`/`=`/cierre de grupo/fin de input/otro operador.
+    fn can_start_factor(&mut self) -> bool {
+        self.s.skip_ws();
+        match self.s.peek() {
+            Some(c) if c.is_ascii_digit() => true,
+            Some(c) if c.is_ascii_alphabetic() => true,
+            Some('(') => true,
+            Some('\\') => {
+                let save = self.s.pos;
+                self.s.advance();
+                let cmd = self.s.read_command();
+                self.s.pos = save;
+                matches!(
+                    cmd.as_deref(),
+                    Some("sqrt")
+                        | Some("frac")
+                        | Some("left")
+                        | Some("sin")
+                        | Some("cos")
+                        | Some("tan")
+                        | Some("ln")
+                        | Some("exp")
+                        | Some("log")
+                        | Some("pi")
+                ) || cmd.as_deref().and_then(greek_char).is_some()
+            }
+            _ => false,
+        }
+    }
+
+    // unario := ('-' | '+') unario | potencia
+    fn parse_unary(&mut self) -> Result<Node, LatexError> {
+        self.s.skip_ws();
+        match self.s.peek() {
+            Some('-') | Some('+') => {
+                let negate = self.s.peek() == Some('-');
+                self.s.advance();
+                self.enter()?;
+                let (inner, d) = self.parse_unary()?;
+                self.leave();
+                if negate {
+                    let depth = d + 1;
+                    if depth > MAX_TREE_DEPTH {
+                        return Err(LatexError::Expr(EvalError::NestingTooDeep));
+                    }
+                    Ok((Expr::Neg(Box::new(inner)), depth))
+                } else {
+                    Ok((inner, d))
+                }
+            }
+            _ => self.parse_power(),
+        }
+    }
+
+    // potencia := primario ('^' exponente)?
+    fn parse_power(&mut self) -> Result<Node, LatexError> {
+        let base = self.parse_primary()?;
+        self.s.skip_ws();
+        if self.s.peek() == Some('^') {
+            self.s.advance();
+            self.enter()?;
+            let exponent = self.parse_exponent_arg()?;
+            self.leave();
+            return bin(BinOp::Pow, base, exponent);
+        }
+        Ok(base)
+    }
+
+    /// `exponente := grupo | NÚMERO-de-un-dígito | NOMBRE-de-un-token` —
+    /// un exponente sin llaves toma exactamente un token (ADR-0012).
+    fn parse_exponent_arg(&mut self) -> Result<Node, LatexError> {
+        self.s.skip_ws();
+        if self.s.peek() == Some('{') {
+            return self.parse_group();
+        }
+        match self.s.advance() {
+            Some(c) if c.is_ascii_digit() => Ok((Expr::Num((c as u8 - b'0') as f64), 1)),
+            Some(c) if c.is_ascii_alphabetic() => Ok((Expr::Var(c.to_string()), 1)),
+            Some('\\') => {
+                let Some(cmd) = self.s.read_command() else {
+                    return Err(LatexError::Unsupported("\\".into()));
+                };
+                if cmd == "pi" {
+                    return Ok((Expr::Var("pi".into()), 1));
+                }
+                match greek_char(&cmd) {
+                    Some(gc) => Ok((Expr::Var(gc.to_string()), 1)),
+                    None => Err(LatexError::UnknownCommand(cmd)),
+                }
+            }
+            Some(c) => Err(LatexError::Unsupported(c.to_string())),
+            None => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+        }
+    }
+
+    // primario := NÚMERO | NOMBRE | '\sqrt' ... | '\frac' ... | FUNC ...
+    //           | '(' expresión ')'
+    fn parse_primary(&mut self) -> Result<Node, LatexError> {
+        self.s.skip_ws();
+        if let Some(n) = self.s.read_number() {
+            return Ok((Expr::Num(n), 1));
+        }
+        match self.s.peek() {
+            Some('(') => self.parse_bare_parens(),
+            Some('\\') => self.parse_command_primary(),
+            Some(c) if c.is_ascii_alphabetic() => {
+                self.s.advance();
+                self.parse_name_with_subscript(c.to_string())
+            }
+            Some(c) => Err(LatexError::Unsupported(c.to_string())),
+            None => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+        }
+    }
+
+    fn parse_bare_parens(&mut self) -> Result<Node, LatexError> {
+        self.s.advance(); // '('
+        self.enter()?;
+        let node = self.parse_expression()?;
+        self.leave();
+        self.s.skip_ws();
+        match self.s.advance() {
+            Some(')') => Ok(node),
+            _ => Err(LatexError::Expr(EvalError::ExpectedClosingParen)),
+        }
+    }
+
+    // grupo := '{' expresión '}'
+    fn parse_group(&mut self) -> Result<Node, LatexError> {
+        self.s.skip_ws();
+        match self.s.advance() {
+            Some('{') => {}
+            _ => return Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+        }
+        self.enter()?;
+        let node = self.parse_expression()?;
+        self.leave();
+        self.s.skip_ws();
+        match self.s.advance() {
+            Some('}') => Ok(node),
+            _ => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+        }
+    }
+
+    /// grupo_o_parén := grupo | '(' expresión ')' | '\left(' expresión '\right)'
+    fn parse_group_or_parens(&mut self) -> Result<Node, LatexError> {
+        self.s.skip_ws();
+        match self.s.peek() {
+            Some('{') => self.parse_group(),
+            Some('(') => self.parse_bare_parens(),
+            Some('\\') => {
+                let save = self.s.pos;
+                self.s.advance();
+                match self.s.read_command().as_deref() {
+                    Some("left") => self.parse_left_group(),
+                    _ => {
+                        self.s.pos = save;
+                        Err(LatexError::Expr(EvalError::UnexpectedEndOfInput))
+                    }
+                }
+            }
+            _ => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+        }
+    }
+
+    /// Ya se consumió `\left`; exige `(`, la expresión, y `\right)`.
+    /// Cualquier otro delimitador después de `\left` es `Unsupported`
+    /// (ADR-0012: solo `\left(`/`\right)` están soportados).
+    fn parse_left_group(&mut self) -> Result<Node, LatexError> {
+        self.s.skip_ws();
+        match self.s.advance() {
+            Some('(') => {}
+            other => {
+                return Err(LatexError::Unsupported(format!(
+                    "\\left{}",
+                    other.map(|c| c.to_string()).unwrap_or_default()
+                )))
+            }
+        }
+        self.enter()?;
+        let node = self.parse_expression()?;
+        self.leave();
+        self.s.skip_ws();
+        match self.s.advance() {
+            Some('\\') => match self.s.read_command().as_deref() {
+                Some("right") => {
+                    self.s.skip_ws();
+                    match self.s.advance() {
+                        Some(')') => Ok(node),
+                        _ => Err(LatexError::Expr(EvalError::ExpectedClosingParen)),
+                    }
+                }
+                _ => Err(LatexError::Expr(EvalError::ExpectedClosingParen)),
+            },
+            _ => Err(LatexError::Expr(EvalError::ExpectedClosingParen)),
+        }
+    }
+
+    /// Un comando que empieza un primario: `\pi`, `\sqrt`, `\frac`, una
+    /// función, `\left`, o una letra griega. `\pm`/`\mp` son
+    /// `Unsupported` explícito; cualquier otro comando es
+    /// `UnknownCommand` (ADR-0012).
+    fn parse_command_primary(&mut self) -> Result<Node, LatexError> {
+        self.s.advance(); // '\'
+        let Some(cmd) = self.s.read_command() else {
+            return Err(LatexError::Unsupported("\\".into()));
+        };
+        match cmd.as_str() {
+            "pi" => Ok((Expr::Var("pi".into()), 1)),
+            "sqrt" => self.parse_sqrt(),
+            "frac" => self.parse_frac(),
+            "sin" => self.parse_func_call(Func::Sin),
+            "cos" => self.parse_func_call(Func::Cos),
+            "tan" => self.parse_func_call(Func::Tan),
+            "ln" => self.parse_func_call(Func::Ln),
+            "exp" => self.parse_func_call(Func::Exp),
+            "log" => self.parse_log(),
+            "left" => self.parse_left_group(),
+            "pm" | "mp" => Err(LatexError::Unsupported(format!("\\{cmd}"))),
+            _ => match greek_char(&cmd) {
+                Some(c) => self.parse_name_with_subscript(c.to_string()),
+                None => Err(LatexError::UnknownCommand(cmd)),
+            },
+        }
+    }
+
+    // '\sqrt' grupo | '\sqrt' '[' expresión ']' grupo
+    fn parse_sqrt(&mut self) -> Result<Node, LatexError> {
+        self.s.skip_ws();
+        if self.s.peek() == Some('[') {
+            self.s.advance();
+            self.enter()?;
+            let (index, _) = self.parse_expression()?;
+            self.leave();
+            self.s.skip_ws();
+            match self.s.advance() {
+                Some(']') => {}
+                _ => return Err(LatexError::Expr(EvalError::ExpectedClosingParen)),
+            }
+            let radicand = self.parse_group()?;
+            let one = (Expr::Num(1.0), 1);
+            let exponent = bin(BinOp::Div, one, (index, 1))?;
+            return bin(BinOp::Pow, radicand, exponent);
+        }
+        let (radicand, d) = self.parse_group()?;
+        Ok((Expr::Call(Func::Sqrt, Box::new(radicand)), d + 1))
+    }
+
+    // '\frac' grupo grupo
+    fn parse_frac(&mut self) -> Result<Node, LatexError> {
+        let num = self.parse_group()?;
+        let den = self.parse_group()?;
+        bin(BinOp::Div, num, den)
+    }
+
+    fn parse_func_call(&mut self, func: Func) -> Result<Node, LatexError> {
+        self.enter()?;
+        let (arg, d) = self.parse_group_or_parens()?;
+        self.leave();
+        Ok((Expr::Call(func, Box::new(arg)), d + 1))
+    }
+
+    // '\log' subíndice_10? grupo_o_parén — subíndice_10 := '_' '{' '1' '0' '}'
+    fn parse_log(&mut self) -> Result<Node, LatexError> {
+        self.s.skip_ws();
+        if self.s.peek() == Some('_') {
+            self.s.advance();
+            self.s.skip_ws();
+            let base = if self.s.peek() == Some('{') {
+                self.s.advance();
+                let n = self.s.read_number();
+                self.s.skip_ws();
+                match self.s.advance() {
+                    Some('}') => n,
+                    _ => return Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+                }
+            } else {
+                self.s.read_number()
+            };
+            match base {
+                Some(b) if (b - 10.0).abs() < f64::EPSILON => {}
+                Some(b) => return Err(LatexError::Unsupported(format!("\\log_{{{b}}}"))),
+                None => return Err(LatexError::Unsupported("\\log_?".into())),
+            }
+        }
+        self.enter()?;
+        let (arg, d) = self.parse_group_or_parens()?;
+        self.leave();
+        Ok((Expr::Call(Func::Log10, Box::new(arg)), d + 1))
+    }
+
+    /// NOMBRE := (letra_ASCII | comando_griego) sufijo_subíndice? — `base`
+    /// ya incluye la letra o el carácter Unicode de la griega.
+    fn parse_name_with_subscript(&mut self, base: String) -> Result<Node, LatexError> {
+        let mut name = base;
+        self.s.skip_ws();
+        if self.s.peek() == Some('_') {
+            self.s.advance();
+            name.push('_');
+            name.push_str(&self.read_subscript_suffix()?);
+        }
+        Ok((Expr::Var(name), 1))
+    }
+
+    /// sufijo_subíndice (ya consumido el `_`): un carácter, o el
+    /// contenido de un grupo `{...}` (ADR-0012: sin llaves, un subíndice
+    /// de LaTeX real solo toma el siguiente token).
+    fn read_subscript_suffix(&mut self) -> Result<String, LatexError> {
+        self.s.skip_ws();
+        if self.s.peek() == Some('{') {
+            self.s.advance();
+            let content = self.s.read_identifier_run();
+            self.s.skip_ws();
+            match self.s.advance() {
+                Some('}') => Ok(content),
+                _ => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+            }
+        } else {
+            match self.s.advance() {
+                Some(c) if c.is_alphanumeric() => Ok(c.to_string()),
+                Some(c) => Err(LatexError::Unsupported(format!("_{c}"))),
+                None => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+            }
+        }
+    }
+}
+
+/// Traduce LaTeX a `Expr`/`LatexAst` (ADR-0012). Nunca adivina: cualquier
+/// construcción reconocida pero no soportada es `LatexError::Unsupported`,
+/// y cualquier comando desconocido es `LatexError::UnknownCommand`.
+pub fn parse_latex(input: &str) -> Result<LatexAst, LatexError> {
+    let mut p = Parser::new(input);
+    p.s.skip_ws();
+    if p.s.eof() {
+        return Err(LatexError::Expr(EvalError::EmptyExpression));
+    }
+    p.parse_equation()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::expression::{EvalError, Lang};
+    use crate::expression;
+    use crate::expression::{BinOp, EvalError, Expr, Func, Lang};
 
     #[test]
     fn messages_are_bilingual_and_distinct() {
@@ -206,10 +699,7 @@ mod tests {
             unknown.message(Lang::Es),
             "Comando LaTeX desconocido: «\\blah»"
         );
-        assert_eq!(
-            unknown.message(Lang::En),
-            "Unknown LaTeX command: '\\blah'"
-        );
+        assert_eq!(unknown.message(Lang::En), "Unknown LaTeX command: '\\blah'");
         // Expr(..) delega al mensaje ya probado de EvalError.
         let wrapped = LatexError::from(EvalError::EmptyExpression);
         assert_eq!(
@@ -271,5 +761,294 @@ mod tests {
         assert_eq!(greek_char("pi"), None); // caso especial, fuera de esta tabla
         assert_eq!(greek_char("Pi"), None); // deliberadamente no soportado
         assert_eq!(greek_char("blah"), None);
+    }
+
+    // --- casos verificados empíricamente contra MathLive (tabla del ADR) ---
+    #[test]
+    fn implicit_multiplication_of_single_letters() {
+        assert_eq!(
+            parse_latex("mc^2").unwrap(),
+            LatexAst::Expr(Expr::Bin(
+                BinOp::Mul,
+                Box::new(Expr::Var("m".into())),
+                Box::new(Expr::Bin(
+                    BinOp::Pow,
+                    Box::new(Expr::Var("c".into())),
+                    Box::new(Expr::Num(2.0))
+                ))
+            ))
+        );
+    }
+
+    #[test]
+    fn pi_command_resolves_to_the_ascii_constant_name() {
+        assert_eq!(
+            parse_latex("\\pi").unwrap(),
+            LatexAst::Expr(Expr::Var("pi".into()))
+        );
+    }
+
+    #[test]
+    fn number_then_letter_is_implicit_multiplication() {
+        assert_eq!(
+            parse_latex("2x").unwrap(),
+            LatexAst::Expr(Expr::Bin(
+                BinOp::Mul,
+                Box::new(Expr::Num(2.0)),
+                Box::new(Expr::Var("x".into()))
+            ))
+        );
+    }
+
+    #[test]
+    fn explicit_cdot_and_times_and_grouped_parens() {
+        assert_eq!(
+            parse_latex("a\\cdot b").unwrap(),
+            LatexAst::Expr(Expr::Bin(
+                BinOp::Mul,
+                Box::new(Expr::Var("a".into())),
+                Box::new(Expr::Var("b".into()))
+            ))
+        );
+        let got = parse_latex("\\left(a+b\\right)\\cdot c").unwrap();
+        assert_eq!(got.variables(), vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn sqrt_group_not_parens() {
+        assert_eq!(
+            parse_latex("\\sqrt{x}").unwrap(),
+            LatexAst::Expr(Expr::Call(Func::Sqrt, Box::new(Expr::Var("x".into()))))
+        );
+    }
+
+    #[test]
+    fn nth_root_translates_to_fractional_power() {
+        assert_eq!(
+            parse_latex("\\sqrt[3]{x}").unwrap(),
+            LatexAst::Expr(Expr::Bin(
+                BinOp::Pow,
+                Box::new(Expr::Var("x".into())),
+                Box::new(Expr::Bin(
+                    BinOp::Div,
+                    Box::new(Expr::Num(1.0)),
+                    Box::new(Expr::Num(3.0))
+                ))
+            ))
+        );
+    }
+
+    #[test]
+    fn functions_with_left_right_delimiters() {
+        assert_eq!(
+            parse_latex("\\sin\\left(x\\right)").unwrap(),
+            LatexAst::Expr(Expr::Call(Func::Sin, Box::new(Expr::Var("x".into()))))
+        );
+        let got = parse_latex("\\cos\\left(x\\right)+\\sin\\left(y\\right)").unwrap();
+        assert_eq!(got.variables(), vec!["x", "y"]);
+    }
+
+    #[test]
+    fn log_with_and_without_base_10_subscript() {
+        assert_eq!(
+            parse_latex("\\log\\left(x\\right)").unwrap(),
+            LatexAst::Expr(Expr::Call(Func::Log10, Box::new(Expr::Var("x".into()))))
+        );
+        assert_eq!(
+            parse_latex("\\log_{10}\\left(x\\right)").unwrap(),
+            LatexAst::Expr(Expr::Call(Func::Log10, Box::new(Expr::Var("x".into()))))
+        );
+    }
+
+    #[test]
+    fn single_char_subscript_without_braces() {
+        assert_eq!(
+            parse_latex("x_1^2").unwrap(),
+            LatexAst::Expr(Expr::Bin(
+                BinOp::Pow,
+                Box::new(Expr::Var("x_1".into())),
+                Box::new(Expr::Num(2.0))
+            ))
+        );
+    }
+
+    #[test]
+    fn braced_multi_char_subscript_is_one_name() {
+        assert_eq!(
+            parse_latex("v_{max}").unwrap(),
+            LatexAst::Expr(Expr::Var("v_max".into()))
+        );
+    }
+
+    #[test]
+    fn unbraced_subscript_stops_at_one_character_then_implicit_mult() {
+        // F_{n}et\cdot2, el LaTeX real guardado al escribir "F_net*2"
+        // (ver tabla del ADR) -> F_n * e * t * 2, con "e" como la
+        // constante de Euler (mismo comportamiento que expression.rs).
+        let got = parse_latex("F_{n}et\\cdot2").unwrap();
+        assert_eq!(got.variables(), vec!["F_n", "t"]); // "e" no aparece: es constante
+    }
+
+    #[test]
+    fn greek_letters_translate_to_unicode_not_ascii_command_name() {
+        assert_eq!(
+            parse_latex("\\omega_0").unwrap(),
+            LatexAst::Expr(Expr::Var("ω_0".into()))
+        );
+        assert_eq!(
+            parse_latex("\\tau").unwrap(),
+            LatexAst::Expr(Expr::Var("τ".into()))
+        );
+    }
+
+    #[test]
+    fn unbraced_exponent_takes_exactly_one_token() {
+        // x^10 == x^1 seguido de 0 como factor implícito, NUNCA x^10.
+        let got = parse_latex("x^10").unwrap();
+        assert_eq!(
+            got,
+            LatexAst::Expr(Expr::Bin(
+                BinOp::Mul,
+                Box::new(Expr::Bin(
+                    BinOp::Pow,
+                    Box::new(Expr::Var("x".into())),
+                    Box::new(Expr::Num(1.0))
+                )),
+                Box::new(Expr::Num(0.0))
+            ))
+        );
+        assert_eq!(
+            parse_latex("x^{10}").unwrap(),
+            LatexAst::Expr(Expr::Bin(
+                BinOp::Pow,
+                Box::new(Expr::Var("x".into())),
+                Box::new(Expr::Num(10.0))
+            ))
+        );
+    }
+
+    #[test]
+    fn equation_with_single_top_level_equals() {
+        let got = parse_latex("x=y+1").unwrap();
+        match got {
+            LatexAst::Equation { lhs, rhs } => {
+                assert_eq!(lhs, Expr::Var("x".into()));
+                assert_eq!(
+                    rhs,
+                    Expr::Bin(
+                        BinOp::Add,
+                        Box::new(Expr::Var("y".into())),
+                        Box::new(Expr::Num(1.0))
+                    )
+                );
+            }
+            _ => panic!("se esperaba una ecuación"),
+        }
+    }
+
+    #[test]
+    fn equation_variables_merge_lhs_then_rhs_deduplicated() {
+        let got = parse_latex("a+b=b+c").unwrap();
+        assert_eq!(got.variables(), vec!["a", "b", "c"]);
+    }
+
+    // --- subconjunto deliberadamente fuera de alcance ---
+    #[test]
+    fn unsupported_constructs_are_explicit_errors_not_guesses() {
+        assert!(matches!(
+            parse_latex("\\pm"),
+            Err(LatexError::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse_latex("a=b=c"),
+            Err(LatexError::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse_latex("\\log_{2}\\left(x\\right)"),
+            Err(LatexError::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse_latex("a*b"),
+            Err(LatexError::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse_latex("a/b"),
+            Err(LatexError::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse_latex("\\left.x\\right."),
+            Err(LatexError::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn unknown_commands_are_explicit_errors() {
+        assert!(matches!(
+            parse_latex("\\blah{x}"),
+            Err(LatexError::UnknownCommand(_))
+        ));
+        assert!(matches!(
+            parse_latex("\\Alpha"),
+            Err(LatexError::UnknownCommand(_))
+        )); // mayúscula mal escrita
+        assert!(matches!(
+            parse_latex("\\max(x)"),
+            Err(LatexError::UnknownCommand(_))
+        ));
+    }
+
+    // --- Review Focus ---
+    #[test]
+    fn empty_input_is_a_clear_error() {
+        assert_eq!(
+            parse_latex(""),
+            Err(LatexError::Expr(EvalError::EmptyExpression))
+        );
+        assert_eq!(
+            parse_latex("   "),
+            Err(LatexError::Expr(EvalError::EmptyExpression))
+        );
+    }
+
+    #[test]
+    fn unclosed_braces_and_parens_are_clear_errors_not_panics() {
+        assert!(parse_latex("\\frac{a}{b").is_err());
+        assert!(parse_latex("\\sqrt{x").is_err());
+        assert!(parse_latex("\\left(a+b").is_err());
+    }
+
+    #[test]
+    fn deep_nesting_is_rejected_instead_of_overflowing_the_stack() {
+        // Mismos paréntesis reales que expression.rs usa para esta regresión
+        // (un `{` suelto no es un primario válido por sí mismo en esta
+        // gramática — solo lo es tras \sqrt/\frac/un subíndice con llaves —
+        // así que el caso real a cubrir es anidar el paréntesis que SÍ es
+        // un primario de nivel superior).
+        let n = 10_000;
+        let deep = format!("{}1{}", "(".repeat(n), ")".repeat(n));
+        assert!(matches!(
+            parse_latex(&deep),
+            Err(LatexError::Expr(EvalError::NestingTooDeep))
+        ));
+    }
+
+    #[test]
+    fn accepts_nesting_up_to_the_limit() {
+        let n = expression::MAX_NESTING_DEPTH;
+        let ok = format!("{}1{}", "(".repeat(n), ")".repeat(n));
+        assert_eq!(parse_latex(&ok).unwrap(), LatexAst::Expr(Expr::Num(1.0)));
+    }
+
+    #[test]
+    fn whitespace_between_tokens_never_changes_the_tree() {
+        assert_eq!(parse_latex("a + b").unwrap(), parse_latex("a+b").unwrap());
+        assert_eq!(
+            parse_latex("\\left (x\\right )").unwrap(),
+            parse_latex("\\left(x\\right)").unwrap()
+        );
+        assert_eq!(
+            parse_latex("\\frac { a } { b }").unwrap(),
+            parse_latex("\\frac{a}{b}").unwrap()
+        );
     }
 }
