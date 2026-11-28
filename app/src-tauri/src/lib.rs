@@ -193,7 +193,7 @@ fn evaluate_plots(
 ) -> Vec<PlotResultDto> {
     use engineering_core::expression::Lang;
     use engineering_core::plot::{parse_points, sample_function, variables_of};
-    use engineering_core::sheet::{resolve_plot_context, SheetBlock};
+    use engineering_core::sheet::{SheetBlock, resolve_plot_context};
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
     let sheet_blocks: Vec<SheetBlock> = blocks
         .into_iter()
@@ -287,6 +287,44 @@ fn evaluate_plots(
             }
         })
         .collect()
+}
+
+// M07, continuación (ADR-0012): traduce el LaTeX de una ecuación a su AST
+// (`engineering_core::math_latex`, que reutiliza el mismo `Expr` de
+// `evaluate_sheet`/`evaluate_plots` en vez de uno nuevo). Sin UI todavía
+// que llame a este comando — ver ADR-0012 "Por qué".
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MathLatexResultDto {
+    /// "expression" | "equation", o "" si `error` no es `None`.
+    kind: String,
+    variables: Vec<String>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn parse_math_latex(latex: String, locale: Option<String>) -> MathLatexResultDto {
+    use engineering_core::expression::Lang;
+    use engineering_core::math_latex::{LatexAst, parse_latex};
+    let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
+    match parse_latex(&latex) {
+        Ok(ast) => {
+            let kind = match &ast {
+                LatexAst::Expr(_) => "expression",
+                LatexAst::Equation { .. } => "equation",
+            };
+            MathLatexResultDto {
+                kind: kind.to_string(),
+                variables: ast.variables(),
+                error: None,
+            }
+        }
+        Err(e) => MathLatexResultDto {
+            kind: String::new(),
+            variables: Vec::new(),
+            error: Some(e.message(lang)),
+        },
+    }
 }
 
 // M05 — Exportar a PDF: imprime la vista actual (disposición de impresión
@@ -396,6 +434,7 @@ pub fn run() {
             file_schema_version,
             evaluate_sheet,
             evaluate_plots,
+            parse_math_latex,
             export_pdf
         ])
         .run(tauri::generate_context!())
