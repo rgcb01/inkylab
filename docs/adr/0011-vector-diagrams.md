@@ -10,7 +10,8 @@ cálculo real todavía, así que esta porción no tocó `engineering-core` (ver
 durante el arrastre — ver "Enmienda (segunda porción)", que corrige una
 afirmación demasiado amplia de la Decisión original. Tercera porción
 (mismo día): snapping a esquinas/extremos de otras formas, mismo criterio
-que la Enmienda.
+que la Enmienda. Cuarta porción (2026-11-28): conectores entre formas — ver
+"Cuarta porción: conectores".
 
 ## Contexto
 
@@ -260,6 +261,49 @@ que se queda en TypeScript — no hay nada nuevo que justifique
   distintos según la corrida — confirmado no relacionado con
   `--repeat-each=2` solo sobre ese archivo, documentada ya en ADR-0010).
 
+## Cuarta porción: conectores
+
+Dos decisiones de diseño, tomadas con el usuario antes de implementar
+(2026-11-28):
+
+1. **Modelo de anclaje: centro a centro, recortado al borde.** Un
+   conector es un tercer tipo de forma (`ConnectorShape`: `id`, `kind:
+   "connector"`, `fromId`, `toId` — SIN coordenadas propias, a diferencia
+   de `RectShape`/`LineShape`) que referencia dos formas existentes por
+   id. Sus puntos visibles se CALCULAN en cada render, nunca se guardan:
+   el punto de cada extremo es la intersección del segmento entre los
+   centros de ambas formas con el borde de la forma de ese lado (para un
+   rectángulo: intersección rayo-rectángulo desde su centro; para una
+   línea, que no tiene "adentro" que recortar, su propio punto medio, sin
+   recorte). Esto sigue el mismo criterio de la Enmienda (segunda
+   porción): es geometría de interacción sin unidad física ni
+   restricción que resolver, así que se queda en TypeScript, no en
+   `engineering-core` — calcular una intersección rayo-rectángulo no es
+   distinto en naturaleza de redondear una coordenada a la grilla.
+   Guardar coordenadas fijas (la alternativa más simple) se descartó
+   porque un conector dejaría de seguir a la forma si esta cambia de
+   tamaño después — contradice el principio de la skill
+   `engineering-diagrams` de que las relaciones entre objetos se
+   actualizan solas al mover algo.
+2. **Interacción de creación: botón "Conectar" + dos clics.** Mismo
+   patrón que "Agregar rectángulo"/"Agregar línea" ya existentes (un
+   botón de la barra, luego clics en el lienzo) en vez de manijas de
+   conexión arrastrables tipo Visio/draw.io — significativamente menos
+   trabajo de implementación y consistente con el resto de la barra de
+   herramientas del bloque. Arrastrar desde el borde de una forma queda
+   fuera de este ADR (ver Pendiente).
+
+Consecuencias de que el conector no tenga coordenadas propias: no es
+arrastrable (no tiene posición propia que mover) y no participa como
+origen de `snapAnchor` de otras formas (solo lo son `RectShape`/
+`LineShape`); si se borra cualquiera de las dos formas que conecta, el
+conector se borra también en la misma transacción (integridad
+referencial — nunca queda una referencia a un id que ya no existe), con
+un solo paso de deshacer para "borrar forma + sus conectores huérfanos".
+Aditivo en el mismo atributo `shapes` (JSON) que ya existe — sin subir
+`FILE_SCHEMA_VERSION`, mismo criterio que `LineShape` al añadirse en la
+primera porción.
+
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 
 - Snapping a ángulos notables (0°/45°/90°) — necesita antes poder
@@ -271,7 +315,10 @@ que se queda en TypeScript — no hay nada nuevo que justifique
   se alineó).
 - Un modo para desactivar el snapping (tecla modificadora al arrastrar) y
   tamaño de grilla configurable — hoy fijo en 20 unidades, siempre activo.
-- Conectores entre objetos (conectado-a) que se actualizan al mover uno.
+- Conectores: arrastrar desde el borde de una forma a otra (manijas de
+  conexión), en vez de solo el botón "Conectar" + dos clics; estilo visual
+  propio para distinguir un conector de una línea dibujada a mano (hoy
+  reusa el mismo trazo); flechas/dirección opcional.
 - Restricciones explícitas (paralelo-a, perpendicular-a, restringido-por).
 - Cotas y ángulos con valor real (`Quantity`, con unidad) en vez de
   geometría pura.
