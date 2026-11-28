@@ -52,7 +52,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 |---|---|---|---|
 | M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. | S | Hecho |
 | M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | **Hecho — M04, M05 y M06 cerrados** |
-| M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | Parcial — **M08–M09 cerrados**; M07 (autoría matemática) sigue en progreso |
+| M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | **Hecho — M07, M08 y M09 cerrados** |
 | M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos y dataset de puntos propios hechos; estadísticos y personalización pendientes); **M12 en progreso** (arquitectura, formas simples seleccionables y snapping a grilla/otras formas hechos; snapping a ángulos, conectores y restricciones pendientes) |
 | M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |
 | M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. | XL | Pendiente |
@@ -108,12 +108,15 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    párrafo de 3+ líneas puede dejar 1 sola línea de un lado — intento
    revertido y documentado en PROJECT_STATUS.md, bug real no
    diagnosticado).
-7. M07, continuación (2026-11-28, ADR-0012): **AST matemático real**
-   — traductor LaTeX → el mismo `Expr` del motor de cálculo de M08, en
-   vez de un segundo AST paralelo. Pendiente: `\pm`, más de un `=`,
-   unidades en una ecuación LaTeX, bases de log ≠ 10, y toda integración
-   visual (el comando de Tauri existe y está probado, pero nada en el
-   frontend lo llama todavía).
+7. M07 **cerrado formalmente** (2026-11-28, ver PROJECT_STATUS.md):
+   ecuaciones visuales (MathLive) y **AST matemático real** — traductor
+   LaTeX → el mismo `Expr` del motor de cálculo de M08, en vez de un
+   segundo AST paralelo (ADR-0012); una revisión final de toda la rama
+   encontró y corrigió un bug Critical real (profundidad del índice de
+   `\sqrt[...]` descartada). Pendiente, deliberadamente fuera del
+   cierre: `\pm`, más de un `=`, unidades en una ecuación LaTeX, bases de
+   log ≠ 10, y toda integración visual (el comando de Tauri existe y está
+   probado, pero nada en el frontend lo llama todavía).
 8. **Siguiente tramo** (decidido con el usuario, 2026-11-21): con M08–M09
    cerrados, pasar a M10–M11 en vez de seguir profundizando el modelo de
    cálculo — mostrar valor de dominio demostrable.

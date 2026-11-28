@@ -59,12 +59,27 @@ proyecto tras crearlo — ninguno es un hueco de lo que M06 promete
 (persistencia real, sin pérdida de datos), son mejoras de UX futuras. El
 usuario autorizó explícitamente el cierre (2026-11-27: "terminemos de 4 a
 7 formalmente").
-**M07 — Autoría matemática**: en progreso. Ecuaciones en línea y en
-bloque con entrada visual real vía MathLive (ADR-0004), y un AST
-matemático real que traduce ese LaTeX al mismo `Expr` del motor de
-cálculo de M08 (ADR-0012, 2026-11-28) — ver secciones abajo. Pendiente:
-`\pm`, unidades en una ecuación LaTeX, y toda integración visual del AST
-(nada en el frontend lo llama todavía).
+**M07 — Autoría matemática**: **cerrado formalmente** (2026-11-28,
+commits `499bddc`…`8306304`). Ecuaciones en línea y en bloque con
+entrada visual real vía MathLive (ADR-0004); AST matemático real que
+traduce ese LaTeX al mismo `Expr` del motor de cálculo de M08, en vez de
+un segundo árbol paralelo (ADR-0012); comando de Tauri `parse_math_latex`
+probado de punta a punta (134 pruebas de Rust en total, incluida una
+revisión final de toda la rama que encontró y corrigió un bug real
+Critical — ver secciones propias arriba para el detalle y la evidencia
+de cada pieza). Pendiente, deliberadamente fuera de este cierre: `\pm`/
+`\mp`, ecuaciones con más de un `=`, unidades dentro de una ecuación
+LaTeX, bases de logaritmo distintas de 10 (todos `LatexError::
+Unsupported` explícito, nunca un árbol adivinado); toda integración
+visual del AST (resaltar variables, validar la ecuación en la UI,
+enlazar una ecuación al grafo reactivo de M09 — el comando existe y está
+probado, pero nada en el frontend lo llama todavía, a propósito: ver
+ADR-0012 "Por qué"); estilo TeX real `\displaystyle`/`\inlinestyle` y
+numeración de ecuaciones; el modelo de bloques científicos de
+`DOCUMENT_MODEL.md` (identidad estable, referenciable); impacto del
+bundle de MathLive en arranque/memoria sin medir contra
+`PERFORMANCE_BUDGET.md`. El usuario autorizó explícitamente el cierre
+(2026-11-28: "cerrar M07 formalmente").
 **M08 — Motor de expresiones científicas**: **cerrado formalmente**
 (2026-11-21, commits `e9fad06`…`5e71f79`; ADR-0005 y ADR-0007). Evaluador
 aritmético real en Rust: variables con id estable, visibilidad de tres
@@ -3131,10 +3146,9 @@ usuario (ver ROADMAP.md §Backlog, punto 6).
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M00–M06, **M08 y M09 cerrados formalmente**. M07 en progreso avanzado
-   (ver §Milestone actual arriba para el detalle real — no asumir que dice
-   "primera porción": varios ya van muy por delante de eso). M05 se cerró
-   en esta sesión: de los tres gaps que el usuario pidió cerrar completos
+4. M00–M09 **cerrados formalmente**
+   (ver §Milestone actual arriba para el detalle real de cada uno). M05 se
+   cerró en esta sesión: de los tres gaps que el usuario pidió cerrar completos
    junto con M04-M06 (2026-11-27, alcance máximo), repetir el encabezado
    de una tabla partida y las reglas horizontal/vertical quedaron hechos
    (ver las dos secciones propias arriba); el resto de huérfanas/viudas
@@ -3143,7 +3157,8 @@ usuario (ver ROADMAP.md §Backlog, punto 6).
    el diagnóstico real que falta (candidato a su propia sesión). Con M05
    cerrado, esta sesión siguió con el AST matemático de M07 (ADR-0012):
    traductor LaTeX real, sin integración visual todavía (ver sección
-   propia arriba). **M10**
+   propia arriba) — con eso, **M07 también quedó cerrado formalmente**
+   (2026-11-28). **M10**
    (tablas con fórmulas y
    referencias reales) quedó hecho — era un hallazgo, no una construcción
    (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
