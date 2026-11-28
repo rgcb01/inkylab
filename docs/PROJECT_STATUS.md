@@ -65,19 +65,20 @@ opcional. Ver sección propia abajo. Pendiente: referencia calificada por
 capítulo y por id desde una gráfica, referenciar un cálculo desde un
 dataset, gráficos estadísticos, personalización.
 
-**M12 — Motor de diagramas vectoriales**: arquitectura decidida, primera y
-segunda porción implementadas (2026-11-22/27, ADR-0011) — rectángulo y
-línea seleccionables, arrastre con vista previa (un solo paso de deshacer)
-y entrada numérica exacta; el arrastre ajusta la forma a una grilla
-visible. SVG propio, sin módulo de Rust todavía (snapping a grilla es
-aritmética de interacción, no álgebra de negocio — ver ADR-0011 §Enmienda).
-Ver sección propia abajo. Pendiente: snapping a otros objetos y a ángulos
-notables, conectores, restricciones, cotas con unidad real, más formas,
-integración con el inspector de propiedades.
+**M12 — Motor de diagramas vectoriales**: arquitectura decidida, primera,
+segunda y tercera porción implementadas (2026-11-22/27, ADR-0011) —
+rectángulo y línea seleccionables, arrastre con vista previa (un solo
+paso de deshacer) y entrada numérica exacta; el arrastre ajusta la forma
+a una grilla visible o, si hay una más cerca, a la esquina/extremo de
+otra forma del diagrama. SVG propio, sin módulo de Rust todavía (snapping,
+a grilla u otras formas, es aritmética de interacción, no álgebra de
+negocio — ver ADR-0011 §Enmienda). Ver sección propia abajo. Pendiente:
+snapping a ángulos notables, conectores, restricciones, cotas con unidad
+real, más formas, integración con el inspector de propiedades.
 
-**Próximo rumbo**: con M08–M10 hechos, tres porciones de M11 y dos de M12
-listas, sigue profundizar M11 (estadísticos, personalización) y/o M12
-(snapping a objetos/ángulos, conectores, restricciones) — el usuario pidió
+**Próximo rumbo**: con M08–M10 hechos, tres porciones de M11 y tres de
+M12 listas, sigue profundizar M11 (estadísticos, personalización) y/o M12
+(snapping a ángulos, conectores, restricciones) — el usuario pidió
 avanzar en ambos. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
@@ -2731,6 +2732,44 @@ captura actualizada en `docs/screenshots/diagram-native.png`): termina en
 scripts nativos de gráficas (M11) se volvieron a correr sin cambios:
 mismos resultados, sin regresión.
 
+## M12: snapping a otras formas, tercera porción (esta sesión)
+
+Pedido: "Seguir en M12" otra vez, tras cerrar la segunda porción. De lo
+pendiente en ADR-0011, esta porción ataca snapping a otras formas
+(bordes/esquinas): es el siguiente ítem del checklist de la skill
+`engineering-diagrams` que faltaba, y extiende directamente la
+infraestructura de snapping recién construida (misma arquitectura que la
+grilla, sin requerir arrastre de extremos individuales como sí necesita
+el snapping a ángulos notables).
+
+**Diseño**: `snapAnchor(x, y, excludeId)` busca, entre TODAS las demás
+formas, la esquina (rectángulo, 4 puntos) o extremo (línea, 2 puntos) más
+cercano al punto de ancla que se arrastra; si hay alguno a menos de
+`SNAP_RADIUS` (12 unidades), gana sobre la grilla — alinear con algo que
+ya está dibujado suele ser más útil que un múltiplo de grilla arbitrario,
+incluso si ese múltiplo quedara técnicamente más cerca. Sin ninguna forma
+dentro del radio, cae a la grilla exactamente como antes. Mismo criterio
+que la Enmienda de la segunda porción: son distancias entre coordenadas
+sueltas sin unidad, así que se queda en TypeScript — no hay nada que
+justifique un módulo de Rust todavía.
+
+**Verificación**: `app/tests/e2e/diagram.spec.ts` 13/13 (1 prueba nueva:
+una segunda forma colocada a propósito fuera de grilla —esquina en 77,
+143— y un arrastre de la primera que engancha a esa esquina exacta, no a
+la grilla más cercana —80, 140—, prueba de que el snapping a objetos
+gana de verdad sobre el de grilla). `cargo test --workspace` (97/97, sin
+cambios), `cargo clippy --workspace`, `npm run lint` y `svelte-check`
+limpios. Suite Playwright completa: 323/324 (el único fallo es la misma
+intermitencia pre-existente de `zoom.spec.ts`, esta vez a 50 % de zoom —
+confirma que rota entre niveles de zoom según la corrida, no es un nivel
+específico el que falla). **Nativo** (`native-diagram-check.mjs`,
+extendido con una segunda forma chica fuera de grilla —esquina real en
+403, 197— y un arrastre de la primera que engancha a esa esquina exacta
+contra el motor real de WebView2, captura actualizada en
+`docs/screenshots/diagram-native.png`): mismo resultado que en
+Playwright. Los tres scripts nativos de gráficas (M11) se volvieron a
+correr sin cambios: mismos resultados, sin regresión.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -2755,14 +2794,15 @@ mismos resultados, sin regresión.
    opcional (ver las tres secciones propias arriba); pendiente gráficos
    estadísticos, personalización, referenciar un cálculo desde un dataset
    y la referencia calificada/por id desde una gráfica. **M12** (diagramas
-   vectoriales): arquitectura decidida, primera y segunda porción hechas
-   (ADR-0011 — SVG propio; rectángulo y línea seleccionables, arrastre
-   con vista previa, entrada numérica exacta, snapping a grilla visible
+   vectoriales): arquitectura decidida, primera, segunda y tercera
+   porción hechas (ADR-0011 — SVG propio; rectángulo y línea
+   seleccionables, arrastre con vista previa, entrada numérica exacta,
+   snapping a grilla visible y a esquinas/extremos de otras formas
    durante el arrastre; sin módulo de Rust todavía — ni la geometría ni
-   el snapping de grilla son álgebra real, ver ADR-0011 §Decisión y
-   §Enmienda). De paso se corrigió un defecto real del ribbon
-   (`CollapsibleRibbon` no descontaba su propio padding al decidir si un
-   grupo entraba completo — ver la sección propia arriba). Siguiente:
-   snapping a otros objetos/ángulos, conectores y restricciones de M12
-   y/o seguir profundizando M11 (estadísticos, personalización) — ver
-   ROADMAP.md §Backlog ordenado, punto 7.
+   ningún snapping son álgebra real, ver ADR-0011 §Decisión y §Enmienda).
+   De paso se corrigió un defecto real del ribbon (`CollapsibleRibbon` no
+   descontaba su propio padding al decidir si un grupo entraba completo —
+   ver la sección propia arriba). Siguiente: snapping a ángulos notables,
+   conectores y restricciones de M12 y/o seguir profundizando M11
+   (estadísticos, personalización) — ver ROADMAP.md §Backlog ordenado,
+   punto 7.

@@ -3,10 +3,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
 /**
- * Diagrama vectorial, primera porción (M12) — docs/adr/0011-vector-diagrams.md
- * §Primera porción propuesta. Sin núcleo de Rust todavía (geometría pura, sin
- * álgebra real): estas pruebas corren 100 % contra el DOM/SVG del lado
- * cliente, sin simular ningún `invoke` de Tauri (a diferencia de
+ * Diagrama vectorial (M12) — docs/adr/0011-vector-diagrams.md: formas
+ * simples seleccionables (primera porción), snapping a grilla (segunda) y
+ * a otras formas (tercera). Sin núcleo de Rust en ninguna — ni la
+ * geometría ni el snapping son álgebra de negocio real (ver ADR-0011
+ * §Decisión/§Enmienda): estas pruebas corren 100 % contra el DOM/SVG del
+ * lado cliente, sin simular ningún `invoke` de Tauri (a diferencia de
  * calculation.spec.ts / plot.spec.ts).
  */
 
@@ -137,6 +139,42 @@ test("arrastrar ajusta la posición al punto de grilla más cercano, no a donde 
 
   await expect(xField).toHaveValue("100");
   await expect(yField).toHaveValue("60");
+});
+
+test("arrastrar cerca de la esquina de otra forma engancha a esa esquina, no a la grilla", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+
+  // Segunda forma con una esquina a propósito fuera de grilla (77, 143).
+  await blocks(page).getByRole("button", { name: "Agregar rectángulo" }).click();
+  await blocks(page).getByLabel("X", { exact: true }).fill("77");
+  await blocks(page).getByLabel("Y", { exact: true }).fill("143");
+  await blocks(page).getByLabel("Ancho").fill("50");
+  await blocks(page).getByLabel("Alto").fill("50");
+
+  // Volver a seleccionar el rectángulo por defecto (40, 40) y arrastrarlo
+  // justo hasta esa esquina de la segunda forma.
+  const rect1 = blocks(page).locator("rect.diagram-shape").first();
+  await rect1.click();
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  const yField = blocks(page).getByLabel("Y", { exact: true });
+  await expect(xField).toHaveValue("40");
+  await page.waitForTimeout(600);
+
+  const center = await rectCenter(page);
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  // (37, 103): desde (40, 40) aterriza justo en (77, 143) — ni múltiplo de
+  // grilla ni cerca de uno (la grilla más próxima sería 80, 140).
+  await page.mouse.move(center.x + 37, center.y + 103, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(xField).toHaveValue("77");
+  await expect(yField).toHaveValue("143");
 });
 
 test("editar un campo numérico mueve la forma con precisión exacta", async ({ page }) => {

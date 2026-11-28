@@ -31,6 +31,14 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
  * rendimiento. La entrada numérica exacta de los campos sigue sin
  * snapping (es, a propósito, la vía para un valor que no cae en la
  * grilla).
+ *
+ * **Tercera porción** (snapping a otras formas, mismo criterio que la
+ * segunda): arrastrar también engancha a una esquina/extremo de OTRA
+ * forma del mismo diagrama cuando cae a menos de `SNAP_RADIUS` — y gana
+ * sobre la grilla dentro de ese radio, porque alinear con algo que ya
+ * está dibujado suele ser lo que de verdad se buscaba. Sigue siendo pura
+ * aritmética de distancias entre coordenadas sueltas (sin unidad), así
+ * que sigue en TypeScript por el mismo motivo de la Enmienda.
  */
 
 declare module "@tiptap/core" {
@@ -68,6 +76,9 @@ const VIEW_H = 360;
     diagrama ya se vea alineado. */
 const GRID_SIZE = 20;
 const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
+/** Radio (unidades del diagrama) dentro del cual arrastrar engancha a una
+    esquina/extremo de OTRA forma en vez de a la grilla (tercera porción). */
+const SNAP_RADIUS = 12;
 
 /** Formas por defecto al insertar: un rectángulo visible de entrada, igual
     criterio que un cálculo o una gráfica no empiezan completamente vacíos. */
@@ -299,23 +310,56 @@ function createDiagramNodeView() {
       | { id: string; start: { x: number; y: number }; original: DiagramShape }
       | undefined;
 
+    /** Esquina/extremo más cercano a `(x, y)` entre TODAS las otras formas
+        (excluida la que se arrastra): alinear con algo que ya está en el
+        diagrama es casi siempre más útil que la grilla, así que gana
+        dentro de su radio aunque la grilla también esté cerca. Sin
+        ninguna dentro del radio, cae a la grilla como antes. */
+    function snapAnchor(x: number, y: number, excludeId: string): { x: number; y: number } {
+      let best: { x: number; y: number } | undefined;
+      let bestDist = SNAP_RADIUS;
+      for (const other of shapes) {
+        if (other.id === excludeId) continue;
+        const points =
+          other.kind === "rect"
+            ? [
+                { x: other.x, y: other.y },
+                { x: other.x + other.width, y: other.y },
+                { x: other.x, y: other.y + other.height },
+                { x: other.x + other.width, y: other.y + other.height },
+              ]
+            : [
+                { x: other.x1, y: other.y1 },
+                { x: other.x2, y: other.y2 },
+              ];
+        for (const p of points) {
+          const d = Math.hypot(p.x - x, p.y - y);
+          if (d < bestDist) {
+            bestDist = d;
+            best = p;
+          }
+        }
+      }
+      return best ?? { x: snap(x), y: snap(y) };
+    }
+
     /** Posición arrastrada, con el punto de ANCLA de la forma (su esquina
-        para un rectángulo, su primer extremo para una línea) ajustado a la
-        grilla más cercana — el resto de la forma se traslada la misma
-        distancia exacta, así que su tamaño/ángulo no cambia por el
-        redondeo (solo dónde queda su ancla). */
+        para un rectángulo, su primer extremo para una línea) ajustado a una
+        esquina/extremo cercano de otra forma o, si no hay ninguna, a la
+        grilla — el resto de la forma se traslada la misma distancia
+        exacta, así que su tamaño/ángulo no cambia por el ajuste. */
     function draggedShape(original: DiagramShape, dx: number, dy: number): DiagramShape {
       if (original.kind === "rect") {
-        return { ...original, x: snap(original.x + dx), y: snap(original.y + dy) };
+        const anchor = snapAnchor(original.x + dx, original.y + dy, original.id);
+        return { ...original, x: anchor.x, y: anchor.y };
       }
-      const x1 = snap(original.x1 + dx);
-      const y1 = snap(original.y1 + dy);
+      const anchor = snapAnchor(original.x1 + dx, original.y1 + dy, original.id);
       return {
         ...original,
-        x1,
-        y1,
-        x2: x1 + (original.x2 - original.x1),
-        y2: y1 + (original.y2 - original.y1),
+        x1: anchor.x,
+        y1: anchor.y,
+        x2: anchor.x + (original.x2 - original.x1),
+        y2: anchor.y + (original.y2 - original.y1),
       };
     }
 

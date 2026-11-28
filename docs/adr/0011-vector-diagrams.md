@@ -8,7 +8,9 @@ con arrastre en vivo y entrada numérica exacta — deliberadamente sin ningún
 cálculo real todavía, así que esta porción no tocó `engineering-core` (ver
 "Decisión" y "Por qué"). Segunda porción (2026-11-27): snapping a grilla
 durante el arrastre — ver "Enmienda (segunda porción)", que corrige una
-afirmación demasiado amplia de la Decisión original.
+afirmación demasiado amplia de la Decisión original. Tercera porción
+(mismo día): snapping a esquinas/extremos de otras formas, mismo criterio
+que la Enmienda.
 
 ## Contexto
 
@@ -209,9 +211,22 @@ exacta de los campos sigue sin snapping a propósito — es la vía para un
 valor que no cae en la grilla. Sin toggle para desactivarlo todavía (ver
 Pendiente).
 
+## Tercera porción implementada (2026-11-27): snapping a otras formas
+
+`snapAnchor(x, y, excludeId)` busca, entre TODAS las demás formas del
+diagrama, la esquina (rectángulo) o extremo (línea) más cercano al punto
+de ancla que se está arrastrando; si hay alguno a menos de `SNAP_RADIUS`
+(12 unidades), GANA sobre la grilla — alinear con algo que ya está
+dibujado suele ser más útil que un múltiplo de grilla arbitrario, incluso
+si ese múltiplo quedara técnicamente más cerca. Sin ninguna forma dentro
+del radio, cae a la grilla como antes (segunda porción). Mismo criterio
+de la Enmienda: son distancias entre coordenadas sueltas sin unidad, así
+que se queda en TypeScript — no hay nada nuevo que justifique
+`engineering-core` todavía.
+
 ## Verificado
 
-- `app/tests/e2e/diagram.spec.ts`: 12 pruebas — insertar crea un
+- `app/tests/e2e/diagram.spec.ts`: 13 pruebas — insertar crea un
   rectángulo visible sin nada seleccionado; clic en una forma la
   selecciona y muestra sus valores exactos; clic en el lienzo vacío
   deselecciona; arrastrar mueve la forma y queda como UN solo paso de
@@ -219,20 +234,25 @@ Pendiente).
   `prosemirror-history`); el lienzo muestra la grilla de puntos; arrastrar
   ajusta la posición al punto de grilla más cercano (53, 27 de
   desplazamiento termina en 100, 60 — no en 93, 67, prueba de que el
-  snapping actúa de verdad); editar un campo numérico mueve con precisión
-  exacta (sin snapping); "Agregar línea" crea una línea seleccionada con
-  sus propios campos; "Agregar rectángulo" agrega una segunda forma sin
-  tocar la primera; "Eliminar forma" la borra y vuelve a ocultar los
-  campos; axe (WCAG 2 A/AA) sin selección y con una forma seleccionada; el
-  comando está deshabilitado sin documento abierto. Sin ninguna prueba de
-  Rust — no hay módulo nuevo en `engineering-core` (consistente con la
-  Decisión y la Enmienda).
+  snapping actúa de verdad); arrastrar cerca de la esquina de OTRA forma
+  (colocada a propósito fuera de grilla, en 77, 143) engancha a esa
+  esquina exacta, no a la grilla más cercana (80, 140); editar un campo
+  numérico mueve con precisión exacta (sin snapping); "Agregar línea" crea
+  una línea seleccionada con sus propios campos; "Agregar rectángulo"
+  agrega una segunda forma sin tocar la primera; "Eliminar forma" la borra
+  y vuelve a ocultar los campos; axe (WCAG 2 A/AA) sin selección y con una
+  forma seleccionada; el comando está deshabilitado sin documento abierto.
+  Sin ninguna prueba de Rust — no hay módulo nuevo en `engineering-core`
+  (consistente con la Decisión y la Enmienda).
 - Verificado con la app nativa real (`app/scripts/native-diagram-check.mjs`,
-  captura en `docs/screenshots/diagram-native.png`): insertar,
-  seleccionar (valores reales `X=40 Y=40`), arrastrar con el mouse real de
-  WebView2 (`X=90 Y=70` tras el arrastre), deshacer (`X=40 Y=40` de
-  nuevo), editar "Ancho" a 300 y confirmar que el `<rect>` real del SVG lo
-  refleja, agregar una línea (seleccionada) y eliminarla.
+  captura en `docs/screenshots/diagram-native.png`): insertar, seleccionar
+  (valores reales `X=40 Y=40`), arrastrar con el mouse real de WebView2 a
+  un punto grid-aligned (`X=100 Y=80`), deshacer (`X=40 Y=40` de nuevo),
+  arrastrar por un desplazamiento NO múltiplo de grilla (53, 27) y
+  confirmar el snap a grilla (`X=100 Y=60`), una segunda forma colocada
+  fuera de grilla y un arrastre que engancha a su esquina real (no a la
+  grilla), editar "Ancho" a 300 y confirmar que el `<rect>` real del SVG
+  lo refleja, agregar una línea (seleccionada) y eliminarla.
 - `cargo test --workspace`, `cargo clippy --workspace`, `npm run lint` y
   `svelte-check` limpios (sin cambios en Rust, como ya señaló la
   Decisión/Enmienda). Suite Playwright completa: 321/323 (los dos fallos
@@ -242,10 +262,13 @@ Pendiente).
 
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 
-- Snapping a otros objetos (bordes/esquinas) y a ángulos notables
-  (0°/45°/90°) — este último necesita antes poder arrastrar un EXTREMO de
-  una línea por separado (hoy solo se traslada entera); grilla ya hecha
-  (segunda porción).
+- Snapping a ángulos notables (0°/45°/90°) — necesita antes poder
+  arrastrar un EXTREMO de una línea por separado (hoy solo se traslada
+  entera); grilla y esquinas/extremos de otras formas ya hechos (segunda
+  y tercera porción).
+- Guía visual al enganchar con otra forma (hoy el enganche es real pero
+  silencioso — no hay una línea punteada ni resaltado que indique CON QUÉ
+  se alineó).
 - Un modo para desactivar el snapping (tecla modificadora al arrastrar) y
   tamaño de grilla configurable — hoy fijo en 20 unidades, siempre activo.
 - Conectores entre objetos (conectado-a) que se actualizan al mover uno.

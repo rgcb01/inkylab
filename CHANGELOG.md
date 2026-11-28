@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M04, M05, M06 y M07 en curso (M00–M03, M08, M09 cerrados)
+- M12 (tercera porcion): snapping a esquinas/extremos de otras formas al arrastrar (gana sobre la grilla dentro de su radio); se queda en TypeScript, mismo criterio que la grilla (ADR-0011).
 - M12 (segunda porcion): snapping a grilla durante el arrastre de una forma (grilla visible de fondo); se queda en TypeScript, no en Rust, pese a lo que ADR-0011 anticipaba originalmente (enmienda documentada: es aritmetica de interaccion, no algebra de negocio).
 - M12 (primera porcion): diagrama vectorial con rectangulo y linea seleccionables, arrastre con vista previa (un solo paso de deshacer) y entrada numerica exacta, SVG propio (ADR-0011); sin modulo de Rust todavia (geometria pura, sin algebra real). Corregido de paso un defecto real del ribbon (CollapsibleRibbon no descontaba su propio padding al decidir si un grupo entraba completo).
 - M11 (tercera porcion): grafica de dataset de puntos propios (x, y escritos a mano), con marcadores y union opcional entre ellos (ADR-0010); nuevo parse_points en el nucleo, evaluate_plots gana kind/points.

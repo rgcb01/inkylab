@@ -490,11 +490,13 @@ restricciones ni cotas con unidad todavía — ver ADR-0011 §Pendiente.
   muestra sus valores exactos arriba (X/Y/Ancho/Alto de un rectángulo,
   X1/Y1/X2/Y2 de una línea); clic en el lienzo vacío deselecciona.
 - **Mover**: arrastrar con el mouse (vista previa en vivo, sin tocar el
-  documento hasta soltar — un solo paso de deshacer por arrastre; el
-  punto de ancla de la forma se ajusta solo al punto de grilla más
-  cercano — segunda porción, 2026-11-27) o escribir un valor exacto en
-  cualquiera de los campos (sin snapping: es la vía para un valor que no
-  cae en la grilla).
+  documento hasta soltar — un solo paso de deshacer por arrastre). El
+  punto de ancla de la forma engancha a una esquina/extremo cercano de
+  OTRA forma del diagrama si hay una (tercera porción, gana sobre la
+  grilla); si no, al punto de grilla más cercano (segunda porción). Un
+  valor exacto escrito en cualquiera de los campos nunca tiene snapping —
+  es la vía para un valor que no cae en la grilla ni coincide con otra
+  forma.
 - **Esquema**: nuevo bloque `div[data-diagram]`, aditivo, sin cambio de
   esquema — un archivo sin ninguno simplemente no tiene diagramas (mismo
   criterio que el salto de página manual de M05). Las formas se guardan
@@ -502,23 +504,26 @@ restricciones ni cotas con unidad todavía — ver ADR-0011 §Pendiente.
 - Verificado con el núcleo real en la app nativa:
   `app/scripts/native-diagram-check.mjs` (captura en
   `docs/screenshots/diagram-native.png`): insertar, seleccionar, arrastrar
-  con el mouse real de WebView2, deshacer, editar un campo numérico exacto
-  (el SVG real lo refleja), agregar y eliminar una línea.
-- Pruebas: `app/tests/e2e/diagram.spec.ts` (12 pruebas: selección,
+  con el mouse real de WebView2, deshacer, snapping a grilla y a la
+  esquina real de otra forma, editar un campo numérico exacto (el SVG
+  real lo refleja), agregar y eliminar una línea.
+- Pruebas: `app/tests/e2e/diagram.spec.ts` (13 pruebas: selección,
   deselección, arrastre con un solo paso de deshacer, grilla visible y
-  snapping real al arrastrar, entrada numérica exacta sin snapping,
-  agregar/eliminar formas, axe). Sin pruebas de Rust: ni la geometría de
-  la primera porción ni el snapping de grilla de la segunda son álgebra
-  de negocio real — ver ADR-0011 §Decisión y §Enmienda (snapping a
-  grilla es aritmética de interacción, no se movió a `engineering-core`
-  pese a lo que el ADR original anticipaba).
+  snapping real al arrastrar —a la grilla y a la esquina de otra forma—,
+  entrada numérica exacta sin snapping, agregar/eliminar formas, axe). Sin
+  pruebas de Rust: ni la geometría de la primera porción ni el snapping
+  (grilla u otras formas) son álgebra de negocio real — ver ADR-0011
+  §Decisión y §Enmienda (snapping es aritmética de interacción entre
+  coordenadas sueltas, nunca se movió a `engineering-core` pese a lo que
+  el ADR original anticipaba).
 - Defecto real encontrado y corregido durante la primera porción (ribbon,
   no del diagrama en sí): agregar un quinto comando a "Contenido
   científico" recortaba ese grupo a 1024×600 — `CollapsibleRibbon.svelte`
   no descontaba su propio `padding` horizontal al decidir si un grupo
   entraba completo. Ver ADR-0011 §Primera porción implementada.
 - Pendiente (fuera de estas porciones, ver ADR-0011 §Pendiente): snapping
-  a otros objetos y a ángulos notables, desactivar el snapping con una
-  tecla, tamaño de grilla configurable, conectores, restricciones, cotas
-  con unidad real, integración con el inspector de propiedades, otras
-  formas (círculo, polígono, texto).
+  a ángulos notables (necesita poder arrastrar un extremo de línea por
+  separado), guía visual al enganchar con otra forma, desactivar el
+  snapping con una tecla, tamaño de grilla configurable, conectores,
+  restricciones, cotas con unidad real, integración con el inspector de
+  propiedades, otras formas (círculo, polígono, texto).

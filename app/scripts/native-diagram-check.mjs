@@ -99,6 +99,29 @@ out.xAfterSnapDrag = await field(0).inputValue();
 out.yAfterSnapDrag = await field(1).inputValue();
 out.gridDotCount = await diagram.locator(".diagram-canvas pattern .diagram-grid-dot").count();
 
+// Snapping a otra forma (tercera porción): una segunda forma chica, lejos
+// de la primera (sin superponerse en pantalla), con una esquina a
+// propósito fuera de grilla (400, 200); arrastrar la primera hasta ahí
+// debe enganchar a esa esquina exacta, no a la grilla (400, 200 ya es
+// múltiplo de 20 en X pero no en... usamos 403, 197 para que NINGÚN eje
+// caiga justo en la grilla).
+await diagram.getByRole("button", { name: /^(Agregar rectángulo|Add rectangle)$/ }).click();
+await field(0).fill("403");
+await field(1).fill("197");
+await field(2).fill("40");
+await field(3).fill("40");
+await rect.click({ position: { x: 5, y: 5 } });
+await page.waitForTimeout(600);
+const box3 = await rect.boundingBox();
+const dx3 = 403 - Number(out.xAfterSnapDrag);
+const dy3 = 197 - Number(out.yAfterSnapDrag);
+await page.mouse.move(box3.x + 5, box3.y + 5);
+await page.mouse.down();
+await page.mouse.move(box3.x + 5 + dx3, box3.y + 5 + dy3, { steps: 5 });
+await page.mouse.up();
+out.xAfterObjectSnap = await field(0).inputValue();
+out.yAfterObjectSnap = await field(1).inputValue();
+
 // Entrada numérica exacta.
 await field(2).fill("300");
 out.widthAttrAfterFieldEdit = await rect.getAttribute("width");
