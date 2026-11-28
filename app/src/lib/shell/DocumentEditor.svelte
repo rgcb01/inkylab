@@ -827,6 +827,23 @@
     pointer-events: stroke;
     cursor: move;
   }
+  /* Conectores (M12, cuarta porción, ADR-0011) */
+  .editor-slot :global(.diagram-tool-button-active) {
+    background: var(--document-table-header-bg);
+    border-color: var(--document-accent);
+    color: var(--document-accent);
+  }
+  .editor-slot :global(.diagram-shape-pending) {
+    stroke: var(--document-accent);
+    stroke-width: 2.5;
+    stroke-dasharray: 2 2;
+  }
+  .editor-slot :global(.diagram-connector) {
+    fill: none;
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    cursor: default;
+  }
   .editor-slot :global(.plot-tick) {
     font-family: var(--font-family-ui);
     font-size: 10px;

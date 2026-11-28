@@ -67,7 +67,14 @@ export type LineShape = {
   y2: number;
 };
 
-export type DiagramShape = RectShape | LineShape;
+/** Un conector (M12, cuarta porción, ADR-0011 §Cuarta porción): a
+    diferencia de `RectShape`/`LineShape`, no tiene coordenadas propias —
+    referencia dos formas existentes por id, y sus puntos visibles se
+    calculan en cada render (ver `connectorEndpoints`), nunca se guardan.
+    Por eso no es arrastrable y no participa como origen de `snapAnchor`. */
+export type ConnectorShape = { id: string; kind: "connector"; fromId: string; toId: string };
+
+export type DiagramShape = RectShape | LineShape | ConnectorShape;
 
 const VIEW_W = 560;
 const VIEW_H = 360;
@@ -126,6 +133,14 @@ function createDiagramNodeView() {
     const getSelected = () => selectionByDiagram.get(node.attrs.id) ?? null;
     const setSelected = (id: string | null) => selectionByDiagram.set(node.attrs.id, id);
 
+    // Estado del modo "Conectar" (ADR-0011 §Cuarta porción): ninguno de los
+    // dos es un atributo del nodo — son efímeros, como `dragging` más
+    // abajo. Declarados ya aquí (no junto a `dragging`) porque
+    // `renderShapes` los lee y el primer `render()` corre antes de donde
+    // `dragging` se declara hoy.
+    let connectMode = false;
+    let pendingConnectFrom: string | null = null;
+
     const dom = document.createElement("div");
     dom.className = "diagram-block";
 
@@ -142,12 +157,18 @@ function createDiagramNodeView() {
     addLineButton.className = "diagram-tool-button";
     addLineButton.textContent = m.diagram.addLine;
 
+    const connectButton = document.createElement("button");
+    connectButton.type = "button";
+    connectButton.className = "diagram-tool-button";
+    connectButton.textContent = m.diagram.connect;
+    connectButton.setAttribute("aria-pressed", "false");
+
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "diagram-tool-button";
     deleteButton.textContent = m.diagram.delete;
 
-    toolbar.append(addRectButton, addLineButton, deleteButton);
+    toolbar.append(addRectButton, addLineButton, connectButton, deleteButton);
 
     const fields = document.createElement("div");
     fields.className = "diagram-fields";
@@ -218,13 +239,19 @@ function createDiagramNodeView() {
           numberField(m.diagram.width, shape.width, (width) => replace({ width })),
           numberField(m.diagram.height, shape.height, (height) => replace({ height })),
         );
-      } else {
+      } else if (shape.kind === "line") {
         fields.append(
           numberField(m.diagram.x1, shape.x1, (x1) => replace({ x1 })),
           numberField(m.diagram.y1, shape.y1, (y1) => replace({ y1 })),
           numberField(m.diagram.x2, shape.x2, (x2) => replace({ x2 })),
           numberField(m.diagram.y2, shape.y2, (y2) => replace({ y2 })),
         );
+      } else {
+        // Un conector no tiene coordenadas propias que editar.
+        const info = document.createElement("span");
+        info.className = "diagram-no-selection";
+        info.textContent = m.diagram.connectorSelected;
+        fields.append(info);
       }
     }
 
@@ -265,15 +292,46 @@ function createDiagramNodeView() {
       svg.appendChild(border);
 
       const currentSelection = getSelected();
+
+      // Los conectores se dibujan primero (ADR-0011 §Cuarta porción): sus
+      // puntos se calculan en cada render a partir de las formas que
+      // referencian, nunca se guardan, y un conector sin forma válida de
+      // alguno de los dos lados simplemente no se dibuja (defensivo).
       for (const shape of preview) {
+        if (shape.kind !== "connector") continue;
+        const endpoints = connectorEndpoints(shape, preview);
+        if (!endpoints) continue;
         const selected = shape.id === currentSelection;
+        const hit = document.createElementNS(svgNS, "line");
+        hit.setAttribute("x1", String(endpoints.from.x));
+        hit.setAttribute("y1", String(endpoints.from.y));
+        hit.setAttribute("x2", String(endpoints.to.x));
+        hit.setAttribute("y2", String(endpoints.to.y));
+        hit.setAttribute("class", "diagram-shape-hitarea");
+        hit.setAttribute("data-shape-id", shape.id);
+        svg.appendChild(hit);
+        const el = document.createElementNS(svgNS, "line");
+        el.setAttribute("x1", String(endpoints.from.x));
+        el.setAttribute("y1", String(endpoints.from.y));
+        el.setAttribute("x2", String(endpoints.to.x));
+        el.setAttribute("y2", String(endpoints.to.y));
+        el.setAttribute("class", selected ? "diagram-connector diagram-shape-selected" : "diagram-connector");
+        el.setAttribute("data-shape-id", shape.id);
+        svg.appendChild(el);
+      }
+
+      for (const shape of preview) {
+        if (shape.kind === "connector") continue;
+        const selected = shape.id === currentSelection;
+        const pending = shape.id === pendingConnectFrom;
+        const extraClass = selected ? " diagram-shape-selected" : pending ? " diagram-shape-pending" : "";
         if (shape.kind === "rect") {
           const el = document.createElementNS(svgNS, "rect");
           el.setAttribute("x", String(shape.x));
           el.setAttribute("y", String(shape.y));
           el.setAttribute("width", String(Math.max(0, shape.width)));
           el.setAttribute("height", String(Math.max(0, shape.height)));
-          el.setAttribute("class", selected ? "diagram-shape diagram-shape-selected" : "diagram-shape");
+          el.setAttribute("class", `diagram-shape${extraClass}`);
           el.setAttribute("data-shape-id", shape.id);
           svg.appendChild(el);
         } else {
@@ -282,7 +340,7 @@ function createDiagramNodeView() {
           el.setAttribute("y1", String(shape.y1));
           el.setAttribute("x2", String(shape.x2));
           el.setAttribute("y2", String(shape.y2));
-          el.setAttribute("class", selected ? "diagram-shape diagram-shape-selected" : "diagram-shape");
+          el.setAttribute("class", `diagram-shape${extraClass}`);
           el.setAttribute("data-shape-id", shape.id);
           // Una línea sin grosor propio es difícil de agarrar con el mouse:
           // un trazo invisible más ancho por debajo amplía el área de click
@@ -307,7 +365,7 @@ function createDiagramNodeView() {
     render();
 
     let dragging:
-      | { id: string; start: { x: number; y: number }; original: DiagramShape }
+      | { id: string; start: { x: number; y: number }; original: RectShape | LineShape }
       | undefined;
 
     /** Esquina/extremo más cercano a `(x, y)` entre TODAS las otras formas
@@ -319,7 +377,7 @@ function createDiagramNodeView() {
       let best: { x: number; y: number } | undefined;
       let bestDist = SNAP_RADIUS;
       for (const other of shapes) {
-        if (other.id === excludeId) continue;
+        if (other.id === excludeId || other.kind === "connector") continue;
         const points =
           other.kind === "rect"
             ? [
@@ -348,7 +406,7 @@ function createDiagramNodeView() {
         esquina/extremo cercano de otra forma o, si no hay ninguna, a la
         grilla — el resto de la forma se traslada la misma distancia
         exacta, así que su tamaño/ángulo no cambia por el ajuste. */
-    function draggedShape(original: DiagramShape, dx: number, dy: number): DiagramShape {
+    function draggedShape(original: RectShape | LineShape, dx: number, dy: number): RectShape | LineShape {
       if (original.kind === "rect") {
         const anchor = snapAnchor(original.x + dx, original.y + dy, original.id);
         return { ...original, x: anchor.x, y: anchor.y };
@@ -361,6 +419,96 @@ function createDiagramNodeView() {
         x2: anchor.x + (original.x2 - original.x1),
         y2: anchor.y + (original.y2 - original.y1),
       };
+    }
+
+    /** Centro de una forma con área/extensión propia (nunca de un
+        conector, que no tiene coordenadas): para un rectángulo, su
+        centro; para una línea, su punto medio. */
+    function shapeCenter(shape: RectShape | LineShape): { x: number; y: number } {
+      if (shape.kind === "rect") return { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 };
+      return { x: (shape.x1 + shape.x2) / 2, y: (shape.y1 + shape.y2) / 2 };
+    }
+
+    /** Punto donde un conector toca `shape` al apuntar hacia `toward`
+        (ADR-0011 §Cuarta porción, punto 1): para un rectángulo, la
+        intersección del rayo desde su centro hacia `toward` con su
+        borde — un recorte real, no de centro a centro; para una línea,
+        que no tiene "adentro" que recortar, su propio centro sin
+        recorte. */
+    function connectorAnchor(
+      shape: RectShape | LineShape,
+      toward: { x: number; y: number },
+    ): { x: number; y: number } {
+      const center = shapeCenter(shape);
+      if (shape.kind === "line") return center;
+      const dx = toward.x - center.x;
+      const dy = toward.y - center.y;
+      if (dx === 0 && dy === 0) return center;
+      const halfW = shape.width / 2;
+      const halfH = shape.height / 2;
+      const scale = Math.min(dx === 0 ? Infinity : Math.abs(halfW / dx), dy === 0 ? Infinity : Math.abs(halfH / dy));
+      return { x: center.x + dx * scale, y: center.y + dy * scale };
+    }
+
+    /** Los dos puntos visibles de un conector, calculados a partir de las
+        formas actuales — nunca guardados. `undefined` si cualquiera de
+        las dos formas referenciadas ya no existe o es a su vez un
+        conector (defensivo: en uso normal esto no pasa, ver
+        `withoutShape`). */
+    function connectorEndpoints(
+      connector: ConnectorShape,
+      allShapes: DiagramShape[],
+    ): { from: { x: number; y: number }; to: { x: number; y: number } } | undefined {
+      const from = allShapes.find((s) => s.id === connector.fromId);
+      const to = allShapes.find((s) => s.id === connector.toId);
+      if (!from || !to || from.kind === "connector" || to.kind === "connector") return undefined;
+      return {
+        from: connectorAnchor(from, shapeCenter(to)),
+        to: connectorAnchor(to, shapeCenter(from)),
+      };
+    }
+
+    /** Quita la forma `id` y, en la misma operación, cualquier conector
+        cuyo `fromId` o `toId` sea `id` — nunca debe quedar un conector
+        con un id que ya no existe (ADR-0011 §Cuarta porción). */
+    function withoutShape(allShapes: DiagramShape[], id: string): DiagramShape[] {
+      const remaining = allShapes.filter((s) => s.id !== id);
+      return remaining.filter((s) => s.kind !== "connector" || (s.fromId !== id && s.toId !== id));
+    }
+
+    /** Activa o desactiva el modo "Conectar": siempre limpia el origen
+        pendiente, tanto al activarlo (empieza de cero) como al
+        desactivarlo (no debe sobrevivir fuera del modo). */
+    function setConnectMode(active: boolean) {
+      connectMode = active;
+      pendingConnectFrom = null;
+      connectButton.setAttribute("aria-pressed", String(active));
+      connectButton.classList.toggle("diagram-tool-button-active", active);
+    }
+
+    /** Un clic en el lienzo mientras el modo "Conectar" está activo. Un
+        conector no puede ser extremo de otro conector (no tiene
+        coordenadas con las que recortar), y conectar una forma consigo
+        misma no crea nada (se ignora en vez de cancelar el modo). */
+    function handleConnectClick(id: string | null) {
+      if (!id) {
+        pendingConnectFrom = null;
+        renderShapes();
+        return;
+      }
+      const shape = shapes.find((s) => s.id === id);
+      if (!shape || shape.kind === "connector") return;
+      if (!pendingConnectFrom) {
+        pendingConnectFrom = id;
+        renderShapes();
+        return;
+      }
+      if (pendingConnectFrom === id) return;
+      const connector: ConnectorShape = { id: newId(), kind: "connector", fromId: pendingConnectFrom, toId: id };
+      setConnectMode(false);
+      commit([...shapes, connector]);
+      setSelected(connector.id);
+      render();
     }
 
     const onMouseMove = (event: MouseEvent) => {
@@ -387,16 +535,30 @@ function createDiagramNodeView() {
     svg.addEventListener("mousedown", (event) => {
       const target = (event.target as Element).closest("[data-shape-id]");
       const id = target?.getAttribute("data-shape-id") ?? null;
+      if (connectMode) {
+        // Mismo motivo que el `preventDefault` del arrastre más abajo: sin
+        // esto, el mousedown nativo sobre el SVG puede mover el foco/la
+        // selección de texto fuera del editor, y un Ctrl+Z inmediatamente
+        // después deja de llegarle al undo real del documento.
+        event.preventDefault();
+        handleConnectClick(id);
+        return;
+      }
       setSelected(id);
       renderFields();
       renderShapes();
       if (!id) return;
       const shape = shapes.find((s) => s.id === id);
-      if (!shape) return;
+      if (!shape || shape.kind === "connector") return;
       event.preventDefault();
       dragging = { id, start: clientToSvg(svg, event.clientX, event.clientY), original: { ...shape } };
       window.addEventListener("mousemove", onMouseMove);
       window.addEventListener("mouseup", onMouseUp);
+    });
+
+    connectButton.addEventListener("click", () => {
+      setConnectMode(!connectMode);
+      renderShapes();
     });
 
     addRectButton.addEventListener("click", () => {
@@ -422,7 +584,8 @@ function createDiagramNodeView() {
     deleteButton.addEventListener("click", () => {
       const selected = getSelected();
       if (!selected) return;
-      commit(shapes.filter((s) => s.id !== selected));
+      if (selected === pendingConnectFrom) pendingConnectFrom = null;
+      commit(withoutShape(shapes, selected));
       setSelected(null);
       render();
     });
@@ -433,6 +596,9 @@ function createDiagramNodeView() {
         if (updatedNode.type.name !== node.type.name) return false;
         node = updatedNode;
         shapes = parseShapes(node.attrs.shapes);
+        if (pendingConnectFrom && !shapes.some((s) => s.id === pendingConnectFrom)) {
+          pendingConnectFrom = null;
+        }
         const selected = getSelected();
         if (selected && !shapes.some((s) => s.id === selected)) setSelected(null);
         render();
