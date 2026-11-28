@@ -25,11 +25,22 @@ la partición de tablas largas entre hojas) e impresión/PDF vectorial —
 ver sección abajo. Partir párrafos largos entre hojas hecho (punto 6 del
 backlog, ROADMAP.md); pendiente solo el resto de huérfanas/viudas (un
 párrafo de 3+ líneas puede dejar 1 sola línea de un lado).
-**M06 — Persistencia local**: en progreso avanzado. Guardar/guardar
-como/abrir `.engnb` real en disco, autoguardado, recuperación ante cierre
-inesperado (borradores ilegibles se apartan, nunca se borran), seis
-migraciones de esquema reales y probadas, carpeta de proyecto
-(`manifest.json` + `notebooks/`) — ver sección abajo.
+**M06 — Persistencia local**: **cerrado formalmente** (2026-11-27,
+commits `0e53c49`…`dd5adfe`). Guardar/guardar como/abrir `.engnb` real en
+disco con escritura atómica (temp + rename, nunca sobrescribe in-situ);
+autoguardado real cada 15s de documentos ya guardados; archivos recientes
+(listar, quitar uno, vaciar, el más reciente primero); recuperación ante
+cierre inesperado (borrador real en `AppLocalData`, reabierto solo; un
+borrador ilegible se aparta, nunca se borra); seis migraciones de esquema
+reales, cada una probada abriendo un archivo real de la versión anterior;
+carpeta de proyecto (`manifest.json` + `notebooks/`) con varios cuadernos
+reales. Pendiente, deliberadamente fuera de este cierre: indicador visual
+de "guardando…", distinguir un documento recuperado de uno nuevo,
+paquete `.siproj`, recordar el último proyecto abierto, renombrar un
+proyecto tras crearlo — ninguno es un hueco de lo que M06 promete
+(persistencia real, sin pérdida de datos), son mejoras de UX futuras. El
+usuario autorizó explícitamente el cierre (2026-11-27: "terminemos de 4 a
+7 formalmente").
 **M07 — Autoría matemática**: en progreso. Ecuaciones en línea y en
 bloque con entrada visual real vía MathLive (ADR-0004) — ver sección
 abajo.
