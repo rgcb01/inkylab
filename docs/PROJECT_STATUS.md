@@ -2864,6 +2864,47 @@ cambios: sin regresión.
 formato (necesitaría lectura de HTML del portapapeles, que el plugin no
 expone todavía), Buscar/Reemplazar (no existe la función).
 
+## M05: huérfanas/viudas de 3+ líneas — intento revertido (esta sesión)
+
+Tercer intento documentado sobre este mismo problema (los dos anteriores,
+ambos sobre el caso de 2 líneas, están en las secciones "M05: intento de
+partir párrafos largos por líneas — revertido" y "M05: partir párrafos
+largos por líneas, reintento con éxito" más arriba). Diseño: pegar la
+línea 1 (huérfana) y la última línea (viuda) de un párrafo de 3+ líneas a
+su vecina, extendiendo el alto del candidato de corte anterior en vez de
+omitir la línea sin más (ver el razonamiento completo, que sigue siendo
+válido, en el historial de este archivo). Verificado matemáticamente a
+mano para N=3,4,5 líneas y no rompió ninguna de las 17 pruebas existentes
+de paginación/tablas.
+
+**Por qué se revirtió**: al construir una prueba dedicada (40 párrafos
+idénticos de 4 líneas, para que alguno cayera de verdad en el punto
+peligroso) se encontró un caso real donde, CON el fix activo, un párrafo
+entero queda SIN decorar (un solo nodo de texto, ninguna marca de corte)
+mientras 2 de sus 4 líneas caen 20–100 px más abajo del margen inferior
+útil de su hoja — no un error de redondeo (la tolerancia del sistema es
+de 2 px), una línea entera cayendo fuera de la hoja. Confirmado que SIN
+el fix, ese mismo párrafo (12 de 40) SÍ se decora (se parte, de hecho
+como una huérfana real — el bug original que motivó esta porción), así
+que el fix cambió el resultado de "se parte mal" a "no se detecta que
+hace falta partirlo", una regresión distinta y peor. No se encontró la
+causa raíz exacta dentro del tiempo de esta sesión: el archivo ya advierte
+en sus propios comentarios sobre oscilaciones de convergencia entre
+pasadas (`unstablePasses`) cuando el conjunto de posiciones candidatas a
+corte cambia — sospecha más probable, sin confirmar, es una interacción
+entre el mapa de rellenos ya aplicados (`pads`, indexado por posición) y
+que ahora hay MENOS posiciones candidatas por párrafo (se fusionan dos
+líneas en una sola entrada) entre una pasada y la siguiente.
+
+Revertido por completo (`git checkout` sobre `pagination.ts` y
+`pagination.spec.ts`, sin dejar nada a medias) en vez de dejar una
+regresión real sin detectar. El diseño (fusionar alto, no solo omitir la
+candidata) sigue siendo la idea correcta tal como se derivó a mano; lo
+que falta es diagnosticar la interacción con el sistema de convergencia
+existente antes de reintentarlo — candidato a su propia sesión, con
+tiempo para instrumentar `measure()`/`computePageLayout()` pasada por
+pasada (no solo el resultado final) en vez de inferir desde afuera.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
