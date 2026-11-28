@@ -44,13 +44,15 @@ const table = (rows: number, cols = 3) =>
 
 /** Cada fila cae entera dentro del área útil de alguna hoja: el relleno de
     corte (si lo hay) vive en las celdas de la fila, no en el `<tr>` (una
-    fila ignora su propio relleno; ver pagination.ts). */
+    fila ignora su propio relleno; ver pagination.ts). Excluye el clon del
+    encabezado repetido (M05, continuación): no es una fila del documento,
+    es un widget visual — se verifica aparte, en pagination.spec.ts. */
 async function rowsInsideSheets(page: Page, marginMm: number) {
   return slot(page).evaluate((s, margin) => {
     const sheets = [...s.querySelectorAll(".page-sheet")].map((el) => el.getBoundingClientRect());
     const scale = s.getBoundingClientRect().width / ((210 * 96) / 25.4);
     const m = margin * scale;
-    const rows = [...s.querySelectorAll(".tiptap table tr")];
+    const rows = [...s.querySelectorAll(".tiptap table tr:not(.page-table-header-repeat)")];
     const bad: string[] = [];
     for (const row of rows) {
       const r = row.getBoundingClientRect();
@@ -90,9 +92,22 @@ test("una tabla larga se parte entre dos de sus filas, sin perder ninguna", asyn
   expect(r.bad).toEqual([]);
 
   // El documento real (modelo y archivo) sigue teniendo las 41 filas:
-  // la paginación es de vista, no corta ni duplica contenido.
-  await expect(editor(page).locator("table tr")).toHaveCount(41);
-  await expect(editor(page).locator("table tr").nth(20)).toContainText("Fila 20");
+  // la paginación es de vista, no corta ni duplica contenido (el clon del
+  // encabezado repetido no cuenta: no es contenido real, ver más abajo).
+  await expect(editor(page).locator("table tr:not(.page-table-header-repeat)")).toHaveCount(41);
+  await expect(
+    editor(page).locator("table tr:not(.page-table-header-repeat)").nth(20),
+  ).toContainText("Fila 20");
+
+  // El encabezado se repite al empezar hoja nueva (M05, continuación): al
+  // menos un clon visual, con el mismo texto que la fila de encabezado
+  // real.
+  const headerText = await editor(page).locator("table tr").first().textContent();
+  const repeats = await editor(page).locator("table tr.page-table-header-repeat").all();
+  expect(repeats.length).toBeGreaterThan(0);
+  for (const rep of repeats) {
+    expect(await rep.textContent()).toBe(headerText);
+  }
 
   // El relleno de corte está en las celdas (la fila lo ignora): al menos
   // una celda de primera columna tiene relleno superior real.
@@ -124,6 +139,26 @@ test("una tabla partida se imprime sin encoger y sin perder filas", async ({ pag
   await expect
     .poll(async () => (await rowsInsideSheets(page, 25.4)).sheets)
     .toBeGreaterThanOrEqual(2);
+
+  // El encabezado repetido (M05, continuación) también debe partir hoja de
+  // PAPEL ahí (print.css): con media print forzado, el clon sigue
+  // llevando `page-start-break` (break-before: page) y es lo primero que
+  // aparece en su hoja, no la fila real que sigue.
+  await page.emulateMedia({ media: "print" });
+  const printInfo = await slot(page).evaluate(() => {
+    const reps = [...document.querySelectorAll("tr.page-table-header-repeat")];
+    return reps.map((rep) => ({
+      hasBreakClass: rep.classList.contains("page-start-break"),
+      breakBefore: getComputedStyle(rep).breakBefore,
+    }));
+  });
+  expect(printInfo.length).toBeGreaterThan(0);
+  for (const r of printInfo) {
+    expect(r.hasBreakClass).toBe(true);
+    expect(r.breakBefore).toBe("page");
+  }
+  await page.emulateMedia({ media: "screen" });
+
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   const text = pdf.toString("latin1");
   // Cada página del PDF: el papel A4 completo (sin encoger por el salto).

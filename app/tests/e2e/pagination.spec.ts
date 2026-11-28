@@ -314,3 +314,59 @@ test("con zoom las hojas y los cortes se mantienen (es la misma vista escalada)"
     expect((await unitsInsideSheets(page, 25.4)).bad).toEqual([]);
   }
 });
+
+test("una tabla larga repite su fila de encabezado al empezar hoja nueva", async ({ page }) => {
+  await newDoc(page);
+  const header = "<tr><th>Variable</th><th>Valor</th><th>Unidad</th></tr>";
+  const rows = Array.from(
+    { length: 80 },
+    (_, i) => `<tr><td>V${i + 1}</td><td>${i + 1}</td><td>V</td></tr>`,
+  ).join("");
+  await pasteHtml(page, `<table>${header}${rows}</table>`);
+  await expect(indicator(page)).toHaveText(/de [2-9]$/);
+
+  const result = await slot(page).evaluate((s, marginPx) => {
+    const sheets = [...s.querySelectorAll(".page-sheet")].map((el) => el.getBoundingClientRect());
+    const scale = s.getBoundingClientRect().width / ((210 * 96) / 25.4);
+    const m = marginPx * scale;
+    const table = s.querySelector(".tiptap table");
+    const headerRow = table?.querySelector("tr") ?? null;
+    const headerText = headerRow?.textContent ?? "";
+    const repeats = table ? [...table.querySelectorAll("tr.page-table-header-repeat")] : [];
+    const checks = repeats.map((rep) => {
+      const r = rep.getBoundingClientRect();
+      // Una fila ignora su propio relleno (CSS2 §17.6.1.1, ver el
+      // comentario de módulo de pagination.ts): el relleno real vive en
+      // sus celdas (`tr.page-start > th`), no en el `<tr>` — hay que leerlo
+      // de una celda hija, no del propio `getComputedStyle(rep)` (que para
+      // el `<tr>` da "0px", la regla no lo toca a él). El borde superior
+      // de la CAJA del clon no se mueve; es ese relleno el que la estira y
+      // lleva el CONTENIDO (el encabezado visible) hasta el margen.
+      const firstCell = rep.firstElementChild;
+      const cellPad = firstCell ? parseFloat(getComputedStyle(firstCell).paddingTop) : 0;
+      const visualTop = r.top + cellPad;
+      const sheet = sheets.find((sh) => visualTop >= sh.top - 2 && visualTop <= sh.bottom + 2);
+      const nearTop = sheet ? Math.abs(visualTop - (sheet.top + m)) <= 2 : false;
+      const next = rep.nextElementSibling;
+      const nextR = next?.getBoundingClientRect() ?? null;
+      const adjoins = nextR ? Math.abs(nextR.top - r.bottom) <= 1 : false;
+      return { text: rep.textContent, nearTop, adjoins, hasSheet: !!sheet };
+    });
+    return { headerText, repeatCount: repeats.length, checks, sheetCount: sheets.length };
+  }, 25.4 * PX_PER_MM);
+
+  expect(result.repeatCount).toBe(result.sheetCount - 1);
+  for (const c of result.checks) {
+    expect(c.text).toBe(result.headerText);
+    expect(c.hasSheet).toBe(true);
+    expect(c.nearTop).toBe(true);
+    expect(c.adjoins).toBe(true);
+  }
+  // La paginación es de vista: el documento sigue con una sola tabla de 81
+  // filas (encabezado + 80), nunca se duplica contenido real. (El `<table>`
+  // va envuelto en un `.tableWrapper` propio de la extensión de tablas.)
+  await expect(slot(page).locator(".tiptap table")).toHaveCount(1);
+  await expect(
+    slot(page).locator(".tiptap table > tbody > tr:not(.page-table-header-repeat)"),
+  ).toHaveCount(81);
+});

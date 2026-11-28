@@ -28,10 +28,13 @@ formalmente").
 **M05 — Layout de página profesional**: en progreso avanzado. Tamaño y
 márgenes reales, orientación y formato por página, encabezados/pies/
 numeración, zoom y ajustar al ancho, paginación real de vista (incluida
-la partición de tablas largas entre hojas) e impresión/PDF vectorial —
-ver sección abajo. Partir párrafos largos entre hojas hecho (punto 6 del
-backlog, ROADMAP.md); pendiente solo el resto de huérfanas/viudas (un
-párrafo de 3+ líneas puede dejar 1 sola línea de un lado).
+la partición de tablas largas entre hojas, con repetición del encabezado
+de tabla al empezar hoja nueva) e impresión/PDF vectorial — ver sección
+abajo. Partir párrafos largos entre hojas hecho (punto 6 del backlog,
+ROADMAP.md); pendiente el resto de huérfanas/viudas (un párrafo de 3+
+líneas puede dejar 1 sola línea de un lado — intento revertido y
+documentado) y las reglas (rulers) horizontales/verticales (no
+empezadas).
 **M06 — Persistencia local**: **cerrado formalmente** (2026-11-27,
 commits `0e53c49`…`dd5adfe`). Guardar/guardar como/abrir `.engnb` real en
 disco con escritura atómica (temp + rename, nunca sobrescribe in-situ);
@@ -2905,6 +2908,80 @@ existente antes de reintentarlo — candidato a su propia sesión, con
 tiempo para instrumentar `measure()`/`computePageLayout()` pasada por
 pasada (no solo el resultado final) en vez de inferir desde afuera.
 
+## M05: repetir encabezado de tabla partida entre hojas (esta sesión)
+
+Segundo de los tres gaps de M05 que el usuario pidió cerrar completos
+(2026-11-27: "terminemos de 4 a 7 formalmente", alcance máximo en las
+tres preguntas de `AskUserQuestion`). Límite documentado desde que se
+implementó la partición de tablas por filas (sección "M05: tablas
+partidas entre hojas" más arriba): una tabla larga se parte entre hojas,
+pero su fila de encabezado no se repetía en la hoja siguiente.
+
+**Mecanismo**: si la primera fila de la tabla es de encabezado
+(`withHeaderRow` al insertarla; se detecta mirando si la primera celda de
+la primera fila es un nodo `tableHeader`, el tipo que usa
+`@tiptap/extension-table` para `<th>`), la fila que empieza hoja nueva
+recibe, además de su propia unidad de corte, un `Decoration.widget`
+insertado justo antes: un `<tr>` clon de las celdas reales del
+encabezado (`cloneNode`, reconstruido en cada medición desde el DOM real,
+así que sigue al encabezado si cambia). Es válido como hijo del mismo
+`<tbody>` que ya envuelve las filas (`TableView` de prosemirror-tables).
+No es contenido real — ProseMirror marca los widgets
+`contenteditable="false"`, y además lleva `pointer-events: none` /
+`user-select: none` propios (DocumentEditor.svelte) para que no se pueda
+seleccionar ni interactuar con él.
+
+**El relleno de corte vive en el clon, no en la fila real**: una fila
+(`<tr>`) ignora su propio `padding` (límite ya conocido de este módulo).
+El clon es lo primero del flujo en la hoja nueva, así que es él quien
+lleva `--page-break-pad` y las clases `page-start`/`page-start-break` (y,
+al imprimir, `break-before: page` — comprobado con
+`page.emulateMedia({media:"print"})` en el test, no solo inferido); la
+fila real que sigue no necesita relleno propio, queda justo debajo del
+clon a su alto natural.
+
+**Defecto real encontrado y corregido antes de darlo por terminado**: el
+alto que el clon agrega (relleno MÁS el alto natural del encabezado) SÍ
+desplaza la posición medida de la fila real (es un hermano anterior, a
+diferencia del propio relleno de cualquier otra unidad, que nunca mueve
+el borde superior de quien lo lleva — por eso el truco del relleno
+funciona en todo el resto del módulo). Sin corregirlo, una prueba
+dedicada con una tabla de 80 filas y 3 hojas mostraba el PRIMER
+encabezado repetido bien colocado pero el SEGUNDO desplazado hacia abajo
+por exactamente un alto de encabezado (confirmado numéricamente,
+instrumentando `computePageLayout` pasada por pasada): el relleno
+(`removed`) que cada corte de tabla resta para las unidades siguientes
+no se devolvía (`added`) en la misma medida, porque solo se devolvía el
+relleno (`pad`) y no el alto del clon que ese relleno realmente agrega.
+Corregido sumando ambos (`heightByPos`, un mapa del alto ya medido de
+cada unidad por posición, construido según avanza la misma pasada) solo
+cuando la fila realmente inserta un clon.
+
+**Verificado**:
+- `app/tests/e2e/pagination.spec.ts` — prueba nueva con una tabla de 80
+  filas (3 hojas): cada clon tiene el mismo texto que el encabezado real,
+  cae en el margen superior de su hoja (geometría exacta, con el mismo
+  ajuste de "una fila ignora su propio relleno, hay que leerlo de una
+  celda hija" que ya usa `unitsInsideSheets`) y la fila real que sigue
+  queda justo debajo sin hueco; el documento real sigue con 81 filas (no
+  se duplica contenido).
+- `app/tests/e2e/table-pagination.spec.ts` — actualizado para excluir el
+  clon de sus conteos genéricos de `tr` (no es una fila del documento) y
+  ampliado con la comprobación de impresión (`break-before: page` real,
+  con media print forzado).
+- Suite completa (332 pruebas e2e): sin regresiones — el único fallo
+  observado (`zoom.spec.ts`, clic/selección a 150%/200%) es intermitente
+  por contención de varios workers en paralelo, confirmado pasando en
+  aislamiento (`--workers=1`) antes y después de este cambio.
+- `npm run check` (0 errores) y `eslint` sobre los archivos tocados (sin
+  avisos).
+
+**Pendiente, fuera de esta porción**: repetirlo también si la tabla
+cruza una página conceptual con otro formato (caso no cubierto, solo el
+de página normal); columnas con `colspan`/`rowspan` en el encabezado no
+se probaron explícitamente (el clon copia las celdas reales tal cual,
+debería funcionar, pero no hay una prueba dedicada).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -2914,11 +2991,15 @@ pasada (no solo el resultado final) en vez de inferir desde afuera.
 4. M00–M04, **M06, M08 y M09 cerrados formalmente**. M05 y M07 en
    progreso avanzado (ver §Milestone actual arriba para el detalle real de
    cada uno — no asumir que dice "primera porción": varios ya van muy por
-   delante de eso). El punto 6 del backlog (partir párrafos largos por
-   líneas, M05) quedó hecho tras un reintento con otra técnica (medir
-   sobre un clon oculto de solo texto, ver la sección propia arriba);
-   pendiente solo el resto de huérfanas/viudas (un párrafo de 3+ líneas
-   puede dejar 1 sola línea de un lado). **M10** (tablas con fórmulas y
+   delante de eso). De los tres gaps de M05 que quedaron del cierre de M04
+   a M07 (2026-11-27, alcance máximo): partir párrafos largos por líneas
+   quedó hecho tras un reintento con otra técnica (medir sobre un clon
+   oculto de solo texto, ver la sección propia arriba) y repetir el
+   encabezado de una tabla partida también quedó hecho (ver la sección
+   propia arriba); pendiente el resto de huérfanas/viudas (un párrafo de
+   3+ líneas puede dejar 1 sola línea de un lado — intento revertido y
+   documentado, bug real no diagnosticado) y las reglas (rulers)
+   horizontales/verticales (no empezadas). **M10** (tablas con fórmulas y
    referencias reales) quedó hecho — era un hallazgo, no una construcción
    (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
    fórmulas). **M11** (graficación 2D): primera, segunda y tercera

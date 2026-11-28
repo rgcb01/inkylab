@@ -225,6 +225,13 @@
   .editor-slot :global(.tiptap tr.page-start > th) {
     padding-top: var(--page-break-pad) !important;
   }
+  /* Encabezado de tabla repetido (M05, continuación, pagination.ts): clon
+     visual de la fila de encabezado insertado como widget, no contenido
+     real — no se selecciona ni se interactúa con él, solo se ve. */
+  .editor-slot :global(.tiptap tr.page-table-header-repeat) {
+    user-select: none;
+    pointer-events: none;
+  }
   /* Texto de una página conceptual con otro ancho o margen que el
      documento (pagination.ts): márgenes laterales relativos al relleno del
      editor. */

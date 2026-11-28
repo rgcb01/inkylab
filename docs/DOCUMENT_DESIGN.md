@@ -213,10 +213,21 @@ como ya pasaba con los elementos de una lista.
   heredan la misma variable CSS — el efecto visual es idéntico. Lo mismo
   en impresión (`tr.page-start.page-start-break`, con el margen de página
   en vez del relleno de pantalla).
-- **Límite**: no repite el encabezado de la tabla en la hoja siguiente
-  (pendiente); una sola fila más alta que el área útil no se parte por
+- **Encabezado repetido (M05, continuación — implementado)**: si la
+  primera fila es de encabezado (`withHeaderRow`, celdas `tableHeader`), la
+  fila que empieza hoja nueva lleva delante un clon visual de esa fila
+  (`Decoration.widget`, no contenido real — ProseMirror lo marca
+  `contenteditable="false"`; se reconstruye en cada medición desde el DOM
+  real, así que sigue el encabezado si cambia). El relleno de corte y
+  `break-before: page` (impresión) van en el CLON, no en la fila real que
+  sigue (una fila ignora su propio relleno — ver arriba): el clon es lo
+  primero del flujo, así que es él quien debe saltar a la hoja nueva.
+- **Límite**: una sola fila más alta que el área útil no se parte por
   líneas (igual que un párrafo así, límite general de la paginación).
-- Pruebas: `app/tests/e2e/table-pagination.spec.ts`; nativo:
+- Pruebas: `app/tests/e2e/pagination.spec.ts` (geometría del clon, su
+  relleno vive en sus celdas igual que en cualquier fila) y
+  `app/tests/e2e/table-pagination.spec.ts` (filas reales, impresión);
+  nativo:
   `app/scripts/native-table-pagination-check.mjs` (exportado a PDF real
   con `export_pdf`, no solo el de Playwright).
 - **Líneas sueltas (huérfanas/viudas)**: siguen sin control dedicado para

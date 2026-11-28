@@ -98,11 +98,13 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    intermedia (por página); referencia calificada explícita (`capA.V`).
    Pendiente, fuera de este punto: subcapítulos reales y mutabilidad
    `constante | variable` (ver ADR-0007).
-6. M05: ~~partir tablas largas entre hojas por filas~~ y ~~partir
-   párrafos largos por líneas~~ hecho (un párrafo de 2 líneas nunca se
-   parte, a propósito — evita la huérfana/viuda exacta); pendiente el
-   resto de huérfanas/viudas (un párrafo de 3+ líneas puede dejar 1 sola
-   línea de un lado).
+6. M05: ~~partir tablas largas entre hojas por filas~~, ~~repetir el
+   encabezado de una tabla partida~~ y ~~partir párrafos largos por
+   líneas~~ hecho (un párrafo de 2 líneas nunca se parte, a propósito —
+   evita la huérfana/viuda exacta); pendiente el resto de huérfanas/viudas
+   (un párrafo de 3+ líneas puede dejar 1 sola línea de un lado — intento
+   revertido y documentado en PROJECT_STATUS.md, bug real no
+   diagnosticado).
 7. **Siguiente tramo** (decidido con el usuario, 2026-11-21): con M08–M09
    cerrados, pasar a M10–M11 en vez de seguir profundizando el modelo de
    cálculo — mostrar valor de dominio demostrable.

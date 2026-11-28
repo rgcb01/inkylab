@@ -29,8 +29,42 @@ import {
  * `<tr>` con 50px de relleno no cambia de alto). La decoración sigue yendo
  * en el `<tr>` (igual código que para un `<li>`); DocumentEditor.svelte y
  * print.css trasladan el relleno a sus celdas con un selector hijo
- * (`tr.page-start > td/th`), heredando la misma variable CSS. Límite
- * conocido: no repite el encabezado de la tabla en la hoja siguiente.
+ * (`tr.page-start > td/th`), heredando la misma variable CSS.
+ *
+ * **Encabezado de tabla repetido** (M05, continuación): si la primera fila
+ * de la tabla es de encabezado (`withHeaderRow`, celdas `tableHeader`), la
+ * fila que empieza hoja nueva recibe además un widget (`Decoration.widget`)
+ * con un clon de las celdas de esa fila de encabezado, insertado justo
+ * antes como otro `<tr>` del mismo `<tbody>` (válido: `TableView` de
+ * prosemirror-tables ya envuelve las filas en `<tbody>`). No es contenido
+ * real (ProseMirror marca los widgets `contenteditable="false"`); se
+ * reconstruye en cada medición desde el DOM real de la fila de encabezado.
+ *
+ * El relleno de corte de esta fila (`--page-break-pad`, clases
+ * `page-start`/`page-start-break`) va en el CLON, no en la fila real (ver
+ * el comentario de `buildDecorations`): la fila no tiene relleno propio, y
+ * el alto que el clon agrega SÍ desplaza la posición medida de la fila
+ * real (es un hermano anterior, a diferencia del propio relleno, que
+ * nunca mueve el borde superior de quien lo lleva — por eso el truco del
+ * relleno funciona para todo lo demás en este módulo). `measure()` mide
+ * ese alto directamente del clon ya en el DOM (`LayoutUnit::widgetPad`) y
+ * `computePageLayout` lo resta de la posición ANTES de decidir el corte de
+ * esta fila (único caso que lo necesita) — sin eso, la fila real se vería
+ * ya "dentro" de la hoja nueva en la segunda pasada y el corte
+ * desaparecería, para reaparecer en la siguiente (oscilación sin fin,
+ * comprobado antes de esta forma final).
+ *
+ * Esa resta debe "devolverse" también a las unidades SIGUIENTES (no solo a
+ * esta fila), igual que ya hace `removed` con cualquier relleno — pero acá
+ * lo que de verdad se agregó de forma permanente al documento no es solo
+ * el relleno (`pad`): es el relleno MÁS el alto natural de la fila de
+ * encabezado (lo que el propio clon ocupa). `added` suma ambos
+ * (`heightByPos`, el alto ya medido de esa fila de encabezado, siempre
+ * antes en el documento) solo cuando esta fila realmente empieza hoja con
+ * un clon insertado — si no, suma solo `pad`, igual que cualquier otra
+ * unidad (comprobado: sumar solo `pad` aquí deja a la unidad SIGUIENTE a
+ * un corte de tabla con un alto de encabezado de más, reaparece entero en
+ * el corte que sigue si hay otro).
  *
  * Páginas conceptuales (ADR-0008, PageStartExtension.ts): cada marca de
  * página nueva empieza una sección con su propio formato. Las hojas se
@@ -102,7 +136,15 @@ export type SheetBox = {
     reales se vuelven saltos de página del papel (print.css). `line`: esta
     unidad es una línea dentro de un párrafo (ver `LayoutUnit::line`); si
     rompe aquí, la decoración es en línea (`Decoration.inline`), no de nodo. */
-export type PageBreak = { pos: number; pad: number; startsPage: boolean; line?: LineInfo };
+export type PageBreak = {
+  pos: number;
+  pad: number;
+  startsPage: boolean;
+  line?: LineInfo;
+  /** Fila de encabezado a repetir (clon visual) justo antes de esta, si
+      rompe aquí (ver `Structure::units::tableHeaderPos`). */
+  tableHeaderPos?: number;
+};
 
 /** Metadatos de una unidad que es una línea dentro de un párrafo más largo
     que una línea (M05, partir párrafos). `index`/`count`: posición dentro
@@ -135,6 +177,18 @@ export type LayoutUnit = {
   /** Esta unidad es una línea dentro de un párrafo (M05, partir párrafos
       largos) — ver `LineInfo`. Ausente: unidad normal (nodo completo). */
   line?: LineInfo;
+  /** Ver `Structure::units::tableHeaderPos`. */
+  tableHeaderPos?: number;
+  /** Alto (px sin zoom) del clon del encabezado YA renderizado justo antes
+      de esta unidad (si lo hay esta pasada) — no es el relleno de ESTA
+      unidad (no tiene relleno propio, ver el comentario de módulo), es
+      alto de un HERMANO anterior, así que sí desplaza su propia posición
+      medida (a diferencia del propio relleno, que nunca mueve el borde
+      superior de la unidad que lo lleva). Se resta de `top` antes de
+      decidir el corte de ESTA unidad (único caso que lo necesita) y se
+      suma a `removed` igual que `currentPad`, para las unidades
+      siguientes. */
+  widgetPad?: number;
 };
 
 export type PageLayout = { breaks: PageBreak[]; pageCount: number; sheets: SheetBox[] };
@@ -183,12 +237,20 @@ export function computePageLayout(
   let lastBottom = 0;
   let page = 0;
   let placed = 0; // unidades ya colocadas en la hoja actual
+  // Alto de cada unidad ya procesada, por posición: para una fila que
+  // empieza hoja y repite encabezado, el widget insertado antes agrega su
+  // relleno MÁS el alto natural de la fila de encabezado (ya medida, va
+  // antes en el documento) — no solo el relleno, a diferencia de toda
+  // otra unidad (ver `widgetPad` más abajo).
+  const heightByPos = new Map<number, number>();
 
   for (const u of units) {
     const sec = u.sec ?? 0;
-    const top = u.top - removed + added;
+    const widgetPad = u.widgetPad ?? 0;
+    const top = u.top - removed + added - widgetPad;
     const height = u.height - u.currentPad;
-    removed += u.currentPad;
+    heightByPos.set(u.pos, height);
+    removed += u.currentPad + widgetPad;
     // Hoja en la que cae la unidad (las que sobresalen ocupan hojas de su
     // misma sección).
     while (top + EPS >= nextTop(page)) {
@@ -227,8 +289,9 @@ export function computePageLayout(
       }
     }
     if (pad > EPS || startsPage) {
-      breaks.push({ pos: u.pos, pad, startsPage, line: u.line });
-      added += pad;
+      breaks.push({ pos: u.pos, pad, startsPage, line: u.line, tableHeaderPos: u.tableHeaderPos });
+      const insertsHeaderWidget = startsPage && u.tableHeaderPos !== undefined;
+      added += insertsHeaderWidget ? pad + (heightByPos.get(u.tableHeaderPos!) ?? 0) : pad;
     }
     lastBottom = top + pad + height;
     placed += 1;
@@ -305,14 +368,56 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
       );
     });
   }
+  // Encabezado de tabla repetido (M05, continuación): un clon visual de la
+  // fila de encabezado, insertado como widget justo antes de la primera
+  // fila de la tabla en la hoja nueva. No es contenido real del documento
+  // (ProseMirror marca un widget como no editable) — se reconstruye en
+  // cada medición a partir del DOM real de la fila de encabezado, así que
+  // si esa fila cambia (texto, columnas), el clon la sigue.
+  //
+  // El relleno de corte (`--page-break-pad`) y las clases `page-start` /
+  // `page-start-break` van en el CLON, no en la fila real que sigue: una
+  // fila (`<tr>`) ignora su propio relleno (ver el comentario de módulo),
+  // así que lo que de verdad baja el contenido hasta la hoja siguiente es
+  // el relleno aplicado a las celdas del elemento que esté PRIMERO en el
+  // flujo — y eso es ahora el clon, no la fila real (que ya no necesita
+  // relleno propio: queda justo debajo del clon, a su alto natural). Al
+  // imprimir, `break-before: page` también debe caer ahí (print.css): el
+  // salto de papel tiene que ocurrir ANTES del encabezado repetido, no
+  // entre el encabezado y su primera fila.
+  const tableHeaderDecos: Decoration[] = [];
   for (const b of breaks) {
     // Las de línea ya se decoraron arriba, agrupadas; la primera línea de
     // un párrafo (sin `line`, o índice 0) es una unidad normal: el párrafo
     // entero pasa a la hoja siguiente, igual que un párrafo corto.
     if (b.line && b.line.index > 0) continue;
-    const e = at(b.pos);
-    e.cls.push(b.startsPage ? "page-start page-start-break" : "page-start");
-    e.style.push(`--page-break-pad: ${b.pad.toFixed(2)}px`);
+    const isTableContinuation = b.startsPage && b.tableHeaderPos !== undefined;
+    if (!isTableContinuation) {
+      const e = at(b.pos);
+      e.cls.push(b.startsPage ? "page-start page-start-break" : "page-start");
+      e.style.push(`--page-break-pad: ${b.pad.toFixed(2)}px`);
+      continue;
+    }
+    const headerPos = b.tableHeaderPos!;
+    const pad = b.pad;
+    tableHeaderDecos.push(
+      Decoration.widget(
+        b.pos,
+        (view) => {
+          const headerRow = view.nodeDOM(headerPos);
+          const row = document.createElement("tr");
+          row.className = "page-table-header-repeat page-start page-start-break";
+          row.style.setProperty("--page-break-pad", `${pad.toFixed(2)}px`);
+          if (headerRow instanceof HTMLElement && headerRow.tagName === "TR") {
+            for (const cell of Array.from(headerRow.children)) {
+              row.appendChild(cell.cloneNode(true));
+            }
+          }
+          return row;
+        },
+        { side: -1, key: `table-header-repeat-${headerPos}-${b.pos}` },
+      ),
+    );
   }
   for (const i of insets) {
     const e = at(i.pos);
@@ -325,7 +430,7 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
       `page: ink-sec-${i.sec}`,
     );
   }
-  const decos: Decoration[] = [...inlineDecos];
+  const decos: Decoration[] = [...inlineDecos, ...tableHeaderDecos];
   for (const [pos, e] of byPos) {
     const node = doc.nodeAt(pos);
     if (!node) continue;
@@ -344,7 +449,16 @@ type Structure = {
       `paragraph`: es un párrafo de primer nivel — candidato a partirse por
       líneas si no cabe entero (M05); las unidades de lista/tabla no (fuera
       de esta porción). */
-  units: { pos: number; forced: boolean; sec: number; paragraph: boolean }[];
+  units: {
+    pos: number;
+    forced: boolean;
+    sec: number;
+    paragraph: boolean;
+    /** Esta unidad es una fila de tabla DESPUÉS de la de encabezado (si la
+        tabla tiene una, M05 continuación): posición de esa fila de
+        encabezado, para repetirla cuando esta fila empiece hoja. */
+    tableHeaderPos?: number;
+  }[];
   /** Nodos de primer nivel con su sección. */
   blocks: { pos: number; sec: number }[];
   /** Formato propio de cada sección; la 0 (implícita) no fija nada. */
@@ -385,8 +499,17 @@ function collectStructure(state: EditorState): Structure {
       // vez de pasar entera a la hoja siguiente. El relleno de corte va a
       // las celdas de la fila (ver el comentario de módulo): el `<tr>`
       // decorado es solo dónde vive, no dónde se ve.
+      const firstRow = node.firstChild;
+      const hasHeaderRow = firstRow?.firstChild?.type.name === "tableHeader";
+      const headerPos = hasHeaderRow ? offset + 1 : undefined;
       node.forEach((_row, rowOffset) => {
-        units.push({ pos: offset + 1 + rowOffset, forced: forceNext, sec, paragraph: false });
+        units.push({
+          pos: offset + 1 + rowOffset,
+          forced: forceNext,
+          sec,
+          paragraph: false,
+          tableHeaderPos: rowOffset > 0 ? headerPos : undefined,
+        });
         forceNext = false;
       });
       return;
@@ -598,13 +721,30 @@ function measure(
         continue;
       }
     }
+    // Fila de tabla después del encabezado: su propio relleno vive en el
+    // clon que la precede (widget), no en ella (ver el comentario de
+    // `buildDecorations`) — no tiene relleno propio que buscar en `pads`,
+    // pero si ese clon ya está en el DOM esta pasada, su alto SÍ desplaza
+    // la posición medida de esta fila (es un hermano anterior, no su
+    // propio relleno) y hay que decírselo a `computePageLayout` aparte
+    // (`widgetPad`, nunca como `currentPad`: no es el alto de ESTA fila).
+    let widgetPad: number | undefined;
+    if (u.tableHeaderPos !== undefined) {
+      const prev = el.previousElementSibling;
+      widgetPad =
+        prev instanceof HTMLElement && prev.classList.contains("page-table-header-repeat")
+          ? prev.getBoundingClientRect().height / sc.scale
+          : 0;
+    }
     units.push({
       pos: u.pos,
       top: (r.top - sc.rect.top) / sc.scale,
       height: r.height / sc.scale,
-      currentPad: pads.get(u.pos) ?? 0,
+      currentPad: u.tableHeaderPos !== undefined ? 0 : (pads.get(u.pos) ?? 0),
       forced: u.forced,
       sec: u.sec,
+      tableHeaderPos: u.tableHeaderPos,
+      widgetPad,
     });
   }
   return computePageLayout(units, geos, gapPx);
