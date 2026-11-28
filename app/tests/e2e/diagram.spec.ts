@@ -463,6 +463,43 @@ test("deshacer la creación de la forma pendiente a mitad del modo Conectar no d
   await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(1);
 });
 
+test("sin violaciones de axe con el modo Conectar activo y con un conector seleccionado", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await addSecondRectAlignedHorizontally(page); // lejos de rect1, no se superponen
+
+  let results = await new AxeBuilder({ page })
+    .include(".diagram-block")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+
+  await blocks(page).getByRole("button", { name: "Conectar" }).click();
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  results = await new AxeBuilder({ page })
+    .include(".diagram-block")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+
+  await blocks(page).locator("rect.diagram-shape").nth(1).click();
+  // Ver el comentario del test "seleccionar un conector...": un `<line>`
+  // SVG sin relleno no es "visible" para Playwright, así que se hace clic
+  // en el centro de su `boundingBox` con el mouse real en vez de
+  // `locator.click()`.
+  const hitBox = (await blocks(page).locator("line.diagram-shape-hitarea").boundingBox())!;
+  await page.mouse.click(hitBox.x + hitBox.width / 2, hitBox.y + hitBox.height / 2);
+  results = await new AxeBuilder({ page })
+    .include(".diagram-block")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
 test("sin violaciones de axe, sin selección y con una forma seleccionada", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
