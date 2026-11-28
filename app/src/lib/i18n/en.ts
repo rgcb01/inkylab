@@ -320,6 +320,11 @@ export const en: Messages = {
     points: "Points",
     pointsPlaceholder: "x, y per line",
     connectPoints: "Connect points",
+    title: "Title",
+    titlePlaceholder: "Chart title",
+    xLabel: "X axis label",
+    yLabel: "Y axis label",
+    color: "Curve color",
   },
 
   diagram: {

@@ -700,6 +700,62 @@
     font-family: var(--font-family-ui);
     font-size: var(--font-size-sm);
   }
+  /* Personalización (M11, cuarta porción, ADR-0010): misma familia visual
+     que el resto de la cabecera — inputs de texto con el estilo de
+     `.plot-expression`, el color usa el widget nativo del navegador. */
+  .editor-slot :global(.plot-personalization-fields:not([hidden])) {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .editor-slot :global(.plot-title) {
+    field-sizing: content;
+    min-width: 8ch;
+    max-width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 1px var(--space-1);
+    color: var(--document-text);
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.plot-x-label),
+  .editor-slot :global(.plot-y-label) {
+    field-sizing: content;
+    width: 10ch;
+    max-width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 1px var(--space-1);
+    color: var(--document-text);
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.plot-title:hover),
+  .editor-slot :global(.plot-x-label:hover),
+  .editor-slot :global(.plot-y-label:hover) {
+    border-color: var(--document-rule);
+  }
+  .editor-slot :global(.plot-title:focus),
+  .editor-slot :global(.plot-x-label:focus),
+  .editor-slot :global(.plot-y-label:focus) {
+    border-color: var(--document-accent);
+    background: var(--document-table-header-bg);
+    box-shadow: 0 0 0 1px var(--document-accent);
+    outline: none;
+  }
+  .editor-slot :global(.plot-color) {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--document-rule);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    cursor: pointer;
+  }
   .editor-slot :global(.plot-canvas) {
     display: block;
     width: 100%;

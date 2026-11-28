@@ -4,7 +4,8 @@
 
 Aceptado e implementado (M11, primera porción, 2026-11-21; segunda
 porción —referenciar variables de otros cálculos—, 2026-11-21; tercera
-porción —datasets, puntos propios—, 2026-11-22).
+porción —datasets, puntos propios—, 2026-11-22; cuarta porción
+—personalización: título, etiquetas de ejes y color—, 2026-11-28).
 
 ## Contexto
 
@@ -174,6 +175,54 @@ muestras:
   compartido entre una curva de función y un dataset, para no duplicar esa
   parte entre los dos modos.
 
+### Cuarta porción: personalización (título, etiquetas de ejes, color)
+
+El resto del "Pendiente" de esta ADR agrupaba cuatro cosas bajo
+"Personalización": color de la curva, título, etiquetas de los ejes,
+número de muestras configurable y ticks intermedios reales. Las dos
+últimas quedan fuera a propósito de esta porción — tocan el comando
+Tauri `evaluate_plots` (número de muestras) o requieren lógica de escala
+de ejes nueva (ticks intermedios), mientras que título/etiquetas/color
+son aditivos y puramente de presentación en TypeScript, sin pasar por
+Rust: un "right-sizing" deliberado para que esta porción siga siendo un
+entregable probable de punta a punta por sí solo (`writing-plans`).
+Quedan documentadas de nuevo como pendientes al final de esta sección.
+
+- **Cuatro atributos nuevos en `Plot`, aditivos** (sin cambio de esquema,
+  mismo criterio que `kind`/`points`/`connect`): `title`, `xLabel`,
+  `yLabel` (los tres strings, default `""`) y `color` (string hex o
+  vacío, default `""`). Un archivo guardado antes de esta porción sigue
+  abriendo igual — ningún atributo nuevo tiene valor por defecto distinto
+  de "no personalizado".
+- **Dónde van los controles**: una fila nueva en `plot-header`
+  (`plot-personalization-fields`), compartida entre `kind: "function"` y
+  `kind: "dataset"` (la personalización no depende del tipo de gráfica,
+  a diferencia de los campos de expresión/rango vs. puntos), con el mismo
+  patrón de inputs a mano ya usado (`<input type="text">` para
+  título/etiquetas, `<input type="color">` nativo para el color — sin
+  selector de color propio, ADR ya rechazó traer una librería de
+  gráficos completa por el mismo principio de "nada de funcionalidad
+  decorativa"). Deliberadamente NO en el inspector de propiedades: esa
+  integración sigue sin existir para gráficas (ver "Pendiente" de la
+  ADR), y construirla seria una pieza mucho más grande que personalizar
+  tres textos y un color.
+- **`color` vacío ≡ el aspecto de siempre**: si `color === ""`, la curva/
+  los puntos siguen pintados por la clase CSS existente
+  (`--document-accent`), cero regresión visual en cualquier gráfica ya
+  creada. Si `color` tiene un valor, se aplica como `style="stroke: …"` /
+  `style="fill: …"` inline en la `<polyline>`/`<circle>`, que en CSS gana
+  sobre la clase — sin tocar `drawFrame` (los ejes/borde/ticks SIEMPRE
+  quedan neutros, solo la curva/los puntos cambian de color).
+- **Espacio dinámico, no reservado siempre**: el `viewBox` del SVG crece
+  SOLO en los lados donde hay algo que dibujar — `title` no vacío agrega
+  una franja arriba, `xLabel` agrega una franja abajo, `yLabel` agrega
+  una franja a la izquierda (texto rotado -90°) — así una gráfica sin
+  nada personalizado ocupa exactamente el mismo espacio que antes de esta
+  porción (mismo criterio de cero regresión que el color). `toViewBox` y
+  `drawFrame` pasan a recibir el área real de trazado (sus bordes, ya
+  desplazados por esas franjas) en vez de asumir siempre `VIEW_W`/
+  `VIEW_H` fijos.
+
 ## Verificado
 
 - `crates/engineering-core/src/plot.rs`: 16 pruebas — 9 de `sample_function`
@@ -239,9 +288,13 @@ muestras:
   que lo pida todavía.
 - **Gráficos estadísticos** (barras, dispersión con regresión…): el resto
   del alcance de M11.
-- **Personalización**: color de la curva, título, etiquetas de los ejes,
-  número de muestras configurable, ticks intermedios reales (hoy solo las
-  4 esquinas).
+- **Número de muestras configurable** (de "Personalización"): sigue fijo
+  en `SAMPLE_STEPS = 200`, sin control en la interfaz — toca el comando
+  Tauri `evaluate_plots`, pieza aparte.
+- **Ticks intermedios reales** (de "Personalización"): el eje sigue
+  mostrando solo sus 4 esquinas (min/max de cada eje), nunca marcas
+  intermedias — necesita lógica de escala (elegir un paso "redondo"
+  según el rango) que la cuarta porción no construyó.
 - **Integración con el inspector de propiedades**: hoy seleccionar una
   gráfica no muestra nada especial en "Propiedades del documento" (a
   diferencia de un cálculo o una tabla).

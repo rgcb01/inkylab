@@ -327,6 +327,11 @@ export const es = {
     points: "Puntos",
     pointsPlaceholder: "x, y por línea",
     connectPoints: "Unir puntos",
+    title: "Título",
+    titlePlaceholder: "Título de la gráfica",
+    xLabel: "Etiqueta del eje X",
+    yLabel: "Etiqueta del eje Y",
+    color: "Color de la curva",
   },
 
   diagram: {

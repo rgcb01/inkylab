@@ -405,6 +405,62 @@ test("sin violaciones de axe con un dataset trazado y con sus puntos unidos", as
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
 
+test("un color personalizado se pinta en la curva", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect.poll(async () => requestCount(page)).toBeGreaterThan(0);
+  await blocks(page).locator(".plot-color").fill("#ff0000");
+  await expect(blocks(page).locator("polyline.plot-curve")).toHaveAttribute(
+    "style",
+    /stroke:\s*#ff0000/,
+  );
+});
+
+test("deshacer un cambio de color lo revierte en un solo paso", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect.poll(async () => requestCount(page)).toBeGreaterThan(0);
+  await page.waitForTimeout(600);
+  await blocks(page).locator(".plot-color").fill("#00ff00");
+  await expect(blocks(page).locator("polyline.plot-curve")).toHaveAttribute(
+    "style",
+    /stroke:\s*#00ff00/,
+  );
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(blocks(page).locator("polyline.plot-curve")).not.toHaveAttribute(
+    "style",
+    /stroke:\s*#00ff00/,
+  );
+});
+
+test("un color personalizado no aparece cuando la gráfica muestra un error", async ({ page }) => {
+  await installPlotMock(page, { error: "mensaje de error real" });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect(blocks(page).locator(".plot-error")).toContainText("mensaje de error real");
+  await blocks(page).locator(".plot-color").fill("#ff0000");
+  await expect(blocks(page).locator(".plot-error")).toBeVisible();
+  await expect(blocks(page).locator("polyline.plot-curve")).toHaveCount(0);
+});
+
 test("sin documento abierto, el comando de gráfica está deshabilitado", async ({ page }) => {
   await page.goto("/");
   await expect(

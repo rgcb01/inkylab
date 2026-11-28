@@ -298,7 +298,36 @@ function createPlotNodeView() {
     datasetFields.className = "plot-dataset-fields";
     datasetFields.append(pointsInput, connectLabel);
 
-    header.append(kindSelect, functionFields, datasetFields);
+    const titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.className = "plot-title";
+    titleInput.setAttribute("aria-label", m.plot.title);
+    titleInput.placeholder = m.plot.titlePlaceholder;
+    titleInput.value = node.attrs.title;
+
+    const xLabelInput = document.createElement("input");
+    xLabelInput.type = "text";
+    xLabelInput.className = "plot-x-label";
+    xLabelInput.setAttribute("aria-label", m.plot.xLabel);
+    xLabelInput.value = node.attrs.xLabel;
+
+    const yLabelInput = document.createElement("input");
+    yLabelInput.type = "text";
+    yLabelInput.className = "plot-y-label";
+    yLabelInput.setAttribute("aria-label", m.plot.yLabel);
+    yLabelInput.value = node.attrs.yLabel;
+
+    const colorInput = document.createElement("input");
+    colorInput.type = "color";
+    colorInput.className = "plot-color";
+    colorInput.setAttribute("aria-label", m.plot.color);
+    colorInput.value = node.attrs.color || "#1f6feb";
+
+    const personalizationFields = document.createElement("span");
+    personalizationFields.className = "plot-personalization-fields";
+    personalizationFields.append(titleInput, xLabelInput, yLabelInput, colorInput);
+
+    header.append(kindSelect, functionFields, datasetFields, personalizationFields);
 
     const svg = document.createElementNS(svgNS, "svg") as SVGSVGElement;
     svg.setAttribute("class", "plot-canvas");
@@ -343,6 +372,7 @@ function createPlotNodeView() {
         const poly = document.createElementNS(svgNS, "polyline");
         poly.setAttribute("points", current.join(" "));
         poly.setAttribute("class", "plot-curve");
+        if (node.attrs.color) poly.setAttribute("style", `stroke: ${node.attrs.color}`);
         svg.appendChild(poly);
         current = [];
       };
@@ -381,6 +411,7 @@ function createPlotNodeView() {
         const poly = document.createElementNS(svgNS, "polyline");
         poly.setAttribute("points", coords.join(" "));
         poly.setAttribute("class", "plot-curve");
+        if (node.attrs.color) poly.setAttribute("style", `stroke: ${node.attrs.color}`);
         svg.appendChild(poly);
       }
       for (const p of points) {
@@ -390,6 +421,7 @@ function createPlotNodeView() {
         circle.setAttribute("cy", String(py));
         circle.setAttribute("r", "3.5");
         circle.setAttribute("class", "plot-point");
+        if (node.attrs.color) circle.setAttribute("style", `fill: ${node.attrs.color}`);
         svg.appendChild(circle);
       }
     }
@@ -432,6 +464,10 @@ function createPlotNodeView() {
     kindSelect.addEventListener("change", () => commit({ kind: kindSelect.value }));
     pointsInput.addEventListener("input", () => commit({ points: pointsInput.value }));
     connectInput.addEventListener("change", () => commit({ connect: connectInput.checked }));
+    titleInput.addEventListener("input", () => commit({ title: titleInput.value }));
+    xLabelInput.addEventListener("input", () => commit({ xLabel: xLabelInput.value }));
+    yLabelInput.addEventListener("input", () => commit({ yLabel: yLabelInput.value }));
+    colorInput.addEventListener("input", () => commit({ color: colorInput.value }));
 
     return {
       dom,
@@ -447,6 +483,11 @@ function createPlotNodeView() {
         if (connectInput.checked !== Boolean(node.attrs.connect)) {
           connectInput.checked = Boolean(node.attrs.connect);
         }
+        if (titleInput.value !== node.attrs.title) titleInput.value = node.attrs.title;
+        if (xLabelInput.value !== node.attrs.xLabel) xLabelInput.value = node.attrs.xLabel;
+        if (yLabelInput.value !== node.attrs.yLabel) yLabelInput.value = node.attrs.yLabel;
+        const colorValue = node.attrs.color || "#1f6feb";
+        if (colorInput.value !== colorValue) colorInput.value = colorValue;
         syncKindVisibility();
         render();
         return true;
@@ -523,6 +564,33 @@ export const Plot = Node.create({
         parseHTML: (element: HTMLElement) => element.getAttribute("data-connect") === "true",
         renderHTML: (attributes: { connect: boolean }) =>
           attributes.connect ? { "data-connect": "true" } : {},
+      },
+      // Cuarta porción (personalización, ADR-0010): los cuatro, aditivos y
+      // vacíos por defecto — un archivo guardado antes de esta porción
+      // sigue abriendo con el mismo aspecto (nada personalizado).
+      title: {
+        default: "",
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-title") ?? "",
+        renderHTML: (attributes: { title: string }) =>
+          attributes.title ? { "data-title": attributes.title } : {},
+      },
+      xLabel: {
+        default: "",
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-x-label") ?? "",
+        renderHTML: (attributes: { xLabel: string }) =>
+          attributes.xLabel ? { "data-x-label": attributes.xLabel } : {},
+      },
+      yLabel: {
+        default: "",
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-y-label") ?? "",
+        renderHTML: (attributes: { yLabel: string }) =>
+          attributes.yLabel ? { "data-y-label": attributes.yLabel } : {},
+      },
+      color: {
+        default: "",
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-color") ?? "",
+        renderHTML: (attributes: { color: string }) =>
+          attributes.color ? { "data-color": attributes.color } : {},
       },
     };
   },
