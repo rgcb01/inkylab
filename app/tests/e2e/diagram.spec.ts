@@ -104,6 +104,41 @@ test("arrastrar una forma la mueve y queda como UN solo paso de deshacer", async
   await expect(yField).toHaveValue("40");
 });
 
+test("el lienzo muestra una grilla de puntos visible", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+
+  await expect(blocks(page).locator(".diagram-canvas pattern .diagram-grid-dot")).toHaveCount(1);
+});
+
+test("arrastrar ajusta la posición al punto de grilla más cercano, no a donde soltó el mouse", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+
+  const rect = blocks(page).locator("rect.diagram-shape").first();
+  await rect.click();
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  const yField = blocks(page).getByLabel("Y", { exact: true });
+  await page.waitForTimeout(600);
+
+  // (53, 27) no es un múltiplo de la grilla (20): sin snapping terminaría
+  // en (93, 67); con snapping, en el punto de grilla más cercano (100, 60).
+  const center = await rectCenter(page);
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + 53, center.y + 27, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(xField).toHaveValue("100");
+  await expect(yField).toHaveValue("60");
+});
+
 test("editar un campo numérico mueve la forma con precisión exacta", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);

@@ -4,21 +4,33 @@ import { m } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 
 /**
- * Bloque de diagrama vectorial (M12, primera porción — ADR-0011): formas
- * geométricas simples (rectángulo, línea), seleccionables, que se mueven
- * arrastrando (con vista previa local, sin IPC) y se editan con entrada
- * numérica exacta. Sin snapping, conectores, restricciones ni cotas con
- * unidad todavía — ADR-0011 decide que esa lógica, cuando exista, va a
- * `engineering-core` (Rust); mientras un diagrama sea solo geometría suelta
- * no hay álgebra que mover ahí, así que esta porción es, a propósito,
- * 100 % TypeScript/SVG, igual criterio que la primera porción de tablas
- * (M10) no tocó Rust hasta que hizo falta de verdad.
+ * Bloque de diagrama vectorial (M12 — ADR-0011): formas geométricas simples
+ * (rectángulo, línea), seleccionables, que se mueven arrastrando (con vista
+ * previa local, sin IPC) y se editan con entrada numérica exacta. Sin
+ * conectores, restricciones ni cotas con unidad todavía — ADR-0011 decide
+ * que esa lógica, cuando exista, va a `engineering-core` (Rust); mientras
+ * un diagrama sea solo geometría suelta no hay álgebra que mover ahí, así
+ * que la primera porción fue, a propósito, 100 % TypeScript/SVG, igual
+ * criterio que la primera porción de tablas (M10) no tocó Rust hasta que
+ * hizo falta de verdad.
  *
  * Un arrastre no genera una transacción por cada `mousemove`: se previsualiza
  * localmente (`current`, fuera del documento) y se confirma una sola vez al
  * soltar el mouse (`commit`) — un solo paso de deshacer por arrastre, mismo
  * principio que el debounce del cálculo vivo llevado a su extremo natural
  * (ver ADR-0011 §Por qué).
+ *
+ * **Segunda porción** (snapping a grilla, ADR-0011 §Enmienda): arrastrar
+ * una forma ajusta su posición al punto de grilla más cercano — pero,
+ * a diferencia de lo que anticipaba ADR-0011 originalmente, esto NO pasó a
+ * `engineering-core`: redondear a un múltiplo de grilla es aritmética
+ * trivial (no álgebra de negocio con unidades ni restricciones), y
+ * calcularlo en Rust habría exigido un viaje de ida y vuelta por IPC en
+ * CADA `mousemove` del arrastre para que la vista previa realmente
+ * "enganche" en vivo — justo lo que ADR-0011 ya había descartado por
+ * rendimiento. La entrada numérica exacta de los campos sigue sin
+ * snapping (es, a propósito, la vía para un valor que no cae en la
+ * grilla).
  */
 
 declare module "@tiptap/core" {
@@ -51,6 +63,11 @@ export type DiagramShape = RectShape | LineShape;
 
 const VIEW_W = 560;
 const VIEW_H = 360;
+/** Tamaño de la grilla (unidades del diagrama): el rectángulo por defecto
+    (40, 40, 160×100) cae justo en ella a propósito, para que el primer
+    diagrama ya se vea alineado. */
+const GRID_SIZE = 20;
+const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
 
 /** Formas por defecto al insertar: un rectángulo visible de entrada, igual
     criterio que un cálculo o una gráfica no empiezan completamente vacíos. */
@@ -200,8 +217,34 @@ function createDiagramNodeView() {
       }
     }
 
+    const gridPatternId = `diagram-grid-${node.attrs.id}`;
+
     function renderShapes(preview: DiagramShape[] = shapes) {
       svg.replaceChildren();
+
+      const defs = document.createElementNS(svgNS, "defs");
+      const pattern = document.createElementNS(svgNS, "pattern");
+      pattern.setAttribute("id", gridPatternId);
+      pattern.setAttribute("width", String(GRID_SIZE));
+      pattern.setAttribute("height", String(GRID_SIZE));
+      pattern.setAttribute("patternUnits", "userSpaceOnUse");
+      const dot = document.createElementNS(svgNS, "circle");
+      dot.setAttribute("cx", "0.5");
+      dot.setAttribute("cy", "0.5");
+      dot.setAttribute("r", "0.75");
+      dot.setAttribute("class", "diagram-grid-dot");
+      pattern.appendChild(dot);
+      defs.appendChild(pattern);
+      svg.appendChild(defs);
+
+      const gridBg = document.createElementNS(svgNS, "rect");
+      gridBg.setAttribute("x", "0.5");
+      gridBg.setAttribute("y", "0.5");
+      gridBg.setAttribute("width", String(VIEW_W - 1));
+      gridBg.setAttribute("height", String(VIEW_H - 1));
+      gridBg.setAttribute("fill", `url(#${gridPatternId})`);
+      svg.appendChild(gridBg);
+
       const border = document.createElementNS(svgNS, "rect");
       border.setAttribute("x", "0.5");
       border.setAttribute("y", "0.5");
@@ -256,16 +299,32 @@ function createDiagramNodeView() {
       | { id: string; start: { x: number; y: number }; original: DiagramShape }
       | undefined;
 
+    /** Posición arrastrada, con el punto de ANCLA de la forma (su esquina
+        para un rectángulo, su primer extremo para una línea) ajustado a la
+        grilla más cercana — el resto de la forma se traslada la misma
+        distancia exacta, así que su tamaño/ángulo no cambia por el
+        redondeo (solo dónde queda su ancla). */
+    function draggedShape(original: DiagramShape, dx: number, dy: number): DiagramShape {
+      if (original.kind === "rect") {
+        return { ...original, x: snap(original.x + dx), y: snap(original.y + dy) };
+      }
+      const x1 = snap(original.x1 + dx);
+      const y1 = snap(original.y1 + dy);
+      return {
+        ...original,
+        x1,
+        y1,
+        x2: x1 + (original.x2 - original.x1),
+        y2: y1 + (original.y2 - original.y1),
+      };
+    }
+
     const onMouseMove = (event: MouseEvent) => {
       if (!dragging) return;
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const original = dragging.original;
-      const moved: DiagramShape =
-        original.kind === "rect"
-          ? { ...original, x: original.x + dx, y: original.y + dy }
-          : { ...original, x1: original.x1 + dx, y1: original.y1 + dy, x2: original.x2 + dx, y2: original.y2 + dy };
+      const moved = draggedShape(dragging.original, dx, dy);
       renderShapes(shapes.map((s) => (s.id === dragging!.id ? moved : s)));
     };
     const onMouseUp = (event: MouseEvent) => {
@@ -273,11 +332,7 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const original = dragging.original;
-      const moved: DiagramShape =
-        original.kind === "rect"
-          ? { ...original, x: original.x + dx, y: original.y + dy }
-          : { ...original, x1: original.x1 + dx, y1: original.y1 + dy, x2: original.x2 + dx, y2: original.y2 + dy };
+      const moved = draggedShape(dragging.original, dx, dy);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;

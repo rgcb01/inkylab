@@ -1,10 +1,12 @@
-// Diagrama vectorial, primera porción (M12, ADR-0011) en la app NATIVA:
-// insertar crea un rectángulo real; seleccionarlo muestra sus valores
-// exactos; arrastrarlo con el mouse real de WebView2 lo mueve (un solo
-// paso de deshacer); un campo numérico lo mueve con precisión exacta;
-// "Agregar línea" crea una segunda forma seleccionada; "Eliminar forma" la
-// borra. Sin núcleo de Rust (geometría pura, ver ADR-0011): a diferencia
-// de plot/calculation, nada de esto pasa por `invoke`. Uso (desde app/):
+// Diagrama vectorial (M12, ADR-0011) en la app NATIVA: insertar crea un
+// rectángulo real; seleccionarlo muestra sus valores exactos; arrastrarlo
+// con el mouse real de WebView2 lo mueve (un solo paso de deshacer) y lo
+// ajusta a la grilla más cercana (segunda porción); un campo numérico lo
+// mueve con precisión exacta, SIN snapping; "Agregar línea" crea una
+// segunda forma seleccionada; "Eliminar forma" la borra. Sin núcleo de
+// Rust (geometría pura y snapping son aritmética de interacción, ver
+// ADR-0011 §Decisión/§Enmienda): a diferencia de plot/calculation, nada
+// de esto pasa por `invoke`. Uso (desde app/):
 // node scripts/native-diagram-check.mjs <carpeta-salida>
 import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
@@ -82,6 +84,20 @@ out.yAfterDrag = await field(1).inputValue();
 await page.keyboard.press("Control+z");
 out.xAfterUndo = await field(0).inputValue();
 out.yAfterUndo = await field(1).inputValue();
+
+// Snapping a grilla (segunda porción): un desplazamiento que NO es
+// múltiplo de 20 (53, 27) debe terminar en el punto de grilla más
+// cercano (100, 60 desde 40,40) con el mouse REAL del WebView2 — no solo
+// en el navegador de inspección sintético.
+await page.waitForTimeout(600);
+const box2 = await rect.boundingBox();
+await page.mouse.move(box2.x + box2.width / 2, box2.y + box2.height / 2);
+await page.mouse.down();
+await page.mouse.move(box2.x + box2.width / 2 + 53, box2.y + box2.height / 2 + 27, { steps: 5 });
+await page.mouse.up();
+out.xAfterSnapDrag = await field(0).inputValue();
+out.yAfterSnapDrag = await field(1).inputValue();
+out.gridDotCount = await diagram.locator(".diagram-canvas pattern .diagram-grid-dot").count();
 
 // Entrada numérica exacta.
 await field(2).fill("300");

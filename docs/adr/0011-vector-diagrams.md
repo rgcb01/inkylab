@@ -6,7 +6,9 @@ Aceptada la arquitectura (2026-11-22); primera porción implementada el mismo
 día (ver "Primera porción implementada"): rectángulo y línea, seleccionables,
 con arrastre en vivo y entrada numérica exacta — deliberadamente sin ningún
 cálculo real todavía, así que esta porción no tocó `engineering-core` (ver
-"Decisión" y "Por qué").
+"Decisión" y "Por qué"). Segunda porción (2026-11-27): snapping a grilla
+durante el arrastre — ver "Enmienda (segunda porción)", que corrige una
+afirmación demasiado amplia de la Decisión original.
 
 ## Contexto
 
@@ -92,6 +94,35 @@ precedente directo en ADR-0010 (gráfica de función):
   synchronamente — un arrastre es ese mismo patrón llevado a su extremo
   natural (evaluar solo al soltar, no en cada frame).
 
+## Enmienda (segunda porción, 2026-11-27): el snapping simple no fue a Rust
+
+La Decisión original agrupó "snapping" junto con restricciones y cotas con
+unidad como algo que, en cuanto existiera, iría a `engineering-core`. Al
+implementar snapping a grilla de verdad, esa previsión resultó demasiado
+amplia:
+
+- Redondear una coordenada al múltiplo de grilla más cercano
+  (`Math.round(v / GRID_SIZE) * GRID_SIZE`) no es álgebra de negocio con
+  unidades ni un sistema de restricciones — es aritmética de una línea,
+  de la misma naturaleza que mapear un punto del dominio al `viewBox` de
+  una gráfica (`toViewBox` en `PlotExtension.ts`, siempre TypeScript).
+- Para que el snapping se SIENTA en vivo (la forma "engancha" en la grilla
+  mientras se arrastra, no recién al soltar), el cálculo tiene que correr
+  en CADA `mousemove` — exactamente el round-trip a Rust por cada frame
+  que la Decisión original ya había descartado por rendimiento (ver "Por
+  qué"). Ponerlo en Rust habría exigido romper esa otra regla para cumplir
+  esta, una contradicción que solo aparece al implementarlo de verdad.
+
+Snapping a grilla se queda en TypeScript (`snap()`, `DiagramExtension.ts`).
+El criterio que SÍ se sostiene — y que esta porción no tocó — es más
+angosto de lo que decía el texto original: Rust entra cuando hay una
+cantidad con significado de dominio (una unidad física, una restricción
+entre dos objetos que un solver debe resolver), no por el solo hecho de
+que una posición se ajuste a un valor "más prolijo". Snapping a OTROS
+OBJETOS (sus bordes/esquinas) y a ÁNGULOS NOTABLES probablemente sigan el
+mismo criterio que la grilla (distancias y ángulos entre coordenadas
+sueltas, sin unidad) — se confirma cuando les toque su porción.
+
 ## Diseño (para cuando exista la primera porción con álgebra real)
 
 - Un diagrama es un bloque átomo más (`diagram`, misma familia que
@@ -106,9 +137,10 @@ precedente directo en ADR-0010 (gráfica de función):
   bilingüe (`message(lang)`, mismo patrón que `EvalError`/`SheetError`/
   `PointsError`) y sus propias pruebas unitarias antes de tocar
   TypeScript (TDD, como el resto del proyecto).
-- Snapping (grilla, otros objetos, ángulos notables) es cálculo geométrico
-  real (distancias, proyecciones, intersecciones) — mismo criterio: en
-  cuanto exista, va a Rust, no a una función de utilidad en TypeScript.
+- Snapping a grilla es aritmética de interacción, no álgebra de negocio:
+  se queda en TypeScript (ver "Enmienda" arriba). Snapping a otros objetos
+  y a ángulos notables, cuando lleguen, se evalúan con el mismo criterio
+  (no asumir Rust solo porque el texto original de este ADR lo sugería).
 - Un diagrama nuevo tipo de nodo es aditivo (como `plot` lo fue para el
   esquema 7): un archivo sin ninguno simplemente no tiene diagramas, sin
   subir `FILE_SCHEMA_VERSION` por el solo hecho de añadir el tipo de nodo.
@@ -164,35 +196,58 @@ primera vez.
   umbral de `ribbon-overflow.spec.ts` (Portapapeles/Fuente/Documento) se
   corrió de 250 a 260px en consecuencia (ver el comentario en ese archivo).
 
+## Segunda porción implementada (2026-11-27): snapping a grilla
+
+Arrastrar una forma ajusta su punto de ancla (la esquina de un rectángulo,
+el primer extremo de una línea) al múltiplo de grilla más cercano
+(`GRID_SIZE = 20`, mismo valor que ya usaba el rectángulo por defecto); el
+resto de la forma se traslada la misma distancia exacta, así que su
+tamaño/ángulo no cambia por el redondeo. La grilla se dibuja como un
+patrón de puntos tenues (`<pattern>` SVG, un solo elemento reusado en todo
+el lienzo, no un punto por intersección a mano). La entrada numérica
+exacta de los campos sigue sin snapping a propósito — es la vía para un
+valor que no cae en la grilla. Sin toggle para desactivarlo todavía (ver
+Pendiente).
+
 ## Verificado
 
-- `app/tests/e2e/diagram.spec.ts`: 10 pruebas — insertar crea un
+- `app/tests/e2e/diagram.spec.ts`: 12 pruebas — insertar crea un
   rectángulo visible sin nada seleccionado; clic en una forma la
   selecciona y muestra sus valores exactos; clic en el lienzo vacío
   deselecciona; arrastrar mueve la forma y queda como UN solo paso de
   deshacer (separado de la inserción, pasado el `newGroupDelay` de
-  `prosemirror-history`); editar un campo numérico mueve con precisión
-  exacta; "Agregar línea" crea una línea seleccionada con sus propios
-  campos; "Agregar rectángulo" agrega una segunda forma sin tocar la
-  primera; "Eliminar forma" la borra y vuelve a ocultar los campos; axe
-  (WCAG 2 A/AA) sin selección y con una forma seleccionada; el comando
-  está deshabilitado sin documento abierto. Sin ninguna prueba de Rust —
-  no hay módulo nuevo en `engineering-core` (consistente con la Decisión).
+  `prosemirror-history`); el lienzo muestra la grilla de puntos; arrastrar
+  ajusta la posición al punto de grilla más cercano (53, 27 de
+  desplazamiento termina en 100, 60 — no en 93, 67, prueba de que el
+  snapping actúa de verdad); editar un campo numérico mueve con precisión
+  exacta (sin snapping); "Agregar línea" crea una línea seleccionada con
+  sus propios campos; "Agregar rectángulo" agrega una segunda forma sin
+  tocar la primera; "Eliminar forma" la borra y vuelve a ocultar los
+  campos; axe (WCAG 2 A/AA) sin selección y con una forma seleccionada; el
+  comando está deshabilitado sin documento abierto. Sin ninguna prueba de
+  Rust — no hay módulo nuevo en `engineering-core` (consistente con la
+  Decisión y la Enmienda).
 - Verificado con la app nativa real (`app/scripts/native-diagram-check.mjs`,
-  nuevo, captura en `docs/screenshots/diagram-native.png`): insertar,
+  captura en `docs/screenshots/diagram-native.png`): insertar,
   seleccionar (valores reales `X=40 Y=40`), arrastrar con el mouse real de
   WebView2 (`X=90 Y=70` tras el arrastre), deshacer (`X=40 Y=40` de
   nuevo), editar "Ancho" a 300 y confirmar que el `<rect>` real del SVG lo
   refleja, agregar una línea (seleccionada) y eliminarla.
 - `cargo test --workspace`, `cargo clippy --workspace`, `npm run lint` y
   `svelte-check` limpios (sin cambios en Rust, como ya señaló la
-  Decisión). Suite Playwright completa: 320/321 (el único fallo es la
-  intermitencia pre-existente de `zoom.spec.ts` a 150 % de zoom, sin
-  relación — documentada ya en ADR-0010).
+  Decisión/Enmienda). Suite Playwright completa: 321/323 (los dos fallos
+  son la intermitencia pre-existente de `zoom.spec.ts`, en zooms
+  distintos según la corrida — confirmado no relacionado con
+  `--repeat-each=2` solo sobre ese archivo, documentada ya en ADR-0010).
 
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 
-- Snapping real (grilla, otros objetos, ángulos notables).
+- Snapping a otros objetos (bordes/esquinas) y a ángulos notables
+  (0°/45°/90°) — este último necesita antes poder arrastrar un EXTREMO de
+  una línea por separado (hoy solo se traslada entera); grilla ya hecha
+  (segunda porción).
+- Un modo para desactivar el snapping (tecla modificadora al arrastrar) y
+  tamaño de grilla configurable — hoy fijo en 20 unidades, siempre activo.
 - Conectores entre objetos (conectado-a) que se actualizan al mover uno.
 - Restricciones explícitas (paralelo-a, perpendicular-a, restringido-por).
 - Cotas y ángulos con valor real (`Quantity`, con unidad) en vez de

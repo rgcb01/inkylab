@@ -782,6 +782,10 @@
     fill: none;
     stroke: var(--document-rule);
   }
+  .editor-slot :global(.diagram-grid-dot) {
+    fill: var(--document-rule);
+    opacity: 0.6;
+  }
   .editor-slot :global(.diagram-shape) {
     fill: var(--document-accent);
     fill-opacity: 0.08;

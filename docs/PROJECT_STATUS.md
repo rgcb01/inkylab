@@ -65,18 +65,20 @@ opcional. Ver sección propia abajo. Pendiente: referencia calificada por
 capítulo y por id desde una gráfica, referenciar un cálculo desde un
 dataset, gráficos estadísticos, personalización.
 
-**M12 — Motor de diagramas vectoriales**: arquitectura decidida y primera
-porción implementada (2026-11-22, ADR-0011) — rectángulo y línea
-seleccionables, arrastre con vista previa (un solo paso de deshacer) y
-entrada numérica exacta, SVG propio, sin módulo de Rust todavía (sin
-álgebra real que mover ahí). Ver sección propia abajo. Pendiente: snapping,
-conectores, restricciones, cotas con unidad real, más formas, integración
-con el inspector de propiedades.
+**M12 — Motor de diagramas vectoriales**: arquitectura decidida, primera y
+segunda porción implementadas (2026-11-22/27, ADR-0011) — rectángulo y
+línea seleccionables, arrastre con vista previa (un solo paso de deshacer)
+y entrada numérica exacta; el arrastre ajusta la forma a una grilla
+visible. SVG propio, sin módulo de Rust todavía (snapping a grilla es
+aritmética de interacción, no álgebra de negocio — ver ADR-0011 §Enmienda).
+Ver sección propia abajo. Pendiente: snapping a otros objetos y a ángulos
+notables, conectores, restricciones, cotas con unidad real, más formas,
+integración con el inspector de propiedades.
 
-**Próximo rumbo**: con M08–M10 hechos, tres porciones de M11 y la primera
-de M12 listas, sigue profundizar M11 (estadísticos, personalización) y/o
-M12 (snapping, conectores, restricciones) — el usuario pidió avanzar en
-ambos. Ver ROADMAP.md §Backlog ordenado.
+**Próximo rumbo**: con M08–M10 hechos, tres porciones de M11 y dos de M12
+listas, sigue profundizar M11 (estadísticos, personalización) y/o M12
+(snapping a objetos/ángulos, conectores, restricciones) — el usuario pidió
+avanzar en ambos. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -2672,9 +2674,62 @@ scripts nativos de gráficas (M11) se volvieron a correr sin cambios:
 mismos resultados, sin regresión del fix del ribbon.
 
 **Pendiente** (fuera de esta porción, ver ADR-0011 §Pendiente): snapping
-real, conectores entre objetos, restricciones explícitas, cotas y ángulos
-con valor real (`Quantity`), integración con el inspector de propiedades,
-serialización estable cuando el modelo deje de ser solo geometría.
+a otros objetos y a ángulos notables, conectores entre objetos,
+restricciones explícitas, cotas y ángulos con valor real (`Quantity`),
+integración con el inspector de propiedades, serialización estable cuando
+el modelo deje de ser solo geometría.
+
+## M12: snapping a grilla, segunda porción (esta sesión)
+
+Pedido: "Seguir en M12" tras cerrar la primera porción. De lo pendiente en
+ADR-0011, esta porción ataca snapping a grilla: es el ítem del checklist
+de la skill `engineering-diagrams` que todavía faltaba por completo
+("¿Hay snapping a grilla/objetos/ángulos... ?") y, a diferencia de
+conectores/restricciones/cotas (que piden un modelo de relaciones o
+unidades que no existe todavía), es la pieza más simple de implementar
+sobre lo que ya hay: arrastrar una forma.
+
+**Diseño**: arrastrar una forma ajusta su punto de ancla (la esquina de
+un rectángulo, el primer extremo de una línea) al múltiplo de grilla más
+cercano (`GRID_SIZE = 20`, `Math.round(v / GRID_SIZE) * GRID_SIZE`); el
+resto de la forma se traslada la misma distancia exacta (nunca se snapea
+cada extremo por separado), así que su tamaño/ángulo no cambia por el
+redondeo. La grilla se dibuja como un `<pattern>` SVG (un punto, repetido
+por el propio navegador) en vez de un punto por intersección a mano. La
+entrada numérica de los campos sigue sin snapping, a propósito.
+
+**Decisión revisada (enmienda a ADR-0011)**: el ADR original agrupó
+snapping junto con restricciones/cotas como algo que, en cuanto
+existiera, iría a Rust. Implementarlo de verdad mostró que esa previsión
+era demasiado amplia para ESTE caso: redondear a un múltiplo de grilla no
+es álgebra de negocio con unidades, y para que el snapping se sienta en
+vivo (enganchar mientras se arrastra, no recién al soltar) el cálculo
+tiene que correr en cada `mousemove` — exactamente el round-trip por
+frame que el propio ADR ya había descartado por rendimiento. Documentado
+como enmienda explícita en ADR-0011 (no se calla el cambio de criterio):
+snapping a grilla se queda en TypeScript; el criterio real para Rust es
+más angosto (una cantidad con significado de dominio — unidad física,
+restricción entre objetos —, no el solo hecho de "ajustarse a un valor
+más prolijo").
+
+**Verificación**: `app/tests/e2e/diagram.spec.ts` 12/12 (2 pruebas
+nuevas: la grilla es visible; arrastrar por un desplazamiento que NO es
+múltiplo de grilla —53,27— termina en el punto de grilla más cercano
+—100,60—, no en 93,67, prueba de que el snapping actúa de verdad y no
+solo coincide con el redondeo de otro test). `cargo test --workspace`
+(97/97, sin cambios), `cargo clippy --workspace`, `npm run lint` y
+`svelte-check` limpios. Suite Playwright completa: 321/323 (los dos
+fallos son la intermitencia pre-existente de `zoom.spec.ts`, en zooms
+distintos según la corrida — confirmado no relacionado con
+`--repeat-each=2` solo sobre ese archivo). Verificado primero a mano en
+el navegador embebido del shell (dev server): arrastrar a un punto no
+alineado deja el rectángulo en X/Y múltiplos de 20 reales, con la grilla
+visible detrás. **Nativo** (`native-diagram-check.mjs`, extendido con el
+mismo arrastre no alineado —53,27— contra el motor real de WebView2,
+captura actualizada en `docs/screenshots/diagram-native.png`): termina en
+`X=100 Y=60` (no en 93,67), con la grilla de puntos real detrás. Los tres
+scripts nativos de gráficas (M11) se volvieron a correr sin cambios:
+mismos resultados, sin regresión.
 
 ## Cómo reanudar
 
@@ -2700,12 +2755,14 @@ serialización estable cuando el modelo deje de ser solo geometría.
    opcional (ver las tres secciones propias arriba); pendiente gráficos
    estadísticos, personalización, referenciar un cálculo desde un dataset
    y la referencia calificada/por id desde una gráfica. **M12** (diagramas
-   vectoriales): arquitectura decidida y primera porción hecha (ADR-0011 —
-   SVG propio; rectángulo y línea seleccionables, arrastre con vista
-   previa, entrada numérica exacta; sin módulo de Rust todavía, sin
-   álgebra real que mover ahí). De paso se corrigió un defecto real del
-   ribbon (`CollapsibleRibbon` no descontaba su propio padding al decidir
-   si un grupo entraba completo — ver la sección propia arriba). Siguiente:
-   snapping/conectores/restricciones de M12 y/o seguir profundizando M11
-   (estadísticos, personalización) — ver ROADMAP.md §Backlog ordenado,
-   punto 7.
+   vectoriales): arquitectura decidida, primera y segunda porción hechas
+   (ADR-0011 — SVG propio; rectángulo y línea seleccionables, arrastre
+   con vista previa, entrada numérica exacta, snapping a grilla visible
+   durante el arrastre; sin módulo de Rust todavía — ni la geometría ni
+   el snapping de grilla son álgebra real, ver ADR-0011 §Decisión y
+   §Enmienda). De paso se corrigió un defecto real del ribbon
+   (`CollapsibleRibbon` no descontaba su propio padding al decidir si un
+   grupo entraba completo — ver la sección propia arriba). Siguiente:
+   snapping a otros objetos/ángulos, conectores y restricciones de M12
+   y/o seguir profundizando M11 (estadísticos, personalización) — ver
+   ROADMAP.md §Backlog ordenado, punto 7.
