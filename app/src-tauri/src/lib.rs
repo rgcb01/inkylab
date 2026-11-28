@@ -327,6 +327,50 @@ fn parse_math_latex(latex: String, locale: Option<String>) -> MathLatexResultDto
     }
 }
 
+#[cfg(test)]
+mod parse_math_latex_tests {
+    // `#[tauri::command]` deja la función invocable directamente, sin IPC
+    // — se llama igual que cualquier función de Rust (hallazgo de la
+    // revisión final de la rama: la ADR/docs decían "probado de punta a
+    // punta" sin que existiera esta prueba).
+    use super::parse_math_latex;
+
+    #[test]
+    fn a_plain_expression_reports_its_kind_and_variables() {
+        let got = parse_math_latex("V \\cdot I".into(), None);
+        assert_eq!(got.kind, "expression");
+        assert_eq!(got.variables, vec!["V".to_string(), "I".to_string()]);
+        assert_eq!(got.error, None);
+    }
+
+    #[test]
+    fn an_equation_reports_kind_equation_and_merged_variables() {
+        let got = parse_math_latex("V=I\\cdot R".into(), None);
+        assert_eq!(got.kind, "equation");
+        assert_eq!(
+            got.variables,
+            vec!["V".to_string(), "I".to_string(), "R".to_string()]
+        );
+        assert_eq!(got.error, None);
+    }
+
+    #[test]
+    fn an_unsupported_construct_reports_a_localized_error_and_empty_fields() {
+        let es = parse_math_latex("\\pm".into(), None);
+        assert_eq!(es.kind, "");
+        assert_eq!(es.variables, Vec::<String>::new());
+        assert_eq!(
+            es.error,
+            Some("«\\pm» no está soportado todavía en una ecuación".to_string())
+        );
+        let en = parse_math_latex("\\pm".into(), Some("en".into()));
+        assert_eq!(
+            en.error,
+            Some("'\\pm' is not supported in an equation yet".to_string())
+        );
+    }
+}
+
 // M05 — Exportar a PDF: imprime la vista actual (disposición de impresión
 // que el frontend prepara antes, ver printLayout.svelte.ts y print.css) a un
 // PDF vectorial con PrintToPdf de WebView2, al tamaño exacto del papel del

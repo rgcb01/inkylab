@@ -185,6 +185,16 @@ fn greek_char(command: &str) -> Option<char> {
     TABLE.iter().find(|(n, _)| *n == command).map(|(_, c)| *c)
 }
 
+/// Un comando que SÍ se reconoce, pero nunca empieza un primario (solo
+/// tiene sentido en medio de una expresión: `\cdot`/`\times`/`\div` como
+/// operador explícito, `\right` cerrando un `\left`). Encontrarlo donde
+/// se espera un primario es `Unsupported`, nunca `UnknownCommand` — el
+/// comando SÍ es conocido, solo está mal puesto (hallazgo de la revisión
+/// final de la rama).
+fn is_operator_command(cmd: &str) -> bool {
+    matches!(cmd, "cdot" | "times" | "div" | "right")
+}
+
 /// Resultado de traducir un LaTeX: una expresión suelta, o una ecuación
 /// con un solo `=` de nivel superior (ADR-0012).
 #[derive(Debug, Clone, PartialEq)]
@@ -249,6 +259,19 @@ impl Parser {
 
     fn leave(&mut self) {
         self.depth -= 1;
+    }
+
+    /// Exige que el siguiente carácter sea `expected` (y lo consume). Si
+    /// hay otro carácter, es `UnexpectedCharacter` — nunca "la expresión
+    /// termina de forma incompleta", que sería falso si queda texto sin
+    /// consumir; `UnexpectedEndOfInput` queda solo para el fin real del
+    /// input (hallazgo de la revisión final de la rama).
+    fn expect(&mut self, expected: char) -> Result<(), LatexError> {
+        match self.s.advance() {
+            Some(c) if c == expected => Ok(()),
+            Some(c) => Err(LatexError::Expr(EvalError::UnexpectedCharacter(c))),
+            None => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+        }
     }
 
     /// `ecuación := expresión ('=' expresión)?`. Más de un `=` de nivel
@@ -424,6 +447,9 @@ impl Parser {
                 if cmd == "pi" {
                     return Ok((Expr::Var("pi".into()), 1));
                 }
+                if is_operator_command(&cmd) {
+                    return Err(LatexError::Unsupported(format!("\\{cmd}")));
+                }
                 match greek_char(&cmd) {
                     Some(gc) => Ok((Expr::Var(gc.to_string()), 1)),
                     None => Err(LatexError::UnknownCommand(cmd)),
@@ -468,18 +494,13 @@ impl Parser {
     // grupo := '{' expresión '}'
     fn parse_group(&mut self) -> Result<Node, LatexError> {
         self.s.skip_ws();
-        match self.s.advance() {
-            Some('{') => {}
-            _ => return Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
-        }
+        self.expect('{')?;
         self.enter()?;
         let node = self.parse_expression()?;
         self.leave();
         self.s.skip_ws();
-        match self.s.advance() {
-            Some('}') => Ok(node),
-            _ => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
-        }
+        self.expect('}')?;
+        Ok(node)
     }
 
     /// grupo_o_parén := grupo | '(' expresión ')' | '\left(' expresión '\right)'
@@ -495,11 +516,12 @@ impl Parser {
                     Some("left") => self.parse_left_group(),
                     _ => {
                         self.s.pos = save;
-                        Err(LatexError::Expr(EvalError::UnexpectedEndOfInput))
+                        Err(LatexError::Expr(EvalError::UnexpectedCharacter('\\')))
                     }
                 }
             }
-            _ => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
+            Some(c) => Err(LatexError::Expr(EvalError::UnexpectedCharacter(c))),
+            None => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
         }
     }
 
@@ -557,6 +579,7 @@ impl Parser {
             "log" => self.parse_log(),
             "left" => self.parse_left_group(),
             "pm" | "mp" => Err(LatexError::Unsupported(format!("\\{cmd}"))),
+            _ if is_operator_command(&cmd) => Err(LatexError::Unsupported(format!("\\{cmd}"))),
             _ => match greek_char(&cmd) {
                 Some(c) => self.parse_name_with_subscript(c.to_string()),
                 None => Err(LatexError::UnknownCommand(cmd)),
@@ -570,7 +593,13 @@ impl Parser {
         if self.s.peek() == Some('[') {
             self.s.advance();
             self.enter()?;
-            let (index, _) = self.parse_expression()?;
+            // Se guarda el `Node` completo (valor Y profundidad real) —
+            // descartar la profundidad aquí (como hacía una versión
+            // anterior) deja que MAX_TREE_DEPTH nunca se dispare, porque
+            // cada \sqrt[...] anidado reportaría profundidad 1 sin
+            // importar cuán profundo fuera su índice real (hallazgo de
+            // la revisión final de la rama).
+            let index = self.parse_expression()?;
             self.leave();
             self.s.skip_ws();
             match self.s.advance() {
@@ -579,7 +608,7 @@ impl Parser {
             }
             let radicand = self.parse_group()?;
             let one = (Expr::Num(1.0), 1);
-            let exponent = bin(BinOp::Div, one, (index, 1))?;
+            let exponent = bin(BinOp::Div, one, index)?;
             return bin(BinOp::Pow, radicand, exponent);
         }
         let (radicand, d) = self.parse_group()?;
@@ -608,14 +637,23 @@ impl Parser {
             self.s.skip_ws();
             let base = if self.s.peek() == Some('{') {
                 self.s.advance();
+                self.s.skip_ws();
                 let n = self.s.read_number();
                 self.s.skip_ws();
-                match self.s.advance() {
-                    Some('}') => n,
-                    _ => return Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
-                }
+                self.expect('}')?;
+                n
             } else {
-                self.s.read_number()
+                // Sin llaves, un solo token — la misma regla que
+                // cualquier otro subíndice (ADR-0012): `\log_10` sin
+                // llaves es base 1 (un dígito), nunca base 10; solo
+                // `\log_{10}` (con llaves) es la base 10 real.
+                match self.s.peek() {
+                    Some(c) if c.is_ascii_digit() => {
+                        self.s.advance();
+                        Some((c as u8 - b'0') as f64)
+                    }
+                    _ => None,
+                }
             };
             match base {
                 Some(b) if (b - 10.0).abs() < f64::EPSILON => {}
@@ -649,12 +687,11 @@ impl Parser {
         self.s.skip_ws();
         if self.s.peek() == Some('{') {
             self.s.advance();
+            self.s.skip_ws();
             let content = self.s.read_identifier_run();
             self.s.skip_ws();
-            match self.s.advance() {
-                Some('}') => Ok(content),
-                _ => Err(LatexError::Expr(EvalError::UnexpectedEndOfInput)),
-            }
+            self.expect('}')?;
+            Ok(content)
         } else {
             match self.s.advance() {
                 Some(c) if c.is_alphanumeric() => Ok(c.to_string()),
@@ -1050,5 +1087,95 @@ mod tests {
             parse_latex("\\frac { a } { b }").unwrap(),
             parse_latex("\\frac{a}{b}").unwrap()
         );
+    }
+
+    // --- hallazgos de la revisión final de la rama (builder check del
+    // código, no del diseño) ---
+
+    #[test]
+    fn nested_nth_root_indices_accumulate_tree_depth_instead_of_resetting_it() {
+        // Bug real encontrado en la revisión final: el índice de
+        // \sqrt[...] perdía su profundidad real al envolverse en el nodo
+        // de la raíz (se reportaba 1 sin importar cuán profundo fuera en
+        // realidad), así que MAX_TREE_DEPTH nunca se disparaba aunque la
+        // profundidad real acumulada entre varios niveles de \sqrt[...]
+        // anidado sí lo superara. Cada nivel por sí solo (600) queda muy
+        // por debajo del límite (2048); solo la acumulación real a
+        // través de los 4 niveles lo supera — así se distingue de que el
+        // límite de anidamiento (profundidad de RECURSIÓN del parser,
+        // 256) dispare por otra razón: aquí solo hay 4 niveles de
+        // \sqrt[, muy por debajo de 256.
+        let chain = |n: usize| "1".to_string() + &"+1".repeat(n);
+        let mut s = chain(600);
+        for _ in 0..4 {
+            s = format!("\\sqrt[{s}]{{x}}+{}", chain(600));
+        }
+        assert_eq!(
+            parse_latex(&s),
+            Err(LatexError::Expr(EvalError::NestingTooDeep))
+        );
+    }
+
+    #[test]
+    fn whitespace_inside_a_braced_subscript_or_log_base_is_ignored() {
+        assert_eq!(
+            parse_latex("v_{ max }").unwrap(),
+            parse_latex("v_{max}").unwrap()
+        );
+        assert_eq!(
+            parse_latex("\\log_{ 10 }\\left(x\\right)").unwrap(),
+            parse_latex("\\log_{10}\\left(x\\right)").unwrap()
+        );
+    }
+
+    #[test]
+    fn unbraced_log_subscript_is_a_single_token_so_bare_log_10_is_unsupported() {
+        // Bajo la regla de "un subíndice sin llaves toma un solo token"
+        // (la misma que cualquier otro subíndice), `\log_10` sin llaves
+        // es base 1 (un solo dígito) seguida de un 0 suelto — nunca base
+        // 10. Solo `\log_{10}` (con llaves) es la base 10 real
+        // (ADR-0012, `subíndice_10 := '_' '{' '1' '0' '}'`).
+        assert!(matches!(
+            parse_latex("\\log_10\\left(x\\right)"),
+            Err(LatexError::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn present_but_unexpected_syntax_is_unexpected_character_not_end_of_input() {
+        // "La expresión termina de forma incompleta" sería un mensaje
+        // falso si queda texto sin consumir — eso es un carácter
+        // inesperado, no un fin de input (hallazgo de la revisión final).
+        assert_eq!(
+            parse_latex("\\sin x"),
+            Err(LatexError::Expr(EvalError::UnexpectedCharacter('x')))
+        );
+        assert_eq!(
+            parse_latex("\\frac12"),
+            Err(LatexError::Expr(EvalError::UnexpectedCharacter('1')))
+        );
+        assert_eq!(
+            parse_latex("\\sqrt[3]x"),
+            Err(LatexError::Expr(EvalError::UnexpectedCharacter('x')))
+        );
+    }
+
+    #[test]
+    fn known_operator_commands_used_as_a_primary_are_unsupported_not_unknown() {
+        // \cdot, \times, \div y \right SÍ son comandos conocidos — solo
+        // que no empiezan un primario. "Comando LaTeX desconocido" sería
+        // un mensaje falso (hallazgo de la revisión final).
+        assert!(matches!(
+            parse_latex("\\cdot"),
+            Err(LatexError::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse_latex("a\\times\\div b"),
+            Err(LatexError::Unsupported(_))
+        ));
+        assert!(matches!(
+            parse_latex("\\right)"),
+            Err(LatexError::Unsupported(_))
+        ));
     }
 }
