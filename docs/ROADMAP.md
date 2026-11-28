@@ -51,7 +51,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 | Hitos | Entregable y puerta de salida | Tamaño | Estado (2026-11-27) |
 |---|---|---|---|
 | M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. | S | Hecho |
-| M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | Parcial — **M04 y M06 cerrados**; M05 en progreso avanzado |
+| M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | **Hecho — M04, M05 y M06 cerrados** |
 | M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | Parcial — **M08–M09 cerrados**; M07 (autoría matemática) sigue en progreso |
 | M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos y dataset de puntos propios hechos; estadísticos y personalización pendientes); **M12 en progreso** (arquitectura, formas simples seleccionables y snapping a grilla/otras formas hechos; snapping a ángulos, conectores y restricciones pendientes) |
 | M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |
@@ -98,14 +98,16 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    intermedia (por página); referencia calificada explícita (`capA.V`).
    Pendiente, fuera de este punto: subcapítulos reales y mutabilidad
    `constante | variable` (ver ADR-0007).
-6. M05: ~~partir tablas largas entre hojas por filas~~, ~~repetir el
+6. M05 **cerrado formalmente** (2026-11-28, ver PROJECT_STATUS.md):
+   ~~partir tablas largas entre hojas por filas~~, ~~repetir el
    encabezado de una tabla partida~~, ~~partir párrafos largos por
    líneas~~ y ~~reglas horizontal/vertical~~ hecho (un párrafo de 2 líneas
    nunca se parte, a propósito — evita la huérfana/viuda exacta; las
-   reglas reflejan la hoja del cursor, no la del scroll); pendiente el
-   resto de huérfanas/viudas (un párrafo de 3+ líneas puede dejar 1 sola
-   línea de un lado — intento revertido y documentado en
-   PROJECT_STATUS.md, bug real no diagnosticado).
+   reglas reflejan la hoja del cursor, no la del scroll). Pendiente,
+   deliberadamente fuera del cierre: el resto de huérfanas/viudas (un
+   párrafo de 3+ líneas puede dejar 1 sola línea de un lado — intento
+   revertido y documentado en PROJECT_STATUS.md, bug real no
+   diagnosticado).
 7. **Siguiente tramo** (decidido con el usuario, 2026-11-21): con M08–M09
    cerrados, pasar a M10–M11 en vez de seguir profundizando el modelo de
    cálculo — mostrar valor de dominio demostrable.

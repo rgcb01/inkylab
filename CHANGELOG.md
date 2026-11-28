@@ -3,8 +3,8 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M05 y M07 en curso (M00–M04, M06, M08, M09 cerrados)
-- M05: reglas horizontal/vertical (referencia visual del ancho/alto/margen de la hoja del cursor, como en Word); superpuestas al margen de la hoja, nunca agrandan el lienzo ni se imprimen. 335/335 pruebas e2e.
+## [Unreleased] — M07 en curso (M00–M06, M08, M09 cerrados)
+- **M05 cerrado formalmente**: reglas horizontal/vertical (referencia visual del ancho/alto/margen de la hoja del cursor, como en Word); superpuestas al margen de la hoja, nunca agrandan el lienzo ni se imprimen. 335/335 pruebas e2e.
 - M05: una tabla partida entre hojas repite su fila de encabezado al empezar hoja nueva (clon visual, no contenido real; sigue al encabezado si cambia). 332/332 pruebas e2e.
 - **M04 cerrado formalmente**: portapapeles real (Copiar/Cortar/Pegar en el ribbon, plugin nativo de Tauri para leer el portapapeles del sistema). Por decisión del usuario.
 - **M06 cerrado formalmente** por decisión del usuario.

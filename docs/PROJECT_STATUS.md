@@ -25,15 +25,24 @@ función, ver RIBBON_SPEC.md), Pegar con formato (el plugin de Tauri solo
 expone texto plano del portapapeles del sistema, no HTML). El usuario
 autorizó explícitamente el cierre (2026-11-27: "terminemos de 4 a 7
 formalmente").
-**M05 — Layout de página profesional**: en progreso avanzado. Tamaño y
-márgenes reales, orientación y formato por página, encabezados/pies/
-numeración, zoom y ajustar al ancho, paginación real de vista (incluida
-la partición de tablas largas entre hojas, con repetición del encabezado
-de tabla al empezar hoja nueva), reglas horizontal/vertical, e
-impresión/PDF vectorial — ver sección abajo. Partir párrafos largos entre
-hojas hecho (punto 6 del backlog, ROADMAP.md); pendiente solo el resto de
-huérfanas/viudas (un párrafo de 3+ líneas puede dejar 1 sola línea de un
-lado — intento revertido y documentado).
+**M05 — Layout de página profesional**: **cerrado formalmente**
+(2026-11-28, commits `59f6bc4`…`db549c3`). Tamaño y márgenes reales,
+orientación y formato por página (incluidas páginas conceptuales con su
+propio formato, ADR-0008), encabezados/pies/numeración, zoom y ajustar al
+ancho, reglas horizontal/vertical, paginación real de vista (partición de
+tablas largas entre hojas con repetición de su encabezado, partición de
+párrafos largos por líneas) e impresión/PDF vectorial con el papel real
+de cada sección — ver las secciones propias arriba para el detalle y la
+evidencia de cada pieza. Pendiente, deliberadamente fuera de este cierre:
+el resto de huérfanas/viudas (un párrafo de 3+ líneas puede dejar 1 sola
+línea de un lado — intento revertido y documentado con el diagnóstico
+real que falta, no un hueco sin decidir); arrastrar las reglas para mover
+márgenes; una pestaña Vista para ocultar las reglas o activar cuadrícula/
+modo concentración (no existe, RIBBON_SPEC.md §10). El usuario autorizó
+explícitamente el cierre (2026-11-27: "terminemos de 4 a 7 formalmente",
+alcance máximo en los tres gaps de M05: huérfanas/viudas, encabezado de
+tabla repetido y reglas — dos resueltos, uno revertido con diagnóstico
+real pendiente en vez de silenciado).
 **M06 — Persistencia local**: **cerrado formalmente** (2026-11-27,
 commits `0e53c49`…`dd5adfe`). Guardar/guardar como/abrir `.engnb` real en
 disco con escritura atómica (temp + rename, nunca sobrescribe in-situ);
@@ -3054,20 +3063,17 @@ usuario (ver ROADMAP.md §Backlog, punto 6).
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M00–M04, **M06, M08 y M09 cerrados formalmente**. M05 y M07 en
-   progreso avanzado (ver §Milestone actual arriba para el detalle real de
-   cada uno — no asumir que dice "primera porción": varios ya van muy por
-   delante de eso). Partir párrafos largos por líneas (un punto anterior
-   del backlog) ya estaba hecho desde antes de esta sesión (reintento con
-   otra técnica, medir sobre un clon oculto de solo texto). De los TRES
-   gaps de M05 que el usuario pidió cerrar completos en el cierre de M04 a
-   M07 (2026-11-27, alcance máximo): repetir el encabezado de una tabla
-   partida y las reglas horizontal/vertical quedaron hechos (ver las dos
-   secciones propias arriba); pendiente solo el resto de huérfanas/viudas
-   (un párrafo de 3+ líneas puede dejar 1 sola línea de un lado — intento
-   revertido y documentado, bug real no diagnosticado) — M05 queda listo
-   para una conversación de cierre formal con el usuario sobre ese único
-   pendiente. **M10** (tablas con fórmulas y
+4. M00–M06, **M08 y M09 cerrados formalmente**. M07 en progreso avanzado
+   (ver §Milestone actual arriba para el detalle real — no asumir que dice
+   "primera porción": varios ya van muy por delante de eso). M05 se cerró
+   en esta sesión: de los tres gaps que el usuario pidió cerrar completos
+   junto con M04-M06 (2026-11-27, alcance máximo), repetir el encabezado
+   de una tabla partida y las reglas horizontal/vertical quedaron hechos
+   (ver las dos secciones propias arriba); el resto de huérfanas/viudas
+   (un párrafo de 3+ líneas puede dejar 1 sola línea de un lado) quedó
+   deliberadamente fuera del cierre — intento revertido y documentado con
+   el diagnóstico real que falta (candidato a su propia sesión). **M10**
+   (tablas con fórmulas y
    referencias reales) quedó hecho — era un hallazgo, no una construcción
    (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
    fórmulas). **M11** (graficación 2D): primera, segunda y tercera
