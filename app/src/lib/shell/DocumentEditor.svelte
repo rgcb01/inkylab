@@ -16,6 +16,7 @@
   });
   import { workspace } from "./workspaceState.svelte";
   import EditorInstance from "./EditorInstance.svelte";
+  import PageRulers from "./PageRulers.svelte";
   import {
     MARGIN_PRESETS,
     PAGE_GAP_PX,
@@ -81,6 +82,7 @@
        (pagination.ts). Al imprimir el lienzo vuelve al ancho del papel del
        documento (print.css). -->
   {@const widthPx = Math.max(baseWidthPx, doc.layoutWidthPx ?? baseWidthPx)}
+  {@const activeSheet = sheets[(doc.currentPage ?? 1) - 1] ?? sheets[0]}
   <div
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
@@ -91,6 +93,20 @@
     data-zoom={effectiveZoom(doc)}
     data-pages={pages}
   >
+    <!-- Reglas (M05, continuación): hoja del cursor, ver PageRulers.svelte.
+         Redondeadas a 1 px: sin esto, un resto de subpíxel que cambia de
+         pasada en pasada (sin que la hoja cambie de verdad) le bastaba a
+         Svelte para recrear las marcas de centímetro en cada pasada de
+         paginación — de sobra en cada tecla mientras se escribe. Reduce
+         el reflujo pero no lo elimina del todo: la carrera real contra
+         una pasada de paginación pendiente (zoom.spec.ts, clic/selección
+         con coordenadas exactas) se corrigió aparte, con una espera
+         explícita en la propia prueba — ver su comentario. -->
+    <PageRulers
+      widthPx={Math.round(activeSheet.widthPx)}
+      heightPx={Math.round(activeSheet.heightPx)}
+      marginPx={Math.round(activeSheet.marginPx)}
+    />
     <!-- Hojas de papel detrás del texto (paginación de vista, pagination.ts):
          decorativas para el lector de pantalla — el texto es uno solo. -->
     <div class="page-sheets" aria-hidden="true">

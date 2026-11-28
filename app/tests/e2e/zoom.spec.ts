@@ -181,6 +181,14 @@ for (const zoom of [50, 150, 200]) {
     await zoomValue(page).fill(String(zoom));
     await zoomValue(page).press("Enter");
     await expect(slot(page)).toHaveAttribute("data-zoom", String(zoom));
+    // Esperar a que la paginación (reglas incluidas, M05 continuación)
+    // estabilice del todo tras el cambio de zoom: los clics que siguen
+    // usan coordenadas exactas calculadas una sola vez (wordRect), con 1
+    // px de tolerancia — si una pasada de paginación pendiente movía el
+    // texto un pelo justo después, el clic caía mal (intermitente,
+    // comprobado repitiendo la prueba muchas veces seguidas sin esta
+    // espera).
+    await page.waitForTimeout(500);
 
     // Clic justo después de la última letra de "Objetivo" y escribir.
     const sel = ".editor-slot.active h2";
@@ -188,6 +196,10 @@ for (const zoom of [50, 150, 200]) {
     await page.mouse.click(r1.x + r1.width - 1, r1.y + r1.height / 2);
     await page.keyboard.type(" general");
     await expect(slot(page).locator("h2").first()).toHaveText("1. Objetivo general");
+    // Misma espera que arriba: escribir también dispara una pasada de
+    // paginación (el texto cambió), que debe asentar antes del siguiente
+    // clic de coordenadas exactas.
+    await page.waitForTimeout(500);
 
     // Doble clic en medio de "teórico" la selecciona entera.
     const r2 = await wordRect(page, sel, 1, "teórico");

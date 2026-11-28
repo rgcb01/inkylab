@@ -217,7 +217,7 @@ aparecen en la cinta).
 | Variable, gráfico, diagrama, conjunto de datos | No están | No existen (M08+ y siguientes). |
 | Orientación, columnas, saltos de sección, organizar objetos | No están | No existen en el modelo de página. |
 | Barra de título unida visualmente a la cinta | Parcial | Es la barra nativa de Windows (arrastre, acople y botones del sistema intactos, D04). Pintarla con el color del cromo requiere `DwmSetWindowAttribute` (solo Windows 11) desde Rust; queda propuesto, no hecho. |
-| Vista: reglas, cuadrícula, modo concentración, pantalla completa, vistas, ajustar página, galería de papel | No están | No existen las funciones (§10). |
+| Vista: reglas, cuadrícula, modo concentración, pantalla completa, vistas, ajustar página, galería de papel | Reglas hechas (M05, continuación), sin pestaña propia; el resto no está | Las reglas horizontal/vertical ya son reales (`PageRulers.svelte`, siempre visibles mientras hay un documento abierto — ver DOCUMENT_DESIGN.md §Reglas), pero sin la pestaña Vista todavía no hay dónde poner un botón para ocultarlas ni para el resto de la lista (§10). |
 | Modo táctil | No implementado | Preparado: la densidad vive en tokens (`--control-height-*`) y la escalera de modos; un modo táctil sería otro juego de tokens + otra escalera. |
 | Pestañas Dibujar, Diseño, Ingeniería, Datos, Simulación, Referencias, Revisar | No están | Sin funcionalidad real; contrato en §10. |
 | Rótulo "Normal" en Estilos | "Párrafo" | Es el nombre del comando del registro (mismo en paleta y teclas). |

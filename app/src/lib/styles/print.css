@@ -99,6 +99,16 @@
   .page-start-marker {
     visibility: hidden !important;
   }
+  /* Reglas (M05, continuación): solo de pantalla — `display: none`, no
+     `visibility: hidden`, porque son `position: sticky` (afecta
+     maquetación) y la paginación real de impresión es por saltos de
+     papel reales, no por scroll; dejarlas en el flujo con sticky activo
+     en un contexto paginado de impresión no tiene sentido y descuadraba
+     el escalado 1:1 de cada hoja (comprobado: sin esto, una prueba de PDF
+     con una página horizontal medía una escala distinta de 0.75). */
+  .page-rulers {
+    display: none !important;
+  }
   .ProseMirror-selectednode,
   math-field {
     outline: none !important;

@@ -29,12 +29,11 @@ formalmente").
 márgenes reales, orientación y formato por página, encabezados/pies/
 numeración, zoom y ajustar al ancho, paginación real de vista (incluida
 la partición de tablas largas entre hojas, con repetición del encabezado
-de tabla al empezar hoja nueva) e impresión/PDF vectorial — ver sección
-abajo. Partir párrafos largos entre hojas hecho (punto 6 del backlog,
-ROADMAP.md); pendiente el resto de huérfanas/viudas (un párrafo de 3+
-líneas puede dejar 1 sola línea de un lado — intento revertido y
-documentado) y las reglas (rulers) horizontales/verticales (no
-empezadas).
+de tabla al empezar hoja nueva), reglas horizontal/vertical, e
+impresión/PDF vectorial — ver sección abajo. Partir párrafos largos entre
+hojas hecho (punto 6 del backlog, ROADMAP.md); pendiente solo el resto de
+huérfanas/viudas (un párrafo de 3+ líneas puede dejar 1 sola línea de un
+lado — intento revertido y documentado).
 **M06 — Persistencia local**: **cerrado formalmente** (2026-11-27,
 commits `0e53c49`…`dd5adfe`). Guardar/guardar como/abrir `.engnb` real en
 disco con escritura atómica (temp + rename, nunca sobrescribe in-situ);
@@ -2982,6 +2981,73 @@ de página normal); columnas con `colspan`/`rowspan` en el encabezado no
 se probaron explícitamente (el clon copia las celdas reales tal cual,
 debería funcionar, pero no hay una prueba dedicada).
 
+## M05: reglas horizontal/vertical (esta sesión)
+
+Tercer y último de los tres gaps de M05 pedidos en el cierre de M04-M07
+(2026-11-27, alcance máximo). Nuevo `app/src/lib/shell/PageRulers.svelte`:
+una regla horizontal y una vertical, superpuestas al margen
+superior/izquierdo de la hoja, como en Word o Affinity Publisher. Detalle
+de diseño y límites deliberados en DOCUMENT_DESIGN.md §Reglas
+horizontal/vertical — en resumen: reflejan la hoja del CURSOR
+(`currentPage`), no la del scroll; `position: sticky` en los dos ejes;
+solo marcas de centímetro numeradas; puramente visuales (`aria-hidden`),
+sin pestaña Vista todavía para ocultarlas (no existe, RIBBON_SPEC.md §10
+— siempre visibles).
+
+**Dos regresiones reales encontradas y corregidas antes de darlo por
+terminado** (ambas con la suite completa, no solo las pruebas nuevas):
+1. El primer diseño dibujaba las reglas A UN LADO de la hoja (sumando su
+   propio grosor al ancho/alto), agrandando el scroll real del área de
+   trabajo más allá de la hoja — rompía "Ajustar al ancho" (zoom.spec.ts)
+   y el escalado 1:1 de la impresión (page-sections.spec.ts, una página
+   horizontal medía 0.53 en vez de 0.75). Corregido superponiendo las
+   reglas al margen de la propia hoja (igual ancho/alto que
+   `.page-sheet`, nunca más).
+2. Sin ocultarlas explícitamente para impresión, `position: sticky`
+   seguía afectando la maquetación al imprimir/exportar a PDF (la misma
+   prueba de escala 0.75 seguía fallando incluso después de corregir el
+   punto 1). Corregido con `.page-rulers { display: none !important; }`
+   en `print.css` — `visibility: hidden` no habría bastado (sticky sigue
+   en el flujo y afectando maquetación aunque sea invisible).
+3. **Defecto de otra prueba YA EXISTENTE, encontrado al verificar esta
+   porción** (no una regresión de esta porción en sí, pero solo se
+   manifestó con las reglas puestas): dos pruebas de `zoom.spec.ts` sobre
+   clic/doble-clic con coordenadas exactas (tolerancia de 1 px) resultaron
+   intermitentes — confirmado con `--repeat-each` que el problema es una
+   carrera real (no contención de workers): la paginación todavía estaba
+   asentando (una pasada más, por la presencia de las reglas) en el
+   instante exacto en que la prueba medía la posición de una palabra y
+   hacía clic. Mismo patrón que ya documenta `table-pagination.spec.ts`
+   para el mismo tipo de carrera. Corregido con una espera corta explícita
+   en los dos puntos de la prueba donde mide coordenadas (tras el cambio
+   de zoom y tras escribir), documentando el porqué — no una tapadera: se
+   intentó primero redondear las medidas que llegan a la regla (evitar que
+   el subpíxel cambiante disparara un re-render de las marcas en cada
+   pasada) y no bastó por sí solo, así que la espera explícita, ya usada
+   en otra prueba de este mismo proyecto para el mismo problema, es la
+   solución real.
+
+**Verificado**: `app/tests/e2e/rulers.spec.ts` (geometría exacta del A4
+normal, reactividad a cambiar márgenes/tamaño de página, escalado con el
+zoom 50%/150%); confirmado con la skill TDD que las pruebas nuevas
+fallan sin el componente (`toHaveAttribute`, `getBoundingClientRect` de
+un elemento inexistente). Verificación visual real en la app (no solo
+pruebas): claro y oscuro, 50%/100%/150% de zoom, con scroll — capturas
+revisadas a mano. Suite completa (335 pruebas e2e) dos veces seguidas sin
+ningún fallo, `npm run check` (0 errores) y `eslint` sin avisos.
+
+**Pendiente, fuera de esta porción**: arrastrar las reglas para mover
+márgenes (como Word); ocultarlas desde una pestaña Vista (no existe
+todavía); seguir el scroll en vez del cursor (limitación deliberada, ver
+DOCUMENT_DESIGN.md).
+
+Con esto, los tres gaps de M05 que el usuario pidió cerrar completos
+(huérfanas/viudas, encabezado de tabla repetido, reglas) quedan: dos
+hechos y verificados (encabezado de tabla, reglas) y uno revertido y
+documentado con diagnóstico real pendiente (huérfanas/viudas de 3+
+líneas) — M05 queda listo para una conversación de cierre formal con el
+usuario (ver ROADMAP.md §Backlog, punto 6).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -2991,15 +3057,17 @@ debería funcionar, pero no hay una prueba dedicada).
 4. M00–M04, **M06, M08 y M09 cerrados formalmente**. M05 y M07 en
    progreso avanzado (ver §Milestone actual arriba para el detalle real de
    cada uno — no asumir que dice "primera porción": varios ya van muy por
-   delante de eso). De los tres gaps de M05 que quedaron del cierre de M04
-   a M07 (2026-11-27, alcance máximo): partir párrafos largos por líneas
-   quedó hecho tras un reintento con otra técnica (medir sobre un clon
-   oculto de solo texto, ver la sección propia arriba) y repetir el
-   encabezado de una tabla partida también quedó hecho (ver la sección
-   propia arriba); pendiente el resto de huérfanas/viudas (un párrafo de
-   3+ líneas puede dejar 1 sola línea de un lado — intento revertido y
-   documentado, bug real no diagnosticado) y las reglas (rulers)
-   horizontales/verticales (no empezadas). **M10** (tablas con fórmulas y
+   delante de eso). Partir párrafos largos por líneas (un punto anterior
+   del backlog) ya estaba hecho desde antes de esta sesión (reintento con
+   otra técnica, medir sobre un clon oculto de solo texto). De los TRES
+   gaps de M05 que el usuario pidió cerrar completos en el cierre de M04 a
+   M07 (2026-11-27, alcance máximo): repetir el encabezado de una tabla
+   partida y las reglas horizontal/vertical quedaron hechos (ver las dos
+   secciones propias arriba); pendiente solo el resto de huérfanas/viudas
+   (un párrafo de 3+ líneas puede dejar 1 sola línea de un lado — intento
+   revertido y documentado, bug real no diagnosticado) — M05 queda listo
+   para una conversación de cierre formal con el usuario sobre ese único
+   pendiente. **M10** (tablas con fórmulas y
    referencias reales) quedó hecho — era un hallazgo, no una construcción
    (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
    fórmulas). **M11** (graficación 2D): primera, segunda y tercera

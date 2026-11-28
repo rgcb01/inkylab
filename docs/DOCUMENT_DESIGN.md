@@ -116,6 +116,49 @@ Código: `app/src/lib/shell/zoom.ts` (reglas puras), `zoomState.svelte.ts`
 - Sin documento abierto, los controles no aparecen y los comandos están
   deshabilitados con su motivo.
 
+## Reglas horizontal/vertical (M05, continuación — implementado)
+
+Referencia visual del ancho/alto y el margen reales de la página, como en
+Word o Affinity Publisher (`app/src/lib/shell/PageRulers.svelte`).
+
+- Reflejan la hoja del **cursor** (`currentPage`, la misma fuente que ya
+  usa la barra de estado para "Página X de N"), no la hoja que el scroll
+  tiene a la vista — más simple y reutiliza un dato ya reactivo. **Límite
+  conocido, deliberado**: no se actualizan si el usuario solo hace scroll
+  sin mover el cursor (a diferencia de Word, que sigue el scroll).
+- Fijas en la esquina superior izquierda del área de trabajo (`position:
+  sticky` en los dos ejes), superpuestas al margen superior/izquierdo de
+  la propia hoja — nunca agrandan el lienzo (ver más abajo). Solo marcas
+  de centímetro numeradas (sin las de milímetro, más simples y legibles,
+  como una regla de dibujo técnico), con la zona de margen sombreada.
+- Puramente visuales: `aria-hidden="true"`, sin interacción (no se pueden
+  arrastrar para mover márgenes — pendiente, fuera de esta porción); el
+  tamaño y los márgenes reales se cambian y se leen en Disposición >
+  Tamaño y Márgenes y en el inspector, nunca solo en la regla. No hay
+  forma de ocultarlas desde la cinta todavía (no existe la pestaña Vista,
+  ver RIBBON_SPEC.md §10) — siempre visibles mientras hay un documento
+  abierto.
+- **Dos defectos reales encontrados y corregidos antes de darlas por
+  terminadas**:
+  1. Un primer intento las dibujaba A UN LADO de la hoja (ancho total =
+     grosor de la regla + ancho de la hoja), agrandando el scroll
+     horizontal/vertical real del área de trabajo más allá de la hoja —
+     rompía "Ajustar al ancho" (ya no cabía sin desplazamiento) y el
+     escalado de impresión (medía un ancho de documento distinto al
+     real). Corregido superponiéndolas al margen de la propia hoja: el
+     conjunto mide exactamente el ancho/alto de la hoja, igual que
+     `.page-sheet`.
+  2. Son `position: sticky` (afecta maquetación); sin ocultarlas
+     explícitamente, también se dibujaban al imprimir/exportar a PDF,
+     descuadrando el escalado 1:1 de cada hoja (una prueba de PDF con una
+     página horizontal medía una escala distinta de 0.75). Corregido con
+     `display: none` en `print.css` (no `visibility: hidden`: a diferencia
+     de otras marcas de solo pantalla, una regla sticky sí afecta la
+     maquetación de impresión si se queda en el flujo).
+- Pruebas: `app/tests/e2e/rulers.spec.ts` (geometría, reactividad a
+  margen/tamaño de página, escalado con el zoom) y la verificación de
+  impresión ampliada en `app/tests/e2e/table-pagination.spec.ts`.
+
 ## Encabezados y pies (M05, implementados)
 
 - Un **encabezado** y un **pie** por documento, cada uno con tres celdas
