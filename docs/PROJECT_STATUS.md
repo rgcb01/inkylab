@@ -112,21 +112,27 @@ opcional. Ver sección propia abajo. Pendiente: referencia calificada por
 capítulo y por id desde una gráfica, referenciar un cálculo desde un
 dataset, gráficos estadísticos, personalización.
 
-**M12 — Motor de diagramas vectoriales**: arquitectura decidida, primera,
-segunda y tercera porción implementadas (2026-11-22/27, ADR-0011) —
-rectángulo y línea seleccionables, arrastre con vista previa (un solo
-paso de deshacer) y entrada numérica exacta; el arrastre ajusta la forma
-a una grilla visible o, si hay una más cerca, a la esquina/extremo de
-otra forma del diagrama. SVG propio, sin módulo de Rust todavía (snapping,
-a grilla u otras formas, es aritmética de interacción, no álgebra de
-negocio — ver ADR-0011 §Enmienda). Ver sección propia abajo. Pendiente:
-snapping a ángulos notables, conectores, restricciones, cotas con unidad
-real, más formas, integración con el inspector de propiedades.
+**M12 — Motor de diagramas vectoriales**: arquitectura decidida, cuatro
+porciones implementadas (2026-11-22/28, ADR-0011) — rectángulo y línea
+seleccionables, arrastre con vista previa (un solo paso de deshacer) y
+entrada numérica exacta; el arrastre ajusta la forma a una grilla visible
+o, si hay una más cerca, a la esquina/extremo de otra forma del diagrama;
+y conectores entre formas (botón "Conectar" + dos clics) que dibujan una
+línea recortada en el borde de cada forma (nunca de centro a centro),
+recalculada en cada render — nunca una coordenada fija, así que sigue a
+la forma si se mueve o cambia de tamaño; borrar una forma borra también
+sus conectores, en el mismo paso de deshacer. SVG propio, sin módulo de
+Rust todavía (toda esta geometría es aritmética de interacción, no
+álgebra de negocio — ver ADR-0011 §Enmienda y §Cuarta porción). Ver
+sección propia abajo. Pendiente: snapping a ángulos notables, arrastrar
+desde el borde de una forma para crear un conector (hoy solo el botón +
+dos clics), restricciones, cotas con unidad real, más formas,
+integración con el inspector de propiedades.
 
-**Próximo rumbo**: con M08–M10 hechos, tres porciones de M11 y tres de
+**Próximo rumbo**: con M08–M10 hechos, tres porciones de M11 y cuatro de
 M12 listas, sigue profundizar M11 (estadísticos, personalización) y/o M12
-(snapping a ángulos, conectores, restricciones) — el usuario pidió
-avanzar en ambos. Ver ROADMAP.md §Backlog ordenado.
+(snapping a ángulos, restricciones) — el usuario pidió avanzar en ambos.
+Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -2882,6 +2888,61 @@ contra el motor real de WebView2, captura actualizada en
 Playwright. Los tres scripts nativos de gráficas (M11) se volvieron a
 correr sin cambios: mismos resultados, sin regresión.
 
+## M12: conectores entre formas, cuarta porción (esta sesión, ADR-0011)
+
+Pedido: continuar M11/M12 (rumbo ya decidido); eligió M12 → conectores
+(recomendado) sobre snapping a ángulos/gráficos estadísticos/
+personalización. Dos decisiones de diseño tomadas con el usuario antes de
+implementar: (1) modelo de anclaje centro a centro recortado al borde
+(no coordenadas fijas, para que el conector siga a la forma si cambia) y
+(2) interacción de creación con un botón "Conectar" + dos clics (mismo
+patrón que "Agregar rectángulo"/"Agregar línea", en vez de manijas de
+conexión arrastrables tipo Visio/draw.io) — ver ADR-0011 §Cuarta porción
+para el detalle completo y el por qué de cada decisión.
+
+**Diseño**: `ConnectorShape` (`id`, `kind: "connector"`, `fromId`,
+`toId`) sin coordenadas propias — sus dos puntos se calculan en cada
+render (`connectorEndpoints`/`connectorAnchor`, intersección rayo-borde
+del rectángulo o punto medio de una línea), nunca se guardan. Borrar una
+forma borra también sus conectores en la misma transacción
+(`withoutShape`). Sin módulo de Rust (mismo criterio de la Enmienda:
+geometría de interacción sin unidad ni restricción que resolver).
+
+**Verificación**: `app/tests/e2e/diagram.spec.ts` pasó de 13 a 22 pruebas
+(9 nuevas: creación recortada al borde con verificación numérica exacta,
+resaltado de la forma pendiente —incluida cuando ya estaba seleccionada
+de antes, un bug real encontrado y corregido en la revisión final—,
+autoconexión ignorada, cancelar con clic en lienzo vacío, borrado en
+cascada con DOS conectores, seleccionar y borrar un conector sin tocar
+las formas, deshacer la forma pendiente a mitad del modo sin dejar un
+conector huérfano, y axe con el modo activo). Suite Playwright completa:
+344/344 (sin la intermitencia de `zoom.spec.ts` esta corrida). `npm run
+lint` y `svelte-check` limpios. **Revisión final de toda la rama**
+(subagente en modelo más capaz, ADR-0011 §Cuarta porción + Review Focus
+del plan): sin hallazgos Critical; dos Important reales, corregidos con
+TDD en esta misma sesión — el resaltado de "pendiente" quedaba tapado
+por una selección previa, y el primer test de creación de conector
+afirmaba probar el undo sin la espera de `newGroupDelay` que sí usan los
+demás tests de esta porción (confirmado empíricamente: sin esa espera un
+solo Ctrl+Z borraba las DOS formas junto con el conector, y la aserción
+original pasaba igual, vacíamente). Varios hallazgos Minor diferidos sin
+tocar código (conectores duplicados permitidos, sin Escape para cancelar
+el modo, el botón "Conectar" sigue habilitado con menos de dos formas
+conectables, ancho/alto negativo deja el punto de anclaje fuera del
+rectángulo visible, formas superpuestas pueden dar un conector cruzado,
+un detalle de especificidad CSS entre `:hover` y el estado activo del
+botón) — ninguno es una regresión ni un hueco de lo que esta porción
+promete, quedan como mejoras futuras.
+
+**Pendiente, fuera de esta porción**: verificación visual en la app
+nativa (`app.exe` release) — el binario se reconstruyó pero WebView2
+devolvió un error de navegación (`chrome-error://chromewebdata/`) no
+diagnosticado del todo; parece un problema de perfil/entorno de WebView2
+de este binario de desarrollo, no del código (nada en Rust/TypeScript ni
+en la suite Playwright lo señala). El script
+`app/scripts/native-diagram-connector-check.mjs` queda listo para
+correrse en una sesión futura con el entorno despejado.
+
 ## M04: portapapeles real y cierre formal (esta sesión)
 
 Pedido explícito del usuario: "terminemos de 4 a 7 formalmente" — cerrar
@@ -3170,15 +3231,17 @@ usuario (ver ROADMAP.md §Backlog, punto 6).
    opcional (ver las tres secciones propias arriba); pendiente gráficos
    estadísticos, personalización, referenciar un cálculo desde un dataset
    y la referencia calificada/por id desde una gráfica. **M12** (diagramas
-   vectoriales): arquitectura decidida, primera, segunda y tercera
-   porción hechas (ADR-0011 — SVG propio; rectángulo y línea
-   seleccionables, arrastre con vista previa, entrada numérica exacta,
-   snapping a grilla visible y a esquinas/extremos de otras formas
-   durante el arrastre; sin módulo de Rust todavía — ni la geometría ni
-   ningún snapping son álgebra real, ver ADR-0011 §Decisión y §Enmienda).
-   De paso se corrigió un defecto real del ribbon (`CollapsibleRibbon` no
-   descontaba su propio padding al decidir si un grupo entraba completo —
-   ver la sección propia arriba). Siguiente: snapping a ángulos notables,
-   conectores y restricciones de M12 y/o seguir profundizando M11
-   (estadísticos, personalización) — ver ROADMAP.md §Backlog ordenado,
-   punto 7.
+   vectoriales): arquitectura decidida, CUATRO porciones hechas (ADR-0011
+   — SVG propio; rectángulo y línea seleccionables, arrastre con vista
+   previa, entrada numérica exacta, snapping a grilla visible y a
+   esquinas/extremos de otras formas durante el arrastre, y conectores
+   entre formas —botón "Conectar" + dos clics— recortados en el borde de
+   cada una y recalculados en cada render, nunca coordenadas fijas; sin
+   módulo de Rust todavía — ni la geometría, ningún snapping ni los
+   conectores son álgebra real, ver ADR-0011 §Decisión/§Enmienda/§Cuarta
+   porción). De paso se corrigió un defecto real del ribbon
+   (`CollapsibleRibbon` no descontaba su propio padding al decidir si un
+   grupo entraba completo — ver la sección propia arriba). Siguiente:
+   snapping a ángulos notables y restricciones de M12 y/o seguir
+   profundizando M11 (estadísticos, personalización) — ver ROADMAP.md
+   §Backlog ordenado, punto 8.
