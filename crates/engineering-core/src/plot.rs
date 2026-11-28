@@ -67,7 +67,13 @@ pub fn sample_function(
     for i in 0..=steps {
         let x = from + (to - from) * (i as f64) / (steps as f64);
         let y = expr
-            .eval(&|name| if name == variable { Some(Quantity::number(x)) } else { context(name) })
+            .eval(&|name| {
+                if name == variable {
+                    Some(Quantity::number(x))
+                } else {
+                    context(name)
+                }
+            })
             .map(|q| q.value);
         out.push(Sample { x, y });
     }
@@ -260,7 +266,10 @@ mod tests {
     #[test]
     fn a_space_also_separates_the_two_numbers_of_a_point() {
         let points = parse_points("1 2\n3 4").unwrap();
-        assert_eq!(points, vec![DataPoint { x: 1.0, y: 2.0 }, DataPoint { x: 3.0, y: 4.0 }]);
+        assert_eq!(
+            points,
+            vec![DataPoint { x: 1.0, y: 2.0 }, DataPoint { x: 3.0, y: 4.0 }]
+        );
     }
 
     #[test]

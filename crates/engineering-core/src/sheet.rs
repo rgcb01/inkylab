@@ -396,7 +396,10 @@ fn build_graph(blocks: &[SheetBlock]) -> Graph {
         if let Some(title) = &b.chapter_title {
             let title = title.trim();
             if is_valid_name(title) {
-                qualifier_to_chapter.entry(title).or_default().insert(b.scope);
+                qualifier_to_chapter
+                    .entry(title)
+                    .or_default()
+                    .insert(b.scope);
             }
         }
     }
@@ -1122,9 +1125,15 @@ mod tests {
     fn a_public_definition_is_visible_from_any_page_of_its_own_chapter_but_not_other_chapters() {
         let blocks = vec![
             SheetBlock::new("r", "R := 4.7").in_chapter(0).in_page(0),
-            SheetBlock::new("use-same-page", "R * 2").in_chapter(0).in_page(0),
-            SheetBlock::new("use-other-page", "R * 3").in_chapter(0).in_page(1),
-            SheetBlock::new("use-other-chapter", "R * 4").in_chapter(1).in_page(0),
+            SheetBlock::new("use-same-page", "R * 2")
+                .in_chapter(0)
+                .in_page(0),
+            SheetBlock::new("use-other-page", "R * 3")
+                .in_chapter(0)
+                .in_page(1),
+            SheetBlock::new("use-other-chapter", "R * 4")
+                .in_chapter(1)
+                .in_page(0),
         ];
         let r = sheet_scoped(blocks);
         assert_eq!(val(&r[1]), 9.4);
@@ -1139,8 +1148,12 @@ mod tests {
                 .in_chapter(0)
                 .in_page(0)
                 .private(),
-            SheetBlock::new("use-same-page", "R * 2").in_chapter(0).in_page(0),
-            SheetBlock::new("use-other-page", "R * 3").in_chapter(0).in_page(1),
+            SheetBlock::new("use-same-page", "R * 2")
+                .in_chapter(0)
+                .in_page(0),
+            SheetBlock::new("use-other-page", "R * 3")
+                .in_chapter(0)
+                .in_page(1),
         ];
         let r = sheet_scoped(blocks);
         assert_eq!(val(&r[1]), 9.4);
@@ -1152,13 +1165,19 @@ mod tests {
         // Ninguna de las dos es Duplicate: no compiten, es sombreado, igual
         // que una pública sombrea a una global sin pedirlo.
         let blocks = vec![
-            SheetBlock::new("pub-r", "R := 100").in_chapter(0).in_page(0),
+            SheetBlock::new("pub-r", "R := 100")
+                .in_chapter(0)
+                .in_page(0),
             SheetBlock::new("priv-r", "R := 5")
                 .in_chapter(0)
                 .in_page(1)
                 .private(),
-            SheetBlock::new("use-page0", "R * 2").in_chapter(0).in_page(0),
-            SheetBlock::new("use-page1", "R * 2").in_chapter(0).in_page(1),
+            SheetBlock::new("use-page0", "R * 2")
+                .in_chapter(0)
+                .in_page(0),
+            SheetBlock::new("use-page1", "R * 2")
+                .in_chapter(0)
+                .in_page(1),
         ];
         let r = sheet_scoped(blocks);
         assert_eq!(val(&r[0]), 100.0);
@@ -1289,8 +1308,12 @@ mod tests {
     #[test]
     fn two_chapters_with_the_same_qualifiable_title_make_it_ambiguous() {
         let blocks = vec![
-            SheetBlock::new("a-r", "R := 1").in_chapter(0).with_chapter_title("Cap"),
-            SheetBlock::new("b-r", "R := 2").in_chapter(1).with_chapter_title("Cap"),
+            SheetBlock::new("a-r", "R := 1")
+                .in_chapter(0)
+                .with_chapter_title("Cap"),
+            SheetBlock::new("b-r", "R := 2")
+                .in_chapter(1)
+                .with_chapter_title("Cap"),
             SheetBlock::new("use", "Cap.R * 2").in_chapter(2),
         ];
         let r = sheet_scoped(blocks);
@@ -1313,15 +1336,21 @@ mod tests {
     #[test]
     fn a_qualified_reference_to_a_name_the_chapter_does_not_define_is_undefined() {
         let blocks = vec![
-            SheetBlock::new("a-r", "R := 4.7").in_chapter(0).with_chapter_title("Cap"),
+            SheetBlock::new("a-r", "R := 4.7")
+                .in_chapter(0)
+                .with_chapter_title("Cap"),
             SheetBlock::new("use", "Cap.NoExiste * 2").in_chapter(1),
         ];
         let out = evaluate_sheet(&blocks);
-        assert_eq!(out[1].value, Err(SheetError::Undefined("Cap.NoExiste".into())));
+        assert_eq!(
+            out[1].value,
+            Err(SheetError::Undefined("Cap.NoExiste".into()))
+        );
     }
 
     #[test]
-    fn a_global_definition_does_not_need_qualifying_and_is_not_reachable_through_a_chapter_qualifier() {
+    fn a_global_definition_does_not_need_qualifying_and_is_not_reachable_through_a_chapter_qualifier(
+    ) {
         // La calificación es para nombrar una pública ajena, no una global
         // (que ya se ve por su nombre solo desde cualquier capítulo).
         let blocks = vec![
@@ -1347,10 +1376,7 @@ mod tests {
             SheetBlock::new("v", "V := R * 2"),
         ];
         let out = evaluate_sheet(&blocks);
-        assert_eq!(
-            out[1].resolved_refs.get("R").map(String::as_str),
-            Some("r")
-        );
+        assert_eq!(out[1].resolved_refs.get("R").map(String::as_str), Some("r"));
         assert!(out[1].renamed.is_empty());
     }
 
