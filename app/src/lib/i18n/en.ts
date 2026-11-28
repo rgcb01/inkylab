@@ -53,6 +53,9 @@ export const en: Messages = {
     clearFormatting: "Clear formatting",
     undo: "Undo",
     redo: "Redo",
+    copy: "Copy",
+    cut: "Cut",
+    paste: "Paste",
     selectAll: "Select all",
     paragraph: "Paragraph",
     heading1: "Heading 1",
@@ -107,6 +110,9 @@ export const en: Messages = {
     clearFormatting:
       "Removes bold, italic and other marks, and turns the block into a plain paragraph.",
     selectAll: "Selects the whole document (Ctrl+A on the page).",
+    copy: "Copies the current selection to the clipboard (Ctrl+C on the page).",
+    cut: "Cuts the current selection to the clipboard (Ctrl+X on the page).",
+    paste: "Pastes clipboard text at the cursor position, without formatting.",
     horizontalRule: "Horizontal separator between blocks.",
     newPage:
       "Starts a page on a new sheet that can have its own size, margins and orientation (Inspector › This page).",
@@ -129,6 +135,7 @@ export const en: Messages = {
     notHere: "Not possible at this position",
     noPageNumbers: "The document has no page numbers",
     notInEquation: "The cursor is not in an equation",
+    noTextSelected: "Select text first",
   },
 
   notice: {
@@ -196,6 +203,7 @@ export const en: Messages = {
     },
     contexts: { table: "Table tools", equation: "Equation tools" },
     groups: {
+      clipboard: "Clipboard",
       undo: "Undo",
       font: "Font",
       paragraph: "Paragraph",

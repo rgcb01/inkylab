@@ -104,6 +104,16 @@ export function ribbonTabs(): TabSpec[] {
       keytip: m.ribbon.keytips.home,
       groups: [
         {
+          id: "clipboard",
+          label: m.ribbon.groups.clipboard,
+          priority: 9,
+          items: [
+            { command: "edit.copy", size: "large" },
+            { command: "edit.cut", size: "large" },
+            { command: "edit.paste", size: "large" },
+          ],
+        },
+        {
           id: "undo",
           label: m.ribbon.groups.undo,
           priority: 9,

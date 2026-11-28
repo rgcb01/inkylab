@@ -15,9 +15,16 @@ documentados en "Pendiente / fuera de alcance" son deferrals deliberados,
 no huecos sin decidir. El usuario autorizó explícitamente el cierre y el
 avance a M03.
 **M03 — Workspace de la aplicación**: completo.
-**M04 — Motor de documentos**: en progreso. Rich text, tablas reales
-(combinar/dividir celdas, partición entre hojas), capítulos y páginas
-conceptuales con formato propio (ADR-0008) — ver sección abajo.
+**M04 — Motor de documentos**: **cerrado formalmente** (2026-11-27). Rich
+text real (Tiptap/ProseMirror), tablas reales (combinar/dividir celdas,
+partición entre hojas), capítulos y páginas conceptuales con formato
+propio (ADR-0008), portapapeles real (Copiar/Cortar/Pegar en el ribbon,
+ver sección propia abajo) — ver también sección abajo. Pendiente,
+deliberadamente fuera de este cierre: Buscar/Reemplazar (no existe la
+función, ver RIBBON_SPEC.md), Pegar con formato (el plugin de Tauri solo
+expone texto plano del portapapeles del sistema, no HTML). El usuario
+autorizó explícitamente el cierre (2026-11-27: "terminemos de 4 a 7
+formalmente").
 **M05 — Layout de página profesional**: en progreso avanzado. Tamaño y
 márgenes reales, orientación y formato por página, encabezados/pies/
 numeración, zoom y ajustar al ancho, paginación real de vista (incluida
@@ -2781,13 +2788,89 @@ contra el motor real de WebView2, captura actualizada en
 Playwright. Los tres scripts nativos de gráficas (M11) se volvieron a
 correr sin cambios: mismos resultados, sin regresión.
 
+## M04: portapapeles real y cierre formal (esta sesión)
+
+Pedido explícito del usuario: "terminemos de 4 a 7 formalmente" — cerrar
+M04 a M07 con el mismo rigor que M02/M08/M09 (sin marcar nada completo
+sin evidencia real, deferrals documentados y razonados, no huecos sin
+decidir). Una auditoría previa (fork de investigación) encontró que M04
+estaba funcionalmente completo salvo un hueco real y ya documentado en
+RIBBON_SPEC.md: ni Copiar/Cortar/Pegar ni Buscar/Reemplazar existían como
+comandos del ribbon — Ctrl+X/C/V ya funcionaban nativos (contenteditable
+real del navegador), pero nunca se habían verificado con una prueba real,
+y el propio RIBBON_SPEC.md explicaba por qué Pegar en particular se había
+dejado afuera a propósito: un botón de Pegar necesita leer el
+portapapeles del SISTEMA, no solo escribir en él, y ninguna de las dos
+vías posibles (API web con permiso, o un plugin nativo de Tauri) estaba
+verificada en la app real. El usuario eligió la opción de mayor alcance
+("Agregar también al ribbon", no solo verificar lo nativo).
+
+**Diseño**: Copiar y Cortar llaman a `document.execCommand("copy"/"cut")`
+sobre la selección real del navegador — funciona en cualquier campo con
+texto seleccionado (el editor, un campo del inspector), no solo en el
+editor, y por eso, igual que Seleccionar todo, NO tienen atajo de teclado
+propio registrado (el despachador global interferiría con Ctrl+C/X en un
+campo de texto fuera del editor; el navegador ya los maneja nativos en
+cualquier lado). Confirmado en esta sesión que el ribbon nunca le roba el
+foco/selección a lo que esté seleccionado al pulsarse con el mouse (regla
+ya existente de `professional-desktop-ui`), así que `execCommand` actúa
+sobre la selección real sin que el clic del botón la arruine. Pegar
+necesita leer el portapapeles del SISTEMA — se evaluó la API web
+(`navigator.clipboard.readText()`, permiso sin UI verificada dentro de
+WebView2, el motivo original por el que RIBBON_SPEC.md lo había dejado
+afuera) contra el plugin nativo de Tauri
+(`@tauri-apps/plugin-clipboard-manager`, verificado con Context7 antes de
+instalarlo — JS: `writeText`/`readText`/`writeHtml`/`clear`, invoca
+`plugin:clipboard-manager|read_text`; crate real `2.5.0`, no la rama
+alfa `3.0.0` que aparece primero en una búsqueda sin filtrar). Se eligió
+el plugin nativo: va directo al portapapeles del sistema operativo, sin
+el baile de permisos del navegador. Limitación real y documentada: el
+plugin solo expone lectura de texto plano (no hay `read_html` en sus
+bindings de JS) — Pegar con formato queda fuera de este cierre, en
+RIBBON_SPEC.md como deviación conocida.
+
+**Verificación**: `app/tests/e2e/clipboard.spec.ts` (nuevo) 7/7 — Copiar
+escribe la selección real en el portapapeles del sistema (confirmado
+leyendo el portapapeles real con permisos de Playwright, no solo que el
+comando "se ejecutó"); Cortar quita el texto del documento y lo deja en
+el portapapeles; sin selección (cursor solo) ambos quedan deshabilitados;
+Pegar inserta texto real del portapapeles (plugin nativo simulado, mismo
+patrón de `invoke` que `evaluate_plots`); fuera de Tauri, Pegar queda
+deshabilitado con motivo; sin documento abierto, los tres quedan
+deshabilitados; axe sin violaciones con una selección activa. `cargo
+check` limpio tras agregar `tauri-plugin-clipboard-manager` (Cargo.toml +
+registrado en `lib.rs` + permiso `clipboard-manager:allow-read-text` en
+capabilities), `npm run lint` y `svelte-check` limpios. Las 40 pruebas de
+ribbon (`ribbon-responsive`, `ribbon-overflow`, `ribbon-home`,
+`ribbon-tabs`) en verde tras agregar el nuevo grupo "Portapapeles" — esta
+vez sin recortar nada (el fix del padding del ribbon, hecho en la sesión
+de M12, ya dejó margen real). Suite completa: 330/331 (el único fallo es
+la misma intermitencia pre-existente de `zoom.spec.ts`). **Nativo**
+(`app/scripts/native-clipboard-check.mjs`, nuevo, captura en
+`docs/screenshots/clipboard-native.png`): Copiar/Cortar deshabilitados
+sin selección y habilitados con una; copiar un texto real y pegarlo en
+otro lugar del documento lo reproduce exacto; cortar un párrafo entero LO
+ELIMINA de verdad (no deja uno vacío — 2 párrafos a 1, comportamiento
+correcto de un editor real, no un defecto) y pegarlo después confirma que
+pasó por el portapapeles real, no que solo se borró. Un defecto real de
+diseño de prueba encontrado y corregido durante esta verificación (no del
+producto): el script original asumía que cortar un párrafo entero dejaba
+uno vacío en su lugar y pegaba por índice fijo — reescrito para pegar
+siempre al final del documento, resiliente a que cortar corra los
+índices. Los scripts nativos de M11/M12 se volvieron a correr sin
+cambios: sin regresión.
+
+**Pendiente** (fuera de este cierre, ver RIBBON_SPEC.md): Pegar con
+formato (necesitaría lectura de HTML del portapapeles, que el plugin no
+expone todavía), Buscar/Reemplazar (no existe la función).
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
 2. Leer este archivo completo.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M00–M03, **M08 y M09 cerrados formalmente**. M04, M05, M06 y M07 en
+4. M00–M04, **M06, M08 y M09 cerrados formalmente**. M05 y M07 en
    progreso avanzado (ver §Milestone actual arriba para el detalle real de
    cada uno — no asumir que dice "primera porción": varios ya van muy por
    delante de eso). El punto 6 del backlog (partir párrafos largos por

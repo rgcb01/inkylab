@@ -18,7 +18,7 @@ const SIZES = [
 ] as const;
 
 const GROUPS: Record<string, string[]> = {
-  Inicio: ["Deshacer", "Fuente", "Párrafo", "Estilos", "Edición"],
+  Inicio: ["Portapapeles", "Deshacer", "Fuente", "Párrafo", "Estilos", "Edición"],
   Insertar: ["Páginas", "Tablas", "Texto", "Contenido científico", "Encabezado y pie"],
   Disposición: ["Configurar página", "Saltos"],
   Matemáticas: [

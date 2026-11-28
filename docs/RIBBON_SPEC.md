@@ -79,7 +79,8 @@ español).
 
 | Pestaña (tecla) | Grupo (prioridad) | Contenido |
 |---|---|---|
-| Inicio (I) | Deshacer (9) | Deshacer, Rehacer |
+| Inicio (I) | Portapapeles (9) | Copiar, Cortar, Pegar |
+| | Deshacer (9) | Deshacer, Rehacer |
 | | Fuente (10) | Negrita, Cursiva, Subrayado, Tachado, Borrar formato |
 | | Párrafo (8) | Lista con viñetas, Lista numerada |
 | | Estilos (7) | Galería: Párrafo, Título 1–3, Cita, cada uno escrito con su estilo |
@@ -207,7 +208,7 @@ aparecen en la cinta).
 
 | Pedido | Estado | Por qué |
 |---|---|---|
-| Portapapeles (Pegar, Cortar, Copiar) en Inicio | No está | Pegar con formato desde un botón necesita leer el portapapeles HTML del sistema (API del portapapeles con permiso en WebView2, o un plugin de Tauri). No se ha verificado ninguna de las dos vías en la app nativa, y un grupo sin Pegar sería engañoso. Ctrl+X/C/V funcionan. |
+| Portapapeles (Pegar, Cortar, Copiar) en Inicio | Hecho (M04, cierre formal) | Copiar/Cortar usan `document.execCommand` sobre la selección real (sin atajo propio, igual que Seleccionar todo — Ctrl+C/X ya los maneja el navegador). Pegar usa `@tauri-apps/plugin-clipboard-manager` (lectura nativa del portapapeles del sistema, verificada en la app real), solo texto plano — el plugin no expone lectura de HTML del portapapeles todavía, así que Pegar con formato sigue sin resolver. |
 | Superficie de la cinta en oscuro `#292F30` | Se mantiene `#2C3334` | La especificación pide usar los tokens semánticos existentes; `--surface-ribbon` oscuro ya es `#2C3334` (contraste verificado con axe). Cambiarlo es una decisión de tokens aparte. |
 | Familia y tamaño de fuente, color, resaltado, superíndice/subíndice de texto | No están | El esquema del documento no tiene esas marcas; añadirlas cambia el formato de archivo (decisión aparte, con migración). |
 | Alineación, sangría, interlineado, espaciado, bordes | No están | Ídem: atributos de párrafo que el esquema no tiene. |

@@ -58,6 +58,9 @@ export const es = {
     clearFormatting: "Borrar formato",
     undo: "Deshacer",
     redo: "Rehacer",
+    copy: "Copiar",
+    cut: "Cortar",
+    paste: "Pegar",
     selectAll: "Seleccionar todo",
     paragraph: "Párrafo",
     heading1: "Título 1",
@@ -111,6 +114,9 @@ export const es = {
     strike: "Traza una línea sobre el texto seleccionado.",
     clearFormatting: "Quita negrita, cursiva y demás marcas, y vuelve el bloque a párrafo normal.",
     selectAll: "Selecciona todo el documento (Ctrl+A en la página).",
+    copy: "Copia la selección actual al portapapeles (Ctrl+C en la página).",
+    cut: "Corta la selección actual al portapapeles (Ctrl+X en la página).",
+    paste: "Pega texto del portapapeles en la posición del cursor, sin formato.",
     horizontalRule: "Separador horizontal entre bloques.",
     newPage:
       "Empieza una página en hoja nueva que puede tener su propio tamaño, márgenes y orientación (Inspector › Esta página).",
@@ -134,6 +140,7 @@ export const es = {
     notHere: "No se puede en esta posición",
     noPageNumbers: "El documento no tiene números de página",
     notInEquation: "El cursor no está en una ecuación",
+    noTextSelected: "Seleccioná texto primero",
   },
 
   notice: {
@@ -203,6 +210,7 @@ export const es = {
     },
     contexts: { table: "Herramientas de tabla", equation: "Herramientas de ecuación" },
     groups: {
+      clipboard: "Portapapeles",
       undo: "Deshacer",
       font: "Fuente",
       paragraph: "Párrafo",

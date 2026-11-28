@@ -43,7 +43,8 @@ import {
 } from "./headerFooter";
 import { inspectorRequest } from "./inspectorRequest.svelte";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { readText as readClipboardText } from "@tauri-apps/plugin-clipboard-manager";
 import { notices, describeError } from "./notices.svelte";
 
 /**
@@ -817,6 +818,62 @@ function registerRibbonRefinementCommands() {
     description: () => m.desc.selectAll,
     isEnabled: editorOpen,
     execute: () => activeEditorState.editor?.chain().focus().selectAll().run(),
+  });
+
+  // ── Portapapeles (M04): Ctrl+C/X/V ya funcionan nativos (contenteditable
+  // real del navegador) en cualquier campo, no solo el editor — estos
+  // botones son la versión de la cinta de lo mismo, sin atajo propio a
+  // propósito (mismo motivo que Seleccionar todo) y sin robarle el foco a
+  // lo que esté seleccionado (ribbon spec: un comando de la cinta nunca
+  // roba el foco al pulsarse con el mouse).
+  const hasTextSelection = () => !(activeEditorState.editor?.state.selection.empty ?? true);
+  commandRegistry.register({
+    id: "edit.copy",
+    label: () => m.cmd.copy,
+    icon: "copy",
+    description: () => m.desc.copy,
+    isEnabled: hasTextSelection,
+    disabledReason: () => (activeEditorState.editor ? m.reason.noTextSelected : m.common.noDocument),
+    execute: () => {
+      document.execCommand("copy");
+    },
+  });
+  commandRegistry.register({
+    id: "edit.cut",
+    label: () => m.cmd.cut,
+    icon: "cut",
+    description: () => m.desc.cut,
+    isEnabled: hasTextSelection,
+    disabledReason: () => (activeEditorState.editor ? m.reason.noTextSelected : m.common.noDocument),
+    execute: () => {
+      document.execCommand("cut");
+    },
+  });
+  commandRegistry.register({
+    id: "edit.paste",
+    label: () => m.cmd.paste,
+    icon: "paste",
+    description: () => m.desc.paste,
+    // Lee el portapapeles del SISTEMA (plugin-clipboard-manager, solo
+    // escritorio): el portapapeles web (navigator.clipboard) exige un
+    // permiso sin UI verificada dentro de WebView2 (ver RIBBON_SPEC.md) —
+    // el plugin nativo de Tauri lo evita. Solo texto plano: el plugin no
+    // expone lectura de HTML del portapapeles todavía.
+    isEnabled: () => editorOpen() && isTauri(),
+    disabledReason: () => (editorOpen() ? m.common.desktopOnly : m.common.noDocument),
+    execute: async () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      let text: string;
+      try {
+        text = await readClipboardText();
+      } catch (e) {
+        notices.reportError(describeError(e));
+        return;
+      }
+      if (!text) return;
+      editor.chain().focus().insertContent({ type: "text", text }).run();
+    },
   });
 
   // ── Insertar ──────────────────────────────────────────────────────────

@@ -51,7 +51,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 | Hitos | Entregable y puerta de salida | Tamaño | Estado (2026-11-27) |
 |---|---|---|---|
 | M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. | S | Hecho |
-| M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | Parcial — **M06 cerrado**; M04 y M05 en progreso avanzado |
+| M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | Parcial — **M04 y M06 cerrados**; M05 en progreso avanzado |
 | M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | Parcial — **M08–M09 cerrados**; M07 (autoría matemática) sigue en progreso |
 | M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos y dataset de puntos propios hechos; estadísticos y personalización pendientes); **M12 en progreso** (arquitectura, formas simples seleccionables y snapping a grilla/otras formas hechos; snapping a ángulos, conectores y restricciones pendientes) |
 | M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |

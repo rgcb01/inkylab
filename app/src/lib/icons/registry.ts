@@ -47,6 +47,7 @@ import ListBulletsIcon from "phosphor-svelte/lib/ListBulletsIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import ParagraphIcon from "phosphor-svelte/lib/ParagraphIcon";
+import ScissorsIcon from "phosphor-svelte/lib/ScissorsIcon";
 import PolygonIcon from "phosphor-svelte/lib/PolygonIcon";
 import QuotesIcon from "phosphor-svelte/lib/QuotesIcon";
 import SidebarSimpleIcon from "phosphor-svelte/lib/SidebarSimpleIcon";
@@ -107,6 +108,7 @@ export const iconRegistry = {
   undo: ArrowCounterClockwiseIcon,
   redo: ArrowClockwiseIcon,
   copy: CopyIcon,
+  cut: ScissorsIcon,
   paste: ClipboardIcon,
   // Fuente / párrafo
   bold: TextBIcon,

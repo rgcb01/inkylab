@@ -3,7 +3,8 @@
 Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — M04, M05 y M07 en curso (M00–M03, M06, M08, M09 cerrados)
+## [Unreleased] — M05 y M07 en curso (M00–M04, M06, M08, M09 cerrados)
+- **M04 cerrado formalmente**: portapapeles real (Copiar/Cortar/Pegar en el ribbon, plugin nativo de Tauri para leer el portapapeles del sistema). Por decisión del usuario.
 - **M06 cerrado formalmente** por decisión del usuario.
 - M12 (tercera porcion): snapping a esquinas/extremos de otras formas al arrastrar (gana sobre la grilla dentro de su radio); se queda en TypeScript, mismo criterio que la grilla (ADR-0011).
 - M12 (segunda porcion): snapping a grilla durante el arrastre de una forma (grilla visible de fondo); se queda en TypeScript, no en Rust, pese a lo que ADR-0011 anticipaba originalmente (enmienda documentada: es aritmetica de interaccion, no algebra de negocio).
