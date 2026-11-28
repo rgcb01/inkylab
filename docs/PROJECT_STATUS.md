@@ -60,8 +60,11 @@ proyecto tras crearlo — ninguno es un hueco de lo que M06 promete
 usuario autorizó explícitamente el cierre (2026-11-27: "terminemos de 4 a
 7 formalmente").
 **M07 — Autoría matemática**: en progreso. Ecuaciones en línea y en
-bloque con entrada visual real vía MathLive (ADR-0004) — ver sección
-abajo.
+bloque con entrada visual real vía MathLive (ADR-0004), y un AST
+matemático real que traduce ese LaTeX al mismo `Expr` del motor de
+cálculo de M08 (ADR-0012, 2026-11-28) — ver secciones abajo. Pendiente:
+`\pm`, unidades en una ecuación LaTeX, y toda integración visual del AST
+(nada en el frontend lo llama todavía).
 **M08 — Motor de expresiones científicas**: **cerrado formalmente**
 (2026-11-21, commits `e9fad06`…`5e71f79`; ADR-0005 y ADR-0007). Evaluador
 aritmético real en Rust: variables con id estable, visibilidad de tres
@@ -621,11 +624,57 @@ tipografía más grande) además de las inline — ver
   inline).
 - 76/76 Playwright, `cargo fmt/clippy/test`, ESLint y Prettier limpios.
 
-### Pendiente / fuera de alcance de M07 (esta porción)
+### M07 — continuación: AST matemático (esta sesión, ADR-0012)
 
-- Sin AST matemático real ni entrada LaTeX por teclado físico dedicada
-  más allá de lo que MathLive ya trae de fábrica (su propio parser LaTeX
-  y atajos) — eso es parte de lo que resta de M07.
+Traductor real `parse_latex` (`crates/engineering-core/src/math_latex.rs`)
+del LaTeX que guarda una ecuación de MathLive al mismo árbol `Expr` que ya
+evalúa `expression.rs` (M08) — sin un segundo AST matemático paralelo, ver
+ADR-0012 para la gramática completa y el porqué.
+
+- Gramática acotada por evidencia real (navegador de desarrollo, nunca
+  inventada): multiplicación implícita entre letras sueltas (`mc^2`),
+  `\frac`/`\sqrt`/`\sqrt[n]{}`, funciones con `\left`/`\right`
+  (`\sin`, `\cos`, `\tan`, `\ln`, `\exp`, `\log`/`\log_{10}`), subíndices
+  de un carácter sin llaves vs. multi-carácter con llaves, letras griegas
+  traducidas a su carácter Unicode (no al nombre ASCII del comando, para
+  poder enlazar en el futuro con una variable escrita a mano en un bloque
+  de cálculo), y una ecuación con un solo `=` de nivel superior.
+- Tipo de error propio (`LatexError`, no se extendió el `EvalError`
+  compartido) para no ensuciar los `match` exhaustivos de
+  `sheet.rs`/`plot.rs` con casos que nunca pueden venir de LaTeX.
+- Expuesto vía el comando de Tauri `parse_math_latex`
+  (`app/src-tauri/src/lib.rs`), mismo patrón que
+  `evaluate_sheet`/`evaluate_plots` (DTO en camelCase, `error:
+  Option<String>` ya localizado). **Sin integración visual todavía**:
+  nada en el frontend lo llama — ver ADR-0012 "Por qué" (validar contra
+  un parser que a propósito no entiende `\pm` marcaría como error una
+  ecuación válida).
+- Revisión de diseño (builder check) antes de escribir código: encontró y
+  resolvió 7 huecos reales del primer borrador del ADR (arquitectura del
+  error, convención de nombre griego, un comando de Tauri de referencia
+  que ya no existía, el contrato de `variables()` de una ecuación, entre
+  otros) — ver ADR-0012 "Decisiones de diseño resueltas".
+- 29 pruebas nuevas en `math_latex.rs` (gramática completa + los 5 casos
+  de riesgo: entrada vacía, llaves/paréntesis sin cerrar, anidamiento
+  profundo sin desbordar la pila, espacios entre tokens, comandos
+  desconocidos). Suite completa de Rust: 126/126, `cargo fmt --check` y
+  `cargo clippy --all-targets -- -D warnings` limpios.
+
+### Pendiente / fuera de alcance de M07 (AST matemático)
+
+- `\pm`/`\mp`, ecuaciones con más de un `=`, unidades dentro de una
+  ecuación LaTeX, y bases de logaritmo distintas de 10 — `LatexError::
+  Unsupported` explícito, nunca un árbol adivinado (ver ADR-0012).
+- Toda integración visual (resaltar variables, validar la ecuación en la
+  UI, enlazar una ecuación al grafo reactivo de M09) — el comando existe
+  y está probado, pero deliberadamente nada lo llama todavía.
+
+### Pendiente / fuera de alcance de M07 (porción de ecuaciones visuales)
+
+- El AST matemático ya es real (ADR-0012, sección propia arriba); la
+  entrada LaTeX por teclado físico sigue siendo solo la que MathLive trae
+  de fábrica (su propio parser y atajos), sin un teclado dedicado del
+  producto.
 - La diferencia inline/bloque es puramente visual/de layout (tamaño de
   fuente + centrado) — no se usa el estilo TeX real `\displaystyle` vs
   `\inlinestyle` de MathLive (que afecta el tamaño de fracciones, límites,
@@ -3072,7 +3121,10 @@ usuario (ver ROADMAP.md §Backlog, punto 6).
    (ver las dos secciones propias arriba); el resto de huérfanas/viudas
    (un párrafo de 3+ líneas puede dejar 1 sola línea de un lado) quedó
    deliberadamente fuera del cierre — intento revertido y documentado con
-   el diagnóstico real que falta (candidato a su propia sesión). **M10**
+   el diagnóstico real que falta (candidato a su propia sesión). Con M05
+   cerrado, esta sesión siguió con el AST matemático de M07 (ADR-0012):
+   traductor LaTeX real, sin integración visual todavía (ver sección
+   propia arriba). **M10**
    (tablas con fórmulas y
    referencias reales) quedó hecho — era un hallazgo, no una construcción
    (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con

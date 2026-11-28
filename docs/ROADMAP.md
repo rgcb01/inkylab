@@ -108,7 +108,13 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
    párrafo de 3+ líneas puede dejar 1 sola línea de un lado — intento
    revertido y documentado en PROJECT_STATUS.md, bug real no
    diagnosticado).
-7. **Siguiente tramo** (decidido con el usuario, 2026-11-21): con M08–M09
+7. M07, continuación (2026-11-28, ADR-0012): **AST matemático real**
+   — traductor LaTeX → el mismo `Expr` del motor de cálculo de M08, en
+   vez de un segundo AST paralelo. Pendiente: `\pm`, más de un `=`,
+   unidades en una ecuación LaTeX, bases de log ≠ 10, y toda integración
+   visual (el comando de Tauri existe y está probado, pero nada en el
+   frontend lo llama todavía).
+8. **Siguiente tramo** (decidido con el usuario, 2026-11-21): con M08–M09
    cerrados, pasar a M10–M11 en vez de seguir profundizando el modelo de
    cálculo — mostrar valor de dominio demostrable.
    - ~~**M10**: tablas con fórmulas y referencias reales al motor de
