@@ -28,6 +28,26 @@
     if (findBarState.open) searchInput?.focus();
   });
 
+  /** Escape cierra la barra sin importar qué elemento tenga el foco en
+      ese momento — un `onkeydown` por elemento no basta: un botón
+      (p. ej. "Reemplazar todo") puede quedar DESHABILITADO por el
+      mismo clic que lo activó (ya no quedan coincidencias), y un
+      elemento deshabilitado pierde el foco solo, sin que nada quede
+      para recibir la tecla siguiente — encontrado al verificar en la
+      app nativa: Escape justo después de "Reemplazar todo" no cerraba
+      la barra. Activo solo mientras la barra está abierta. */
+  $effect(() => {
+    if (!findBarState.open) return;
+    const onWindowKeydown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+    };
+    window.addEventListener("keydown", onWindowKeydown);
+    return () => window.removeEventListener("keydown", onWindowKeydown);
+  });
+
   function runQuery() {
     activeEditorState.editor?.commands.setFindQuery(query, caseSensitive);
   }
@@ -44,26 +64,14 @@
     activeEditorState.editor?.view.focus();
   }
 
+  /** Solo Enter (Buscar siguiente/anterior) — Escape ya lo cubre el
+      listener global de arriba, sin importar qué elemento tenga el
+      foco. */
   function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-    } else if (e.key === "Enter") {
+    if (e.key === "Enter") {
       e.preventDefault();
       if (e.shiftKey) activeEditorState.editor?.commands.findPrevious();
       else activeEditorState.editor?.commands.findNext();
-    }
-  }
-
-  /** Igual que `onKeydown`, pero SOLO Escape — los botones ya activan
-      Enter de forma nativa (clic), así que repetir esa lógica aquí
-      dispararía el comando dos veces. Sin esto, Escape con el foco en
-      un botón de la barra (p. ej. justo después de pulsar "Reemplazar
-      todo") no la cerraba — encontrado al verificar en la app nativa. */
-  function onEscapeOnly(e: KeyboardEvent) {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
     }
   }
 </script>
@@ -97,7 +105,6 @@
         title={m.findReplace.previous}
         disabled={!findState || findState.matches.length === 0}
         onclick={() => activeEditorState.editor?.commands.findPrevious()}
-        onkeydown={onEscapeOnly}
       >
         <Icon name="chevronUp" size={16} />
       </button>
@@ -108,7 +115,6 @@
         title={m.findReplace.next}
         disabled={!findState || findState.matches.length === 0}
         onclick={() => activeEditorState.editor?.commands.findNext()}
-        onkeydown={onEscapeOnly}
       >
         <Icon name="chevronDown" size={16} />
       </button>
@@ -117,7 +123,6 @@
           type="checkbox"
           bind:checked={caseSensitive}
           onchange={runQuery}
-          onkeydown={onEscapeOnly}
         />
         {m.findReplace.matchCase}
       </label>
@@ -127,7 +132,6 @@
         aria-label={m.findReplace.close}
         title={m.findReplace.close}
         onclick={close}
-        onkeydown={onEscapeOnly}
       >
         <Icon name="close" size={16} />
       </button>
@@ -147,7 +151,6 @@
           class="find-bar-text-btn"
           disabled={!findState || findState.currentIndex === -1}
           onclick={() => activeEditorState.editor?.commands.replaceCurrent(replacement)}
-          onkeydown={onEscapeOnly}
         >
           {m.findReplace.replace}
         </button>
@@ -156,7 +159,6 @@
           class="find-bar-text-btn"
           disabled={!findState || findState.matches.length === 0}
           onclick={() => activeEditorState.editor?.commands.replaceAll(replacement)}
-          onkeydown={onEscapeOnly}
         >
           {m.findReplace.replaceAll}
         </button>
