@@ -566,6 +566,41 @@ test("sin violaciones de axe con título, etiquetas y color personalizados", asy
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
 
+test("el swatch de color sin personalizar muestra el color real de la curva por defecto", async ({
+  page,
+}) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect.poll(async () => requestCount(page)).toBeGreaterThan(0);
+  // --document-accent (tokens.css), el mismo color que .plot-curve usa por
+  // CSS cuando `color` está vacío — el swatch no debe mentir sobre el
+  // aspecto real de la curva sin personalizar.
+  await expect(blocks(page).locator(".plot-color")).toHaveValue("#315d70");
+});
+
+test("las etiquetas de los ejes muestran un placeholder cuando están vacías", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect(blocks(page).locator(".plot-x-label")).toHaveAttribute("placeholder", /.+/);
+  await expect(blocks(page).locator(".plot-y-label")).toHaveAttribute("placeholder", /.+/);
+});
+
 test("sin documento abierto, el comando de gráfica está deshabilitado", async ({ page }) => {
   await page.goto("/");
   await expect(

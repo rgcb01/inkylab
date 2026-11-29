@@ -330,7 +330,9 @@ export const es = {
     title: "Título",
     titlePlaceholder: "Título de la gráfica",
     xLabel: "Etiqueta del eje X",
+    xLabelPlaceholder: "Etiqueta del eje X",
     yLabel: "Etiqueta del eje Y",
+    yLabelPlaceholder: "Etiqueta del eje Y",
     color: "Color de la curva",
   },
 

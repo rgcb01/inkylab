@@ -380,19 +380,21 @@ function createPlotNodeView() {
     xLabelInput.type = "text";
     xLabelInput.className = "plot-x-label";
     xLabelInput.setAttribute("aria-label", m.plot.xLabel);
+    xLabelInput.placeholder = m.plot.xLabelPlaceholder;
     xLabelInput.value = node.attrs.xLabel;
 
     const yLabelInput = document.createElement("input");
     yLabelInput.type = "text";
     yLabelInput.className = "plot-y-label";
     yLabelInput.setAttribute("aria-label", m.plot.yLabel);
+    yLabelInput.placeholder = m.plot.yLabelPlaceholder;
     yLabelInput.value = node.attrs.yLabel;
 
     const colorInput = document.createElement("input");
     colorInput.type = "color";
     colorInput.className = "plot-color";
     colorInput.setAttribute("aria-label", m.plot.color);
-    colorInput.value = node.attrs.color || "#1f6feb";
+    colorInput.value = node.attrs.color || "#315d70";
 
     const personalizationFields = document.createElement("span");
     personalizationFields.className = "plot-personalization-fields";
@@ -571,7 +573,7 @@ function createPlotNodeView() {
         if (titleInput.value !== node.attrs.title) titleInput.value = node.attrs.title;
         if (xLabelInput.value !== node.attrs.xLabel) xLabelInput.value = node.attrs.xLabel;
         if (yLabelInput.value !== node.attrs.yLabel) yLabelInput.value = node.attrs.yLabel;
-        const colorValue = node.attrs.color || "#1f6feb";
+        const colorValue = node.attrs.color || "#315d70";
         if (colorInput.value !== colorValue) colorInput.value = colorValue;
         syncKindVisibility();
         render();

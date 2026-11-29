@@ -323,7 +323,9 @@ export const en: Messages = {
     title: "Title",
     titlePlaceholder: "Chart title",
     xLabel: "X axis label",
+    xLabelPlaceholder: "X axis label",
     yLabel: "Y axis label",
+    yLabelPlaceholder: "Y axis label",
     color: "Curve color",
   },
 
