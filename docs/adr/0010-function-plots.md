@@ -225,6 +225,25 @@ Quedan documentadas de nuevo como pendientes al final de esta sección.
 
 ## Verificado
 
+- **Cuarta porción (personalización)**: `app/tests/e2e/plot.spec.ts` gana
+  10 pruebas — color personalizado pintado en la curva, el swatch sin
+  personalizar muestra el color real por defecto (`--document-accent`,
+  no un azul inventado — Important encontrado y corregido por la
+  revisión final), deshacer un cambio de color en un solo paso, un color
+  personalizado no aparece cuando hay un error del núcleo, un título
+  agrega una franja arriba del viewBox y se dibuja como texto, borrar el
+  título quita la franja de nuevo, las etiquetas de eje se dibujan
+  cuando no están vacías (con placeholder cuando SÍ están vacías —
+  segundo Important corregido), título/color sobreviven a cambiar entre
+  función y dataset, axe sin violaciones con todo personalizado a la
+  vez. Suite completa: 354/354 (sin relación con esta porción, ver
+  historial de `zoom.spec.ts`). Verificado con el núcleo real en la app
+  nativa: `app/scripts/native-plot-personalization-check.mjs`, captura
+  en `docs/screenshots/plot-personalization-native.png` — confirma el
+  viewBox exacto antes/después de personalizar y tras borrar el título
+  (crece y encoge solo del lado correcto), el título y las dos etiquetas
+  de eje dibujados con el texto real, y el color `#e8590c` aplicado a la
+  curva.
 - `crates/engineering-core/src/plot.rs`: 16 pruebas — 9 de `sample_function`
   (muestreo correcto, error de parseo una sola vez, error de dominio en un
   punto sin romper el resto, constantes, nombre no definido sin contexto,

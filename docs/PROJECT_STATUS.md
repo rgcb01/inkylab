@@ -102,15 +102,19 @@ documento completo es rápido a la escala actual).
 **M10 — Tablas profesionales**: primera porción implementada
 (2026-11-21) — tablas con fórmulas y referencias reales al motor de
 cálculo. Ver sección propia abajo.
-**M11 — Graficación científica**: primera, segunda y tercera porción
-implementadas (2026-11-21/22) — gráfica de función `y = f(x)`, SVG propio
-sin librería de gráficos (ADR-0010); la gráfica puede referenciar una
-variable de otro cálculo del documento (`y = R * x`) con la misma regla de
-alcance que un cálculo; y el mismo bloque alterna a un dataset de puntos
-propios (`x, y` escritos a mano), dibujado como marcadores con unión
-opcional. Ver sección propia abajo. Pendiente: referencia calificada por
-capítulo y por id desde una gráfica, referenciar un cálculo desde un
-dataset, gráficos estadísticos, personalización.
+**M11 — Graficación científica**: primera, segunda, tercera y cuarta
+porción implementadas (2026-11-21/28) — gráfica de función `y = f(x)`,
+SVG propio sin librería de gráficos (ADR-0010); la gráfica puede
+referenciar una variable de otro cálculo del documento (`y = R * x`) con
+la misma regla de alcance que un cálculo; el mismo bloque alterna a un
+dataset de puntos propios (`x, y` escritos a mano), dibujado como
+marcadores con unión opcional; y título, etiquetas de eje y color de la
+curva/los puntos personalizables, con el viewBox del SVG creciendo solo
+del lado donde hay algo que dibujar (cero regresión para una gráfica sin
+nada personalizado). Ver sección propia abajo. Pendiente: referencia
+calificada por capítulo y por id desde una gráfica, referenciar un
+cálculo desde un dataset, gráficos estadísticos, número de muestras
+configurable, ticks intermedios reales.
 
 **M12 — Motor de diagramas vectoriales**: arquitectura decidida, cuatro
 porciones implementadas (2026-11-22/28, ADR-0011) — rectángulo y línea
@@ -129,8 +133,8 @@ desde el borde de una forma para crear un conector (hoy solo el botón +
 dos clics), restricciones, cotas con unidad real, más formas,
 integración con el inspector de propiedades.
 
-**Próximo rumbo**: con M08–M10 hechos, tres porciones de M11 y cuatro de
-M12 listas, sigue profundizar M11 (estadísticos, personalización) y/o M12
+**Próximo rumbo**: con M08–M10 hechos, cuatro porciones de M11 y cuatro de
+M12 listas, sigue profundizar M11 (gráficos estadísticos) y/o M12
 (snapping a ángulos, restricciones) — el usuario pidió avanzar en ambos.
 Ver ROADMAP.md §Backlog ordenado.
 
@@ -2713,6 +2717,80 @@ regresión.
 referenciar un cálculo del documento desde un dataset; gráficos
 estadísticos; personalización (color, título, ejes, resolución, ticks
 intermedios); integración con el inspector de propiedades.
+
+## M11: personalización de gráficos, cuarta porción (esta sesión, ADR-0010)
+
+Pedido del usuario: "core robusto e inquebrantable, mejor que Word" —
+tras aclarar que esto significaba seguir el rumbo ya trazado (M11/M12) y
+no un cambio de foco hacia el endurecimiento del núcleo Rust, eligió
+"M11: personalización de gráficos" entre las piezas concretas pendientes
+de ambos milestones. De las cuatro cosas que ADR-0010 agrupaba bajo
+"Personalización" (color, título, etiquetas de eje, número de muestras,
+ticks intermedios), esta porción ataca las tres primeras — las otras dos
+tocan el comando Tauri o necesitan lógica de escala de ejes nueva, un
+"right-sizing" deliberado documentado en la ADR.
+
+**Diseño**: cuatro atributos nuevos en `Plot`, aditivos y vacíos por
+defecto (`title`, `xLabel`, `yLabel`, `color`) — un archivo guardado
+antes de esta porción abre con el mismo aspecto exacto. Los controles
+viven en una fila nueva de la cabecera, compartida entre `kind:
+"function"` y `kind: "dataset"` (la personalización no depende del tipo
+de gráfica), con `<input type="color">` nativo para el color — sin
+selector propio ni librería de gráficos, mismo criterio que el resto de
+ADR-0010. `color` vacío sigue usando la clase CSS de siempre
+(`--document-accent`); con un valor, se aplica inline (`style`) solo a
+la curva/los puntos, nunca a los ejes/borde/ticks. El viewBox del SVG
+crece dinámicamente (`plotArea()`, nuevo) solo del lado donde
+`title`/`xLabel`/`yLabel` no están vacíos — una gráfica sin nada
+personalizado ocupa exactamente el mismo espacio que antes de esta
+porción. `toViewBox`/`drawFrame` pasan a recibir el área real de trazado
+en vez de asumir un `VIEW_W`/`VIEW_H` fijos.
+
+**Verificación**: `app/tests/e2e/plot.spec.ts` 23/23 (10 pruebas nuevas:
+color aplicado a la curva, swatch por defecto con el color real —
+Important, ver abajo —, deshacer un cambio de color en un paso, un
+color no aparece con un error del núcleo, título agrega/quita su franja
+del viewBox, etiquetas de eje se dibujan cuando no están vacías y
+muestran placeholder cuando sí lo están — segundo Important —, la
+personalización sobrevive a cambiar entre función y dataset, axe sin
+violaciones con todo personalizado a la vez). Suite completa: 354/354,
+lint/svelte-check limpios. Verificado con el núcleo real en la app
+nativa (`scripts/native-plot-personalization-check.mjs`, captura en
+`docs/screenshots/plot-personalization-native.png`): viewBox exacto
+"0 0 560 260" sin personalizar, "0 0 576 304" con título + ambas
+etiquetas, "0 0 576 280" tras borrar solo el título (la franja
+correspondiente desaparece sola, las demás permanecen); título,
+etiquetas y color `#e8590c` reales en el SVG.
+
+**Revisión final** (subagente, modelo opus, sin contexto previo): sin
+hallazgos Critical. Dos Important corregidos con RED→GREEN: (1) el
+swatch de color sin personalizar mostraba `#1f6feb` (un azul inventado)
+en vez de `--document-accent` real (`#315d70`), mintiendo sobre el
+aspecto real de la curva; (2) las etiquetas de eje X/Y vacías no tenían
+placeholder, sin ninguna pista visual de para qué sirven. Diez hallazgos
+Minor ledgereados y no corregidos (deferral deliberado, no un hueco sin
+decidir): sin forma de volver el color al default salvo deshacer; dos
+pruebas que podrían fortalecerse (undo no revisa el swatch, "borrar
+título" no confirma el estado intermedio, "color con error" no prueba el
+camino más significativo); el viewBox no se resetea en el camino de
+error (sin efecto visible real, el SVG no dibuja nada ahí); el título se
+centra en el ancho total en vez del marco real cuando hay etiqueta Y
+(corrido unos px, visible en la captura); con etiqueta Y puesta el
+`.plot-canvas` sigue con `max-width: 560px` fijo (encoge la gráfica
+~3 % de más) y los inputs de etiqueta usan `width` fijo en vez de
+`min-width` (recortan el texto largo EN EL INPUT, aunque el dato
+guardado y lo dibujado en el SVG sean correctos); el SVG sigue con
+`aria-label` fijo pese a un título visible (mitigado: el valor sigue
+accesible vía el input); `FILE_FORMAT.md` no documenta los cuatro
+atributos nuevos (hueco preexistente, ya tampoco documentaba los de la
+tercera porción).
+
+**Pendiente** (fuera de esta porción, ver ADR-0010 §Pendiente):
+referencia calificada por capítulo y por id desde una gráfica;
+referenciar un cálculo desde un dataset; gráficos estadísticos; número
+de muestras configurable; ticks intermedios reales; integración con el
+inspector de propiedades; los diez hallazgos Minor de la revisión final
+de arriba.
 
 ## M12: diagramas vectoriales, arquitectura y primera porción (esta sesión, ADR-0011)
 
