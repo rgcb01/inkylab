@@ -18,7 +18,10 @@ a las gráficas. Las referencias desde LaTeX resuelven por nombre, sin
 reescritura automática; visibilidad privada/global de ecuaciones, solvers y
 resaltado de variables quedan fuera de esta porción. Esquema 8, migración
 aditiva de 7; pruebas Rust y Playwright añadidas, todavía no ejecutadas.
-Pendiente: CI, build nativo, inspección visual, round-trip real de archivos
+Primera CI del PR #1: lint correcto; Prettier reportó 215 archivos y
+rustfmt señaló cuatro diferencias previas en plot.rs. Se normaliza LF
+mediante .gitattributes y se aplica el diff de rustfmt sin cambiar lógica.
+Pendiente: confirmar nueva CI, build nativo, inspección visual, round-trip real de archivos
 7 y 8, y nueva medición de MathLive. No se declara la integración cerrada.
 
 **M00 — Definición del proyecto**: completo. Commiteado (`6de22de`).

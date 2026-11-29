@@ -180,7 +180,6 @@ test("se puede escribir con el teclado en una ecuación recién insertada (en l�
   }
 });
 
-
 test("una ecuación se incorpora al grafo solo al activar cálculo vivo", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.addInitScript(() => {

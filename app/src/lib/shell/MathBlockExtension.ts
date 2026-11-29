@@ -60,7 +60,8 @@ export const MathBlock = Node.create({
     return {
       // Ver insertBlockAtom.ts: no se usa `commands.insertContent` a
       // propósito (bug real de NodeSelection encontrado en M08).
-      insertMathBlock: () => (props) => insertBlockAtom(this.name, { latex: "", id: newId() })(props),
+      insertMathBlock: () => (props) =>
+        insertBlockAtom(this.name, { latex: "", id: newId() })(props),
     };
   },
 
