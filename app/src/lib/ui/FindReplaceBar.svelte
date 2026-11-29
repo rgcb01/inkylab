@@ -161,11 +161,7 @@
         <Icon name="chevronDown" size={16} />
       </button>
       <label class="find-bar-case">
-        <input
-          type="checkbox"
-          bind:checked={caseSensitive}
-          onchange={runQuery}
-        />
+        <input type="checkbox" bind:checked={caseSensitive} onchange={runQuery} />
         {m.findReplace.matchCase}
       </label>
       <button

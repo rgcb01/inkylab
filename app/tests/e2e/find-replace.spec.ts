@@ -65,11 +65,17 @@ test("Siguiente/Anterior navegan de forma cíclica", async ({ page }) => {
   await page.keyboard.press("Control+f");
   await searchInput(page).fill("gato");
   await expect(findBar(page)).toContainText("1 de 2");
-  await findBar(page).getByRole("button", { name: /siguiente/i }).click();
+  await findBar(page)
+    .getByRole("button", { name: /siguiente/i })
+    .click();
   await expect(findBar(page)).toContainText("2 de 2");
-  await findBar(page).getByRole("button", { name: /siguiente/i }).click();
+  await findBar(page)
+    .getByRole("button", { name: /siguiente/i })
+    .click();
   await expect(findBar(page)).toContainText("1 de 2");
-  await findBar(page).getByRole("button", { name: /anterior/i }).click();
+  await findBar(page)
+    .getByRole("button", { name: /anterior/i })
+    .click();
   await expect(findBar(page)).toContainText("2 de 2");
 });
 
@@ -283,7 +289,9 @@ test("sin documento abierto, el comando Buscar está deshabilitado", async ({ pa
   await expect(await ribbonCommandLocator(page, "Buscar", "Edición")).toBeDisabled();
 });
 
-test("buscar tras una minúscula Unicode expandida no cambia caracteres vecinos", async ({ page }) => {
+test("buscar tras una minúscula Unicode expandida no cambia caracteres vecinos", async ({
+  page,
+}) => {
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();

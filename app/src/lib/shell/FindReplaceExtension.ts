@@ -95,11 +95,7 @@ function findInRun(
 
 /** Coincidencias no solapadas dentro de cada bloque de texto; las marcas
     no interrumpen la búsqueda, pero sí cualquier nodo que no sea texto. */
-export function findMatchesInDoc(
-  doc: PMNode,
-  query: string,
-  caseSensitive: boolean,
-): FindMatch[] {
+export function findMatchesInDoc(doc: PMNode, query: string, caseSensitive: boolean): FindMatch[] {
   if (!query) return [];
   const needle = caseSensitive ? query : query.toLowerCase();
   const matches: FindMatch[] = [];
