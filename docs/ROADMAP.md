@@ -53,7 +53,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 | M00–M03 | Arquitectura, fundación, sistema de diseño y workspace. Comandos, temas y shell verificables. | S | Hecho |
 | M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | **Hecho — M04, M05 y M06 cerrados** |
 | M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | **Hecho — M07, M08 y M09 cerrados** |
-| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos, dataset de puntos propios y personalización hechos; estadísticos pendientes); **M12 en progreso** (arquitectura, formas simples seleccionables, snapping a grilla/otras formas y conectores hechos; snapping a ángulos y restricciones pendientes) |
+| M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos, dataset de puntos propios y personalización hechos; estadísticos pendientes); **M12 en progreso** (arquitectura, formas simples seleccionables, snapping a grilla/otras formas/ángulos y conectores hechos; restricciones pendientes) |
 | M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |
 | M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. | XL | Pendiente |
 | M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. | L | Pendiente |
@@ -140,13 +140,15 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      ~~primera porción (rectángulo y línea seleccionables, arrastre con
      vista previa, entrada numérica exacta, undo/redo)~~, ~~segunda
      porción (snapping a grilla durante el arrastre)~~, ~~tercera porción
-     (snapping a esquinas/extremos de otras formas)~~ y ~~cuarta porción
+     (snapping a esquinas/extremos de otras formas)~~, ~~cuarta porción
      (conectores entre formas: botón "Conectar" + dos clics, recortados
      en el borde de cada forma, recalculados en cada render, borrado en
-     cascada)~~ hechas (ADR-0011); pendiente snapping a ángulos notables,
-     arrastrar desde el borde para crear un conector, restricciones,
-     cotas con unidad real, más formas, integración con el inspector de
-     propiedades (ver ADR-0011 §Pendiente).
+     cascada)~~ y ~~quinta porción (manijas de extremo de una línea y
+     snapping a ángulos notables cada 45°)~~ hechas (ADR-0011); pendiente
+     redimensionar un rectángulo con manijas, arrastrar desde el borde
+     para crear un conector, restricciones, cotas con unidad real, más
+     formas, integración con el inspector de propiedades (ver ADR-0011
+     §Pendiente).
 
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.

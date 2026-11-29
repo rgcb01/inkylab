@@ -116,27 +116,31 @@ calificada por capítulo y por id desde una gráfica, referenciar un
 cálculo desde un dataset, gráficos estadísticos, número de muestras
 configurable, ticks intermedios reales.
 
-**M12 — Motor de diagramas vectoriales**: arquitectura decidida, cuatro
+**M12 — Motor de diagramas vectoriales**: arquitectura decidida, cinco
 porciones implementadas (2026-11-22/28, ADR-0011) — rectángulo y línea
 seleccionables, arrastre con vista previa (un solo paso de deshacer) y
 entrada numérica exacta; el arrastre ajusta la forma a una grilla visible
 o, si hay una más cerca, a la esquina/extremo de otra forma del diagrama;
-y conectores entre formas (botón "Conectar" + dos clics) que dibujan una
+conectores entre formas (botón "Conectar" + dos clics) que dibujan una
 línea recortada en el borde de cada forma (nunca de centro a centro),
 recalculada en cada render — nunca una coordenada fija, así que sigue a
 la forma si se mueve o cambia de tamaño; borrar una forma borra también
-sus conectores, en el mismo paso de deshacer. SVG propio, sin módulo de
-Rust todavía (toda esta geometría es aritmética de interacción, no
-álgebra de negocio — ver ADR-0011 §Enmienda y §Cuarta porción). Ver
-sección propia abajo. Pendiente: snapping a ángulos notables, arrastrar
-desde el borde de una forma para crear un conector (hoy solo el botón +
-dos clics), restricciones, cotas con unidad real, más formas,
-integración con el inspector de propiedades.
+sus conectores, en el mismo paso de deshacer; y manijas en los extremos
+de una línea seleccionada que permiten arrastrar un extremo por separado,
+con el ángulo resultante fijado a un múltiplo de 45° cuando no hay una
+esquina de otra forma más cerca (que sigue ganando siempre). SVG propio,
+sin módulo de Rust todavía (toda esta geometría es aritmética de
+interacción, no álgebra de negocio — ver ADR-0011 §Enmienda y §Cuarta/
+§Quinta porción). Ver secciones propias abajo. Pendiente: redimensionar
+un rectángulo con manijas, guía visual al enganchar, un modo para
+desactivar el snapping, arrastrar desde el borde de una forma para crear
+un conector (hoy solo el botón + dos clics), restricciones, cotas con
+unidad real, más formas, integración con el inspector de propiedades.
 
-**Próximo rumbo**: con M08–M10 hechos, cuatro porciones de M11 y cuatro de
+**Próximo rumbo**: con M08–M10 hechos, cuatro porciones de M11 y cinco de
 M12 listas, sigue profundizar M11 (gráficos estadísticos) y/o M12
-(snapping a ángulos, restricciones) — el usuario pidió avanzar en ambos.
-Ver ROADMAP.md §Backlog ordenado.
+(restricciones, redimensionar con manijas) — el usuario pidió avanzar en
+ambos. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -3020,6 +3024,75 @@ de este binario de desarrollo, no del código (nada en Rust/TypeScript ni
 en la suite Playwright lo señala). El script
 `app/scripts/native-diagram-connector-check.mjs` queda listo para
 correrse en una sesión futura con el entorno despejado.
+
+## M12: manijas de extremo y snapping a ángulos, quinta porción (esta sesión, ADR-0011)
+
+Pedido del usuario: "Otra pieza de M11/M12" tras cerrar la cuarta
+porción de M11 (personalización de gráficos) — eligió "M12: snapping a
+ángulos notables" entre las piezas concretas pendientes de ambos
+milestones. El propio ADR-0011 ya anotaba el prerrequisito: el snapping
+a ángulos "necesita antes poder arrastrar un EXTREMO de una línea por
+separado (hoy solo se traslada entera)" — esta porción construye las
+dos cosas juntas.
+
+**Diseño**: dos manijas visibles (`diagram-line-handle`, cuadrados de
+8×8) aparecen en los extremos de una línea seleccionada (decisión
+tomada con el usuario: manijas visibles, mismo patrón que Word/Fusion
+360, en vez de un radio de agarre invisible). Arrastrar una manija mueve
+SOLO ese extremo (`dragging.endpoint`); el cuerpo de la línea sigue
+moviendo la línea entera, sin cambios. El ángulo resultante se fija a un
+múltiplo de 45° (tolerancia 6°) solo cuando NINGUNA esquina de otra
+forma está más cerca (`snapAnchor` gana `snappedToShape` para
+distinguir los dos casos); la distancia real del cursor al extremo fijo
+se conserva, nunca se redondea a grilla. Pura aritmética de interacción
+en TypeScript, sin módulo de Rust (mismo criterio que el resto del
+snapping, ADR-0011 §Enmienda).
+
+**Verificación**: `app/tests/e2e/diagram.spec.ts` 35/35 (10 pruebas
+nuevas: manijas visibles solo con la línea seleccionada, arrastrar una
+manija mueve solo ese extremo, deshacer en un paso, ángulo cercano a 45°
+se fija exacto, una esquina de otra forma gana sobre el ángulo si
+compiten, un ángulo lejano cae a la grilla sin ajustar, cada manija usa
+el extremo OPUESTO como ancla, arrastrar sobre el extremo fijo no
+rompe nada, axe sin violaciones con las manijas visibles). Suite
+completa: 367/367, lint/svelte-check limpios. Verificado con el mouse
+real en la app nativa (`scripts/native-diagram-angle-snap-check.mjs`,
+capturas en `docs/screenshots/diagram-angle-snap-native-*.png`):
+arrastrar cerca de 45° fija el ángulo exacto (230.017, 190.017 respecto
+a 200,160); arrastrar la misma manija a 1-3px de la esquina del
+rectángulo da la esquina exacta (200,140), confirmando que gana sobre
+el ángulo.
+
+**Revisión final** (subagente, modelo opus, sin contexto previo): sin
+hallazgos Critical. Cuatro Important corregidos con RED→GREEN: (1) las
+manijas se dibujaban por forma, así que una forma agregada DESPUÉS de
+la línea (con una esquina coincidiendo con el extremo de la línea, un
+caso real al encadenar líneas) tapaba la manija para el mouse — ahora
+se dibujan en un pase final, siempre encima; (2) los ángulos de
+90°/180°/270° dejaban un residuo real de coma flotante
+(`Math.cos(π/2) ≈ 6.12e-17`) guardado y mostrado en el campo
+("200.00000000000003") — ahora usan vectores unitarios exactos para
+esos cuatro ángulos; (3) un clic sin arrastre (p. ej. reseleccionar la
+línea) volvía a aplicar snap y desplazaba una posición ya ajustada a
+ángulo de vuelta a la grilla — ahora un `dx=dy=0` deja la forma intacta;
+(4) el snapping podía colapsar un extremo exactamente sobre el otro
+(línea de longitud cero, invisible y sin área de clic, sin
+`stroke-linecap`) cuando el cursor nunca estuvo ahí — ahora usa el
+punto crudo del cursor en ese caso. Tres hallazgos Minor ledgereados y
+no corregidos (deferral deliberado): un comentario desactualizado sin
+efecto funcional; una prueba de "esquina gana sobre ángulo" que podría
+fortalecerse con una esquina fuera de grilla; y la misma suposición de
+escala 1:1 pantalla↔viewBox que ya usaban las pruebas de snapping
+anteriores a esta porción (no es nuevo).
+
+**Pendiente** (fuera de esta porción, ver ADR-0011 §Pendiente):
+redimensionar un rectángulo con manijas (hoy solo una línea las tiene);
+guía visual al enganchar con otra forma o con un ángulo notable (el
+enganche es real pero silencioso en los dos casos); un modo para
+desactivar el snapping y tamaño de grilla configurable; arrastrar desde
+el borde de una forma para crear un conector; restricciones explícitas;
+cotas con unidad real; integración con el inspector de propiedades; los
+tres hallazgos Minor de la revisión final de arriba.
 
 ## M04: portapapeles real y cierre formal (esta sesión)
 
