@@ -163,6 +163,85 @@ pub fn parse_points(source: &str) -> Result<Vec<DataPoint>, PointsError> {
     Ok(out)
 }
 
+/// Una barra de un gráfico de barras (quinta porción, ADR-0010): una
+/// etiqueta de texto y su valor — ninguno de los dos es álgebra.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BarDatum {
+    pub label: String,
+    pub value: f64,
+}
+
+/// Por qué una línea de un conjunto de barras no se pudo leer.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BarsError {
+    /// Ninguna línea con datos (todo vacío o solo líneas en blanco).
+    Empty,
+    /// Línea (1-based) que no es "etiqueta, valor".
+    InvalidLine(usize, String),
+}
+
+impl BarsError {
+    pub fn message(&self, lang: Lang) -> String {
+        match (lang, self) {
+            (Lang::Es, BarsError::Empty) => "El conjunto de barras está vacío".into(),
+            (Lang::En, BarsError::Empty) => "The bar chart data is empty".into(),
+            (Lang::Es, BarsError::InvalidLine(n, text)) => {
+                format!("Línea {n} inválida: «{text}» (se esperaba «etiqueta, valor»)")
+            }
+            (Lang::En, BarsError::InvalidLine(n, text)) => {
+                format!("Line {n} is invalid: '{text}' (expected 'label, value')")
+            }
+        }
+    }
+}
+
+impl fmt::Display for BarsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message(Lang::default()))
+    }
+}
+
+impl std::error::Error for BarsError {}
+
+impl crate::contract::Diagnostic for BarsError {
+    fn message(&self, lang: Lang) -> String {
+        self.message(lang)
+    }
+}
+
+/// Parsea un conjunto de barras: una línea por barra, `etiqueta, valor`.
+/// A diferencia de `parse_points` (dos números), aquí se separa por la
+/// ÚLTIMA coma de la línea (`rsplit_once`) — una etiqueta puede tener su
+/// propia coma ("Final, fase 2, 42" → etiqueta "Final, fase 2", valor
+/// 42), así que la primera coma no sirve. La parte después de esa coma
+/// debe parsear como `f64`; la etiqueta es lo anterior, recortado (puede
+/// quedar vacía, sin validación extra). La primera línea sin esa forma
+/// detiene TODO el conjunto (igual criterio que `parse_points`); sin
+/// ninguna línea con datos es `BarsError::Empty`.
+pub fn parse_bars(source: &str) -> Result<Vec<BarDatum>, BarsError> {
+    let mut out = Vec::new();
+    for (i, raw_line) in source.lines().enumerate() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let bar = line
+            .rsplit_once(',')
+            .and_then(|(label, value)| value.trim().parse::<f64>().ok().map(|value| BarDatum {
+                label: label.trim().to_string(),
+                value,
+            }));
+        match bar {
+            Some(b) => out.push(b),
+            None => return Err(BarsError::InvalidLine(i + 1, raw_line.to_string())),
+        }
+    }
+    if out.is_empty() {
+        return Err(BarsError::Empty);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,6 +250,42 @@ mod tests {
     /// resuelve, solo la variable que recorre y las constantes.
     fn no_context(_: &str) -> Option<Quantity> {
         None
+    }
+
+    #[test]
+    fn parses_one_bar_per_line() {
+        let bars = parse_bars("Enero, 10\nFebrero, 15.5").unwrap();
+        assert_eq!(
+            bars,
+            vec![
+                BarDatum { label: "Enero".into(), value: 10.0 },
+                BarDatum { label: "Febrero".into(), value: 15.5 },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_label_with_its_own_comma_still_parses_by_the_last_comma() {
+        let bars = parse_bars("Final, fase 2, 42").unwrap();
+        assert_eq!(bars, vec![BarDatum { label: "Final, fase 2".into(), value: 42.0 }]);
+    }
+
+    #[test]
+    fn empty_bars_is_an_error() {
+        assert_eq!(parse_bars("").unwrap_err(), BarsError::Empty);
+        assert_eq!(parse_bars("\n\n").unwrap_err(), BarsError::Empty);
+    }
+
+    #[test]
+    fn a_line_without_a_valid_trailing_number_is_invalid() {
+        let err = parse_bars("Trial, 1, abc").unwrap_err();
+        assert_eq!(err, BarsError::InvalidLine(1, "Trial, 1, abc".into()));
+    }
+
+    #[test]
+    fn a_line_without_any_comma_is_invalid() {
+        let err = parse_bars("solo texto").unwrap_err();
+        assert_eq!(err, BarsError::InvalidLine(1, "solo texto".into()));
     }
 
     #[test]

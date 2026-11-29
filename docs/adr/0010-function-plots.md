@@ -5,7 +5,8 @@
 Aceptado e implementado (M11, primera porción, 2026-11-21; segunda
 porción —referenciar variables de otros cálculos—, 2026-11-21; tercera
 porción —datasets, puntos propios—, 2026-11-22; cuarta porción
-—personalización: título, etiquetas de ejes y color—, 2026-11-28).
+—personalización: título, etiquetas de ejes y color—, 2026-11-28; quinta
+porción —gráficos de barras—, 2026-11-28).
 
 ## Contexto
 
@@ -223,6 +224,61 @@ Quedan documentadas de nuevo como pendientes al final de esta sección.
   desplazados por esas franjas) en vez de asumir siempre `VIEW_W`/
   `VIEW_H` fijos.
 
+### Quinta porción: gráficos de barras
+
+Primer "gráfico estadístico" de los que el "Pendiente" de esta ADR
+agrupaba bajo barras y dispersión con regresión. Decisión de diseño
+tomada con el usuario antes de implementar (2026-11-28): empezar por
+barras (autocontenido, sin álgebra real nueva en Rust) y dejar
+dispersión con regresión lineal (sí necesita álgebra real —
+mínimos cuadrados— en `engineering-core`) para una porción futura.
+
+- **`kind` gana un tercer valor, `"bars"`**, en la MISMA cabecera que ya
+  alternaba entre `"function"`/`"dataset"` — comparte el campo de texto
+  de `datasetFields` (antes solo para puntos de un dataset) con una
+  placeholder/aria-label distinta ("etiqueta, valor" en vez de "x, y") y
+  oculta la casilla "Unir puntos" (no tiene sentido entre barras). Sin
+  atributo nuevo en el nodo: el mismo `points` (string) que un dataset
+  ya usaba se reinterpreta distinto según `kind`, nunca un atributo
+  paralelo — mismo criterio aditivo que el resto de ADR-0010.
+- **`engineering_core::plot::parse_bars(source) -> Result<Vec<BarDatum>,
+  BarsError>`** (nuevo, en `plot.rs`): una línea por barra, `etiqueta,
+  valor` — el separador es la ÚLTIMA coma de la línea (`rsplit_once`),
+  no la primera, para que una etiqueta que contenga una coma propia
+  ("Final, fase 2, 42") siga funcionando; la parte después de esa coma
+  debe parsear como `f64`, todo lo anterior (recortado) es la etiqueta
+  completa. Igual criterio que `parse_points`: la primera línea inválida
+  detiene TODO el conjunto (diagnóstico de todo el gráfico, con su
+  número de línea), un conjunto vacío es `BarsError::Empty`, bilingüe vía
+  `message(lang)` (ADR-0009), mismo patrón que `PointsError`.
+- **DTO compartido, sin tipo nuevo**: `PlotSampleDto` gana un campo
+  `label: Option<String>` (vacío para función/dataset); para una barra,
+  `x` lleva su índice (0, 1, 2…, un orden estable) y `label` su texto —
+  se evitó introducir un `BarResultDto` paralelo que habría que roscar
+  por todo el comando/el store/el render para una sola diferencia real
+  (el texto de la etiqueta). El comando `evaluate_plots` gana una rama
+  `kind == "bars"` que llama a `parse_bars`, igual de aislada que la
+  rama `"dataset"` ya existente (sin tocar `sheet.rs` ni
+  `expression.rs` — una etiqueta no es álgebra).
+- **Eje Y con base en cero**: a diferencia de una curva/un dataset (cuyo
+  rango viene de `withMargin`, centrado en los propios datos), un
+  gráfico de barras SIEMPRE incluye el 0 en su rango — una barra que no
+  arranca en su línea base es la distorsión visual estadística más común
+  (y más confusa) que existe. `barYRange` (nuevo) calcula
+  `[min(0, ...valores) - margen si hay negativos, max(0, ...valores) +
+  margen]`, nunca desplaza el 0 por el margen de 8 %.
+  **Eje X categórico, no numérico**: cada barra ocupa un carril propio
+  (`(area.right - area.left) / n`, con la barra misma más angosta que su
+  carril para dejar espacio entre barras); `drawFrame` gana un parámetro
+  `hideXTicks` (los valores min/max numéricos de las esquinas no
+  significan nada para un eje de categorías) — en su lugar, cada barra
+  dibuja su propia etiqueta centrada debajo, reusando la clase
+  `plot-tick` ya existente.
+- **`color` (cuarta porción) se aplica igual**: las barras respetan el
+  mismo atributo de color que la curva/los puntos, sin una personalización
+  aparte — consistencia con lo ya construido en vez de un control
+  duplicado.
+
 ## Verificado
 
 - **Cuarta porción (personalización)**: `app/tests/e2e/plot.spec.ts` gana
@@ -305,8 +361,12 @@ Quedan documentadas de nuevo como pendientes al final de esta sección.
 - **Referenciar un cálculo del documento desde un dataset**: `parse_points`
   solo lee números literales, nunca pasa por `sheet.rs` — sin caso real
   que lo pida todavía.
-- **Gráficos estadísticos** (barras, dispersión con regresión…): el resto
-  del alcance de M11.
+- **Dispersión con regresión lineal** (de "Gráficos estadísticos"):
+  necesita álgebra real nueva en `engineering-core` (mínimos
+  cuadrados) — la quinta porción solo atacó barras, sin esto todavía.
+- **Referenciar un cálculo del documento desde un gráfico de barras**:
+  `parse_bars` solo lee números literales, nunca pasa por `sheet.rs` —
+  mismo criterio que un dataset, sin caso real que lo pida todavía.
 - **Número de muestras configurable** (de "Personalización"): sigue fijo
   en `SAMPLE_STEPS = 200`, sin control en la interfaz — toca el comando
   Tauri `evaluate_plots`, pieza aparte.

@@ -143,6 +143,10 @@ struct PlotSampleDto {
     x: f64,
     y: Option<f64>,
     error: Option<String>,
+    /// Etiqueta de una barra (quinta porción, `kind == "bars"`) — `None`
+    /// para una función o un dataset. Sin un `BarResultDto` paralelo: es
+    /// la única diferencia real con los otros dos modos.
+    label: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -192,7 +196,7 @@ fn evaluate_plots(
     locale: Option<String>,
 ) -> Vec<PlotResultDto> {
     use engineering_core::expression::Lang;
-    use engineering_core::plot::{parse_points, sample_function, variables_of};
+    use engineering_core::plot::{parse_bars, parse_points, sample_function, variables_of};
     use engineering_core::sheet::{SheetBlock, resolve_plot_context};
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
     let sheet_blocks: Vec<SheetBlock> = blocks
@@ -215,6 +219,29 @@ fn evaluate_plots(
     plots
         .into_iter()
         .map(|p| {
+            if p.kind == "bars" {
+                return match parse_bars(&p.points) {
+                    Ok(bars) => PlotResultDto {
+                        id: p.id,
+                        samples: bars
+                            .into_iter()
+                            .enumerate()
+                            .map(|(i, b)| PlotSampleDto {
+                                x: i as f64,
+                                y: Some(b.value),
+                                error: None,
+                                label: Some(b.label),
+                            })
+                            .collect(),
+                        error: None,
+                    },
+                    Err(e) => PlotResultDto {
+                        id: p.id,
+                        samples: Vec::new(),
+                        error: Some(e.message(lang)),
+                    },
+                };
+            }
             if p.kind == "dataset" {
                 return match parse_points(&p.points) {
                     Ok(points) => PlotResultDto {
@@ -225,6 +252,7 @@ fn evaluate_plots(
                                 x: pt.x,
                                 y: Some(pt.y),
                                 error: None,
+                                label: None,
                             })
                             .collect(),
                         error: None,
@@ -269,11 +297,13 @@ fn evaluate_plots(
                                 x: s.x,
                                 y: Some(y),
                                 error: None,
+                                label: None,
                             },
                             Err(e) => PlotSampleDto {
                                 x: s.x,
                                 y: None,
                                 error: Some(e.message(lang)),
+                                label: None,
                             },
                         })
                         .collect(),
