@@ -692,7 +692,7 @@
     box-shadow: 0 0 0 1px var(--document-accent);
     outline: none;
   }
-  .editor-slot :global(.plot-connect-label) {
+  .editor-slot :global(.plot-connect-label:not([hidden])) {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
@@ -776,6 +776,9 @@
     stroke-width: 1.75;
   }
   .editor-slot :global(.plot-point) {
+    fill: var(--document-accent);
+  }
+  .editor-slot :global(.plot-bar) {
     fill: var(--document-accent);
   }
 

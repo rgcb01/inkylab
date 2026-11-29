@@ -24,7 +24,12 @@ type PlotReq = {
   scope: number;
   page: number;
 };
-type PlotSample = { x: number; y: number | null; error: string | null };
+type PlotSample = {
+  x: number;
+  y: number | null;
+  error: string | null;
+  label?: string | null;
+};
 /** `samples`: una gráfica con curva; `error`: el núcleo respondió pero esa
     gráfica no se pudo evaluar (p. ej. no parsea, o una referencia que no
     resuelve) — sigue siendo una respuesta normal de `evaluate_plots`.
@@ -318,6 +323,48 @@ test("cambiar el tipo a Datos muestra el campo de puntos y oculta función/rango
   await expect(blocks(page).locator(".plot-function-fields")).toBeHidden();
   await expect(blocks(page).locator(".plot-dataset-fields")).toBeVisible();
   await expect.poll(async () => (await lastRequest(page))?.kind).toBe("dataset");
+});
+
+test("cambiar el tipo a Barras reusa el campo de puntos y oculta Unir puntos", async ({
+  page,
+}) => {
+  await installPlotMock(page, { samples: [] });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("bars");
+  await expect(blocks(page).locator(".plot-dataset-fields")).toBeVisible();
+  await expect(blocks(page).locator(".plot-points")).toBeVisible();
+  await expect(blocks(page).locator(".plot-connect-label")).toBeHidden();
+});
+
+test("un conjunto de barras se dibuja con línea base en 0, con sus etiquetas", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 10, error: null, label: "Enero" },
+      { x: 1, y: -5, error: null, label: "Febrero" },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("bars");
+  await expect(blocks(page).locator("rect.plot-bar")).toHaveCount(2);
+  const labels = await blocks(page).locator("text.plot-tick").allTextContents();
+  expect(labels).toContain("Enero");
+  expect(labels).toContain("Febrero");
+});
+
+test("un conjunto de una sola barra no rompe el layout", async ({ page }) => {
+  await installPlotMock(page, { samples: [{ x: 0, y: 7, error: null, label: "Único" }] });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("bars");
+  await expect(blocks(page).locator("rect.plot-bar")).toHaveCount(1);
 });
 
 test("un dataset manda sus puntos y se dibuja como marcadores, no como una curva", async ({

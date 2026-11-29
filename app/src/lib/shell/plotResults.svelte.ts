@@ -9,7 +9,14 @@
  * `version` sube con cada evaluación para que Svelte relea.
  */
 
-export type PlotSample = { x: number; y: number | null; error: string | null };
+export type PlotSample = {
+  x: number;
+  y: number | null;
+  error: string | null;
+  /** Etiqueta de una barra (quinta porción, ADR-0010, `kind === "bars"`);
+      `undefined`/`null` para una función o un dataset. */
+  label?: string | null;
+};
 
 export type PlotResult = {
   id: string;

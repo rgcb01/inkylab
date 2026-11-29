@@ -206,6 +206,20 @@ function withMargin(values: number[]): [number, number] {
   return [min, max];
 }
 
+/** Rango del eje Y de un gráfico de barras (quinta porción, ADR-0010):
+    SIEMPRE incluye 0 — una barra que no arranca en su línea base es la
+    distorsión visual más común y más confusa que existe, así que nunca
+    se deja que el margen de `withMargin` lo saque del rango. Margen de
+    8 % solo del lado donde los datos realmente lo necesitan (por
+    encima si hay valores positivos, por debajo si hay negativos). */
+function barYRange(values: number[]): [number, number] {
+  const dataMin = Math.min(0, ...values);
+  const dataMax = Math.max(0, ...values);
+  const span = dataMax - dataMin || 1;
+  const margin = span * 0.08;
+  return [dataMin === 0 ? 0 : dataMin - margin, dataMax === 0 ? 0 : dataMax + margin];
+}
+
 /** Marco común de una gráfica (borde, ejes en 0 si caen dentro del rango,
     etiqueta de las 4 esquinas) — compartido entre una curva de función y un
     dataset de puntos propios (tercera porción, ADR-0010). */
@@ -217,6 +231,7 @@ function drawFrame(
   yMax: number,
   area: PlotArea,
   labels: { title: string; xLabel: string; yLabel: string },
+  hideXTicks = false,
 ) {
   const border = document.createElementNS(svgNS, "rect");
   border.setAttribute("x", String(area.left));
@@ -256,8 +271,10 @@ function drawFrame(
     label.textContent = text;
     svg.appendChild(label);
   };
-  corner(formatTick(xMin), area.left, area.bottom + 16, "start");
-  corner(formatTick(xMax), area.right, area.bottom + 16, "end");
+  if (!hideXTicks) {
+    corner(formatTick(xMin), area.left, area.bottom + 16, "start");
+    corner(formatTick(xMax), area.right, area.bottom + 16, "end");
+  }
   corner(formatTick(yMax), area.left - 4, area.top + 4, "end");
   corner(formatTick(yMin), area.left - 4, area.bottom, "end");
 
@@ -313,7 +330,8 @@ function createPlotNodeView() {
     };
     kindOption("function", m.plot.kindFunction);
     kindOption("dataset", m.plot.kindDataset);
-    kindSelect.value = node.attrs.kind === "dataset" ? "dataset" : "function";
+    kindOption("bars", m.plot.kindBars);
+    kindSelect.value = normalizeKind(node.attrs.kind);
 
     const fLabel = document.createElement("span");
     fLabel.className = "plot-label";
@@ -415,9 +433,16 @@ function createPlotNodeView() {
     dom.append(header, svg, errorBanner);
 
     const syncKindVisibility = () => {
-      const isDataset = node.attrs.kind === "dataset";
-      functionFields.hidden = isDataset;
-      datasetFields.hidden = !isDataset;
+      const kind = normalizeKind(node.attrs.kind);
+      functionFields.hidden = kind !== "function";
+      datasetFields.hidden = kind === "function";
+      // Barras reusa el mismo campo de texto que un dataset (quinta
+      // porción, ADR-0010) — nunca un atributo nuevo, solo distinta
+      // placeholder/aria-label, y sin la casilla "Unir puntos" (no tiene
+      // sentido entre barras).
+      connectLabel.hidden = kind === "bars";
+      pointsInput.placeholder = kind === "bars" ? m.plot.barsPlaceholder : m.plot.pointsPlaceholder;
+      pointsInput.setAttribute("aria-label", kind === "bars" ? m.plot.bars : m.plot.points);
     };
     syncKindVisibility();
 
@@ -513,6 +538,64 @@ function createPlotNodeView() {
       }
     }
 
+    /** Gráfico de barras (quinta porción, ADR-0010): eje X categórico
+        (un carril por barra, sin significado numérico — `drawFrame`
+        recibe `hideXTicks = true`), eje Y SIEMPRE con 0 en rango
+        (`barYRange`). Cada barra usa `toViewBox` solo para su
+        coordenada Y (con un `x` de relleno, descartado) — su posición
+        horizontal real es la del carril, no un valor de dominio. */
+    function renderBars(samples: PlotSample[], error: string | null) {
+      svg.replaceChildren();
+      if (error) {
+        errorBanner.hidden = false;
+        errorBanner.textContent = `${m.plot.errorPrefix} ${error}`;
+        return;
+      }
+      errorBanner.hidden = true;
+      const bars = samples.filter(
+        (s): s is PlotSample & { y: number; label: string } =>
+          s.y !== null && Number.isFinite(s.y) && typeof s.label === "string",
+      );
+      const n = bars.length || 1;
+      const [yMin, yMax] = barYRange(bars.map((b) => b.y));
+      const area = plotArea(node.attrs as { title: string; xLabel: string; yLabel: string });
+      svg.setAttribute("viewBox", `0 0 ${area.width} ${area.height}`);
+      drawFrame(
+        svg,
+        0,
+        n,
+        yMin,
+        yMax,
+        area,
+        { title: node.attrs.title, xLabel: node.attrs.xLabel, yLabel: node.attrs.yLabel },
+        true,
+      );
+
+      const slotWidth = (area.right - area.left) / n;
+      const barWidth = slotWidth * 0.6;
+      const [, yZero] = toViewBox(0, 0, 0, n, yMin, yMax, area);
+      bars.forEach((bar, i) => {
+        const px = area.left + slotWidth * (i + 0.5);
+        const [, yValue] = toViewBox(0, bar.y, 0, n, yMin, yMax, area);
+        const rect = document.createElementNS(svgNS, "rect");
+        rect.setAttribute("x", String(px - barWidth / 2));
+        rect.setAttribute("y", String(Math.min(yZero, yValue)));
+        rect.setAttribute("width", String(barWidth));
+        rect.setAttribute("height", String(Math.abs(yValue - yZero)));
+        rect.setAttribute("class", "plot-bar");
+        if (node.attrs.color) rect.setAttribute("style", `fill: ${node.attrs.color}`);
+        svg.appendChild(rect);
+
+        const label = document.createElementNS(svgNS, "text");
+        label.setAttribute("x", String(px));
+        label.setAttribute("y", String(area.bottom + 16));
+        label.setAttribute("text-anchor", "middle");
+        label.setAttribute("class", "plot-tick");
+        label.textContent = bar.label;
+        svg.appendChild(label);
+      });
+    }
+
     const render = () => {
       const id = node.attrs.id as string;
       const r = plotResults.get(editor, id);
@@ -521,7 +604,10 @@ function createPlotNodeView() {
         errorBanner.hidden = true;
         return;
       }
-      if (node.attrs.kind === "dataset") {
+      const kind = normalizeKind(node.attrs.kind);
+      if (kind === "bars") {
+        renderBars(r.samples, r.error);
+      } else if (kind === "dataset") {
         renderPoints(r.samples, r.error, Boolean(node.attrs.connect));
       } else {
         renderCurve(r.samples, r.error);
@@ -564,7 +650,7 @@ function createPlotNodeView() {
         if (exprInput.value !== node.attrs.expression) exprInput.value = node.attrs.expression;
         if (Number(fromInput.value) !== node.attrs.from) fromInput.value = String(node.attrs.from);
         if (Number(toInput.value) !== node.attrs.to) toInput.value = String(node.attrs.to);
-        const kind = node.attrs.kind === "dataset" ? "dataset" : "function";
+        const kind = normalizeKind(node.attrs.kind);
         if (kindSelect.value !== kind) kindSelect.value = kind;
         if (pointsInput.value !== node.attrs.points) pointsInput.value = node.attrs.points;
         if (connectInput.checked !== Boolean(node.attrs.connect)) {
@@ -585,6 +671,14 @@ function createPlotNodeView() {
       stopEvent: () => true,
     };
   };
+}
+
+/** `kind` normalizado a los tres valores reales — cualquier otra cosa
+    (incluido un archivo de antes de la quinta porción, sin este valor
+    todavía) cae a `"function"`, el default de siempre. */
+function normalizeKind(kind: string): "function" | "dataset" | "bars" {
+  if (kind === "dataset" || kind === "bars") return kind;
+  return "function";
 }
 
 /** Número corto para una etiqueta de eje: sin ceros de más, como un
@@ -633,12 +727,18 @@ export const Plot = Node.create({
       // Tercera porción (datasets, ADR-0010): aditivo, sin cambio de
       // esquema — un archivo sin estos atributos es una gráfica de función
       // de siempre (igual criterio que el salto de página manual, M05).
+      // Quinta porción: "bars" se guarda igual que "dataset" ya se
+      // guardaba — cualquier valor no vacío se persiste tal cual.
       kind: {
         default: "function",
-        parseHTML: (element: HTMLElement) =>
-          element.getAttribute("data-kind") === "dataset" ? "dataset" : "function",
+        parseHTML: (element: HTMLElement) => {
+          const value = element.getAttribute("data-kind");
+          return value === "dataset" || value === "bars" ? value : "function";
+        },
         renderHTML: (attributes: { kind: string }) =>
-          attributes.kind === "dataset" ? { "data-kind": "dataset" } : {},
+          attributes.kind === "dataset" || attributes.kind === "bars"
+            ? { "data-kind": attributes.kind }
+            : {},
       },
       points: {
         default: "0, 0\n1, 1\n2, 4",
