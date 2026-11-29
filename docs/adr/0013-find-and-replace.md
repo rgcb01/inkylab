@@ -147,3 +147,15 @@ detalle de pruebas y verificación.
   mayúsculas/minúsculas" ni de reemplazos que crecen el texto (p. ej.
   "a"->"bb"); `decorations()` recalcula el `DecorationSet` completo en
   cada actualización (a vigilar en documentos grandes).
+
+## Corrección de integración (2026-11-29)
+
+Se reemplaza el centinela por corridas de texto separadas por nodos no
+textuales; las marcas siguen siendo transparentes. El mapa de límites
+Unicode traduce índices de la cadena en minúsculas a posiciones originales
+y descarta coincidencias parciales de un carácter expandido. Una sustitución
+vacía usa borrado exacto para conservar párrafos. Se cachean las decoraciones
+por documento y estado de búsqueda, sin cambiar el motor científico.
+Cuatro pruebas de regresión añadidas; CI combinado y medición de rendimiento
+con documentos grandes pendientes. No se afirma todavía que la validación
+nativa de esta corrección haya ocurrido.

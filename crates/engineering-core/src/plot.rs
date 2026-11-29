@@ -225,12 +225,12 @@ pub fn parse_bars(source: &str) -> Result<Vec<BarDatum>, BarsError> {
         if line.is_empty() {
             continue;
         }
-        let bar = line
-            .rsplit_once(',')
-            .and_then(|(label, value)| value.trim().parse::<f64>().ok().map(|value| BarDatum {
+        let bar = line.rsplit_once(',').and_then(|(label, value)| {
+            value.trim().parse::<f64>().ok().map(|value| BarDatum {
                 label: label.trim().to_string(),
                 value,
-            }));
+            })
+        });
         match bar {
             Some(b) => out.push(b),
             None => return Err(BarsError::InvalidLine(i + 1, raw_line.to_string())),
@@ -258,8 +258,14 @@ mod tests {
         assert_eq!(
             bars,
             vec![
-                BarDatum { label: "Enero".into(), value: 10.0 },
-                BarDatum { label: "Febrero".into(), value: 15.5 },
+                BarDatum {
+                    label: "Enero".into(),
+                    value: 10.0
+                },
+                BarDatum {
+                    label: "Febrero".into(),
+                    value: 15.5
+                },
             ]
         );
     }
@@ -267,7 +273,13 @@ mod tests {
     #[test]
     fn a_label_with_its_own_comma_still_parses_by_the_last_comma() {
         let bars = parse_bars("Final, fase 2, 42").unwrap();
-        assert_eq!(bars, vec![BarDatum { label: "Final, fase 2".into(), value: 42.0 }]);
+        assert_eq!(
+            bars,
+            vec![BarDatum {
+                label: "Final, fase 2".into(),
+                value: 42.0
+            }]
+        );
     }
 
     /// Revisión final (quinta porción): la coma decimal en español ("10,5")
@@ -287,7 +299,13 @@ mod tests {
     #[test]
     fn a_spanish_decimal_comma_is_misread_as_a_separator_not_rejected() {
         let bars = parse_bars("Enero, 10,5").unwrap();
-        assert_eq!(bars, vec![BarDatum { label: "Enero, 10".into(), value: 5.0 }]);
+        assert_eq!(
+            bars,
+            vec![BarDatum {
+                label: "Enero, 10".into(),
+                value: 5.0
+            }]
+        );
     }
 
     #[test]

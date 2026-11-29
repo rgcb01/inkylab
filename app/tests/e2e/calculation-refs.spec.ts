@@ -138,9 +138,9 @@ test("renombrar el definidor no rompe a quien lo usaba: la referencia sobrevive 
 
   // Una vez reescrito, la petición siguiente ya manda el nombre nuevo
   // directamente (sin necesitar más la referencia para este nombre).
-  await expect.poll(async () => (await lastRequest(page))?.blocks[1]?.source).toBe(
-    "V := Rload * 2",
-  );
+  await expect
+    .poll(async () => (await lastRequest(page))?.blocks[1]?.source)
+    .toBe("V := Rload * 2");
 });
 
 test("sin referencia guardada (recién escrito), un nombre que no resuelve es simplemente 'no definida'", async ({

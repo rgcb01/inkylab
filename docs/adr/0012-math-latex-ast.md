@@ -279,3 +279,16 @@ comando_griego := '\' letra+                               -- α…ω, A…Ω po
   unidades dentro de una ecuación LaTeX, bases de logaritmo distintas de
   10, y toda integración visual (nada todavía resalta variables ni
   conecta una ecuación al grafo de M09).
+
+## Enmienda propuesta: integración M07–M09 (2026-11-29)
+
+Una ecuación en bloque puede activar **Cálculo vivo** explícitamente. Por
+defecto toda ecuación sigue siendo notación, incluso con `=`. En modo vivo,
+`LatexAst::Expr` se evalúa y `LatexAst::Equation` define el nombre simple a
+la izquierda con el AST de la derecha; las demás igualdades reciben un
+diagnóstico, no se resuelven simbólicamente. El mismo grafo de `sheet.rs`
+procesa cálculos textuales y visuales, incluyendo unidades y ciclos. La
+UI muestra resultado o diagnóstico del núcleo. Las ecuaciones visuales
+se resuelven por nombre (sin reescritura automática LaTeX en renombrados)
+y tienen alcance público del capítulo. Identidad y modo se serializan en
+esquema 8; el valor calculado no. Pendiente de verificar en CI y nativo.

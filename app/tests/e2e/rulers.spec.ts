@@ -60,7 +60,9 @@ test("cambiar los márgenes o el tamaño de página actualiza las reglas", async
   await expect
     .poll(async () =>
       slot(page).evaluate((s) =>
-        parseFloat(getComputedStyle(s.querySelector(".page-ruler-h")!).getPropertyValue("--margin-px")),
+        parseFloat(
+          getComputedStyle(s.querySelector(".page-ruler-h")!).getPropertyValue("--margin-px"),
+        ),
       ),
     )
     .toBeCloseTo(38.1 * PX_PER_MM, 0);
@@ -68,7 +70,9 @@ test("cambiar los márgenes o el tamaño de página actualiza las reglas", async
   await page.getByRole("combobox", { name: "Tamaño de página" }).selectOption("letter");
   await expect
     .poll(async () =>
-      slot(page).evaluate((s) => parseFloat((s.querySelector(".page-ruler-h") as HTMLElement).style.width)),
+      slot(page).evaluate((s) =>
+        parseFloat((s.querySelector(".page-ruler-h") as HTMLElement).style.width),
+      ),
     )
     .toBeCloseTo(215.9 * PX_PER_MM, 0);
 });

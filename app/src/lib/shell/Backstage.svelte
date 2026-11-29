@@ -23,7 +23,12 @@
   import { activeEditorState } from "./activeEditorState.svelte";
   import { commandRegistry, isCommandEnabled } from "../commands/commandRegistry.svelte";
   import { clearRecentFiles, getRecentFiles, onRecentFilesChange } from "./recentFiles";
-  import { saveDocumentAs, saveNewDocumentToPath, openRecentFile, isPersistenceAvailable } from "./persistence";
+  import {
+    saveDocumentAs,
+    saveNewDocumentToPath,
+    openRecentFile,
+    isPersistenceAvailable,
+  } from "./persistence";
   import { projectState } from "./projectState.svelte";
   import { createProject, projectNotebookPath, isProjectSupportAvailable } from "./projectFiles";
   import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";

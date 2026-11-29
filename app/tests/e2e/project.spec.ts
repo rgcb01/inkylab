@@ -54,7 +54,8 @@ async function installProjectMock(page: Page, folder: string) {
           if (!dirs.has(p)) throw new Error(`no existe: ${p}`);
           const out: FsEntry[] = [];
           for (const fp of files.keys()) {
-            if (parentOf(fp) === p) out.push({ isFile: true, isDirectory: false, name: fp.slice(p.length + 1) });
+            if (parentOf(fp) === p)
+              out.push({ isFile: true, isDirectory: false, name: fp.slice(p.length + 1) });
           }
           return out;
         }
@@ -114,7 +115,8 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   // El manifiesto y la subcarpeta de cuadernos existen de verdad (en el
   // sistema de archivos simulado, con las mismas llamadas que el real).
   type FsDump = { files: string[]; dirs: string[]; contents: Record<string, string> };
-  const fsDump = () => page.evaluate(() => (window as unknown as { __fsDump: () => FsDump }).__fsDump());
+  const fsDump = () =>
+    page.evaluate(() => (window as unknown as { __fsDump: () => FsDump }).__fsDump());
   const dump1 = await fsDump();
   expect(dump1.dirs).toContain(`${PROJECT_FOLDER}\\notebooks`);
   const manifest = JSON.parse(dump1.contents[`${PROJECT_FOLDER}\\manifest.json`]);
@@ -155,5 +157,7 @@ test("sin soporte de Tauri (navegador), la sección de proyecto dice que es solo
   await page.goto("/");
   await expect(page.locator("[data-home-ready]")).toBeVisible();
   await page.getByRole("button", { name: /^(Proyecto|Project)$/ }).click();
-  await expect(page.getByRole("button", { name: /^(Nuevo proyecto…|New project…)$/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Nuevo proyecto…|New project…)$/ })).toHaveCount(
+    0,
+  );
 });

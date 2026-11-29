@@ -6,6 +6,35 @@
 
 ## Milestone actual
 
+**Integración con Buscar/Reemplazar (2026-11-29)**: se combinan los dos
+trabajos sin descartar ninguno. Se corrigen los límites Unicode de búsqueda,
+el borrado exacto al reemplazar por vacío, el índice al reaparecer coincidencias
+y se reutilizan decoraciones cuando el documento y búsqueda no cambiaron.
+Cuatro pruebas de regresión añadidas; CI combinado pendiente. El benchmark de
+documentos grandes y la validación nativa siguen pendientes. El CI previo de
+la rama matemática (ec013f9) confirmó 374 Playwright y 143 Rust aprobadas.
+
+**Integración M07–M09 (rama de revisión, 2026-11-29)**: implementación
+propuesta de ecuaciones en bloque optativas como cálculos vivos. La entrada
+LaTeX entra al mismo grafo de Rust (`SheetBlock::with_latex`), sin traducción
+a texto ni evaluador de TypeScript. Una expresión devuelve su valor; una
+igualdad con nombre simple a la izquierda define ese nombre al activar el
+modo. El resto de ecuaciones (incluidas las inline) permanece notación.
+Comparte unidades, dependencias, ciclos y alcance público del capítulo con
+los cálculos existentes. El recolector común también envía las definiciones
+a las gráficas. Las referencias desde LaTeX resuelven por nombre, sin
+reescritura automática; visibilidad privada/global de ecuaciones, solvers y
+resaltado de variables quedan fuera de esta porción. Esquema 8, migración
+aditiva de 7; pruebas Rust y Playwright añadidas, todavía no ejecutadas.
+Primera CI del PR #1: lint correcto; Prettier reportó 215 archivos y
+rustfmt señaló cuatro diferencias previas en plot.rs. Se normaliza LF
+mediante .gitattributes y se aplica el diff de rustfmt sin cambiar lógica.
+CI de Rust: fmt, Clippy y 143 pruebas del workspace correctos. Prettier
+redujo los avisos a 18 archivos tras normalizar LF. Se aplica el diff
+exacto generado por Prettier en el runner de GitHub (sin relajar CI).
+Pendiente: confirmar nueva CI, build nativo, inspección visual, round-trip real de archivos
+7 y 8, y nueva medición de MathLive. No se declara la integración cerrada.
+
 **M00 — Definición del proyecto**: completo. Commiteado (`6de22de`).
 **M01 — Fundación del repositorio**: completo y commiteado junto con M00.
 **M02 — Sistema de diseño profesional**: **cerrado formalmente** (M02 +

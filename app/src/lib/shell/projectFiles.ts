@@ -36,7 +36,10 @@ export async function createProject(folder: string, name: string): Promise<boole
     await mkdir(folder, { recursive: true });
     await mkdir(await join(folder, PROJECT_NOTEBOOKS_DIR), { recursive: true });
     const manifest: ProjectManifest = { schemaVersion: PROJECT_MANIFEST_SCHEMA_VERSION, name };
-    await writeTextFile(await join(folder, PROJECT_MANIFEST_FILE), JSON.stringify(manifest, null, 2));
+    await writeTextFile(
+      await join(folder, PROJECT_MANIFEST_FILE),
+      JSON.stringify(manifest, null, 2),
+    );
     return true;
   } catch (e) {
     notices.reportError(m.notice.projectCreateFailed(folder, describeError(e)));

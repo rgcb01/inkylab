@@ -17,7 +17,23 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 7, desde M11: gráfica de función)
+### Esquema actual (versión 8, integración M07–M09)
+
+Una ecuación en bloque puede participar en el cálculo vivo de forma optativa:
+
+```html
+<div data-math-block data-math-id="<uuid>" data-live="true" data-latex="V=I\cdot R"></div>
+```
+
+`data-live` ausente o distinto de `true` mantiene la notación sin evaluar.
+`data-math-id` da identidad estable al bloque, independiente de los ids de
+cálculos de texto. Migración 7 → 8: no se altera el LaTeX existente; los
+bloques antiguos se abren inactivos y reciben un id al parsear su HTML.
+Una aplicación anterior debe advertir que el esquema es más nuevo.
+La salida numérica es derivada y no se guarda. Verificación de abrir/guardar
+un archivo real y de compatibilidad nativa pendiente de ejecutar.
+
+### Esquema 7 (M11: gráfica de función)
 
 Igual que la 6; añade un nuevo bloque dentro de `content`, la gráfica de
 función (M11, primera porción):

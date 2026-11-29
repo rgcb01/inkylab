@@ -116,6 +116,9 @@
   math-field.empty {
     border-color: transparent !important;
   }
+  .math-live-toggle {
+    visibility: hidden !important;
+  }
   .column-resize-handle {
     display: none !important;
   }

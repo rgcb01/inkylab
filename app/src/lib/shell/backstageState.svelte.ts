@@ -7,15 +7,7 @@
  * dentro del área de trabajo cuando no hay documentos abiertos.
  */
 export type BackstageSection =
-  | "home"
-  | "new"
-  | "open"
-  | "recent"
-  | "info"
-  | "recovery"
-  | "project"
-  | "settings"
-  | "about";
+  "home" | "new" | "open" | "recent" | "info" | "recovery" | "project" | "settings" | "about";
 
 function createBackstageState() {
   let open = $state(false);

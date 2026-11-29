@@ -68,26 +68,29 @@ out.indicator = await page.getByTestId("page-indicator").textContent();
 // Ninguna línea queda fuera del área útil de alguna hoja (comprobada por
 // nodo hijo del párrafo — texto corrido y cada tramo decorado por
 // separado — para no mezclar el hueco del corte con la línea siguiente).
-const check = await slot.evaluate((s, marginPx) => {
-  const sheets = [...s.querySelectorAll(".page-sheet")].map((el) => el.getBoundingClientRect());
-  const ok = (top, bottom) =>
-    sheets.some((sh) => top >= sh.top + marginPx - 2 && bottom <= sh.bottom - marginPx + 2);
-  const bad = [];
-  const p = [...s.querySelectorAll(".tiptap > p")][1];
-  for (const child of p.childNodes) {
-    const range = document.createRange();
-    if (child.nodeType === Node.TEXT_NODE) {
-      range.setStart(child, 0);
-      range.setEnd(child, child.data.length);
-    } else {
-      range.selectNodeContents(child);
+const check = await slot.evaluate(
+  (s, marginPx) => {
+    const sheets = [...s.querySelectorAll(".page-sheet")].map((el) => el.getBoundingClientRect());
+    const ok = (top, bottom) =>
+      sheets.some((sh) => top >= sh.top + marginPx - 2 && bottom <= sh.bottom - marginPx + 2);
+    const bad = [];
+    const p = [...s.querySelectorAll(".tiptap > p")][1];
+    for (const child of p.childNodes) {
+      const range = document.createRange();
+      if (child.nodeType === Node.TEXT_NODE) {
+        range.setStart(child, 0);
+        range.setEnd(child, child.data.length);
+      } else {
+        range.selectNodeContents(child);
+      }
+      for (const r of [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0)) {
+        if (!ok(r.top, r.bottom)) bad.push({ top: r.top, bottom: r.bottom });
+      }
     }
-    for (const r of [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0)) {
-      if (!ok(r.top, r.bottom)) bad.push({ top: r.top, bottom: r.bottom });
-    }
-  }
-  return { sheets: sheets.length, bad };
-}, 25.4 * (96 / 25.4));
+    return { sheets: sheets.length, bad };
+  },
+  25.4 * (96 / 25.4),
+);
 out.sheets = check.sheets;
 out.badCount = check.bad.length;
 

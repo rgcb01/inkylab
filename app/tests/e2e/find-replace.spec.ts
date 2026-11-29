@@ -65,11 +65,17 @@ test("Siguiente/Anterior navegan de forma cíclica", async ({ page }) => {
   await page.keyboard.press("Control+f");
   await searchInput(page).fill("gato");
   await expect(findBar(page)).toContainText("1 de 2");
-  await findBar(page).getByRole("button", { name: /siguiente/i }).click();
+  await findBar(page)
+    .getByRole("button", { name: /siguiente/i })
+    .click();
   await expect(findBar(page)).toContainText("2 de 2");
-  await findBar(page).getByRole("button", { name: /siguiente/i }).click();
+  await findBar(page)
+    .getByRole("button", { name: /siguiente/i })
+    .click();
   await expect(findBar(page)).toContainText("1 de 2");
-  await findBar(page).getByRole("button", { name: /anterior/i }).click();
+  await findBar(page)
+    .getByRole("button", { name: /anterior/i })
+    .click();
   await expect(findBar(page)).toContainText("2 de 2");
 });
 
@@ -282,3 +288,53 @@ test("sin documento abierto, el comando Buscar está deshabilitado", async ({ pa
   await page.goto("/");
   await expect(await ribbonCommandLocator(page, "Buscar", "Edición")).toBeDisabled();
 });
+
+test("buscar tras una minúscula Unicode expandida no cambia caracteres vecinos", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.insertText("İ gato 🧪 gato");
+  await page.keyboard.press("Control+h");
+  await searchInput(page).fill("gato");
+  await expect(findBar(page)).toContainText("1 de 2");
+  await replaceInput(page).fill("perro");
+  await findBar(page).getByRole("button", { name: "Reemplazar todo" }).click();
+  await expect(editor(page).locator("p").first()).toHaveText("İ perro 🧪 perro");
+});
+
+test("una búsqueda parcial de una minúscula expandida no parte el carácter", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.insertText("İ i");
+  await page.keyboard.press("Control+h");
+  await searchInput(page).fill("i");
+  await expect(findBar(page)).toContainText("1 de 1");
+  await replaceInput(page).fill("x");
+  await findBar(page).getByRole("button", { name: "Reemplazar todo" }).click();
+  await expect(editor(page).locator("p").first()).toHaveText("İ x");
+});
+
+for (const command of ["Reemplazar", "Reemplazar todo"]) {
+  test(`${command} con texto vacío conserva el párrafo`, async ({ page }) => {
+    await page.goto("/");
+    await newDocument(page);
+    await editor(page).click();
+    await page.keyboard.type("antes");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("borrar");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("después");
+    await page.keyboard.press("Control+h");
+    await searchInput(page).fill("borrar");
+    await replaceInput(page).fill("");
+    await findBar(page).getByRole("button", { name: command, exact: true }).click();
+    const paragraphs = editor(page).locator("p");
+    await expect(paragraphs).toHaveCount(3);
+    await expect(paragraphs.nth(0)).toHaveText("antes");
+    await expect(paragraphs.nth(1)).toHaveText("");
+    await expect(paragraphs.nth(2)).toHaveText("después");
+  });
+}

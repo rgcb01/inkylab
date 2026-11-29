@@ -857,7 +857,8 @@ function registerRibbonRefinementCommands() {
     icon: "copy",
     description: () => m.desc.copy,
     isEnabled: hasTextSelection,
-    disabledReason: () => (activeEditorState.editor ? m.reason.noTextSelected : m.common.noDocument),
+    disabledReason: () =>
+      activeEditorState.editor ? m.reason.noTextSelected : m.common.noDocument,
     execute: () => {
       document.execCommand("copy");
     },
@@ -868,7 +869,8 @@ function registerRibbonRefinementCommands() {
     icon: "cut",
     description: () => m.desc.cut,
     isEnabled: hasTextSelection,
-    disabledReason: () => (activeEditorState.editor ? m.reason.noTextSelected : m.common.noDocument),
+    disabledReason: () =>
+      activeEditorState.editor ? m.reason.noTextSelected : m.common.noDocument,
     execute: () => {
       document.execCommand("cut");
     },

@@ -1,6 +1,8 @@
 import type { NodeViewRendererProps } from "@tiptap/core";
 import { MathfieldElement, convertLatexToSpeakableText } from "./mathliveSetup";
 import { m, i18n } from "../i18n/index.svelte";
+import { liveMathId } from "./documentSheet";
+import { calculationResults, formatResult, fullResult } from "./calculationResults.svelte";
 
 /**
  * Nombre accesible de una ecuación: "Ecuación: <lo que dice>". MathLive
@@ -89,11 +91,68 @@ export function createMathNodeView(cssClass: string, ariaLabel: () => string, bl
     const markEmpty = () => mf.classList.toggle("empty", mf.value.trim() === "");
     markEmpty();
 
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "math-live-toggle";
+    const result = document.createElement("span");
+    result.className = "math-live-result";
+    result.setAttribute("role", "status");
+    const render = () => {
+      if (!block) return;
+      const live = node.attrs.live === true;
+      toggle.textContent = m.math.liveCalculation;
+      toggle.title = m.math.liveCalculationHint;
+      toggle.setAttribute("aria-pressed", String(live));
+      result.hidden = !live;
+      result.removeAttribute("title");
+      result.classList.remove("calculation-result-ok", "calculation-result-error");
+      if (!live) {
+        result.textContent = "";
+        return;
+      }
+      const id = liveMathId(node.attrs.id as string);
+      const r = calculationResults.get(editor, id);
+      if (!r || calculationResults.transientState(editor, id)) {
+        result.textContent = m.math.livePending;
+      } else if (r.value !== null) {
+        result.textContent = formatResult(r);
+        result.title = fullResult(r);
+        result.classList.add("calculation-result-ok");
+      } else {
+        result.textContent = r.error ?? "";
+        result.classList.add("calculation-result-error");
+      }
+    };
+    const toggleLive = () => {
+      const pos = getPos();
+      if (typeof pos !== "number") return;
+      calculationResults.markEdited(editor, liveMathId(node.attrs.id as string));
+      editor.view.dispatch(
+        editor.view.state.tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          live: !node.attrs.live,
+        }),
+      );
+    };
+    if (block) {
+      const footer = document.createElement("div");
+      footer.className = "math-live-controls";
+      footer.append(toggle, result);
+      wrapper.append(footer);
+      toggle.addEventListener("click", toggleLive);
+    }
+    const unsubscribe = block ? calculationResults.subscribe(editor, render) : () => {};
+    const offLocale = block ? i18n.onChange(render) : () => {};
+    render();
+
     const syncFromField = () => {
       markEmpty();
       const pos = getPos();
       if (typeof pos !== "number") return;
       if (mf.value === node.attrs.latex) return;
+      if (block && node.attrs.live) {
+        calculationResults.markEdited(editor, liveMathId(node.attrs.id as string));
+      }
       editor.view.dispatch(
         editor.view.state.tr.setNodeMarkup(pos, undefined, {
           ...node.attrs,
@@ -112,11 +171,15 @@ export function createMathNodeView(cssClass: string, ariaLabel: () => string, bl
         if (mf.value !== node.attrs.latex) mf.value = node.attrs.latex;
         markEmpty();
         accessibleName.apply();
+        render();
         return true;
       },
       destroy() {
         mf.removeEventListener("input", syncFromField);
         accessibleName.disconnect();
+        toggle.removeEventListener("click", toggleLive);
+        unsubscribe();
+        offLocale();
       },
       // MathLive maneja su propio teclado/caret dentro del campo — dejar
       // que ProseMirror intercepte esos eventos rompería la edición de

@@ -49,49 +49,73 @@ type FindReplaceMeta =
   | { type: "replaceAt"; position: number }
   | { type: "clear" };
 
-/** Carácter de reemplazo de objeto (nunca lo escribe un usuario): marca el
-    lugar de un nodo en línea sin texto (ecuación en línea, salto de línea)
-    dentro de la cadena aplanada, para que ninguna coincidencia pueda
-    extenderse a través de él — encontrado en revisión final: "valor (" +
-    ecuación + ")" buscando "()" encontraba una coincidencia que, al
-    reemplazarla, borraba la ecuación en silencio. */
-const INLINE_ATOM_SENTINEL = "￼";
-
 export const findReplaceKey = new PluginKey<FindReplaceState>("findReplace");
 
-/** Todas las coincidencias NO solapadas de `query` dentro de `doc`,
-    aplanando cada bloque de texto a una cadena con su mapa de
-    posiciones (ver comentario del módulo). Cadena vacía nunca
-    coincide. */
-export function findMatchesInDoc(
-  doc: PMNode,
-  query: string,
+/** Busca en una corrida contigua de texto, separada de los nodos átomo.
+    El mapa contiene solo límites de caracteres completos del texto
+    original. Una minúscula puede ocupar más unidades UTF-16 (İ → i + ̇);
+    nunca se usa un índice de la cadena transformada directamente como
+    posición de ProseMirror ni se reemplaza una fracción de un carácter. */
+function findInRun(
+  text: string,
+  start: number,
+  needle: string,
   caseSensitive: boolean,
-): FindMatch[] {
+  matches: FindMatch[],
+) {
+  if (!text) return;
+  const hay = caseSensitive ? text : text.toLowerCase();
+  const boundaries = new Map<number, number>();
+  let original = start;
+  let folded = 0;
+  boundaries.set(0, original);
+  for (const char of text) {
+    original += char.length;
+    folded += caseSensitive ? char.length : char.toLowerCase().length;
+    boundaries.set(folded, original);
+  }
+  // Si una futura transformación Unicode cambia la longitud de manera
+  // contextual, es preferible omitir la corrida antes que editar mal.
+  if (folded !== hay.length) return;
+  let searchFrom = 0;
+  while (true) {
+    const found = hay.indexOf(needle, searchFrom);
+    if (found === -1) break;
+    const end = found + needle.length;
+    const from = boundaries.get(found);
+    const to = boundaries.get(end);
+    if (from !== undefined && to !== undefined) {
+      matches.push({ from, to });
+      searchFrom = end;
+    } else {
+      searchFrom = found + 1;
+    }
+  }
+}
+
+/** Coincidencias no solapadas dentro de cada bloque de texto; las marcas
+    no interrumpen la búsqueda, pero sí cualquier nodo que no sea texto. */
+export function findMatchesInDoc(doc: PMNode, query: string, caseSensitive: boolean): FindMatch[] {
   if (!query) return [];
   const needle = caseSensitive ? query : query.toLowerCase();
   const matches: FindMatch[] = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
     let text = "";
-    const offsets: number[] = [];
+    let start = pos + 1;
+    const flush = () => {
+      findInRun(text, start, needle, caseSensitive, matches);
+      text = "";
+    };
     node.forEach((child, offset) => {
       if (child.isText && child.text) {
-        for (let i = 0; i < child.text.length; i++) offsets.push(pos + 1 + offset + i);
+        if (!text) start = pos + 1 + offset;
         text += child.text;
       } else {
-        offsets.push(pos + 1 + offset);
-        text += INLINE_ATOM_SENTINEL;
+        flush();
       }
     });
-    const hay = caseSensitive ? text : text.toLowerCase();
-    let searchFrom = 0;
-    while (true) {
-      const found = hay.indexOf(needle, searchFrom);
-      if (found === -1) break;
-      matches.push({ from: offsets[found], to: offsets[found + needle.length - 1] + 1 });
-      searchFrom = found + needle.length;
-    }
+    flush();
     return false;
   });
   return matches;
@@ -117,6 +141,11 @@ export const FindReplace = Extension.create({
   name: "findReplace",
 
   addProseMirrorPlugins() {
+    // Reusar las decoraciones si ni el documento ni el estado de
+    // búsqueda cambiaron (p. ej. mover el cursor o actualizar la cinta).
+    let cachedDoc: PMNode | undefined;
+    let cachedState: FindReplaceState | undefined;
+    let cachedDecorations = DecorationSet.empty;
     return [
       new Plugin<FindReplaceState>({
         key: findReplaceKey,
@@ -155,14 +184,22 @@ export const FindReplace = Extension.create({
             return {
               ...value,
               matches,
-              currentIndex: matches.length ? Math.min(value.currentIndex, matches.length - 1) : -1,
+              currentIndex: matches.length
+                ? Math.max(0, Math.min(value.currentIndex, matches.length - 1))
+                : -1,
             };
           },
         },
         props: {
           decorations(state) {
             const pluginState = findReplaceKey.getState(state);
-            return pluginState ? buildDecorations(state.doc, pluginState) : undefined;
+            if (!pluginState || !pluginState.matches.length) return DecorationSet.empty;
+            if (cachedDoc !== state.doc || cachedState !== pluginState) {
+              cachedDoc = state.doc;
+              cachedState = pluginState;
+              cachedDecorations = buildDecorations(state.doc, pluginState);
+            }
+            return cachedDecorations;
           },
         },
       }),
@@ -239,8 +276,14 @@ export const FindReplace = Extension.create({
           if (!s || s.currentIndex === -1) return false;
           const match = s.matches[s.currentIndex];
           if (dispatch) {
-            tr.insertText(replacement, match.from, match.to);
-            tr.setMeta(findReplaceKey, { type: "replaceAt", position: match.from + replacement.length });
+            // insertText("") usa deleteRange y puede expandir el borrado
+            // al párrafo completo. delete conserva el límite del bloque.
+            if (replacement === "") tr.delete(match.from, match.to);
+            else tr.insertText(replacement, match.from, match.to);
+            tr.setMeta(findReplaceKey, {
+              type: "replaceAt",
+              position: match.from + replacement.length,
+            });
             dispatch(tr);
           }
           return true;
@@ -256,7 +299,8 @@ export const FindReplace = Extension.create({
             // las que quedan por reemplazar.
             for (let i = s.matches.length - 1; i >= 0; i--) {
               const m = s.matches[i];
-              tr.insertText(replacement, m.from, m.to);
+              if (replacement === "") tr.delete(m.from, m.to);
+              else tr.insertText(replacement, m.from, m.to);
             }
             dispatch(tr);
           }

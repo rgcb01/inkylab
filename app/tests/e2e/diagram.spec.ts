@@ -27,9 +27,7 @@ async function rectCenter(page: Page) {
 
 test.use({ viewport: { width: 1600, height: 900 } });
 
-test("insertar un diagrama crea un rectángulo visible, sin nada seleccionado", async ({
-  page,
-}) => {
+test("insertar un diagrama crea un rectángulo visible, sin nada seleccionado", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();
@@ -798,7 +796,10 @@ test("una manija sigue arrastrable aunque una forma agregada después se superpo
   await expect(y2Field).toBeVisible();
   await expect(y2Field).not.toHaveValue("160");
 
-  await blocks(page).locator("rect.diagram-shape").nth(1).click({ position: { x: 5, y: 5 } });
+  await blocks(page)
+    .locator("rect.diagram-shape")
+    .nth(1)
+    .click({ position: { x: 5, y: 5 } });
   await expect(rectXField).toHaveValue(originalRectX);
   await expect(rectYField).toHaveValue(originalRectY);
 });
@@ -911,7 +912,5 @@ test("sin violaciones de axe con las manijas de una línea visibles", async ({ p
 
 test("sin documento abierto, el comando de diagrama está deshabilitado", async ({ page }) => {
   await page.goto("/");
-  await expect(
-    await ribbonCommandLocator(page, "Diagrama", "Contenido científico"),
-  ).toBeDisabled();
+  await expect(await ribbonCommandLocator(page, "Diagrama", "Contenido científico")).toBeDisabled();
 });

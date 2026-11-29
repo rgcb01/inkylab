@@ -78,7 +78,8 @@ const pointsBefore = await plot.locator(".plot-canvas polyline.plot-curve").getA
 await calc.locator("input.calculation-expression").fill("R := 10");
 await page.waitForTimeout(700);
 const pointsAfter = await plot.locator(".plot-canvas polyline.plot-curve").getAttribute("points");
-out.curveChangedWhenRChanged = pointsBefore !== null && pointsAfter !== null && pointsBefore !== pointsAfter;
+out.curveChangedWhenRChanged =
+  pointsBefore !== null && pointsAfter !== null && pointsBefore !== pointsAfter;
 
 await slot.screenshot({ path: path.join(outDir, "plot-refs-native.png") });
 
