@@ -281,6 +281,32 @@ mínimos cuadrados— en `engineering-core`) para una porción futura.
 
 ## Verificado
 
+- **Quinta porción (barras)**: `crates/engineering-core/src/plot.rs` gana
+  6 pruebas de `parse_bars` (una barra por línea, etiqueta con su propia
+  coma parseada por la última, conjunto vacío, línea sin coma, línea sin
+  un número válido tras la última coma, la coma decimal española fijada
+  como comportamiento conocido — no un error silencioso sin documentar).
+  `app/tests/e2e/plot.spec.ts` gana 9 pruebas — el tipo "Barras" reusa el
+  campo de puntos y oculta "Unir puntos" (confirmando además que la
+  petición real manda `kind: "bars"`, no solo el estado visual del
+  `<select>` — Important encontrado y corregido: `documentSheet.ts`
+  colapsaba "bars" a "function" antes de llegar al núcleo), barras reales
+  con línea base en 0 y sus etiquetas, una sola barra no rompe el
+  layout, solo valores negativos sigue incluyendo 0 (comparado contra el
+  borde real del marco, no entre las dos barras — la comparación
+  original era vacía: dos negativos siempre comparten "y" sin importar
+  si el rango es correcto, Important corregido), el texto sobrevive a
+  cambiar de tipo y volver, axe sin violaciones con barras trazadas.
+  Suite completa: 373/373. Verificado con el núcleo real en la app
+  nativa (`app/scripts/native-plot-bars-check.mjs`, captura en
+  `docs/screenshots/plot-bars-native.png`): tres barras reales (Enero=10,
+  Febrero=15, "Final, fase 2"=42) con línea base compartida en 0 y la
+  etiqueta con su propia coma intacta; una línea mal formada muestra el
+  diagnóstico real del núcleo. El script ahora mata cualquier `app.exe`
+  previo antes de arrancar uno nuevo y cierra el suyo al terminar — un
+  intento de verificación anterior probó, sin aviso, un binario viejo
+  que había quedado corriendo de una corrida anterior (Important
+  encontrado por la revisión final, no un defecto del producto).
 - **Cuarta porción (personalización)**: `app/tests/e2e/plot.spec.ts` gana
   10 pruebas — color personalizado pintado en la curva, el swatch sin
   personalizar muestra el color real por defecto (`--document-accent`,

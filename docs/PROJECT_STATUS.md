@@ -102,19 +102,21 @@ documento completo es rápido a la escala actual).
 **M10 — Tablas profesionales**: primera porción implementada
 (2026-11-21) — tablas con fórmulas y referencias reales al motor de
 cálculo. Ver sección propia abajo.
-**M11 — Graficación científica**: primera, segunda, tercera y cuarta
-porción implementadas (2026-11-21/28) — gráfica de función `y = f(x)`,
-SVG propio sin librería de gráficos (ADR-0010); la gráfica puede
-referenciar una variable de otro cálculo del documento (`y = R * x`) con
-la misma regla de alcance que un cálculo; el mismo bloque alterna a un
-dataset de puntos propios (`x, y` escritos a mano), dibujado como
-marcadores con unión opcional; y título, etiquetas de eje y color de la
-curva/los puntos personalizables, con el viewBox del SVG creciendo solo
-del lado donde hay algo que dibujar (cero regresión para una gráfica sin
-nada personalizado). Ver sección propia abajo. Pendiente: referencia
-calificada por capítulo y por id desde una gráfica, referenciar un
-cálculo desde un dataset, gráficos estadísticos, número de muestras
-configurable, ticks intermedios reales.
+**M11 — Graficación científica**: primera a quinta porción implementadas
+(2026-11-21/28) — gráfica de función `y = f(x)`, SVG propio sin
+librería de gráficos (ADR-0010); la gráfica puede referenciar una
+variable de otro cálculo del documento (`y = R * x`) con la misma regla
+de alcance que un cálculo; el mismo bloque alterna a un dataset de
+puntos propios (`x, y` escritos a mano), dibujado como marcadores con
+unión opcional; título, etiquetas de eje y color de la curva/los puntos
+personalizables, con el viewBox del SVG creciendo solo del lado donde
+hay algo que dibujar; y un tercer tipo, barras (`etiqueta, valor` por
+línea, reusando el mismo campo de texto de un dataset), con el eje Y
+siempre incluyendo 0 como línea base real. Ver sección propia abajo.
+Pendiente: referencia calificada por capítulo y por id desde una
+gráfica, referenciar un cálculo desde un dataset o un gráfico de barras,
+dispersión con regresión lineal, número de muestras configurable, ticks
+intermedios reales.
 
 **M12 — Motor de diagramas vectoriales**: arquitectura decidida, cinco
 porciones implementadas (2026-11-22/28, ADR-0011) — rectángulo y línea
@@ -137,10 +139,10 @@ desactivar el snapping, arrastrar desde el borde de una forma para crear
 un conector (hoy solo el botón + dos clics), restricciones, cotas con
 unidad real, más formas, integración con el inspector de propiedades.
 
-**Próximo rumbo**: con M08–M10 hechos, cuatro porciones de M11 y cinco de
-M12 listas, sigue profundizar M11 (gráficos estadísticos) y/o M12
-(restricciones, redimensionar con manijas) — el usuario pidió avanzar en
-ambos. Ver ROADMAP.md §Backlog ordenado.
+**Próximo rumbo**: con M08–M10 hechos, cinco porciones de M11 y cinco de
+M12 listas, sigue profundizar M11 (dispersión con regresión lineal)
+y/o M12 (restricciones, redimensionar con manijas) — el usuario pidió
+avanzar en ambos. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
@@ -3093,6 +3095,94 @@ desactivar el snapping y tamaño de grilla configurable; arrastrar desde
 el borde de una forma para crear un conector; restricciones explícitas;
 cotas con unidad real; integración con el inspector de propiedades; los
 tres hallazgos Minor de la revisión final de arriba.
+
+## M11: gráfico de barras, quinta porción (esta sesión, ADR-0010)
+
+Pedido del usuario: "Otra pieza de M11/M12" tras cerrar la quinta
+porción de M12 (manijas y snapping a ángulos) — entre M11 (gráficos
+estadísticos) y M12 (redimensionar con manijas), eligió M11, y dentro de
+"gráficos estadísticos" (barras, dispersión con regresión) eligió
+empezar por barras: autocontenido, sin álgebra real nueva en Rust, a
+diferencia de la regresión lineal (mínimos cuadrados), que queda para
+una porción futura.
+
+**Diseño**: tercer `kind`, `"bars"`, en la MISMA cabecera que ya
+alternaba función/dataset — reusa el campo de texto de un dataset
+(`points`, sin atributo nuevo en el nodo) con una placeholder distinta
+("etiqueta, valor") y oculta "Unir puntos" (no aplica a barras). Nuevo
+`engineering_core::plot::parse_bars`: una línea por barra, separada por
+la ÚLTIMA coma (no la primera), para que una etiqueta con su propia
+coma ("Final, fase 2, 42") siga funcionando. `PlotSampleDto` gana un
+campo `label: Option<String>` en vez de un tipo de resultado paralelo.
+El eje Y SIEMPRE incluye 0 como línea base real (`barYRange`, nunca
+`withMargin`); el eje X es categórico, un carril por barra, sin ticks
+numéricos (`drawFrame` gana `hideXTicks`).
+
+**Verificación**: `crates/engineering-core/src/plot.rs` 22/22 (6 nuevas
+de `parse_bars`). `app/tests/e2e/plot.spec.ts` 29/29 (9 nuevas). Suite
+completa: 373/373, lint/svelte-check limpios. Verificado con el núcleo
+real en la app nativa (`scripts/native-plot-bars-check.mjs`, captura en
+`docs/screenshots/plot-bars-native.png`): tres barras reales (Enero=10,
+Febrero=15, "Final, fase 2"=42) con línea base compartida en 0 y la
+etiqueta con coma propia intacta; una línea mal formada muestra el
+diagnóstico real del núcleo.
+
+**Durante la implementación** (no en la revisión final) encontré y
+corregí un bug real: `documentSheet.ts` (`PlotKind`) solo reconocía
+`"function"|"dataset"`, así que `collectDocumentSheet` colapsaba
+cualquier gráfica de barras a `"function"` ANTES de llegar al comando
+Tauri — el `<select>` cambiaba a "Barras" en la UI, pero la petición
+real al núcleo seguía pidiendo una función, y las 26 pruebas de
+Playwright de ese momento pasaban igual (su mock ignora `kind`). El
+mismo defecto existía en `parseHTML`/`renderHTML` del atributo `kind`
+(solo persistía "dataset", nunca "bars") y se corrigió de paso.
+
+**Revisión final** (subagente, modelo opus, sin contexto previo): sin
+Critical. Le pedí explícitamente que revisara con independencia mi
+propia conclusión sobre un segundo problema que encontré al verificar
+en nativo (la UI seguía sin dibujar barras incluso después de la
+corrección de arriba) — yo lo había atribuido a una caché vieja de
+WebView2; el revisor la refutó con una causa más precisa y más seria:
+el script nativo (mismo patrón que sus hermanos) reusa cualquier
+`app.exe` que ya esté escuchando en el puerto 9333 en vez de arrancar
+uno nuevo, y `browser.close()` sobre una conexión por `connectOverCDP`
+nunca mata ese proceso — así que un rebuild que no puede enlazar
+mientras el binario viejo sigue corriendo (típico en Windows) deja la
+verificación probando el binario ANTERIOR sin ningún aviso. Acepté la
+corrección: es un defecto real del arnés de verificación (no del
+producto), y más grave que una caché porque podía repetirse en
+cualquier corrida futura de cualquier script nativo. Cuatro Important
+corregidos con RED→GREEN donde aplica: (1) la prueba de "solo valores
+negativos" comparaba las dos barras ENTRE SÍ, una comparación
+matemáticamente siempre verdadera sin importar si el rango es correcto
+— corregida comparando contra el borde real del marco; (2) el script
+nativo ahora mata cualquier `app.exe` previo antes de arrancar y cierra
+el suyo al terminar; (3) la coma decimal española ("10,5") en un valor
+de barra se malinterpreta en silencio como separador — fijada como
+comportamiento conocido y PROBADO, no corregida con una heurística
+frágil; (4) Ruling: el round-trip de persistencia de `kind` (guardar y
+reabrir) no tiene ninguna prueba automatizada — ni para "bars" ni para
+"dataset" (hueco preexistente desde la tercera porción); construir esa
+infraestructura (no existe en toda la suite para NINGÚN `plugin:fs|
+write_text_file`/`read_text_file` con contenido real) es una tarea
+aparte, más grande que esta porción. Seis hallazgos Minor ledgereados y
+no corregidos: rango degenerado `[0,0]` con todos los valores en 0;
+etiquetas que se superponen con muchas barras o una muy larga; un valor
+no finito (`NaN`/`inf`) desaparece en silencio (igual que ya pasa en
+datasets); un parpadeo transitorio (~200 ms) del tipo anterior al
+cambiar de tipo; wording de accesibilidad/i18n (el campo reusado dice
+"Barras" en vez de "Datos de barras", el texto por defecto de un
+gráfico nuevo no es el de barras, `color` sigue diciendo "de la curva");
+sin prueba de Rust dedicada para la rama "bars" del comando (consistente
+con el resto de ramas, tampoco la tienen).
+
+**Pendiente** (fuera de esta porción, ver ADR-0010 §Pendiente):
+referencia calificada por capítulo y por id desde una gráfica;
+referenciar un cálculo desde un dataset o un gráfico de barras;
+dispersión con regresión lineal (necesita álgebra real nueva: mínimos
+cuadrados); número de muestras configurable; ticks intermedios reales;
+integración con el inspector de propiedades; los seis hallazgos Minor de
+la revisión final de arriba.
 
 ## M04: portapapeles real y cierre formal (esta sesión)
 
