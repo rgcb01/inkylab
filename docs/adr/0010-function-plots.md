@@ -367,6 +367,16 @@ mínimos cuadrados— en `engineering-core`) para una porción futura.
 - **Referenciar un cálculo del documento desde un gráfico de barras**:
   `parse_bars` solo lee números literales, nunca pasa por `sheet.rs` —
   mismo criterio que un dataset, sin caso real que lo pida todavía.
+- **Coma decimal en un valor de barra** (revisión final de la quinta
+  porción): `parse_bars` separa por la ÚLTIMA coma de la línea, así que
+  "Enero, 10,5" da la etiqueta "Enero, 10" con valor 5, no un error ni
+  "Enero" con 10,5 — `f64::parse` nunca entiende la coma como decimal,
+  solo el punto. Fijado como comportamiento conocido y probado
+  (`a_spanish_decimal_comma_is_misread_as_a_separator_not_rejected`),
+  no corregido: la solución real (exigir punto decimal en toda la
+  interfaz, igual que ya hace cualquier `<input type="number">` del
+  resto de la app, y decirlo en el placeholder del campo) es más grande
+  que esta porción.
 - **Número de muestras configurable** (de "Personalización"): sigue fijo
   en `SAMPLE_STEPS = 200`, sin control en la interfaz — toca el comando
   Tauri `evaluate_plots`, pieza aparte.

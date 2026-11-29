@@ -270,6 +270,26 @@ mod tests {
         assert_eq!(bars, vec![BarDatum { label: "Final, fase 2".into(), value: 42.0 }]);
     }
 
+    /// Revisión final (quinta porción): la coma decimal en español ("10,5")
+    /// no es un formato numérico de `f64::parse` (que solo entiende el
+    /// punto) — así que "Enero, 10,5" NUNCA da un error de parseo: la
+    /// última coma siempre encuentra un número válido ("5") a su derecha,
+    /// sin importar qué haya a la izquierda. El resultado real es "Enero,
+    /// 10" con valor 5, no "Enero" con valor 10.5 como probablemente
+    /// quiso escribir quien lo tipeó. Esto es una consecuencia del
+    /// formato elegido (última coma como separador, Quinta porción), no
+    /// un error de implementación — este test lo fija como comportamiento
+    /// conocido y probado, no una sorpresa sin documentar. Pendiente real
+    /// si aparece un caso de uso que lo necesite: exigir el punto como
+    /// único separador decimal en toda la interfaz (ya es la convención
+    /// de `<input type="number">` en el resto de la app) y documentarlo
+    /// en el placeholder del campo.
+    #[test]
+    fn a_spanish_decimal_comma_is_misread_as_a_separator_not_rejected() {
+        let bars = parse_bars("Enero, 10,5").unwrap();
+        assert_eq!(bars, vec![BarDatum { label: "Enero, 10".into(), value: 5.0 }]);
+    }
+
     #[test]
     fn empty_bars_is_an_error() {
         assert_eq!(parse_bars("").unwrap_err(), BarsError::Empty);

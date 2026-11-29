@@ -666,11 +666,20 @@ test("un conjunto de solo valores negativos sigue mostrando la línea base en 0"
   await expect(blocks(page).locator("rect.plot-bar")).toHaveCount(2);
   // Con las dos barras negativas, su línea base (0) es el borde SUPERIOR
   // de cada una (crecen hacia abajo desde ahí) — las dos deben compartir
-  // la misma coordenada "y", no una escala que deje 0 fuera del rango.
+  // la misma coordenada "y". Comparar solo entre sí no prueba nada (ver
+  // Revisión final: con cualquier rango que deje 0 arriba del todo —
+  // incluso uno roto que lo sacara del rango por completo — las dos
+  // barras negativas seguirían compartiendo la misma "y", porque 0 es
+  // mayor que cualquier valor negativo sin importar la escala). La
+  // prueba real es que esa "y" compartida coincida EXACTAMENTE con el
+  // borde SUPERIOR del marco (`area.top`): con 0 como único valor no
+  // negativo, `barYRange` debe ubicarlo justo ahí, sin margen de más.
   const tops = await blocks(page)
     .locator("rect.plot-bar")
     .evaluateAll((els) => els.map((el) => Number(el.getAttribute("y"))));
   expect(Math.abs(tops[0] - tops[1])).toBeLessThan(0.01);
+  const borderY = Number(await blocks(page).locator("rect.plot-border").getAttribute("y"));
+  expect(Math.abs(tops[0] - borderY)).toBeLessThan(0.01);
 });
 
 test("el texto de barras sobrevive a cambiar a Función y volver a Barras", async ({ page }) => {
