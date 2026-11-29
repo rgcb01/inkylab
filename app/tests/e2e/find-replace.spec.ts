@@ -148,6 +148,21 @@ test("Escape cierra la barra, limpia el resaltado y devuelve el foco al document
   await expect(editor(page)).toContainText("gato más texto");
 });
 
+test("Escape cierra la barra incluso con el foco en un botón (justo tras Reemplazar todo)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("gato");
+  await page.keyboard.press("Control+h");
+  await searchInput(page).fill("gato");
+  await replaceInput(page).fill("perro");
+  await findBar(page).getByRole("button", { name: "Reemplazar todo" }).click();
+  await page.keyboard.press("Escape");
+  await expect(findBar(page)).toBeHidden();
+});
+
 test("sin violaciones de axe con la barra de Buscar/Reemplazar abierta", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);

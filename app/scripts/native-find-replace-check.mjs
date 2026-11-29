@@ -48,11 +48,17 @@ const editor = slot.locator(".tiptap");
 await editor.waitFor();
 
 await editor.click();
-await page.keyboard.type("el gato persigue al perro, y el gato duerme");
+// `delay` entre teclas: sin esto, escribir texto real (no vía `.fill()`)
+// en el WebView2 nativo puede perder o duplicar letras bajo la velocidad
+// de un `keyboard.type()` sin pausa (encontrado al depurar esta misma
+// verificación: el documento terminaba con "gatod"/"ddel" en vez de
+// "gato"/"el" — no un defecto de Buscar/Reemplazar, de la simulación de
+// tecleo).
+await page.keyboard.type("el gato persigue al perro, y el gato duerme", { delay: 30 });
 await page.keyboard.press("Control+f");
 const findBar = page.locator(".find-bar");
 await findBar.waitFor();
-const searchInput = findBar.getByPlaceholder(/[Bb]uscar/).first();
+const searchInput = findBar.getByPlaceholder(/^(Buscar|Find)$/).first();
 await searchInput.fill("gato");
 await page.waitForTimeout(400);
 out.matchCount = await editor.locator(".find-match").count();
@@ -61,9 +67,9 @@ out.counterText = await findBar.textContent();
 await slot.screenshot({ path: path.join(outDir, "find-replace-native.png") });
 
 await page.keyboard.press("Control+h");
-const replaceInput = findBar.getByPlaceholder(/[Rr]eemplazar por/);
+const replaceInput = findBar.getByPlaceholder(/^(Reemplazar por|Replace with)$/);
 await replaceInput.fill("perro");
-await findBar.getByRole("button", { name: /^Reemplazar todo$/ }).click();
+await findBar.getByRole("button", { name: /^(Reemplazar todo|Replace all)$/ }).click();
 await page.waitForTimeout(400);
 out.textAfterReplaceAll = await editor.textContent();
 
