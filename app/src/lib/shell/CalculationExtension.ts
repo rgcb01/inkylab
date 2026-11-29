@@ -127,7 +127,10 @@ function sheetPlugin(editor: Editor) {
       const run = (force = false) => {
         timer = undefined;
         if (view.isDestroyed) return;
-        const { calc: blocks } = collectDocumentSheet(view.state.doc, (id) => refsCache.get(id) ?? {});
+        const { calc: blocks } = collectDocumentSheet(
+          view.state.doc,
+          (id) => refsCache.get(id) ?? {},
+        );
         const signature = JSON.stringify(blocks);
         if (!force && signature === lastSent) return;
         lastSent = signature;

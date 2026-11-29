@@ -124,7 +124,11 @@ const selectionByDiagram = new Map<string, string | null>();
     SVG, independiente de a qué tamaño esté renderizado — necesario porque
     el arrastre ocurre en píxeles de pantalla pero las formas se guardan en
     unidades del diagrama. */
-function clientToSvg(svg: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } {
+function clientToSvg(
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } {
   const ctm = svg.getScreenCTM();
   if (!ctm) return { x: 0, y: 0 };
   const point = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
@@ -321,7 +325,10 @@ function createDiagramNodeView() {
         el.setAttribute("y1", String(endpoints.from.y));
         el.setAttribute("x2", String(endpoints.to.x));
         el.setAttribute("y2", String(endpoints.to.y));
-        el.setAttribute("class", selected ? "diagram-connector diagram-shape-selected" : "diagram-connector");
+        el.setAttribute(
+          "class",
+          selected ? "diagram-connector diagram-shape-selected" : "diagram-connector",
+        );
         el.setAttribute("data-shape-id", shape.id);
         svg.appendChild(el);
       }
@@ -333,7 +340,11 @@ function createDiagramNodeView() {
         // `pending` gana sobre una selección que sobrevivió de antes de
         // activar el modo Conectar: sin esto, marcar como origen una
         // forma ya seleccionada no mostraba ningún cambio visual.
-        const extraClass = pending ? " diagram-shape-pending" : selected ? " diagram-shape-selected" : "";
+        const extraClass = pending
+          ? " diagram-shape-pending"
+          : selected
+            ? " diagram-shape-selected"
+            : "";
         if (shape.kind === "rect") {
           const el = document.createElementNS(svgNS, "rect");
           el.setAttribute("x", String(shape.x));
@@ -453,7 +464,11 @@ function createDiagramNodeView() {
         esquina/extremo cercano de otra forma o, si no hay ninguna, a la
         grilla — el resto de la forma se traslada la misma distancia
         exacta, así que su tamaño/ángulo no cambia por el ajuste. */
-    function draggedShape(original: RectShape | LineShape, dx: number, dy: number): RectShape | LineShape {
+    function draggedShape(
+      original: RectShape | LineShape,
+      dx: number,
+      dy: number,
+    ): RectShape | LineShape {
       if (original.kind === "rect") {
         const anchor = snapAnchor(original.x + dx, original.y + dy, original.id);
         return { ...original, x: anchor.x, y: anchor.y };
@@ -473,7 +488,12 @@ function createDiagramNodeView() {
         `snapAnchor` (esquina de otra forma o grilla) — el snapping a
         ángulos notables respecto al extremo fijo se agrega en la
         siguiente porción, aquí todavía no. */
-    function draggedEndpoint(original: LineShape, endpoint: 1 | 2, dx: number, dy: number): LineShape {
+    function draggedEndpoint(
+      original: LineShape,
+      endpoint: 1 | 2,
+      dx: number,
+      dy: number,
+    ): LineShape {
       if (endpoint === 1) {
         const raw = { x: original.x1 + dx, y: original.y1 + dy };
         const fixed = { x: original.x2, y: original.y2 };
@@ -509,7 +529,11 @@ function createDiagramNodeView() {
       // puede salir deshaciendo de inmediato. Si el resultado snapeado
       // coincide con el extremo fijo pero el punto crudo del cursor no,
       // se usa el punto crudo (sin snap) en vez de perder la forma.
-      if (result.x === fixed.x && result.y === fixed.y && (raw.x !== fixed.x || raw.y !== fixed.y)) {
+      if (
+        result.x === fixed.x &&
+        result.y === fixed.y &&
+        (raw.x !== fixed.x || raw.y !== fixed.y)
+      ) {
         return raw;
       }
       return result;
@@ -566,7 +590,8 @@ function createDiagramNodeView() {
         conector, que no tiene coordenadas): para un rectángulo, su
         centro; para una línea, su punto medio. */
     function shapeCenter(shape: RectShape | LineShape): { x: number; y: number } {
-      if (shape.kind === "rect") return { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 };
+      if (shape.kind === "rect")
+        return { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 };
       return { x: (shape.x1 + shape.x2) / 2, y: (shape.y1 + shape.y2) / 2 };
     }
 
@@ -587,7 +612,10 @@ function createDiagramNodeView() {
       if (dx === 0 && dy === 0) return center;
       const halfW = shape.width / 2;
       const halfH = shape.height / 2;
-      const scale = Math.min(dx === 0 ? Infinity : Math.abs(halfW / dx), dy === 0 ? Infinity : Math.abs(halfH / dy));
+      const scale = Math.min(
+        dx === 0 ? Infinity : Math.abs(halfW / dx),
+        dy === 0 ? Infinity : Math.abs(halfH / dy),
+      );
       return { x: center.x + dx * scale, y: center.y + dy * scale };
     }
 
@@ -645,7 +673,12 @@ function createDiagramNodeView() {
         return;
       }
       if (pendingConnectFrom === id) return;
-      const connector: ConnectorShape = { id: newId(), kind: "connector", fromId: pendingConnectFrom, toId: id };
+      const connector: ConnectorShape = {
+        id: newId(),
+        kind: "connector",
+        fromId: pendingConnectFrom,
+        toId: id,
+      };
       setConnectMode(false);
       commit([...shapes, connector]);
       setSelected(connector.id);

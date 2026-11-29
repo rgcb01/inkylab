@@ -124,9 +124,7 @@ test("insertar una gráfica crea su encabezado y pide una muestra al núcleo", a
   await expect(blocks(page).locator(".plot-error")).toBeHidden();
 });
 
-test("cambiar la expresión o el rango vuelve a pedir la muestra con lo nuevo", async ({
-  page,
-}) => {
+test("cambiar la expresión o el rango vuelve a pedir la muestra con lo nuevo", async ({ page }) => {
   await installPlotMock(page, {
     samples: [
       { x: -10, y: 1, error: null },
@@ -194,9 +192,7 @@ test("una petición que falla por completo (IPC) también muestra un error, sin 
   await expect(blocks(page).locator(".plot-canvas polyline")).toHaveCount(0);
 });
 
-test("sin violaciones de axe, con la curva trazada o con un error de dominio", async ({
-  page,
-}) => {
+test("sin violaciones de axe, con la curva trazada o con un error de dominio", async ({ page }) => {
   await installPlotMock(page, {
     samples: [
       { x: -10, y: -1, error: null },
@@ -272,7 +268,11 @@ test("una gráfica manda también los cálculos del documento (ADR-0010, para po
             plots: { id: string }[];
           };
           w.__plotBlocksSeen = req.blocks;
-          return req.plots.map((p) => ({ id: p.id, samples: [{ x: 0, y: 0, error: null }], error: null }));
+          return req.plots.map((p) => ({
+            id: p.id,
+            samples: [{ x: 0, y: 0, error: null }],
+            error: null,
+          }));
         }
         return null;
       },
@@ -290,11 +290,10 @@ test("una gráfica manda también los cálculos del documento (ADR-0010, para po
 
   await expect
     .poll(async () =>
-      page.evaluate(
-        () =>
-          (window as unknown as { __plotBlocksSeen: { source: string }[] }).__plotBlocksSeen.some(
-            (b) => b.source === "R := 4.7",
-          ),
+      page.evaluate(() =>
+        (window as unknown as { __plotBlocksSeen: { source: string }[] }).__plotBlocksSeen.some(
+          (b) => b.source === "R := 4.7",
+        ),
       ),
     )
     .toBe(true);
@@ -325,9 +324,7 @@ test("cambiar el tipo a Datos muestra el campo de puntos y oculta función/rango
   await expect.poll(async () => (await lastRequest(page))?.kind).toBe("dataset");
 });
 
-test("cambiar el tipo a Barras reusa el campo de puntos y oculta Unir puntos", async ({
-  page,
-}) => {
+test("cambiar el tipo a Barras reusa el campo de puntos y oculta Unir puntos", async ({ page }) => {
   await installPlotMock(page, { samples: [] });
   await page.goto("/");
   await newDocument(page);
@@ -716,7 +713,5 @@ test("sin violaciones de axe con un gráfico de barras trazado", async ({ page }
 
 test("sin documento abierto, el comando de gráfica está deshabilitado", async ({ page }) => {
   await page.goto("/");
-  await expect(
-    await ribbonCommandLocator(page, "Gráfica", "Contenido científico"),
-  ).toBeDisabled();
+  await expect(await ribbonCommandLocator(page, "Gráfica", "Contenido científico")).toBeDisabled();
 });

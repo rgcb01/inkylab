@@ -62,7 +62,9 @@ async function unitsInsideSheets(page: Page, marginMm: number) {
       sheets.some((sh) => top >= sh.top + m - 2 && bottom <= sh.bottom - m + 2);
     const bad: string[] = [];
     const whole = [
-      ...s.querySelectorAll(".tiptap > :not(p):not(ul):not(ol), .tiptap > ul > li, .tiptap > ol > li"),
+      ...s.querySelectorAll(
+        ".tiptap > :not(p):not(ul):not(ol), .tiptap > ul > li, .tiptap > ol > li",
+      ),
     ];
     for (const u of whole) {
       const r = u.getBoundingClientRect();
@@ -245,10 +247,14 @@ test("cambiar los márgenes o el tamaño recalcula las hojas", async ({ page }) 
   const normal = await firstOfPage2();
   await page.getByRole("combobox", { name: "Márgenes" }).selectOption("narrow");
   await expect.poll(firstOfPage2).toBeGreaterThan(normal);
-  await expect.poll(async () => (await unitsInsideSheets(page, 12.7)).bad, { timeout: 15000 }).toEqual([]);
+  await expect
+    .poll(async () => (await unitsInsideSheets(page, 12.7)).bad, { timeout: 15000 })
+    .toEqual([]);
   await page.getByRole("combobox", { name: "Márgenes" }).selectOption("wide");
   await expect.poll(firstOfPage2).toBeLessThan(normal);
-  await expect.poll(async () => (await unitsInsideSheets(page, 38.1)).bad, { timeout: 15000 }).toEqual([]);
+  await expect
+    .poll(async () => (await unitsInsideSheets(page, 38.1)).bad, { timeout: 15000 })
+    .toEqual([]);
   // Carta es más baja que A4: con márgenes anchos, aún menos por hoja.
   const wideA4 = await firstOfPage2();
   await page.getByRole("combobox", { name: "Tamaño de página" }).selectOption("letter");
@@ -269,9 +275,7 @@ test("un párrafo más alto que una hoja se parte por líneas entre varias (ante
   // cambia el contenido) y nada se perdió ni se duplicó.
   const text = await slot(page).locator(".tiptap > p").nth(1).textContent();
   expect(text?.trim()).toBe(huge.trim());
-  await expect(slot(page).locator(".tiptap > p").last()).toHaveText(
-    "Después del párrafo largo",
-  );
+  await expect(slot(page).locator(".tiptap > p").last()).toHaveText("Después del párrafo largo");
   // Se partió de verdad (varias decoraciones en línea, una por tramo que
   // empieza hoja) — no es que todo haya cabido por casualidad.
   expect(

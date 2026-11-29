@@ -63,14 +63,25 @@ const result = await page.evaluate(async (folder) => {
   await writeText(manifestPath, JSON.stringify(manifest, null, 2));
   await writeText(
     notebookPath,
-    JSON.stringify({ schemaVersion: 5, id: "test-id", title: "Cuaderno de prueba", content: "<p></p>" }),
+    JSON.stringify({
+      schemaVersion: 5,
+      id: "test-id",
+      title: "Cuaderno de prueba",
+      content: "<p></p>",
+    }),
   );
 
   const decode = (arr) =>
     new TextDecoder("utf-8").decode(arr instanceof ArrayBuffer ? arr : Uint8Array.from(arr));
 
-  const manifestExists = await invoke("plugin:fs|exists", { path: manifestPath, options: undefined });
-  const manifestRaw = await invoke("plugin:fs|read_text_file", { path: manifestPath, options: undefined });
+  const manifestExists = await invoke("plugin:fs|exists", {
+    path: manifestPath,
+    options: undefined,
+  });
+  const manifestRaw = await invoke("plugin:fs|read_text_file", {
+    path: manifestPath,
+    options: undefined,
+  });
   const entries = await invoke("plugin:fs|read_dir", { path: notebooksDir, options: undefined });
   const notebookRaw = await invoke("plugin:fs|read_text_file", {
     path: notebookPath,

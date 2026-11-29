@@ -237,9 +237,11 @@ test("una ecuación se incorpora al grafo solo al activar cálculo vivo", async 
   await expect(result).toBeHidden();
   await expect.poll(lastBlocks).toEqual([]);
   await toggle.click();
-  await expect.poll(lastBlocks).toEqual([
-    expect.objectContaining({ id: expect.stringMatching(/^math:/), source: "V=2", latex: true }),
-  ]);
+  await expect
+    .poll(lastBlocks)
+    .toEqual([
+      expect.objectContaining({ id: expect.stringMatching(/^math:/), source: "V=2", latex: true }),
+    ]);
   await expect(result).toHaveText("2");
   await setLatex("V=3");
   await expect(result).toHaveText("3");

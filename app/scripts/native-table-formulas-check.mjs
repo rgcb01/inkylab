@@ -106,9 +106,7 @@ await slot.screenshot({ path: path.join(outDir, "table-formulas-native.png") });
 // ribbonTestUtils.ts) — no solo "Tabla"; y "Eliminar columna" vive dentro
 // de un botón-menú "Eliminar" (como en Word), no es un botón directo.
 await editor.locator("table td").first().click();
-await page
-  .getByRole("tab", { name: /^(Herramientas de tabla Tabla|Table tools Table)$/ })
-  .click();
+await page.getByRole("tab", { name: /^(Herramientas de tabla Tabla|Table tools Table)$/ }).click();
 await page
   .getByRole("tabpanel")
   .getByRole("button", { name: /^(Eliminar|Delete)$/, exact: true })

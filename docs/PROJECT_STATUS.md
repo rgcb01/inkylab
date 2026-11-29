@@ -21,6 +21,9 @@ aditiva de 7; pruebas Rust y Playwright añadidas, todavía no ejecutadas.
 Primera CI del PR #1: lint correcto; Prettier reportó 215 archivos y
 rustfmt señaló cuatro diferencias previas en plot.rs. Se normaliza LF
 mediante .gitattributes y se aplica el diff de rustfmt sin cambiar lógica.
+CI de Rust: fmt, Clippy y 143 pruebas del workspace correctos. Prettier
+redujo los avisos a 18 archivos tras normalizar LF. Se aplica el diff
+exacto generado por Prettier en el runner de GitHub (sin relajar CI).
 Pendiente: confirmar nueva CI, build nativo, inspección visual, round-trip real de archivos
 7 y 8, y nueva medición de MathLive. No se declara la integración cerrada.
 

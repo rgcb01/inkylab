@@ -108,9 +108,7 @@ test("Pegar inserta texto real del portapapeles del sistema (plugin nativo simul
   await expect(editor(page).locator("p").first()).toContainText("pegado desde el sistema");
 });
 
-test("fuera de Tauri, Pegar queda deshabilitado con motivo (solo escritorio)", async ({
-  page,
-}) => {
+test("fuera de Tauri, Pegar queda deshabilitado con motivo (solo escritorio)", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();
