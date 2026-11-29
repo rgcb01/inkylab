@@ -115,6 +115,23 @@ test("busca dentro de una celda de tabla", async ({ page }) => {
   await expect(editor(page).locator(".find-match")).toHaveCount(1);
 });
 
+test("no encuentra nada dentro de una ecuación ni rompe nada", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await clickRibbonCommand(page, "Ecuación", "Insertar");
+  await page.evaluate(() => {
+    const mf = document.querySelector("math-field") as unknown as { value: string };
+    mf.value = "zyx^2";
+    document.querySelector("math-field")!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await editor(page).click();
+  await page.keyboard.press("Control+f");
+  await searchInput(page).fill("zyx");
+  await expect(editor(page).locator(".find-match")).toHaveCount(0);
+  await expect(findBar(page)).toContainText("Sin resultados");
+});
+
 test("Escape cierra la barra, limpia el resaltado y devuelve el foco al documento", async ({
   page,
 }) => {
