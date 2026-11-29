@@ -900,6 +900,13 @@
     stroke-width: 1.5;
     cursor: default;
   }
+  /* Manijas de extremo de una línea (M12, quinta porción, ADR-0011) */
+  .editor-slot :global(.diagram-line-handle) {
+    fill: var(--document-page-bg);
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    cursor: move;
+  }
   .editor-slot :global(.plot-title-text) {
     fill: var(--document-text);
     font-family: var(--font-family-ui);

@@ -11,7 +11,10 @@ durante el arrastre — ver "Enmienda (segunda porción)", que corrige una
 afirmación demasiado amplia de la Decisión original. Tercera porción
 (mismo día): snapping a esquinas/extremos de otras formas, mismo criterio
 que la Enmienda. Cuarta porción (2026-11-28): conectores entre formas — ver
-"Cuarta porción: conectores".
+"Cuarta porción: conectores". Quinta porción (2026-11-28): manijas para
+arrastrar un extremo de una línea por separado y snapping a ángulos
+notables (0°/45°/90°...) al hacerlo — ver "Quinta porción: manijas de
+extremo y snapping a ángulos".
 
 ## Contexto
 
@@ -304,15 +307,62 @@ Aditivo en el mismo atributo `shapes` (JSON) que ya existe — sin subir
 `FILE_SCHEMA_VERSION`, mismo criterio que `LineShape` al añadirse en la
 primera porción.
 
+## Quinta porción: manijas de extremo y snapping a ángulos
+
+El "Pendiente" de esta ADR ya anotaba que el snapping a ángulos notables
+"necesita antes poder arrastrar un EXTREMO de una línea por separado
+(hoy solo se traslada entera)" — esta porción construye las dos cosas
+juntas, porque la segunda no tiene sentido sin la primera. Decisión de
+diseño tomada con el usuario antes de implementar (2026-11-28):
+
+- **Manijas visibles en los extremos** (en vez de un radio de agarre
+  invisible cerca de un extremo existente): al seleccionar una línea
+  aparecen dos cuadrados pequeños, uno en cada extremo
+  (`diagram-line-handle`), mismo patrón que las manijas de redimensionar
+  de Word/Fusion 360 (skill `professional-desktop-ui`) — descubrible sin
+  necesitar que el usuario adivine que ahí se puede arrastrar algo
+  distinto. Arrastrar el cuerpo de la línea (no una manija) sigue
+  moviendo la línea entera, sin cambios de comportamiento. Un rectángulo
+  no gana manijas en esta porción (redimensionar un rectángulo arrastrando
+  quedaría para cuando haga falta; hoy solo sus campos numéricos).
+
+**Snapping a ángulos**: solo se aplica al arrastrar una manija (nunca al
+trasladar la línea entera, donde el ángulo no cambia por definición).
+Ángulos notables cada 45° (0°/45°/90°/135°/180°/225°/270°/315°), con una
+tolerancia de 6° — igual de arbitraria en espíritu que `SNAP_RADIUS = 12`
+o `GRID_SIZE = 20` ya existentes, ajustable sin cambiar el diseño.
+Prioridad, para no pelear con el snapping ya existente: **la esquina o
+extremo de otra forma sigue ganando** si cae dentro de `SNAP_RADIUS`
+(alinear con algo real del diagrama vale más que un ángulo redondo); solo
+si NINGUNA otra forma está cerca se evalúa el ángulo respecto al extremo
+FIJO de la misma línea, y si cae dentro de la tolerancia se fija ese
+ángulo exacto conservando la distancia real del cursor al extremo fijo
+(no la distancia redondeada a la grilla — mismo criterio que el ángulo:
+se fija lo que tiene un valor "notable", se deja libre el resto). Sin
+ninguna de las dos condiciones, cae al snapping a grilla de siempre, sin
+cambios.
+
+`snapAnchor` (ya existente) gana un campo `snappedToShape: boolean` en
+su valor de retorno — así el nuevo código puede distinguir "encontró una
+esquina real" de "cayó a la grilla por descarte" sin otro recorrido del
+arreglo de formas. Pura aritmética de interacción (ángulo entre dos
+puntos), sin unidad física que resolver — se queda en TypeScript, mismo
+criterio que toda la Enmienda (segunda porción).
+
+Las manijas se muestran siempre que la línea esté seleccionada, incluso
+con el modo "Conectar" activo — un clic ahí sigue resolviendo por
+`data-shape-id` (que toda manija también lleva) exactamente igual que un
+clic en cualquier otro punto de la forma, sin caso especial para modo
+Conectar.
+
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 
-- Snapping a ángulos notables (0°/45°/90°) — necesita antes poder
-  arrastrar un EXTREMO de una línea por separado (hoy solo se traslada
-  entera); grilla y esquinas/extremos de otras formas ya hechos (segunda
-  y tercera porción).
-- Guía visual al enganchar con otra forma (hoy el enganche es real pero
-  silencioso — no hay una línea punteada ni resaltado que indique CON QUÉ
-  se alineó).
+- Manijas de extremo y redimensionar un rectángulo arrastrando (hoy solo
+  una línea gana manijas; un rectángulo solo cambia de tamaño por sus
+  campos numéricos).
+- Guía visual al enganchar con otra forma o con un ángulo notable (hoy el
+  enganche es real pero silencioso en los dos casos — no hay una línea
+  punteada ni resaltado que indique CON QUÉ se alineó).
 - Un modo para desactivar el snapping (tecla modificadora al arrastrar) y
   tamaño de grilla configurable — hoy fijo en 20 unidades, siempre activo.
 - Conectores: arrastrar desde el borde de una forma a otra (manijas de

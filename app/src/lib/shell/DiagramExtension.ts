@@ -357,6 +357,25 @@ function createDiagramNodeView() {
           hit.setAttribute("data-shape-id", shape.id);
           svg.appendChild(hit);
           svg.appendChild(el);
+
+          // Manijas de extremo (quinta porción, ADR-0011): solo mientras la
+          // línea está seleccionada, una por extremo, para arrastrarlo por
+          // separado sin mover la línea entera.
+          if (selected) {
+            const handle = (x: number, y: number, endpoint: 1 | 2) => {
+              const h = document.createElementNS(svgNS, "rect");
+              h.setAttribute("x", String(x - 4));
+              h.setAttribute("y", String(y - 4));
+              h.setAttribute("width", "8");
+              h.setAttribute("height", "8");
+              h.setAttribute("class", "diagram-line-handle");
+              h.setAttribute("data-shape-id", shape.id);
+              h.setAttribute("data-endpoint", String(endpoint));
+              svg.appendChild(h);
+            };
+            handle(shape.x1, shape.y1, 1);
+            handle(shape.x2, shape.y2, 2);
+          }
         }
       }
     }
@@ -368,7 +387,12 @@ function createDiagramNodeView() {
     render();
 
     let dragging:
-      | { id: string; start: { x: number; y: number }; original: RectShape | LineShape }
+      | {
+          id: string;
+          start: { x: number; y: number };
+          original: RectShape | LineShape;
+          endpoint?: 1 | 2;
+        }
       | undefined;
 
     /** Esquina/extremo más cercano a `(x, y)` entre TODAS las otras formas
@@ -422,6 +446,20 @@ function createDiagramNodeView() {
         x2: anchor.x + (original.x2 - original.x1),
         y2: anchor.y + (original.y2 - original.y1),
       };
+    }
+
+    /** Arrastra SOLO un extremo de una línea (quinta porción, ADR-0011):
+        el otro extremo no se toca. El punto arrastrado se ajusta con
+        `snapAnchor` (esquina de otra forma o grilla) — el snapping a
+        ángulos notables respecto al extremo fijo se agrega en la
+        siguiente porción, aquí todavía no. */
+    function draggedEndpoint(original: LineShape, endpoint: 1 | 2, dx: number, dy: number): LineShape {
+      if (endpoint === 1) {
+        const anchor = snapAnchor(original.x1 + dx, original.y1 + dy, original.id);
+        return { ...original, x1: anchor.x, y1: anchor.y };
+      }
+      const anchor = snapAnchor(original.x2 + dx, original.y2 + dy, original.id);
+      return { ...original, x2: anchor.x, y2: anchor.y };
     }
 
     /** Centro de una forma con área/extensión propia (nunca de un
@@ -519,7 +557,9 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = draggedShape(dragging.original, dx, dy);
+      const moved = dragging.endpoint
+        ? draggedEndpoint(dragging.original as LineShape, dragging.endpoint, dx, dy)
+        : draggedShape(dragging.original, dx, dy);
       renderShapes(shapes.map((s) => (s.id === dragging!.id ? moved : s)));
     };
     const onMouseUp = (event: MouseEvent) => {
@@ -527,7 +567,9 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = draggedShape(dragging.original, dx, dy);
+      const moved = dragging.endpoint
+        ? draggedEndpoint(dragging.original as LineShape, dragging.endpoint, dx, dy)
+        : draggedShape(dragging.original, dx, dy);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;
@@ -554,7 +596,17 @@ function createDiagramNodeView() {
       const shape = shapes.find((s) => s.id === id);
       if (!shape || shape.kind === "connector") return;
       event.preventDefault();
-      dragging = { id, start: clientToSvg(svg, event.clientX, event.clientY), original: { ...shape } };
+      const endpointTarget = (event.target as Element).closest("[data-endpoint]");
+      const endpoint =
+        shape.kind === "line" && endpointTarget
+          ? (Number(endpointTarget.getAttribute("data-endpoint")) as 1 | 2)
+          : undefined;
+      dragging = {
+        id,
+        start: clientToSvg(svg, event.clientX, event.clientY),
+        original: { ...shape },
+        endpoint,
+      };
       window.addEventListener("mousemove", onMouseMove);
       window.addEventListener("mouseup", onMouseUp);
     });

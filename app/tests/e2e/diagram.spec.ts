@@ -207,6 +207,68 @@ test("Agregar línea crea una línea seleccionada con sus propios campos", async
   await expect(blocks(page).getByLabel("Y2")).toBeVisible();
 });
 
+test("una línea seleccionada muestra una manija en cada extremo", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  await expect(blocks(page).locator(".diagram-line-handle")).toHaveCount(2);
+});
+
+test("arrastrar la manija de un extremo mueve solo ese extremo, no la línea entera", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x1Field = blocks(page).getByLabel("X1");
+  const y1Field = blocks(page).getByLabel("Y1");
+  const x2Field = blocks(page).getByLabel("X2");
+  const y2Field = blocks(page).getByLabel("Y2");
+  const originalX2 = await x2Field.inputValue();
+  const originalY2 = await y2Field.inputValue();
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 40, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(x2Field).toHaveValue(originalX2);
+  await expect(y2Field).toHaveValue(originalY2);
+  const newX1 = Number(await x1Field.inputValue());
+  const newY1 = Number(await y1Field.inputValue());
+  expect(newX1).not.toBe(60);
+  expect(newY1).not.toBe(60);
+});
+
+test("deshacer tras arrastrar una manija es un solo paso", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x1Field = blocks(page).getByLabel("X1");
+  const originalX1 = await x1Field.inputValue();
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect(x1Field).not.toHaveValue(originalX1);
+
+  await page.keyboard.press("Control+z");
+  await expect(x1Field).toHaveValue(originalX1);
+});
+
 test("Agregar rectángulo agrega una segunda forma sin tocar la primera", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
