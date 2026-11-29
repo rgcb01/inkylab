@@ -51,6 +51,38 @@ const VIEW_W = 560;
 const VIEW_H = 260;
 const PAD = 28;
 
+// Cuarta porción (personalización, ADR-0010): el viewBox crece SOLO del
+// lado donde hay algo que dibujar — una gráfica sin nada personalizado
+// sigue ocupando exactamente VIEW_W×VIEW_H, cero regresión visual.
+const TITLE_SPACE = 24;
+const X_LABEL_SPACE = 20;
+const Y_LABEL_SPACE = 16;
+
+type PlotArea = {
+  width: number;
+  height: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+function plotArea(attrs: { title: string; xLabel: string; yLabel: string }): PlotArea {
+  const topExtra = attrs.title ? TITLE_SPACE : 0;
+  const leftExtra = attrs.yLabel ? Y_LABEL_SPACE : 0;
+  const bottomExtra = attrs.xLabel ? X_LABEL_SPACE : 0;
+  const width = VIEW_W + leftExtra;
+  const height = VIEW_H + topExtra + bottomExtra;
+  return {
+    width,
+    height,
+    left: PAD + leftExtra,
+    top: PAD + topExtra,
+    right: width - PAD,
+    bottom: height - PAD - bottomExtra,
+  };
+}
+
 type PlotRequestDto = {
   id: string;
   kind: string;
@@ -146,11 +178,12 @@ function toViewBox(
   to: number,
   yMin: number,
   yMax: number,
+  area: PlotArea,
 ): [number, number] {
   const dx = to - from || 1;
   const dy = yMax - yMin || 1;
-  const px = PAD + ((x - from) / dx) * (VIEW_W - 2 * PAD);
-  const py = VIEW_H - PAD - ((y - yMin) / dy) * (VIEW_H - 2 * PAD);
+  const px = area.left + ((x - from) / dx) * (area.right - area.left);
+  const py = area.bottom - ((y - yMin) / dy) * (area.bottom - area.top);
   return [px, py];
 }
 
@@ -176,30 +209,38 @@ function withMargin(values: number[]): [number, number] {
 /** Marco común de una gráfica (borde, ejes en 0 si caen dentro del rango,
     etiqueta de las 4 esquinas) — compartido entre una curva de función y un
     dataset de puntos propios (tercera porción, ADR-0010). */
-function drawFrame(svg: SVGSVGElement, xMin: number, xMax: number, yMin: number, yMax: number) {
+function drawFrame(
+  svg: SVGSVGElement,
+  xMin: number,
+  xMax: number,
+  yMin: number,
+  yMax: number,
+  area: PlotArea,
+  labels: { title: string; xLabel: string; yLabel: string },
+) {
   const border = document.createElementNS(svgNS, "rect");
-  border.setAttribute("x", String(PAD));
-  border.setAttribute("y", String(PAD));
-  border.setAttribute("width", String(VIEW_W - 2 * PAD));
-  border.setAttribute("height", String(VIEW_H - 2 * PAD));
+  border.setAttribute("x", String(area.left));
+  border.setAttribute("y", String(area.top));
+  border.setAttribute("width", String(area.right - area.left));
+  border.setAttribute("height", String(area.bottom - area.top));
   border.setAttribute("class", "plot-border");
   svg.appendChild(border);
 
   if (xMin < 0 && xMax > 0) {
-    const [x0] = toViewBox(0, yMin, xMin, xMax, yMin, yMax);
+    const [x0] = toViewBox(0, yMin, xMin, xMax, yMin, yMax, area);
     const line = document.createElementNS(svgNS, "line");
     line.setAttribute("x1", String(x0));
     line.setAttribute("x2", String(x0));
-    line.setAttribute("y1", String(PAD));
-    line.setAttribute("y2", String(VIEW_H - PAD));
+    line.setAttribute("y1", String(area.top));
+    line.setAttribute("y2", String(area.bottom));
     line.setAttribute("class", "plot-axis");
     svg.appendChild(line);
   }
   if (yMin < 0 && yMax > 0) {
-    const [, y0] = toViewBox(xMin, 0, xMin, xMax, yMin, yMax);
+    const [, y0] = toViewBox(xMin, 0, xMin, xMax, yMin, yMax, area);
     const line = document.createElementNS(svgNS, "line");
-    line.setAttribute("x1", String(PAD));
-    line.setAttribute("x2", String(VIEW_W - PAD));
+    line.setAttribute("x1", String(area.left));
+    line.setAttribute("x2", String(area.right));
     line.setAttribute("y1", String(y0));
     line.setAttribute("y2", String(y0));
     line.setAttribute("class", "plot-axis");
@@ -215,10 +256,40 @@ function drawFrame(svg: SVGSVGElement, xMin: number, xMax: number, yMin: number,
     label.textContent = text;
     svg.appendChild(label);
   };
-  corner(formatTick(xMin), PAD, VIEW_H - PAD + 16, "start");
-  corner(formatTick(xMax), VIEW_W - PAD, VIEW_H - PAD + 16, "end");
-  corner(formatTick(yMax), PAD - 4, PAD + 4, "end");
-  corner(formatTick(yMin), PAD - 4, VIEW_H - PAD, "end");
+  corner(formatTick(xMin), area.left, area.bottom + 16, "start");
+  corner(formatTick(xMax), area.right, area.bottom + 16, "end");
+  corner(formatTick(yMax), area.left - 4, area.top + 4, "end");
+  corner(formatTick(yMin), area.left - 4, area.bottom, "end");
+
+  if (labels.title) {
+    const title = document.createElementNS(svgNS, "text");
+    title.setAttribute("x", String(area.width / 2));
+    title.setAttribute("y", String(area.top - 8));
+    title.setAttribute("text-anchor", "middle");
+    title.setAttribute("class", "plot-title-text");
+    title.textContent = labels.title;
+    svg.appendChild(title);
+  }
+  if (labels.xLabel) {
+    const xLabel = document.createElementNS(svgNS, "text");
+    xLabel.setAttribute("x", String((area.left + area.right) / 2));
+    xLabel.setAttribute("y", String(area.height - 4));
+    xLabel.setAttribute("text-anchor", "middle");
+    xLabel.setAttribute("class", "plot-axis-label");
+    xLabel.textContent = labels.xLabel;
+    svg.appendChild(xLabel);
+  }
+  if (labels.yLabel) {
+    const midY = (area.top + area.bottom) / 2;
+    const yLabel = document.createElementNS(svgNS, "text");
+    yLabel.setAttribute("x", "12");
+    yLabel.setAttribute("y", String(midY));
+    yLabel.setAttribute("text-anchor", "middle");
+    yLabel.setAttribute("class", "plot-axis-label");
+    yLabel.setAttribute("transform", `rotate(-90 12 ${midY})`);
+    yLabel.textContent = labels.yLabel;
+    svg.appendChild(yLabel);
+  }
 }
 
 function createPlotNodeView() {
@@ -361,7 +432,13 @@ function createPlotNodeView() {
       const [yMin, yMax] = withMargin(
         samples.map((s) => s.y).filter((y): y is number => y !== null && Number.isFinite(y)),
       );
-      drawFrame(svg, from, to, yMin, yMax);
+      const area = plotArea(node.attrs as { title: string; xLabel: string; yLabel: string });
+      svg.setAttribute("viewBox", `0 0 ${area.width} ${area.height}`);
+      drawFrame(svg, from, to, yMin, yMax, area, {
+        title: node.attrs.title,
+        xLabel: node.attrs.xLabel,
+        yLabel: node.attrs.yLabel,
+      });
 
       let current: string[] = [];
       const flush = () => {
@@ -381,7 +458,7 @@ function createPlotNodeView() {
           flush();
           continue;
         }
-        const [px, py] = toViewBox(s.x, s.y, from, to, yMin, yMax);
+        const [px, py] = toViewBox(s.x, s.y, from, to, yMin, yMax, area);
         current.push(`${px},${py}`);
       }
       flush();
@@ -404,10 +481,18 @@ function createPlotNodeView() {
       );
       const [xMin, xMax] = withMargin(points.map((p) => p.x));
       const [yMin, yMax] = withMargin(points.map((p) => p.y));
-      drawFrame(svg, xMin, xMax, yMin, yMax);
+      const area = plotArea(node.attrs as { title: string; xLabel: string; yLabel: string });
+      svg.setAttribute("viewBox", `0 0 ${area.width} ${area.height}`);
+      drawFrame(svg, xMin, xMax, yMin, yMax, area, {
+        title: node.attrs.title,
+        xLabel: node.attrs.xLabel,
+        yLabel: node.attrs.yLabel,
+      });
 
       if (connect && points.length >= 2) {
-        const coords = points.map((p) => toViewBox(p.x, p.y, xMin, xMax, yMin, yMax).join(","));
+        const coords = points.map((p) =>
+          toViewBox(p.x, p.y, xMin, xMax, yMin, yMax, area).join(","),
+        );
         const poly = document.createElementNS(svgNS, "polyline");
         poly.setAttribute("points", coords.join(" "));
         poly.setAttribute("class", "plot-curve");
@@ -415,7 +500,7 @@ function createPlotNodeView() {
         svg.appendChild(poly);
       }
       for (const p of points) {
-        const [px, py] = toViewBox(p.x, p.y, xMin, xMax, yMin, yMax);
+        const [px, py] = toViewBox(p.x, p.y, xMin, xMax, yMin, yMax, area);
         const circle = document.createElementNS(svgNS, "circle");
         circle.setAttribute("cx", String(px));
         circle.setAttribute("cy", String(py));

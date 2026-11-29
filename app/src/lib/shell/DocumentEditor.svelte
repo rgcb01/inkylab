@@ -900,6 +900,17 @@
     stroke-width: 1.5;
     cursor: default;
   }
+  .editor-slot :global(.plot-title-text) {
+    fill: var(--document-text);
+    font-family: var(--font-family-ui);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .editor-slot :global(.plot-axis-label) {
+    fill: var(--document-text-secondary);
+    font-family: var(--font-family-ui);
+    font-size: 11px;
+  }
   .editor-slot :global(.plot-tick) {
     font-family: var(--font-family-ui);
     font-size: 10px;

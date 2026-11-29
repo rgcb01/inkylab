@@ -461,6 +461,111 @@ test("un color personalizado no aparece cuando la gráfica muestra un error", as
   await expect(blocks(page).locator("polyline.plot-curve")).toHaveCount(0);
 });
 
+test("un título agrega una franja arriba del viewBox y se dibuja como texto", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect.poll(async () => requestCount(page)).toBeGreaterThan(0);
+  const svg = blocks(page).locator(".plot-canvas");
+  const before = (await svg.getAttribute("viewBox"))!.split(" ").map(Number);
+  await blocks(page).locator(".plot-title").fill("Velocidad vs tiempo");
+  await expect
+    .poll(async () => (await svg.getAttribute("viewBox"))!.split(" ").map(Number)[3])
+    .toBeGreaterThan(before[3]);
+  await expect(blocks(page).locator("text.plot-title-text")).toHaveText("Velocidad vs tiempo");
+});
+
+test("borrar el título quita la franja de nuevo", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect.poll(async () => requestCount(page)).toBeGreaterThan(0);
+  const svg = blocks(page).locator(".plot-canvas");
+  const original = (await svg.getAttribute("viewBox"))!;
+  await blocks(page).locator(".plot-title").fill("Título temporal");
+  await blocks(page).locator(".plot-title").fill("");
+  await expect(svg).toHaveAttribute("viewBox", original);
+});
+
+test("las etiquetas de los ejes se dibujan cuando no están vacías", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect.poll(async () => requestCount(page)).toBeGreaterThan(0);
+  await blocks(page).locator(".plot-x-label").fill("tiempo (s)");
+  await blocks(page).locator(".plot-y-label").fill("velocidad (m/s)");
+  const labels = blocks(page).locator("text.plot-axis-label");
+  await expect(labels).toHaveCount(2);
+  await expect(labels.nth(0)).toHaveText("tiempo (s)");
+  await expect(labels.nth(1)).toHaveText("velocidad (m/s)");
+});
+
+test("el título y el color sobreviven a cambiar entre función y dataset", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect.poll(async () => requestCount(page)).toBeGreaterThan(0);
+  await blocks(page).locator(".plot-title").fill("Mi gráfica");
+  await blocks(page).locator(".plot-color").fill("#00ff00");
+  await blocks(page).locator(".plot-kind").selectOption("dataset");
+  await expect(blocks(page).locator("text.plot-title-text")).toHaveText("Mi gráfica");
+  await expect(blocks(page).locator("circle.plot-point").first()).toHaveAttribute(
+    "style",
+    /fill:\s*#00ff00/,
+  );
+});
+
+test("sin violaciones de axe con título, etiquetas y color personalizados", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 0, error: null },
+      { x: 1, y: 1, error: null },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await expect.poll(async () => requestCount(page)).toBeGreaterThan(0);
+  await blocks(page).locator(".plot-title").fill("Mi gráfica");
+  await blocks(page).locator(".plot-x-label").fill("x");
+  await blocks(page).locator(".plot-y-label").fill("y");
+  await blocks(page).locator(".plot-color").fill("#ff00ff");
+  const results = await new AxeBuilder({ page })
+    .include(".plot-block")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
 test("sin documento abierto, el comando de gráfica está deshabilitado", async ({ page }) => {
   await page.goto("/");
   await expect(
