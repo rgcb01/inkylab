@@ -297,6 +297,7 @@ function createDiagramNodeView() {
       svg.appendChild(border);
 
       const currentSelection = getSelected();
+      let selectedLineForHandles: LineShape | undefined;
 
       // Los conectores se dibujan primero (ADR-0011 §Cuarta porción): sus
       // puntos se calculan en cada render a partir de las formas que
@@ -363,25 +364,30 @@ function createDiagramNodeView() {
           svg.appendChild(hit);
           svg.appendChild(el);
 
-          // Manijas de extremo (quinta porción, ADR-0011): solo mientras la
-          // línea está seleccionada, una por extremo, para arrastrarlo por
-          // separado sin mover la línea entera.
-          if (selected) {
-            const handle = (x: number, y: number, endpoint: 1 | 2) => {
-              const h = document.createElementNS(svgNS, "rect");
-              h.setAttribute("x", String(x - 4));
-              h.setAttribute("y", String(y - 4));
-              h.setAttribute("width", "8");
-              h.setAttribute("height", "8");
-              h.setAttribute("class", "diagram-line-handle");
-              h.setAttribute("data-shape-id", shape.id);
-              h.setAttribute("data-endpoint", String(endpoint));
-              svg.appendChild(h);
-            };
-            handle(shape.x1, shape.y1, 1);
-            handle(shape.x2, shape.y2, 2);
-          }
+          if (selected) selectedLineForHandles = shape;
         }
+      }
+
+      // Manijas de extremo (quinta porción, ADR-0011): en un pase FINAL,
+      // después de dibujar TODAS las formas — si se dibujaran dentro del
+      // bucle de arriba, una forma posterior (p. ej. un rectángulo
+      // agregado después) quedaría encima en el orden de pintado y de
+      // hit-testing, tapando la manija para el mouse aunque siga visible.
+      if (selectedLineForHandles) {
+        const shape = selectedLineForHandles;
+        const handle = (x: number, y: number, endpoint: 1 | 2) => {
+          const h = document.createElementNS(svgNS, "rect");
+          h.setAttribute("x", String(x - 4));
+          h.setAttribute("y", String(y - 4));
+          h.setAttribute("width", "8");
+          h.setAttribute("height", "8");
+          h.setAttribute("class", "diagram-line-handle");
+          h.setAttribute("data-shape-id", shape.id);
+          h.setAttribute("data-endpoint", String(endpoint));
+          svg.appendChild(h);
+        };
+        handle(shape.x1, shape.y1, 1);
+        handle(shape.x2, shape.y2, 2);
       }
     }
 
@@ -494,6 +500,26 @@ function createDiagramNodeView() {
       fixed: { x: number; y: number },
       excludeId: string,
     ): { x: number; y: number } {
+      const result = snappedEndpointRaw(raw, fixed, excludeId);
+      // Guard contra una línea de longitud cero (quinta porción): ni el
+      // snapping a grilla ni el de ángulo deben poder COLAPSAR el extremo
+      // arrastrado exactamente sobre el extremo fijo cuando el cursor no
+      // estaba ahí de verdad — una línea así queda invisible (sin
+      // `stroke-linecap`) y sin área de clic, un fantasma del que solo se
+      // puede salir deshaciendo de inmediato. Si el resultado snapeado
+      // coincide con el extremo fijo pero el punto crudo del cursor no,
+      // se usa el punto crudo (sin snap) en vez de perder la forma.
+      if (result.x === fixed.x && result.y === fixed.y && (raw.x !== fixed.x || raw.y !== fixed.y)) {
+        return raw;
+      }
+      return result;
+    }
+
+    function snappedEndpointRaw(
+      raw: { x: number; y: number },
+      fixed: { x: number; y: number },
+      excludeId: string,
+    ): { x: number; y: number } {
       const shapeSnap = snapAnchor(raw.x, raw.y, excludeId);
       if (shapeSnap.snappedToShape) return { x: shapeSnap.x, y: shapeSnap.y };
       const dx = raw.x - fixed.x;
@@ -505,8 +531,35 @@ function createDiagramNodeView() {
       if (Math.abs(angleDeg - nearestNotable) > ANGLE_SNAP_TOLERANCE_DEG) {
         return { x: shapeSnap.x, y: shapeSnap.y };
       }
-      const rad = (nearestNotable * Math.PI) / 180;
-      return { x: fixed.x + dist * Math.cos(rad), y: fixed.y + dist * Math.sin(rad) };
+      // Vector unitario exacto para cada múltiplo de 90° (0/90/180/270,
+      // incluido -90 ≡ 270): `Math.cos`/`Math.sin` de esos ángulos no son
+      // matemáticamente cero (p. ej. `Math.cos(Math.PI / 2) ≈ 6.12e-17`),
+      // así que una línea "vertical" u "horizontal" quedaría con un
+      // residuo de coma flotante guardado y mostrado (CLAUDE.md: nada de
+      // reducir precisión numérica en silencio — aquí sería lo opuesto,
+      // ensuciarla). Para 45/135/225/315 no hay vector unitario exacto en
+      // coma flotante de todas formas, así que esos sí usan `cos`/`sin`.
+      const normalized = ((nearestNotable % 360) + 360) % 360;
+      let ux: number;
+      let uy: number;
+      if (normalized === 0) {
+        ux = 1;
+        uy = 0;
+      } else if (normalized === 90) {
+        ux = 0;
+        uy = 1;
+      } else if (normalized === 180) {
+        ux = -1;
+        uy = 0;
+      } else if (normalized === 270) {
+        ux = 0;
+        uy = -1;
+      } else {
+        const rad = (nearestNotable * Math.PI) / 180;
+        ux = Math.cos(rad);
+        uy = Math.sin(rad);
+      }
+      return { x: fixed.x + dist * ux, y: fixed.y + dist * uy };
     }
 
     /** Centro de una forma con área/extensión propia (nunca de un
@@ -599,14 +652,32 @@ function createDiagramNodeView() {
       render();
     }
 
+    /** Sin movimiento real (mismo punto que al bajar el mouse), la forma
+        queda EXACTAMENTE como estaba — nunca se le aplica snap de nuevo.
+        Antes del snapping a ángulo (quinta porción) esto no importaba
+        (una forma ya existente siempre estaba en un múltiplo de grilla,
+        así que volver a redondearla era un no-op); ahora una posición
+        ajustada a ángulo puede ser un número real fuera de la grilla, y
+        un simple clic para reseleccionarla (mousedown+mouseup en el
+        mismo punto) NO debe arrastrarla de vuelta a la grilla. */
+    function draggedResult(
+      original: RectShape | LineShape,
+      endpoint: 1 | 2 | undefined,
+      dx: number,
+      dy: number,
+    ): RectShape | LineShape {
+      if (dx === 0 && dy === 0) return original;
+      return endpoint
+        ? draggedEndpoint(original as LineShape, endpoint, dx, dy)
+        : draggedShape(original, dx, dy);
+    }
+
     const onMouseMove = (event: MouseEvent) => {
       if (!dragging) return;
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = dragging.endpoint
-        ? draggedEndpoint(dragging.original as LineShape, dragging.endpoint, dx, dy)
-        : draggedShape(dragging.original, dx, dy);
+      const moved = draggedResult(dragging.original, dragging.endpoint, dx, dy);
       renderShapes(shapes.map((s) => (s.id === dragging!.id ? moved : s)));
     };
     const onMouseUp = (event: MouseEvent) => {
@@ -614,9 +685,7 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = dragging.endpoint
-        ? draggedEndpoint(dragging.original as LineShape, dragging.endpoint, dx, dy)
-        : draggedShape(dragging.original, dx, dy);
+      const moved = draggedResult(dragging.original, dragging.endpoint, dx, dy);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;

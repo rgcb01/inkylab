@@ -761,6 +761,141 @@ test("sin violaciones de axe, sin selección y con una forma seleccionada", asyn
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
 
+test("una manija sigue arrastrable aunque una forma agregada después se superponga con ella", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  // Línea (60,60)-(200,160); un rectángulo agregado DESPUÉS, (80,80)
+  // 120×80, tiene su esquina exactamente en (200,160) — el mismo punto
+  // que el extremo 2 de la línea.
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  await blocks(page).getByRole("button", { name: "Agregar rectángulo" }).click();
+  const rectXField = blocks(page).getByLabel("X", { exact: true });
+  const rectYField = blocks(page).getByLabel("Y", { exact: true });
+  const originalRectX = await rectXField.inputValue();
+  const originalRectY = await rectYField.inputValue();
+
+  // Reseleccionar la línea por un punto de su trazo que el rectángulo NO
+  // cubre (cerca de su extremo 1).
+  const svgBox = (await blocks(page).locator(".diagram-canvas").boundingBox())!;
+  await page.mouse.click(svgBox.x + 65, svgBox.y + 65);
+  await expect(blocks(page).locator("line.diagram-shape")).toHaveClass(/diagram-shape-selected/);
+  await page.waitForTimeout(600);
+
+  const handle2 = blocks(page).locator('.diagram-line-handle[data-endpoint="2"]');
+  const box2 = (await handle2.boundingBox())!;
+  await page.mouse.move(box2.x + box2.width / 2, box2.y + box2.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box2.x + box2.width / 2 + 30, box2.y + box2.height / 2 - 30, { steps: 5 });
+  await page.mouse.up();
+
+  // La línea debe seguir seleccionada (sus campos visibles) y su extremo
+  // 2 debe haber cambiado — no el rectángulo agregado después.
+  const y2Field = blocks(page).getByLabel("Y2");
+  await expect(y2Field).toBeVisible();
+  await expect(y2Field).not.toHaveValue("160");
+
+  await blocks(page).locator("rect.diagram-shape").nth(1).click({ position: { x: 5, y: 5 } });
+  await expect(rectXField).toHaveValue(originalRectX);
+  await expect(rectYField).toHaveValue(originalRectY);
+});
+
+test("un ángulo de exactamente 90° queda sin residuo de punto flotante", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x1Field = blocks(page).getByLabel("X1");
+  const y2Field = blocks(page).getByLabel("Y2");
+  // Extremo fijo (x2,y2) = (200,60): el extremo 1 arrancará en (60,60).
+  await y2Field.fill("60");
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  // (203,400) queda a ~89.5° de (200,60) — dentro de tolerancia de 90°.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 143, box.y + box.height / 2 + 340, { steps: 5 });
+  await page.mouse.up();
+
+  // Exactamente 200, sin ningún residuo de coma flotante (CLAUDE.md:
+  // nada de reducir precisión numérica en silencio).
+  await expect(x1Field).toHaveValue("200");
+});
+
+test("volver a seleccionar una línea con un clic sin arrastre no mueve su posición ya ajustada a ángulo", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x1Field = blocks(page).getByLabel("X1");
+  const y1Field = blocks(page).getByLabel("Y1");
+  await page.waitForTimeout(600);
+
+  // Ajustar el extremo 1 a 45° (mismo delta que la prueba de ángulo
+  // exacto): queda en una posición real fuera de la grilla.
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 171, box.y + box.height / 2 + 129, { steps: 5 });
+  await page.mouse.up();
+  const afterSnapX1 = await x1Field.inputValue();
+  const afterSnapY1 = await y1Field.inputValue();
+
+  // Deseleccionar y volver a seleccionar la línea con un clic simple
+  // (sin mover el mouse entre mousedown y mouseup): un clic de verdad
+  // nunca debería desplazar la forma solo por reseleccionarla.
+  const svgBox = (await blocks(page).locator(".diagram-canvas").boundingBox())!;
+  await page.mouse.click(svgBox.x + 400, svgBox.y + 300);
+  await page.waitForTimeout(600);
+  const lineHit = blocks(page).locator("line.diagram-shape-hitarea");
+  const hitBox = (await lineHit.boundingBox())!;
+  await page.mouse.click(hitBox.x + hitBox.width / 2, hitBox.y + hitBox.height / 2);
+
+  await expect(x1Field).toHaveValue(afterSnapX1);
+  await expect(y1Field).toHaveValue(afterSnapY1);
+});
+
+test("arrastrar una manija cerca del extremo fijo nunca colapsa la línea a longitud cero", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x1Field = blocks(page).getByLabel("X1");
+  const y1Field = blocks(page).getByLabel("Y1");
+  const x2 = await blocks(page).getByLabel("X2").inputValue();
+  const y2 = await blocks(page).getByLabel("Y2").inputValue();
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  // (204,166): a ~56° del extremo fijo (200,160) — lejos de cualquier
+  // ángulo notable (cae a la grilla), pero la grilla sola redondea
+  // (204,166) a (200,160) EXACTO, el mismo punto que el extremo fijo.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 144, box.y + box.height / 2 + 106, { steps: 5 });
+  await page.mouse.up();
+
+  const newX1 = await x1Field.inputValue();
+  const newY1 = await y1Field.inputValue();
+  expect(newX1 !== x2 || newY1 !== y2).toBe(true);
+  // La línea sigue visible y seleccionable (no es un fantasma invisible).
+  await expect(blocks(page).locator("line.diagram-shape")).toHaveClass(/diagram-shape-selected/);
+});
+
 test("sin violaciones de axe con las manijas de una línea visibles", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
