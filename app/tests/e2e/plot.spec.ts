@@ -648,6 +648,62 @@ test("las etiquetas de los ejes muestran un placeholder cuando están vacías", 
   await expect(blocks(page).locator(".plot-y-label")).toHaveAttribute("placeholder", /.+/);
 });
 
+test("un conjunto de solo valores negativos sigue mostrando la línea base en 0", async ({
+  page,
+}) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: -3, error: null, label: "A" },
+      { x: 1, y: -8, error: null, label: "B" },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("bars");
+  await expect(blocks(page).locator("rect.plot-bar")).toHaveCount(2);
+  // Con las dos barras negativas, su línea base (0) es el borde SUPERIOR
+  // de cada una (crecen hacia abajo desde ahí) — las dos deben compartir
+  // la misma coordenada "y", no una escala que deje 0 fuera del rango.
+  const tops = await blocks(page)
+    .locator("rect.plot-bar")
+    .evaluateAll((els) => els.map((el) => Number(el.getAttribute("y"))));
+  expect(Math.abs(tops[0] - tops[1])).toBeLessThan(0.01);
+});
+
+test("el texto de barras sobrevive a cambiar a Función y volver a Barras", async ({ page }) => {
+  await installPlotMock(page, { samples: [] });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("bars");
+  await blocks(page).locator(".plot-points").fill("Enero, 10\nFebrero, 15");
+  await blocks(page).locator(".plot-kind").selectOption("function");
+  await blocks(page).locator(".plot-kind").selectOption("bars");
+  await expect(blocks(page).locator(".plot-points")).toHaveValue("Enero, 10\nFebrero, 15");
+});
+
+test("sin violaciones de axe con un gráfico de barras trazado", async ({ page }) => {
+  await installPlotMock(page, {
+    samples: [
+      { x: 0, y: 10, error: null, label: "Enero" },
+      { x: 1, y: 15, error: null, label: "Febrero" },
+    ],
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertPlot(page);
+  await blocks(page).locator(".plot-kind").selectOption("bars");
+  const results = await new AxeBuilder({ page })
+    .include(".plot-block")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
 test("sin documento abierto, el comando de gráfica está deshabilitado", async ({ page }) => {
   await page.goto("/");
   await expect(
