@@ -67,9 +67,12 @@ usuario:
 
 - **`FindReplaceExtension.ts`** (nueva extensión de Tiptap, agregada a
   la misma lista de extensiones que `Pagination`/`Plot`/`Diagram` en
-  `EditorInstance.svelte`): guarda en `editor.storage.findReplace` el
-  estado vivo (`query`, `caseSensitive`, `matches: {from,to}[]`,
-  `currentIndex`), recalculado en cada transacción relevante
+  `EditorInstance.svelte`): un plugin de ProseMirror (`findReplaceKey`,
+  exportada) guarda el estado vivo (`query`, `caseSensitive`,
+  `matches: {from,to}[]`, `currentIndex`), leído por la UI vía
+  `findReplaceKey.getState(editor.state)` en vez de `editor.storage` (más
+  simple, sin copia que pueda desincronizarse), recalculado en cada
+  transacción relevante
   (documento, `query` o `caseSensitive` cambiados) por un plugin de
   ProseMirror, igual patrón que `Pagination`
   (`crates`→`pagination.ts` ya usa `DecorationSet`/`Decoration.inline`
@@ -101,8 +104,28 @@ usuario:
 
 ## Verificado
 
-Ver `docs/PROJECT_STATUS.md` (sección de esta sesión) para el detalle
-de pruebas y verificación.
+- `find-replace.spec.ts`: 17/17 (incluye las 6 pruebas añadidas tras la
+  revisión final de rama — ver más abajo).
+- Suite completa del proyecto: 390/390. Lint y `svelte-check` limpios.
+- Verificación visual nativa (WebView2 real, no solo Playwright):
+  `scripts/native-find-replace-check.mjs`,
+  `docs/screenshots/find-replace-native.png` —
+  `findBarHiddenAfterEscape: true` confirmado.
+- Revisión final de rama (fresh reviewer, modelo opus, sin Crítico): seis
+  hallazgos Importantes corregidos, cada uno con su propia prueba
+  verificada RED→GREEN —
+  una coincidencia que cruzaba una ecuación en línea o un salto de línea
+  borraba el nodo al reemplazarla (centinela en la cadena aplanada);
+  "Reemplazar" se quedaba en la misma coincidencia para siempre si el
+  reemplazo seguía coincidiendo (p. ej. corregir mayúsculas); moverse a
+  una coincidencia lejana no desplazaba la vista; Escape para cerrar OTRO
+  panel (paleta de comandos) cerraba también esta barra; Ctrl+F con la
+  barra ya abierta no devolvía el foco al campo; cambiar de pestaña de
+  documento dejaba resaltado viejo y un contador equivocado. Ver
+  `docs/PROJECT_STATUS.md` para el detalle completo.
+
+Ver también `docs/PROJECT_STATUS.md` (sección de esta sesión) para el
+detalle de pruebas y verificación.
 
 ## Pendiente (fuera de esta porción)
 
@@ -113,3 +136,14 @@ de pruebas y verificación.
 - Posición/tamaño de la barra recordados entre sesiones.
 - Buscar dentro del LaTeX de una ecuación o la expresión de un cálculo
   (pregunta de diseño propia, no decidida).
+- Diferido de la revisión final (Minor, ninguno corregido en esta
+  porción): la İ mayúscula turca puede desalinear el mapa de posiciones
+  en búsqueda sin distinguir mayúsculas; reemplazar por cadena vacía
+  puede borrar un párrafo entero en vez de dejarlo vacío; `clearFind`
+  colapsa cualquier selección no vacía al cerrar (no solo la coincidencia
+  resaltada); "Reemplazar todo" puede fusionarse en el historial de
+  deshacer con una escritura de los últimos 500 ms si los rangos se
+  tocan; sin prueba dedicada de la casilla "Coincidir
+  mayúsculas/minúsculas" ni de reemplazos que crecen el texto (p. ej.
+  "a"->"bb"); `decorations()` recalcula el `DecorationSet` completo en
+  cada actualización (a vigilar en documentos grandes).
