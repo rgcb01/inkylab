@@ -8,6 +8,7 @@
   import { Calculation } from "./CalculationExtension";
   import { Plot } from "./PlotExtension";
   import { Diagram } from "./DiagramExtension";
+  import { FindReplace } from "./FindReplaceExtension";
   import { workspace, consumeFocusRequest, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
@@ -48,6 +49,7 @@
         Calculation,
         Plot,
         Diagram,
+        FindReplace,
         PageBreak,
         PageBreakKeymap,
         PageStart,

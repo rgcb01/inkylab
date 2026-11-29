@@ -443,6 +443,17 @@
     pointer-events: none;
   }
 
+  /* Buscar/Reemplazar (ADR-0013): todas las coincidencias resaltadas,
+     la actual con más contraste (misma selección real de ProseMirror
+     que ya se ve con el color de selección, esto solo la refuerza). */
+  .editor-slot :global(.tiptap .find-match) {
+    background: var(--document-table-header-bg);
+  }
+  .editor-slot :global(.tiptap .find-match-current) {
+    background: var(--document-accent);
+    color: var(--document-page-bg);
+  }
+
   /* Ecuaciones reales (MathLive, M07) — ver mathNodeView.ts. El NodeView
      reemplaza por completo lo que `renderHTML` generaría para guardar
      (`<div data-math-block>`) — mientras se edita, el DOM real es un

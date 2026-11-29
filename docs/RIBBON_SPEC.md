@@ -212,7 +212,7 @@ aparecen en la cinta).
 | Superficie de la cinta en oscuro `#292F30` | Se mantiene `#2C3334` | La especificación pide usar los tokens semánticos existentes; `--surface-ribbon` oscuro ya es `#2C3334` (contraste verificado con axe). Cambiarlo es una decisión de tokens aparte. |
 | Familia y tamaño de fuente, color, resaltado, superíndice/subíndice de texto | No están | El esquema del documento no tiene esas marcas; añadirlas cambia el formato de archivo (decisión aparte, con migración). |
 | Alineación, sangría, interlineado, espaciado, bordes | No están | Ídem: atributos de párrafo que el esquema no tiene. |
-| Buscar, Reemplazar | No están | No existe la función. Edición tiene Seleccionar todo. |
+| Buscar, Reemplazar | Hecho (ADR-0013) | Barra flotante no modal (Ctrl+F/Ctrl+H), botones en el grupo Edición junto a Seleccionar todo. |
 | Página nueva, portada, imagen, figura, cuadro de texto, vínculos | No están | No existen las funciones. (Encabezado, pie y número de página ya están: grupo Encabezado y pie.) |
 | Variable, gráfico, diagrama, conjunto de datos | No están | No existen (M08+ y siguientes). |
 | Orientación, columnas, saltos de sección, organizar objetos | No están | No existen en el modelo de página. |

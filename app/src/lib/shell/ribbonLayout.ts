@@ -161,7 +161,11 @@ export function ribbonTabs(): TabSpec[] {
           id: "editing",
           label: m.ribbon.groups.editing,
           priority: 5,
-          items: [{ command: "edit.selectAll", size: "large" }],
+          items: [
+            { command: "edit.selectAll", size: "large" },
+            { command: "edit.find" },
+            { command: "edit.findReplace" },
+          ],
         },
       ],
     },

@@ -18,6 +18,7 @@ import { demoDocumentContent, demoHeaderFooter } from "./demoDocument";
 import { getNewDocumentMode } from "./newDocumentPref";
 import { m } from "../i18n/index.svelte";
 import { syncSelectionFromDOM } from "./PageBreakExtension";
+import { findBarState } from "./findBarState.svelte";
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
 import { TextSelection } from "@tiptap/pm/state";
@@ -818,6 +819,29 @@ function registerRibbonRefinementCommands() {
     description: () => m.desc.selectAll,
     isEnabled: editorOpen,
     execute: () => activeEditorState.editor?.chain().focus().selectAll().run(),
+  });
+
+  // Buscar/Reemplazar (ADR-0013): la barra es no modal — ambos solo
+  // abren/preparan la barra, `FindReplaceBar.svelte` hace el resto.
+  commandRegistry.register({
+    id: "edit.find",
+    label: () => m.cmd.find,
+    icon: "search",
+    shortcut: "Ctrl+F",
+    description: () => m.desc.find,
+    isEnabled: editorOpen,
+    disabledReason: () => m.common.noDocument,
+    execute: () => findBarState.show(false),
+  });
+  commandRegistry.register({
+    id: "edit.findReplace",
+    label: () => m.cmd.findReplace,
+    icon: "findReplace",
+    shortcut: "Ctrl+H",
+    description: () => m.desc.findReplace,
+    isEnabled: editorOpen,
+    disabledReason: () => m.common.noDocument,
+    execute: () => findBarState.show(true),
   });
 
   // ── Portapapeles (M04): Ctrl+C/X/V ya funcionan nativos (contenteditable

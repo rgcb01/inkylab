@@ -6,6 +6,14 @@
 
 ## Milestone actual
 
+**Integración con Buscar/Reemplazar (2026-11-29)**: se combinan los dos
+trabajos sin descartar ninguno. Se corrigen los límites Unicode de búsqueda,
+el borrado exacto al reemplazar por vacío, el índice al reaparecer coincidencias
+y se reutilizan decoraciones cuando el documento y búsqueda no cambiaron.
+Cuatro pruebas de regresión añadidas; CI combinado pendiente. El benchmark de
+documentos grandes y la validación nativa siguen pendientes. El CI previo de
+la rama matemática (ec013f9) confirmó 374 Playwright y 143 Rust aprobadas.
+
 **Integración M07–M09 (rama de revisión, 2026-11-29)**: implementación
 propuesta de ecuaciones en bloque optativas como cálculos vivos. La entrada
 LaTeX entra al mismo grafo de Rust (`SheetBlock::with_latex`), sin traducción
@@ -35,6 +43,9 @@ interacción, accesibilidad o visual conocido queda abierto; los pendientes
 documentados en "Pendiente / fuera de alcance" son deferrals deliberados,
 no huecos sin decidir. El usuario autorizó explícitamente el cierre y el
 avance a M03.
+**Fase Word** (posterior a M04–M07, fuera de la numeración de milestones):
+Buscar/Reemplazar implementado (ADR-0013, ver sección propia abajo) —
+cierra el pendiente de Buscar/Reemplazar que M04 dejó fuera de su cierre.
 **M03 — Workspace de la aplicación**: completo.
 **M04 — Motor de documentos**: **cerrado formalmente** (2026-11-27). Rich
 text real (Tiptap/ProseMirror), tablas reales (combinar/dividir celdas,
@@ -3462,6 +3473,95 @@ hechos y verificados (encabezado de tabla, reglas) y uno revertido y
 documentado con diagnóstico real pendiente (huérfanas/viudas de 3+
 líneas) — M05 queda listo para una conversación de cierre formal con el
 usuario (ver ROADMAP.md §Backlog, punto 6).
+
+## Fase Word: Buscar/Reemplazar (esta sesión, ADR-0013)
+
+Primera pieza de "terminar la fase de Word" (RIBBON_SPEC.md §9, hueco de
+paridad con Word más notorio tras el cierre de M04). El usuario eligió
+Buscar/Reemplazar primero y una barra flotante no modal (como VS Code) en
+vez de reusar `Dialog.svelte`.
+
+**`app/src/lib/shell/FindReplaceExtension.ts`** (nueva extensión de
+Tiptap): plugin de ProseMirror que aplana cada bloque de texto
+(`node.isTextblock`) a una cadena con su propio mapa de posiciones
+absolutas — una coincidencia puede cruzar una marca (negrita/cursiva)
+dentro del mismo bloque, pero nunca cruza dos bloques distintos (mismo
+criterio que Word/VS Code). Comandos `setFindQuery`, `findNext`/
+`findPrevious` (cíclico), `clearFind`, `replaceCurrent`, `replaceAll` (una
+sola transacción de atrás hacia adelante). Ecuaciones, cálculos, gráficas
+y diagramas quedan fuera por estructura (son nodos átomo sin `content`),
+no por una lista de tipos. **`FindReplaceBar.svelte`** (nueva, no modal,
+`role="search"`): contador "X de Y" (`aria-live`), Anterior/Siguiente/
+Reemplazar/Reemplazar todo, casilla de mayúsculas/minúsculas. Ctrl+F/Ctrl+H
+nuevos en `appCommands.ts`, dos botones en el grupo Edición de la cinta.
+
+**Tres bugs reales encontrados y corregidos durante la implementación**
+(detalle completo en el ledger ya borrado; resumen aquí): (1) cerrar
+Buscar con Escape dejaba la selección de ProseMirror sobre la coincidencia
+resaltada, así que la siguiente tecla la borraba en silencio — corregido
+colapsando la selección en `clearFind`; (2) el cierre usaba
+`editor.commands.focus()` (espera a `requestAnimationFrame`) en vez de
+`editor.view.focus()` directo, perdiendo las primeras pulsaciones si se
+escribía justo tras cerrar; (3) Escape no cerraba la barra si el foco
+estaba en un botón recién DESHABILITADO por el propio clic (p. ej. justo
+tras "Reemplazar todo") — un elemento deshabilitado pierde el foco solo;
+Playwright no reproducía esto exactamente igual que la app nativa (la
+prueba pasaba con un fix a medias), encontrado solo al verificar en
+nativo; corregido con un único listener de `keydown` en `window`, activo
+solo mientras la barra está abierta, en vez de un `onkeydown` por
+elemento.
+
+**Revisión final de toda la rama** (fresh reviewer, modelo opus, sin
+Crítico): seis hallazgos Importantes, cada uno corregido con su propia
+prueba verificada RED→GREEN contra el código previo al fix — (1) una
+coincidencia que cruzaba una ecuación en línea o un salto de línea (la
+cadena aplanada no dejaba ningún carácter para un hijo en línea sin
+texto) borraba el nodo al reemplazarla, corregido con un carácter
+centinela (`￼`) por cada uno; (2) "Reemplazar" se quedaba en la
+misma coincidencia para siempre si el reemplazo seguía coincidiendo con
+la búsqueda (p. ej. corregir mayúsculas, "gato"→"Gato" sin distinguir
+mayúsculas), corregido avanzando el índice a la primera coincidencia
+después del texto insertado; (3) moverse a una coincidencia lejana nunca
+desplazaba la vista (`tr.scrollIntoView()` de ProseMirror no basta en
+este documento paginado, mismo motivo ya documentado en
+`NavigationPane.svelte`), corregido con un `scrollIntoView()` del DOM
+explícito; (4) Escape para cerrar OTRO panel (la paleta de comandos)
+cerraba también esta barra al mismo tiempo, corregido respetando
+`e.defaultPrevented` (mismo criterio que `CollapsibleRibbon.svelte`/
+`Backstage.svelte`); (5) Ctrl+F con la barra ya abierta y el foco en el
+documento no devolvía el foco al campo de búsqueda, corregido con un
+contador `focusRequest`; (6) cambiar de pestaña de documento dejaba el
+resaltado del documento anterior para siempre y mostraba un contador
+equivocado en el nuevo (cada editor montado conserva su propio estado),
+corregido reejecutando la consulta en el editor activo y limpiando el
+anterior.
+
+**Verificado**: `find-replace.spec.ts` 17/17 (11 de la implementación + 6
+de la revisión final); suite completa 390/390; lint y `svelte-check`
+limpios; verificación visual nativa real (WebView2, no solo Playwright)
+con `scripts/native-find-replace-check.mjs` —
+`findBarHiddenAfterEscape: true` confirmado, captura en
+`docs/screenshots/find-replace-native.png`.
+
+**Pendiente, diferido deliberadamente** (ocho Minor de la revisión final,
+ninguno Crítico ni Importante): la İ mayúscula turca puede desalinear el
+mapa de posiciones en búsqueda sin distinguir mayúsculas; reemplazar por
+cadena vacía puede borrar un párrafo entero en vez de dejarlo vacío;
+`clearFind` colapsa cualquier selección no vacía al cerrar (no solo la
+coincidencia resaltada); "Reemplazar todo" puede fusionarse en el
+historial de deshacer con una escritura de los últimos 500 ms si los
+rangos se tocan; sin prueba dedicada de la casilla de mayúsculas/
+minúsculas ni de reemplazos que crecen el texto; `decorations()` recalcula
+el `DecorationSet` completo en cada actualización (a vigilar en
+documentos grandes). Ver ADR-0013 §Pendiente para la lista completa, más
+comodines/regex, "palabra completa", reemplazar preservando mayúsculas,
+buscar solo en la selección, posición/tamaño recordados, y buscar dentro
+del LaTeX de una ecuación.
+
+Con esto se cierra el hueco de RIBBON_SPEC.md §9 para Buscar/Reemplazar.
+Restan otras piezas de la fase Word (Pegar con formato, Comentarios, notas
+al pie, estilos, revisión ortográfica, importar .docx, atajos
+configurables, Ink) — ninguna elegida todavía como siguiente pieza.
 
 ## Cómo reanudar
 

@@ -38,7 +38,15 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm run format:check
+      - name: Check formatting
+        id: format
+        run: npm run format:check
+      - name: Show exact formatting patch on failure
+        if: failure() && steps.format.outcome == 'failure'
+        shell: bash
+        run: |
+          npm run format
+          git diff --no-color -- .
       - run: npm run check
       - run: npm run build
       - run: npx playwright install --with-deps chromium
