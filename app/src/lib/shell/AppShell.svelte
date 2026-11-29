@@ -4,6 +4,7 @@
   import CollapsibleRibbon from "$lib/ribbon/CollapsibleRibbon.svelte";
   import ResizeHandle from "$lib/ui/ResizeHandle.svelte";
   import CommandPalette from "$lib/ui/CommandPalette.svelte";
+  import FindReplaceBar from "$lib/ui/FindReplaceBar.svelte";
   import DocumentTabs from "./DocumentTabs.svelte";
   import NavigationPane from "./NavigationPane.svelte";
   import PropertiesInspector from "./PropertiesInspector.svelte";
@@ -362,6 +363,7 @@
 <ConfirmCloseDialog />
 
 <CommandPalette bind:open={paletteOpen} commands={toPaletteCommands(commandRegistry.list())} />
+<FindReplaceBar />
 
 <style>
   .app-shell {

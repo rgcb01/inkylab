@@ -57,6 +57,8 @@ export const en: Messages = {
     cut: "Cut",
     paste: "Paste",
     selectAll: "Select all",
+    find: "Find",
+    findReplace: "Find and replace",
     paragraph: "Paragraph",
     heading1: "Heading 1",
     heading2: "Heading 2",
@@ -110,6 +112,8 @@ export const en: Messages = {
     clearFormatting:
       "Removes bold, italic and other marks, and turns the block into a plain paragraph.",
     selectAll: "Selects the whole document (Ctrl+A on the page).",
+    find: "Finds text in the document without blocking editing.",
+    findReplace: "Finds and replaces text in the document.",
     copy: "Copies the current selection to the clipboard (Ctrl+C on the page).",
     cut: "Cuts the current selection to the clipboard (Ctrl+X on the page).",
     paste: "Pastes clipboard text at the cursor position, without formatting.",
@@ -359,6 +363,19 @@ export const en: Messages = {
     pageBreak: "Page break",
     newPage: (format: string) => (format ? `New page · ${format}` : "New page"),
     label: (title: string) => `Document: ${title}`,
+  },
+
+  findReplace: {
+    searchPlaceholder: "Find",
+    replacePlaceholder: "Replace with",
+    matchCase: "Match case",
+    previous: "Previous match",
+    next: "Next match",
+    replace: "Replace",
+    replaceAll: "Replace all",
+    noResults: "No results",
+    resultCount: (current: number, total: number) => `${current} of ${total}`,
+    close: "Close",
   },
 
   page: {

@@ -62,6 +62,8 @@ export const es = {
     cut: "Cortar",
     paste: "Pegar",
     selectAll: "Seleccionar todo",
+    find: "Buscar",
+    findReplace: "Buscar y reemplazar",
     paragraph: "Párrafo",
     heading1: "Título 1",
     heading2: "Título 2",
@@ -114,6 +116,8 @@ export const es = {
     strike: "Traza una línea sobre el texto seleccionado.",
     clearFormatting: "Quita negrita, cursiva y demás marcas, y vuelve el bloque a párrafo normal.",
     selectAll: "Selecciona todo el documento (Ctrl+A en la página).",
+    find: "Busca texto en el documento sin bloquear la edición.",
+    findReplace: "Busca y reemplaza texto en el documento.",
     copy: "Copia la selección actual al portapapeles (Ctrl+C en la página).",
     cut: "Corta la selección actual al portapapeles (Ctrl+X en la página).",
     paste: "Pega texto del portapapeles en la posición del cursor, sin formato.",
@@ -367,6 +371,19 @@ export const es = {
     /** Marca de una página nueva; `format`: lo que fija (vacío: como el documento). */
     newPage: (format: string) => (format ? `Página nueva · ${format}` : "Página nueva"),
     label: (title: string) => `Documento: ${title}`,
+  },
+
+  findReplace: {
+    searchPlaceholder: "Buscar",
+    replacePlaceholder: "Reemplazar por",
+    matchCase: "Coincidir mayúsculas/minúsculas",
+    previous: "Coincidencia anterior",
+    next: "Coincidencia siguiente",
+    replace: "Reemplazar",
+    replaceAll: "Reemplazar todo",
+    noResults: "Sin resultados",
+    resultCount: (current: number, total: number) => `${current} de ${total}`,
+    close: "Cerrar",
   },
 
   page: {

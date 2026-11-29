@@ -189,7 +189,17 @@ export const FindReplace = Extension.create({
       clearFind:
         () =>
         ({ tr, dispatch }) => {
-          if (dispatch) dispatch(tr.setMeta(findReplaceKey, { type: "clear" }));
+          if (dispatch) {
+            tr.setMeta(findReplaceKey, { type: "clear" });
+            // Colapsar la selección (si quedó un rango de una
+            // coincidencia resaltada): cerrar Buscar nunca debe dejar
+            // texto seleccionado listo para que la próxima tecla lo
+            // borre sin que el usuario lo haya pedido.
+            if (!tr.selection.empty) {
+              tr.setSelection(TextSelection.create(tr.doc, tr.selection.to));
+            }
+            dispatch(tr);
+          }
           return true;
         },
       replaceCurrent:
