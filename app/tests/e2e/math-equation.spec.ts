@@ -179,3 +179,72 @@ test("se puede escribir con el teclado en una ecuación recién insertada (en l�
     await page.locator(".editor-slot.active .tiptap").press("End");
   }
 });
+
+
+test("una ecuación se incorpora al grafo solo al activar cálculo vivo", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.isTauri = true;
+    w.__liveRequests = [];
+    let next = 1;
+    w.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+      transformCallback(cb: unknown) {
+        const id = next++;
+        w[`_${id}`] = cb;
+        return id;
+      },
+      unregisterCallback() {},
+      async invoke(cmd: string, args: Record<string, unknown>) {
+        if (cmd === "file_schema_version") return 8;
+        if (cmd === "plugin:event|listen") return next++;
+        if (cmd === "plugin:fs|read_dir") return [];
+        if (cmd === "evaluate_sheet") {
+          const blocks = args.blocks as { id: string; source: string; latex?: boolean }[];
+          (w.__liveRequests as unknown[]).push(blocks);
+          return blocks.map((b) => ({
+            id: b.id,
+            defines: "V",
+            uses: [],
+            value: b.source === "V=2" ? 2 : 3,
+            error: null,
+          }));
+        }
+        return null;
+      },
+    };
+  });
+  await page.goto("/");
+  await newDocument(page);
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await editor.click();
+  await clickRibbonCommand(page, "Ecuación en bloque", "Insertar");
+  const field = editor.locator("math-field.math-block-field");
+  const toggle = editor.getByRole("button", { name: "Cálculo vivo" });
+  const result = editor.locator(".math-live-result");
+  const setLatex = (latex: string) =>
+    field.evaluate((el, value) => {
+      (el as unknown as { value: string }).value = value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, latex);
+  const lastBlocks = () =>
+    page.evaluate(() => {
+      const requests = (window as unknown as { __liveRequests: unknown[][] }).__liveRequests;
+      return requests[requests.length - 1];
+    });
+  await setLatex("V=2");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(result).toBeHidden();
+  await expect.poll(lastBlocks).toEqual([]);
+  await toggle.click();
+  await expect.poll(lastBlocks).toEqual([
+    expect.objectContaining({ id: expect.stringMatching(/^math:/), source: "V=2", latex: true }),
+  ]);
+  await expect(result).toHaveText("2");
+  await setLatex("V=3");
+  await expect(result).toHaveText("3");
+  await toggle.click();
+  await expect.poll(lastBlocks).toEqual([]);
+  await expect(result).toBeHidden();
+});

@@ -91,6 +91,7 @@
 //! reasignación secuencial en el tiempo).
 
 use crate::expression::{is_reserved, is_valid_name, parse, EvalError, Expr, Lang};
+use crate::math_latex::{parse_latex, LatexAst, LatexError};
 use crate::units::{is_unit, Quantity};
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -110,6 +111,8 @@ pub enum Visibility {
 pub struct SheetBlock {
     pub id: String,
     pub source: String,
+    /// Entrada visual LaTeX, activada explícitamente por el usuario.
+    pub latex: bool,
     /// Capítulo al que pertenece (índice; 0 si el documento no tiene
     /// capítulos — equivalente a un solo ámbito, el comportamiento de antes).
     pub scope: usize,
@@ -135,12 +138,19 @@ impl SheetBlock {
         Self {
             id: id.into(),
             source: source.into(),
+            latex: false,
             scope: 0,
             page: 0,
             visibility: Visibility::Public,
             chapter_title: None,
             refs: HashMap::new(),
         }
+    }
+
+    /// Usa el AST de LaTeX sin convertirlo a una expresión de texto.
+    pub fn with_latex(mut self, latex: bool) -> Self {
+        self.latex = latex;
+        self
     }
 
     /// Pertenece al capítulo `scope` (0 = sin capítulos / el implícito).
@@ -187,6 +197,10 @@ impl SheetBlock {
 pub enum SheetError {
     /// Error de la propia expresión (sintaxis, división por cero…).
     Expr(EvalError),
+    /// La notación no pertenece al subconjunto de LaTeX evaluable.
+    Latex(LatexError),
+    /// Una igualdad activa solo puede definir un nombre simple.
+    InvalidLatexDefinition,
     /// Lo que va antes de `:=` no es un nombre.
     InvalidName(String),
     /// Intenta redefinir una constante o función.
@@ -210,6 +224,13 @@ impl SheetError {
     pub fn message(&self, lang: Lang) -> String {
         match (lang, self) {
             (l, SheetError::Expr(e)) => e.message(l),
+            (l, SheetError::Latex(e)) => e.message(l),
+            (Lang::Es, SheetError::InvalidLatexDefinition) => {
+                "Una igualdad de cálculo vivo necesita un nombre a la izquierda".into()
+            }
+            (Lang::En, SheetError::InvalidLatexDefinition) => {
+                "A live equation needs a name on the left-hand side".into()
+            }
             (Lang::Es, SheetError::InvalidName(n)) => format!(
                 "«{n}» no es un nombre válido: empieza con una letra y usa letras, cifras o _"
             ),
@@ -320,6 +341,33 @@ fn parse_block(source: &str) -> Parsed {
     }
 }
 
+fn parse_latex_block(source: &str) -> Parsed {
+    match parse_latex(source) {
+        Ok(LatexAst::Expr(expr)) => Parsed {
+            defines: None,
+            expr: Ok(expr),
+        },
+        Ok(LatexAst::Equation { lhs, rhs }) => match lhs {
+            Expr::Var(name) if is_valid_name(&name) && !is_reserved(&name) => Parsed {
+                defines: Some(name),
+                expr: Ok(rhs),
+            },
+            Expr::Var(name) if is_reserved(&name) => Parsed {
+                defines: None,
+                expr: Err(SheetError::Reserved(name)),
+            },
+            _ => Parsed {
+                defines: None,
+                expr: Err(SheetError::InvalidLatexDefinition),
+            },
+        },
+        Err(error) => Parsed {
+            defines: None,
+            expr: Err(SheetError::Latex(error)),
+        },
+    }
+}
+
 /// El grafo de un documento: a qué bloque resuelve cada nombre que usa cada
 /// bloque (ya con la regla de alcance — local antes que global), y los
 /// diagnósticos que no dependen de evaluar nada (sintaxis, nombres,
@@ -349,7 +397,16 @@ struct Graph {
 
 fn build_graph(blocks: &[SheetBlock]) -> Graph {
     let n = blocks.len();
-    let parsed: Vec<Parsed> = blocks.iter().map(|b| parse_block(&b.source)).collect();
+    let parsed: Vec<Parsed> = blocks
+        .iter()
+        .map(|b| {
+            if b.latex {
+                parse_latex_block(&b.source)
+            } else {
+                parse_block(&b.source)
+            }
+        })
+        .collect();
     let uses: Vec<Vec<String>> = parsed
         .iter()
         .map(|p| p.expr.as_ref().map(Expr::variables).unwrap_or_default())
@@ -1535,5 +1592,66 @@ mod tests {
         ];
         let out = evaluate_sheet(&blocks);
         assert_eq!(out[1].value, Err(SheetError::Undefined("R".into())));
+    }
+}
+
+#[cfg(test)]
+mod live_latex_tests {
+    use super::*;
+
+    fn live(id: &str, source: &str) -> SheetBlock {
+        SheetBlock::new(id, source).with_latex(true)
+    }
+
+    #[test]
+    fn visual_and_text_blocks_share_dependencies_and_units() {
+        let mut blocks = vec![
+            SheetBlock::new("r", "R := 2 kΩ"),
+            live("v", r"V=I\cdot R"),
+            SheetBlock::new("i", "I := 3 mA"),
+            live("power", r"V\cdot I"),
+            SheetBlock::new("out", "V / R"),
+        ];
+        let first = evaluate_sheet(&blocks);
+        let v = first[1].value.as_ref().unwrap();
+        assert!((v.value - 6.0).abs() < 1e-10);
+        assert!((first[3].value.as_ref().unwrap().value - 0.018).abs() < 1e-10);
+        assert!((first[4].value.as_ref().unwrap().value - 0.003).abs() < 1e-10);
+        assert_eq!(first[1].defines.as_deref(), Some("V"));
+        blocks[2].source = "I := 4 mA".into();
+        let next = evaluate_sheet(&blocks);
+        assert!((next[1].value.as_ref().unwrap().value - 8.0).abs() < 1e-10);
+        assert!((next[3].value.as_ref().unwrap().value - 0.032).abs() < 1e-10);
+        assert_eq!(first[0].value, next[0].value);
+    }
+
+    #[test]
+    fn mixed_cycles_and_invalid_latex_are_diagnostics() {
+        let blocks = [
+            live("a", "a=b+1"),
+            SheetBlock::new("b", "b := a+1"),
+            live("invalid", "x+1=2"),
+            live("unsupported", r"\pm"),
+            live("ok", r"\frac{1}{2}"),
+        ];
+        let results = evaluate_sheet(&blocks);
+        assert!(matches!(&results[0].value, Err(SheetError::Cycle(_))));
+        assert!(matches!(&results[1].value, Err(SheetError::Cycle(_))));
+        assert_eq!(results[2].value, Err(SheetError::InvalidLatexDefinition));
+        assert!(matches!(&results[3].value, Err(SheetError::Latex(_))));
+        assert!((results[4].value.as_ref().unwrap().value - 0.5).abs() < 1e-10);
+    }
+
+    #[test]
+    fn visual_definitions_follow_existing_chapter_scopes() {
+        let blocks = [
+            live("a", "R=2").in_chapter(1),
+            live("b", "R=3").in_chapter(2),
+            live("x", "R^2").in_chapter(1),
+            SheetBlock::new("y", "R^2").in_chapter(2),
+        ];
+        let results = evaluate_sheet(&blocks);
+        assert!((results[2].value.as_ref().unwrap().value - 4.0).abs() < 1e-10);
+        assert!((results[3].value.as_ref().unwrap().value - 9.0).abs() < 1e-10);
     }
 }

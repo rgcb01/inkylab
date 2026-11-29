@@ -19,6 +19,8 @@ export type Visibility = "private" | "public" | "global";
 export type SheetBlock = {
   id: string;
   source: string;
+  /** LaTeX visual activado explícitamente; ausente en cálculos de texto. */
+  latex?: boolean;
   scope: number;
   page: number;
   visibility: Visibility;
@@ -64,6 +66,8 @@ export type PlotNode = {
     `pageStart` (ADR-0008): la página dentro de la que cae, para la
     visibilidad `private`. Recorre todo el documento (no solo el primer
     nivel): un bloque puede estar dentro de una cita o una celda de tabla. */
+export const liveMathId = (id: string) => `math:${id}`;
+
 export function collectDocumentSheet(
   doc: PMNode,
   refsOf: (id: string) => Record<string, string>,
@@ -94,6 +98,23 @@ export function collectDocumentSheet(
           visibility: node.attrs.visibility as Visibility,
           chapterTitle,
           refs: refsOf(id),
+        });
+      }
+      return false;
+    }
+    if (node.type.name === "mathBlock") {
+      if (node.attrs.live && node.attrs.id) {
+        calc.push({
+          id: liveMathId(node.attrs.id as string),
+          source: String(node.attrs.latex ?? ""),
+          latex: true,
+          scope,
+          page,
+          visibility: "public",
+          chapterTitle,
+          // Sin reescritura de LaTeX por nombre: nunca resolver una
+          // referencia vieja en silencio tras renombrar su definidor.
+          refs: {},
         });
       }
       return false;

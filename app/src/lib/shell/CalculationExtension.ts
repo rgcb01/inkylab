@@ -135,6 +135,12 @@ function sheetPlugin(editor: Editor) {
         void evaluateSheet(blocks).then((results) => {
           // Una respuesta vieja que llega tarde no pisa a una más nueva.
           if (mine !== seq || view.isDestroyed) return;
+          // No publicar una respuesta anterior durante el debounce de una edición.
+          const current = collectDocumentSheet(view.state.doc, (id) => refsCache.get(id) ?? {});
+          if (JSON.stringify(current.calc) !== signature) {
+            lastSent = "";
+            return;
+          }
           for (const r of results) refsCache.set(r.id, r.resolvedRefs ?? {});
           calculationResults.set(editor, results);
           // Si alguna referencia sobrevivió a un renombrado, reescribe el

@@ -461,6 +461,30 @@
     font-size: 1.4em;
   }
 
+  .editor-slot :global(.math-live-controls) {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: var(--space-2);
+    font-size: 12px;
+    color: var(--document-text-secondary);
+  }
+  .editor-slot :global(.math-live-toggle) {
+    border: 1px solid var(--document-rule);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--document-text);
+    padding: 2px var(--space-2);
+    cursor: pointer;
+  }
+  .editor-slot :global(.math-live-toggle[aria-pressed="true"]) {
+    border-color: var(--document-accent);
+    color: var(--document-accent);
+  }
+  .editor-slot :global(.math-live-result) {
+    overflow-wrap: anywhere;
+  }
+
   /* D03 — lectura limpia: en reposo una ecuación es tipografía, no un
      control. El borde y el botón de menú de MathLive solo aparecen al
      pasar el mouse (borde tenue) o con foco (borde de acento + menú); el

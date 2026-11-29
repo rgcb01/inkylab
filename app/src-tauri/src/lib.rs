@@ -16,6 +16,8 @@ fn file_schema_version() -> u32 {
 struct SheetBlockDto {
     id: String,
     source: String,
+    #[serde(default)]
+    latex: bool,
     /// Capítulo al que pertenece (ADR-0007/0008); 0 si el documento no
     /// tiene capítulos todavía.
     #[serde(default)]
@@ -77,6 +79,7 @@ fn evaluate_sheet(blocks: Vec<SheetBlockDto>, locale: Option<String>) -> Vec<Blo
         .into_iter()
         .map(|b| {
             let mut block = SheetBlock::new(b.id, b.source)
+                .with_latex(b.latex)
                 .in_chapter(b.scope)
                 .in_page(b.page)
                 .with_refs(b.refs);
@@ -203,6 +206,7 @@ fn evaluate_plots(
         .into_iter()
         .map(|b| {
             let mut block = SheetBlock::new(b.id, b.source)
+                .with_latex(b.latex)
                 .in_chapter(b.scope)
                 .in_page(b.page)
                 .with_refs(b.refs);

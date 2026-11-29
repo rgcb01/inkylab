@@ -2,6 +2,7 @@ import { Node, mergeAttributes } from "@tiptap/core";
 import { createMathNodeView } from "./mathNodeView";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { m } from "../i18n/index.svelte";
+import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 
 /**
  * Nodo de ecuación en bloque (M07, continuación — ver
@@ -32,6 +33,13 @@ export const MathBlock = Node.create({
 
   addAttributes() {
     return {
+      id: idAttribute("math-id"),
+      live: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-live") === "true",
+        renderHTML: (attributes: { live: boolean }) =>
+          attributes.live ? { "data-live": "true" } : {},
+      },
       latex: {
         default: "",
         parseHTML: (element: HTMLElement) => element.getAttribute("data-latex") ?? "",
@@ -52,8 +60,12 @@ export const MathBlock = Node.create({
     return {
       // Ver insertBlockAtom.ts: no se usa `commands.insertContent` a
       // propósito (bug real de NodeSelection encontrado en M08).
-      insertMathBlock: () => (props) => insertBlockAtom(this.name, { latex: "" })(props),
+      insertMathBlock: () => (props) => insertBlockAtom(this.name, { latex: "", id: newId() })(props),
     };
+  },
+
+  addProseMirrorPlugins() {
+    return [uniqueIdPlugin(this.name)];
   },
 
   addNodeView() {
