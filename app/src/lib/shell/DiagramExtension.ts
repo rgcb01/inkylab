@@ -86,6 +86,11 @@ const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
 /** Radio (unidades del diagrama) dentro del cual arrastrar engancha a una
     esquina/extremo de OTRA forma en vez de a la grilla (tercera porción). */
 const SNAP_RADIUS = 12;
+/** Ángulos notables (quinta porción) cada 45°, y la tolerancia (en
+    grados) dentro de la cual arrastrar el extremo de una línea se fija
+    a uno exacto en vez de quedar en el ángulo crudo del cursor. */
+const ANGLE_SNAP_STEP_DEG = 45;
+const ANGLE_SNAP_TOLERANCE_DEG = 6;
 
 /** Formas por defecto al insertar: un rectángulo visible de entrada, igual
     criterio que un cálculo o una gráfica no empiezan completamente vacíos. */
@@ -399,8 +404,16 @@ function createDiagramNodeView() {
         (excluida la que se arrastra): alinear con algo que ya está en el
         diagrama es casi siempre más útil que la grilla, así que gana
         dentro de su radio aunque la grilla también esté cerca. Sin
-        ninguna dentro del radio, cae a la grilla como antes. */
-    function snapAnchor(x: number, y: number, excludeId: string): { x: number; y: number } {
+        ninguna dentro del radio, cae a la grilla como antes.
+        `snappedToShape` (quinta porción) distingue las dos salidas sin
+        otro recorrido del arreglo de formas: lo usa `snappedEndpoint`
+        para saber si YA ganó una esquina real, antes de evaluar el
+        ángulo. */
+    function snapAnchor(
+      x: number,
+      y: number,
+      excludeId: string,
+    ): { x: number; y: number; snappedToShape: boolean } {
       let best: { x: number; y: number } | undefined;
       let bestDist = SNAP_RADIUS;
       for (const other of shapes) {
@@ -425,7 +438,8 @@ function createDiagramNodeView() {
           }
         }
       }
-      return best ?? { x: snap(x), y: snap(y) };
+      if (best) return { x: best.x, y: best.y, snappedToShape: true };
+      return { x: snap(x), y: snap(y), snappedToShape: false };
     }
 
     /** Posición arrastrada, con el punto de ANCLA de la forma (su esquina
@@ -455,11 +469,44 @@ function createDiagramNodeView() {
         siguiente porción, aquí todavía no. */
     function draggedEndpoint(original: LineShape, endpoint: 1 | 2, dx: number, dy: number): LineShape {
       if (endpoint === 1) {
-        const anchor = snapAnchor(original.x1 + dx, original.y1 + dy, original.id);
-        return { ...original, x1: anchor.x, y1: anchor.y };
+        const raw = { x: original.x1 + dx, y: original.y1 + dy };
+        const fixed = { x: original.x2, y: original.y2 };
+        const snapped = snappedEndpoint(raw, fixed, original.id);
+        return { ...original, x1: snapped.x, y1: snapped.y };
       }
-      const anchor = snapAnchor(original.x2 + dx, original.y2 + dy, original.id);
-      return { ...original, x2: anchor.x, y2: anchor.y };
+      const raw = { x: original.x2 + dx, y: original.y2 + dy };
+      const fixed = { x: original.x1, y: original.y1 };
+      const snapped = snappedEndpoint(raw, fixed, original.id);
+      return { ...original, x2: snapped.x, y2: snapped.y };
+    }
+
+    /** Punto final del extremo arrastrado (quinta porción, ADR-0011):
+        si `snapAnchor` ya encontró una esquina/extremo real de otra
+        forma, esa gana siempre (sin evaluar ángulo). Si no, se mide el
+        ángulo de `raw` respecto al extremo FIJO de la misma línea; si
+        cae dentro de `ANGLE_SNAP_TOLERANCE_DEG` de un múltiplo de
+        `ANGLE_SNAP_STEP_DEG`, se fija ese ángulo exacto conservando la
+        distancia REAL del cursor al extremo fijo (no la redondeada a
+        grilla). Sin ninguna de las dos condiciones, cae al punto de
+        `snapAnchor` (grilla) sin cambios. */
+    function snappedEndpoint(
+      raw: { x: number; y: number },
+      fixed: { x: number; y: number },
+      excludeId: string,
+    ): { x: number; y: number } {
+      const shapeSnap = snapAnchor(raw.x, raw.y, excludeId);
+      if (shapeSnap.snappedToShape) return { x: shapeSnap.x, y: shapeSnap.y };
+      const dx = raw.x - fixed.x;
+      const dy = raw.y - fixed.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist === 0) return { x: shapeSnap.x, y: shapeSnap.y };
+      const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const nearestNotable = Math.round(angleDeg / ANGLE_SNAP_STEP_DEG) * ANGLE_SNAP_STEP_DEG;
+      if (Math.abs(angleDeg - nearestNotable) > ANGLE_SNAP_TOLERANCE_DEG) {
+        return { x: shapeSnap.x, y: shapeSnap.y };
+      }
+      const rad = (nearestNotable * Math.PI) / 180;
+      return { x: fixed.x + dist * Math.cos(rad), y: fixed.y + dist * Math.sin(rad) };
     }
 
     /** Centro de una forma con área/extensión propia (nunca de un

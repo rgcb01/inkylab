@@ -269,6 +269,152 @@ test("deshacer tras arrastrar una manija es un solo paso", async ({ page }) => {
   await expect(x1Field).toHaveValue(originalX1);
 });
 
+test("arrastrar una manija cerca de 45° (sin otra forma alrededor) fija el ángulo exacto", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x1Field = blocks(page).getByLabel("X1");
+  const y1Field = blocks(page).getByLabel("Y1");
+  const x2 = Number(await blocks(page).getByLabel("X2").inputValue());
+  const y2 = Number(await blocks(page).getByLabel("Y2").inputValue());
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  // x1 empieza en (60,60); mover a (231,189) queda a ~43° de
+  // (x2,y2)=(200,160) (dentro de la tolerancia de 6°), lejos de
+  // cualquier esquina del rectángulo por defecto. A propósito NO es un
+  // punto donde el snapping a GRILLA solo ya diera un ángulo notable por
+  // coincidencia (grilla sola redondea a (240,180), a 26.57° de (200,160)
+  // — a 18.43° de 45°, bien fuera de tolerancia): así esta prueba
+  // distingue de verdad el snapping a ángulo del snapping a grilla.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 171, box.y + box.height / 2 + 129, { steps: 5 });
+  await page.mouse.up();
+
+  const newX1 = Number(await x1Field.inputValue());
+  const newY1 = Number(await y1Field.inputValue());
+  const angleDeg = (Math.atan2(newY1 - y2, newX1 - x2) * 180) / Math.PI;
+  const nearestNotable = Math.round(angleDeg / 45) * 45;
+  expect(Math.abs(angleDeg - nearestNotable)).toBeLessThan(0.01);
+});
+
+test("una esquina de otra forma gana sobre el ángulo notable si las dos compiten", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x1Field = blocks(page).getByLabel("X1");
+  const y1Field = blocks(page).getByLabel("Y1");
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  // x1 empieza en (60,60); el extremo fijo (x2,y2)=(200,160). Soltar en
+  // (201,143) está a ~3px de la esquina (200,140) del rectángulo por
+  // defecto (gana) Y a ~3° de -90° respecto al extremo fijo (también
+  // ganaría solo por ángulo) — las dos condiciones compiten a propósito.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 141, box.y + box.height / 2 + 83, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(x1Field).toHaveValue("200");
+  await expect(y1Field).toHaveValue("140");
+});
+
+test("un ángulo lejos de cualquier notable (y sin otra forma cerca) cae a la grilla, sin ajuste de ángulo", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x1Field = blocks(page).getByLabel("X1");
+  const y1Field = blocks(page).getByLabel("Y1");
+  const x2 = Number(await blocks(page).getByLabel("X2").inputValue());
+  const y2 = Number(await blocks(page).getByLabel("Y2").inputValue());
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  // x1 empieza en (60,60); mover a (340,210) queda a ~20° de (x2,y2) —
+  // lejos de cualquier múltiplo de 45° y de cualquier esquina.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 280, box.y + box.height / 2 + 150, { steps: 5 });
+  await page.mouse.up();
+
+  const newX1 = Number(await x1Field.inputValue());
+  const newY1 = Number(await y1Field.inputValue());
+  const angleDeg = (Math.atan2(newY1 - y2, newX1 - x2) * 180) / Math.PI;
+  const nearestNotable = Math.round(angleDeg / 45) * 45;
+  expect(Math.abs(angleDeg - nearestNotable)).toBeGreaterThan(6);
+  expect(newX1 % 20).toBe(0);
+  expect(newY1 % 20).toBe(0);
+});
+
+test("arrastrar la manija del extremo 2 mide el ángulo contra el extremo 1, no al revés", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const x2Field = blocks(page).getByLabel("X2");
+  const y2Field = blocks(page).getByLabel("Y2");
+  const x1 = Number(await blocks(page).getByLabel("X1").inputValue());
+  const y1 = Number(await blocks(page).getByLabel("Y1").inputValue());
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="2"]');
+  const box = (await handle.boundingBox())!;
+  // x2 empieza en (200,160); mover a (91,89) queda a ~43° de
+  // (x1,y1)=(60,60) (dentro de tolerancia), lejos de cualquier esquina
+  // — mismo delta relativo (31,29) que la prueba del extremo 1, para que
+  // la grilla sola tampoco coincida aquí por casualidad (ver esa prueba).
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 109, box.y + box.height / 2 - 71, { steps: 5 });
+  await page.mouse.up();
+
+  const newX2 = Number(await x2Field.inputValue());
+  const newY2 = Number(await y2Field.inputValue());
+  const angleDeg = (Math.atan2(newY2 - y1, newX2 - x1) * 180) / Math.PI;
+  const nearestNotable = Math.round(angleDeg / 45) * 45;
+  expect(Math.abs(angleDeg - nearestNotable)).toBeLessThan(0.01);
+});
+
+test("arrastrar una manija exactamente sobre el extremo fijo no rompe nada", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
+  const box = (await handle.boundingBox())!;
+  // x1 empieza en (60,60); el extremo fijo (x2,y2) está en (200,160) —
+  // soltar justo ahí encima.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 140, box.y + box.height / 2 + 100, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(blocks(page).locator("line.diagram-shape")).toHaveCount(1);
+});
+
 test("Agregar rectángulo agrega una segunda forma sin tocar la primera", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
