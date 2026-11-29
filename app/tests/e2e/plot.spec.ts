@@ -337,6 +337,7 @@ test("cambiar el tipo a Barras reusa el campo de puntos y oculta Unir puntos", a
   await expect(blocks(page).locator(".plot-dataset-fields")).toBeVisible();
   await expect(blocks(page).locator(".plot-points")).toBeVisible();
   await expect(blocks(page).locator(".plot-connect-label")).toBeHidden();
+  await expect.poll(async () => (await lastRequest(page))?.kind).toBe("bars");
 });
 
 test("un conjunto de barras se dibuja con línea base en 0, con sus etiquetas", async ({ page }) => {

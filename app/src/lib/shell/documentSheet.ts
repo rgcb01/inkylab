@@ -34,9 +34,10 @@ export type SheetBlock = {
   refs: Record<string, string>;
 };
 
-/** "function" (`y = f(x)`, por defecto) o "dataset" (puntos propios,
-    tercera porción de ADR-0010). */
-export type PlotKind = "function" | "dataset";
+/** "function" (`y = f(x)`, por defecto), "dataset" (puntos propios,
+    tercera porción de ADR-0010) o "bars" (gráfico de barras, quinta
+    porción de ADR-0010). */
+export type PlotKind = "function" | "dataset" | "bars";
 
 export type PlotNode = {
   id: string;
@@ -101,7 +102,10 @@ export function collectDocumentSheet(
       if (node.attrs.id) {
         plots.push({
           id: node.attrs.id as string,
-          kind: node.attrs.kind === "dataset" ? "dataset" : "function",
+          kind:
+            node.attrs.kind === "dataset" || node.attrs.kind === "bars"
+              ? (node.attrs.kind as PlotKind)
+              : "function",
           expression: String(node.attrs.expression ?? ""),
           variable: String(node.attrs.variable ?? "x"),
           from: Number(node.attrs.from ?? -10),
