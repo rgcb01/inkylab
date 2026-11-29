@@ -13,6 +13,12 @@
 function createFindBarState() {
   let open = $state(false);
   let replaceVisible = $state(false);
+  // Sube en cada `show()`, incluso con la barra ya abierta — el efecto de
+  // foco de FindReplaceBar.svelte depende de esto, no solo de `open`: antes,
+  // Ctrl+F con la barra ya abierta (foco en el documento) no hacía nada,
+  // porque `open` ya era `true` y el efecto no se reevaluaba (encontrado en
+  // revisión final).
+  let focusRequest = $state(0);
 
   return {
     get open() {
@@ -21,9 +27,13 @@ function createFindBarState() {
     get replaceVisible() {
       return replaceVisible;
     },
+    get focusRequest() {
+      return focusRequest;
+    },
     show(withReplace: boolean) {
       open = true;
       replaceVisible = withReplace;
+      focusRequest++;
     },
     hide() {
       open = false;

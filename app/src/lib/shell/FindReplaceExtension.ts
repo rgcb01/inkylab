@@ -46,7 +46,16 @@ export type FindReplaceState = {
 type FindReplaceMeta =
   | { type: "setQuery"; query: string; caseSensitive: boolean }
   | { type: "setIndex"; index: number }
+  | { type: "replaceAt"; position: number }
   | { type: "clear" };
+
+/** Carácter de reemplazo de objeto (nunca lo escribe un usuario): marca el
+    lugar de un nodo en línea sin texto (ecuación en línea, salto de línea)
+    dentro de la cadena aplanada, para que ninguna coincidencia pueda
+    extenderse a través de él — encontrado en revisión final: "valor (" +
+    ecuación + ")" buscando "()" encontraba una coincidencia que, al
+    reemplazarla, borraba la ecuación en silencio. */
+const INLINE_ATOM_SENTINEL = "￼";
 
 export const findReplaceKey = new PluginKey<FindReplaceState>("findReplace");
 
@@ -70,6 +79,9 @@ export function findMatchesInDoc(
       if (child.isText && child.text) {
         for (let i = 0; i < child.text.length; i++) offsets.push(pos + 1 + offset + i);
         text += child.text;
+      } else {
+        offsets.push(pos + 1 + offset);
+        text += INLINE_ATOM_SENTINEL;
       }
     });
     const hay = caseSensitive ? text : text.toLowerCase();
@@ -123,6 +135,21 @@ export const FindReplace = Extension.create({
               };
             }
             if (meta?.type === "setIndex") return { ...value, currentIndex: meta.index };
+            if (meta?.type === "replaceAt") {
+              const matches = findMatchesInDoc(newState.doc, value.query, value.caseSensitive);
+              // Primera coincidencia que empieza en o después del final del
+              // texto recién insertado — nunca la que se acaba de
+              // reemplazar, aunque el reemplazo siga coincidiendo con la
+              // búsqueda (p. ej. corregir mayúsculas: "gato" -> "Gato" con
+              // "no distingue mayúsculas" sigue coincidiendo consigo misma;
+              // encontrado en revisión final, antes "Reemplazar" se quedaba
+              // en la misma coincidencia para siempre). Sin ninguna después,
+              // da la vuelta a la primera (mismo criterio cíclico que
+              // Siguiente/Anterior).
+              let idx = matches.findIndex((m) => m.from >= meta.position);
+              if (idx === -1) idx = matches.length ? 0 : -1;
+              return { ...value, matches, currentIndex: idx };
+            }
             if (!tr.docChanged || !value.query) return value;
             const matches = findMatchesInDoc(newState.doc, value.query, value.caseSensitive);
             return {
@@ -153,6 +180,7 @@ export const FindReplace = Extension.create({
             if (matches.length) {
               const m = matches[0];
               tr.setSelection(TextSelection.create(tr.doc, m.from, m.to));
+              tr.scrollIntoView();
             }
             dispatch(tr);
           }
@@ -168,6 +196,7 @@ export const FindReplace = Extension.create({
             const m = s.matches[next];
             tr.setMeta(findReplaceKey, { type: "setIndex", index: next });
             tr.setSelection(TextSelection.create(tr.doc, m.from, m.to));
+            tr.scrollIntoView();
             dispatch(tr);
           }
           return true;
@@ -182,6 +211,7 @@ export const FindReplace = Extension.create({
             const m = s.matches[prev];
             tr.setMeta(findReplaceKey, { type: "setIndex", index: prev });
             tr.setSelection(TextSelection.create(tr.doc, m.from, m.to));
+            tr.scrollIntoView();
             dispatch(tr);
           }
           return true;
@@ -210,6 +240,7 @@ export const FindReplace = Extension.create({
           const match = s.matches[s.currentIndex];
           if (dispatch) {
             tr.insertText(replacement, match.from, match.to);
+            tr.setMeta(findReplaceKey, { type: "replaceAt", position: match.from + replacement.length });
             dispatch(tr);
           }
           return true;

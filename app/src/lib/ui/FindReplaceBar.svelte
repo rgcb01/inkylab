@@ -25,7 +25,44 @@
   });
 
   $effect(() => {
+    // Depende de `focusRequest`, no solo de `open`: Ctrl+F con la barra ya
+    // abierta debe devolver el foco al campo aunque `open` no cambie.
+    void findBarState.focusRequest;
     if (findBarState.open) searchInput?.focus();
+  });
+
+  /** `tr.scrollIntoView()` (en FindReplaceExtension.ts) no basta en este
+      documento paginado — mismo motivo que `NavigationPane.svelte` ya
+      resuelve con un `scrollIntoView` del DOM aparte: sin esto, el
+      contador avanzaba ("7 de 12") pero la coincidencia podía quedar fuera
+      de la vista en un documento largo (encontrado en revisión final). */
+  $effect(() => {
+    if (!findState || findState.currentIndex === -1) return;
+    activeEditorState.editor?.view.dom
+      .querySelector(".find-match-current")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
+  /** Si se cambia de documento activo mientras la barra está abierta (o con
+      resaltado pendiente de un documento que ya no es el activo), la
+      búsqueda sigue al documento: se limpia el resaltado del editor que se
+      deja y, si hay una consulta activa, se vuelve a ejecutar en el nuevo —
+      antes cada editor (todos quedan montados, ver DocumentEditor.svelte)
+      conservaba su propio estado de búsqueda por separado, así que
+      cambiar de pestaña dejaba el resaltado viejo para siempre en el
+      documento anterior y mostraba un contador equivocado en el nuevo
+      (encontrado en revisión final). */
+  let previousEditor: typeof activeEditorState.editor = null;
+  $effect(() => {
+    const current = activeEditorState.editor;
+    const prev = previousEditor;
+    previousEditor = current;
+    if (prev && prev !== current && findReplaceKey.getState(prev.state)?.query) {
+      prev.commands.clearFind();
+    }
+    if (current && current !== prev && findBarState.open && query !== "") {
+      current.commands.setFindQuery(query, caseSensitive);
+    }
   });
 
   /** Escape cierra la barra sin importar qué elemento tenga el foco en
@@ -39,7 +76,12 @@
   $effect(() => {
     if (!findBarState.open) return;
     const onWindowKeydown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      // `!e.defaultPrevented`: otro panel con su propio Escape (paleta de
+      // comandos, un menú, un diálogo) ya puede haberlo consumido — sin
+      // esto, Escape para cerrar ESE panel cerraba también Buscar/Reemplazar
+      // al mismo tiempo (encontrado en revisión final), mismo criterio que
+      // CollapsibleRibbon.svelte y Backstage.svelte ya usan.
+      if (e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();
         close();
       }
