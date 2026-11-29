@@ -761,6 +761,19 @@ test("sin violaciones de axe, sin selección y con una forma seleccionada", asyn
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
 
+test("sin violaciones de axe con las manijas de una línea visibles", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  const results = await new AxeBuilder({ page })
+    .include(".diagram-block")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
 test("sin documento abierto, el comando de diagrama está deshabilitado", async ({ page }) => {
   await page.goto("/");
   await expect(
