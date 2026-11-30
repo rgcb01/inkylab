@@ -89,7 +89,9 @@
     class:active={doc.id === workspace.activeId}
     style="width: {widthPx}px; min-height: calc({last.heightsBefore + last.heightPx}px + {pages -
       1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
-      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm; {styleOverrideVariables(doc.styleOverrides)}"
+      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm; {styleOverrideVariables(
+      doc.styleOverrides,
+    )}"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
     data-style-profile={doc.styleProfile}
     data-zoom={effectiveZoom(doc)}

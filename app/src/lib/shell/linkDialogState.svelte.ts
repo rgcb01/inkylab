@@ -27,13 +27,13 @@ function context(editor: Editor | null): LinkDraft | null {
   } else if (!(selection instanceof TextSelection)) {
     return null;
   }
-  const $from = doc.resolve(from);
-  const $to = doc.resolve(to);
-  if (!$from.sameParent($to) || !$from.parent.isTextblock) return null;
+  const start = doc.resolve(from);
+  const end = doc.resolve(to);
+  if (!start.sameParent(end) || !start.parent.isTextblock) return null;
   const link = editor.schema.marks.link;
   if (!link) return null;
   let href = "";
-  const range = getMarkRange($from, link);
+  const range = getMarkRange(start, link);
   if (range && (selection.empty || (from >= range.from && to <= range.to))) {
     from = range.from;
     to = range.to;
@@ -47,8 +47,8 @@ function context(editor: Editor | null): LinkDraft | null {
 }
 
 function current() {
-  const editor = activeEditorState.editor;
-  return context(editor);
+  void activeEditorState.version;
+  return context(activeEditorState.editor);
 }
 
 function apply(address: string, label: string, remove = false): boolean {

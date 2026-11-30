@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { m } from "$lib/i18n/index.svelte";
@@ -10,7 +11,7 @@
   import { describeError, notices } from "./notices.svelte";
 
   let { initialHref, insertion }: { initialHref: string; insertion: boolean } = $props();
-  let href = $state(initialHref);
+  let href = $state(untrack(() => initialHref));
   let label = $state("");
   let open = $state(true);
   const valid = $derived(safeLinkAddress(href));
