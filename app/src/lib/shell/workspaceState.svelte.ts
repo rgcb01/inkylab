@@ -104,6 +104,9 @@ function createWorkspaceState() {
       headerFooter?: HeaderFooter;
       styleProfile?: StyleProfile;
       styleOverrides?: DocumentStyleOverrides;
+      pageSize?: PageSize;
+      margins?: MarginsPreset;
+      orientation?: Orientation;
     } = {},
   ): OpenDocument {
     const doc: OpenDocument = {
@@ -111,9 +114,9 @@ function createWorkspaceState() {
       title: m.common.untitled(nextUntitledNumber++),
       dirty: false,
       content: options.content ?? EMPTY_DOCUMENT_CONTENT,
-      pageSize: DEFAULT_PAGE_SIZE,
-      margins: DEFAULT_MARGINS,
-      orientation: DEFAULT_ORIENTATION,
+      pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
+      margins: options.margins ?? DEFAULT_MARGINS,
+      orientation: options.orientation ?? DEFAULT_ORIENTATION,
       headerFooter: options.headerFooter ?? emptyHeaderFooter(),
       styleProfile: options.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(options.styleOverrides),
