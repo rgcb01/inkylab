@@ -4,6 +4,8 @@
   import { IMAGE_WIDTHS, validImageWidth } from "./portableImage";
   import { STYLE_PROFILES, isStyleProfile } from "./documentStyles";
   import DocumentStyleEditor from "./DocumentStyleEditor.svelte";
+  import DatasetPreview from "./DatasetPreview.svelte";
+  import { selectedTableSnapshot } from "./datasetPreview";
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
   import Select from "$lib/ui/Select.svelte";
@@ -122,6 +124,11 @@
     const editor = activeEditorState.editor;
     return editor ? describeSelection(editor) : undefined;
   });
+  const tableSnapshot = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return editor ? selectedTableSnapshot(editor) : null;
+  });
   const imageWidths = $derived.by(() => {
     const current = selection?.kind === "portableImage" ? selection.width : "75";
     return [...new Set([...IMAGE_WIDTHS, current])]
@@ -168,6 +175,7 @@
   const selectionTitle = $derived(m.inspector.kinds as Record<SelectionContext["kind"], string>);
 
   const fmt = (mm: number) => Math.round(mm * 10) / 10;
+  let openDataset = $state(false);
   let openDoc = $state(true);
   let openPage = $state(true);
   let openChapter = $state(true);
@@ -360,6 +368,14 @@
             >
           </PropertyField>
         {/if}
+      </InspectorSection>
+    {/if}
+
+    {#if tableSnapshot}
+      <InspectorSection title={m.dataset.title} bind:open={openDataset}>
+        {#key tableSnapshot.node}
+          <DatasetPreview snapshot={tableSnapshot.result} />
+        {/key}
       </InspectorSection>
     {/if}
 
