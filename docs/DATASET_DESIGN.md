@@ -79,3 +79,13 @@ Dos pruebas de transacciones ProseMirror y round-trip JSON añadidas.
 La extensión todavía no se registra en EditorInstance. Falta política
 de copia/corte, conexión al inspector, migración de esquema y pruebas
 de round-trip HTML y archivo real. No se activa persistencia parcial.
+
+### Política de copiado inicial (en preparación)
+
+prepareDatasetPaste duplica tablas completas en slices cerrados con
+UUID nuevos de dataset y columnas; conserva sus valores y unidades.
+Slices abiertos, rangos parciales y tablas inválidas pierden solamente
+las marcas científicas, nunca los datos literales. No se reescriben
+referencias externas al dataset. Se añaden dos pruebas de esta política.
+El helper no está conectado todavía al portapapeles: falta distinguir
+corte, movimiento y pegado real antes de activar el esquema 15.
