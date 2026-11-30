@@ -30,7 +30,7 @@ import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./Text
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import { insertBlockAtom } from "./insertBlockAtom";
+import { insertPortableImage } from "./PortableImageExtension";
 import { chooseLocalImage, IMAGE_WIDTHS, readPortableImage } from "./portableImage";
 import {
   MARGIN_PRESETS,
@@ -1077,13 +1077,9 @@ function registerRibbonRefinementCommands() {
           notices.reportInfo(m.clipboard.changedSelection);
           return;
         }
-        editor
-          .chain()
-          .focus()
-          .command(
-            insertBlockAtom("portableImage", { src, alt: file.name.slice(0, 300), width: "75" }),
-          )
-          .run();
+        if (!insertPortableImage(editor.view, src, file.name)) {
+          notices.reportError(m.image.invalid);
+        }
       } catch {
         notices.reportError(m.image.invalid);
       }

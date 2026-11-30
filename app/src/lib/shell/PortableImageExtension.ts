@@ -1,5 +1,7 @@
 import { Node } from "@tiptap/core";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import { isPortableImage, validImageWidth } from "./portableImage";
 
 function readImage(element: HTMLElement, caption = "") {
@@ -69,3 +71,46 @@ export const PortableImage = Node.create({
     return figure;
   },
 });
+
+
+/** Inserta la figura y garantiza un cursor de texto real a continuación.
+ * ProseMirror puede ajustar la posición al encajar un bloque dentro de
+ * un párrafo. No se puede sumar nodeSize a la posición original.
+ * TextSelection.near también puede devolver NodeSelection al final del
+ * documento; escribir en ese estado reemplazaría la figura.
+ */
+export function insertPortableImage(view: EditorView, src: string, alt: string): boolean {
+  if (!isPortableImage(src)) return false;
+  const { state } = view;
+  const type = state.schema.nodes.portableImage;
+  const paragraph = state.schema.nodes.paragraph;
+  if (!type || !paragraph) return false;
+
+  const image = type.create({ src, alt: alt.slice(0, 300), width: "75" });
+  const tr = state.tr.insert(state.selection.to, image);
+  // Busca el nodo recién insertado, no otro con los mismos atributos.
+  let imagePos: number | undefined;
+  tr.doc.descendants((node, pos) => {
+    if (node === image) {
+      imagePos = pos;
+      return false;
+    }
+    return true;
+  });
+  if (imagePos === undefined) return false;
+
+  const after = imagePos + image.nodeSize;
+  const boundary = tr.doc.resolve(after);
+  if (!boundary.nodeAfter?.isTextblock) {
+    const index = boundary.index();
+    if (!boundary.parent.canReplaceWith(index, index, paragraph)) return false;
+    tr.insert(after, paragraph.create());
+  }
+  // El bloque siguiente existe y admite texto; nunca seleccionar un átomo.
+  const cursor = tr.doc.resolve(after + 1);
+  if (!cursor.parent.isTextblock) return false;
+  tr.setSelection(TextSelection.create(tr.doc, cursor.pos));
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
+  return true;
+}

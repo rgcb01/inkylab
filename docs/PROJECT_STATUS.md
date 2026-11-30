@@ -6,6 +6,17 @@
 
 ## Milestone actual
 
+**Corrección B04 (CI #29)**: 409/410 Playwright aprobadas; la única
+regresión reproducible eliminaba la imagen al teclear tras insertarla.
+Se sustituye la inserción de figuras por una transacción que localiza
+el nodo real tras el ajuste de ProseMirror, garantiza un bloque de
+texto siguiente y selecciona su interior. No se cambia el helper de
+inserción de ecuaciones/cálculos. Se refuerza la prueba original y se
+añade inserción consecutiva con texto anterior y posterior. CI del
+arreglo pendiente. Las pruebas de archivos, inspector y portapapeles
+pasaron en la ejecución anterior.
+
+
 **B04.2a — inspector de figuras (PR #6)**: edición del texto alternativo,
 pie de figura de texto plano y ancho por presets en el inspector
 contextual. La figura se serializa en esquema 11 (todavía no publicado);
