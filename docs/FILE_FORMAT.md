@@ -17,7 +17,20 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 8, integración M07–M09)
+### Esquema actual (versión 9, B01: tipografía)
+
+Añade marcas independientes de texto, representadas por spans con
+`data-ink-font`, `data-ink-size`, `data-ink-color`, `data-ink-highlight`
+y estilo derivado de una lista cerrada, además de `sup` y `sub`.
+Familias locales: STIX Two Text, IBM Plex Sans y IBM Plex Mono; tamaños
+en puntos y paleta fija. El valor ausente conserva el estilo heredado.
+No se aplica CSS arbitrario de los atributos del archivo. Migración 8 → 9
+aditiva: el contenido antiguo no necesita reescritura ni marcas nuevas.
+Una versión anterior puede perder estas marcas, por lo que avisa de
+esquema más nuevo. Prueba de reapertura con IPC/disco simulados pendiente
+de CI; comprobación de impresión y archivo real pendiente.
+
+### Esquema 8 (integración M07–M09)
 
 Una ecuación en bloque puede participar en el cálculo vivo de forma optativa:
 

@@ -19,6 +19,7 @@ import { getNewDocumentMode } from "./newDocumentPref";
 import { m } from "../i18n/index.svelte";
 import { syncSelectionFromDOM } from "./PageBreakExtension";
 import { findBarState } from "./findBarState.svelte";
+import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
 import { TextSelection } from "@tiptap/pm/state";
@@ -790,6 +791,77 @@ function registerRibbonRefinementCommands() {
   const editorOpen = () => !!activeEditorState.editor;
 
   // ── Fuente ────────────────────────────────────────────────────────────
+  const registerMark = (
+    mark: string,
+    choices: readonly string[],
+    label: (value: string) => string,
+    icon: IconName,
+  ) => {
+    for (const value of [...choices, "default"]) {
+      commandRegistry.register({
+        id: `format.${mark}.${value}`,
+        label: () => label(value),
+        icon,
+        isEnabled: editorOpen,
+        checked: () => {
+          const editor = activeEditorState.editor;
+          if (!editor) return false;
+          return value === "default" ? !editor.isActive(mark) : editor.isActive(mark, { value });
+        },
+        execute: () => {
+          const chain = activeEditorState.editor?.chain().focus();
+          if (!chain) return;
+          if (value === "default") chain.unsetMark(mark).run();
+          else chain.setMark(mark, { value }).run();
+        },
+      });
+    }
+  };
+  registerMark(
+    "textFamily",
+    Object.keys(FONT_FAMILIES),
+    (v) =>
+      m.typography.familyOption(
+        v === "default" ? m.typography.default : FONT_FAMILIES[v as keyof typeof FONT_FAMILIES],
+      ),
+    "paragraph",
+  );
+  registerMark(
+    "textSize",
+    FONT_SIZES,
+    (v) => m.typography.sizeOption(v === "default" ? m.typography.default : `${v} pt`),
+    "heading1",
+  );
+  registerMark(
+    "textColor",
+    Object.keys(TEXT_COLORS),
+    (v) => m.typography.colorOption(m.typography.colors[v as keyof typeof m.typography.colors]),
+    "underline",
+  );
+  registerMark(
+    "textHighlight",
+    Object.keys(HIGHLIGHT_COLORS),
+    (v) => m.typography.highlightOption(m.typography.colors[v as keyof typeof m.typography.colors]),
+    "bold",
+  );
+  for (const mark of ["superscript", "subscript"] as const) {
+    commandRegistry.register({
+      id: `format.${mark}`,
+      label: () => m.typography[mark],
+      icon: "equationInline",
+      isEnabled: editorOpen,
+      checked: () => activeEditorState.editor?.isActive(mark) ?? false,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        if (!editor) return;
+        const opposite = mark === "superscript" ? "subscript" : "superscript";
+        const chain = editor.chain().focus();
+        if (editor.isActive(mark)) chain.unsetMark(mark).run();
+        else chain.unsetMark(opposite).setMark(mark).run();
+      },
+    });
+  }
+
   commandRegistry.register({
     id: "format.strike",
     label: () => m.cmd.strike,

@@ -36,6 +36,29 @@ export const es = {
   },
 
   /** Nombres de los comandos del registro (cinta, paleta, menús, atajos). */
+  typography: {
+    group: "Tipografía",
+    family: "Familia tipográfica",
+    size: "Tamaño de fuente",
+    color: "Color de texto",
+    highlight: "Resaltado de texto",
+    default: "Predeterminado",
+    superscript: "Superíndice de texto",
+    subscript: "Subíndice de texto",
+    familyOption: (value: string) => `Fuente: ${value}`,
+    sizeOption: (value: string) => `Tamaño: ${value}`,
+    colorOption: (value: string) => `Color: ${value}`,
+    highlightOption: (value: string) => `Resaltado: ${value}`,
+    colors: {
+      black: "Negro",
+      blue: "Azul",
+      red: "Rojo",
+      green: "Verde",
+      yellow: "Amarillo",
+      default: "Predeterminado",
+    },
+  },
+
   cmd: {
     newDocument: "Nuevo documento",
     newFromTemplate: (name: string) => `Nuevo: ${name}`,

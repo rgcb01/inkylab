@@ -31,6 +31,29 @@ export const en: Messages = {
       "Close again to quit anyway.",
   },
 
+  typography: {
+    group: "Typography",
+    family: "Font family",
+    size: "Font size",
+    color: "Text color",
+    highlight: "Text highlight",
+    default: "Default",
+    superscript: "Text superscript",
+    subscript: "Text subscript",
+    familyOption: (value: string) => `Font: ${value}`,
+    sizeOption: (value: string) => `Size: ${value}`,
+    colorOption: (value: string) => `Color: ${value}`,
+    highlightOption: (value: string) => `Highlight: ${value}`,
+    colors: {
+      black: "Black",
+      blue: "Blue",
+      red: "Red",
+      green: "Green",
+      yellow: "Yellow",
+      default: "Default",
+    },
+  },
+
   cmd: {
     newDocument: "New document",
     newFromTemplate: (name: string) => `New: ${name}`,

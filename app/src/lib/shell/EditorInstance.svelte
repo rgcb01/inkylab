@@ -9,6 +9,14 @@
   import { Plot } from "./PlotExtension";
   import { Diagram } from "./DiagramExtension";
   import { FindReplace } from "./FindReplaceExtension";
+  import {
+    TextFamily,
+    TextSize,
+    TextColor,
+    TextHighlight,
+    Superscript,
+    Subscript,
+  } from "./TextFormatExtension";
   import { workspace, consumeFocusRequest, type OpenDocument } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
@@ -43,6 +51,12 @@
       element,
       extensions: [
         StarterKit,
+        TextFamily,
+        TextSize,
+        TextColor,
+        TextHighlight,
+        Superscript,
+        Subscript,
         TableKit.configure({ table: { resizable: true } }),
         MathInline,
         MathBlock,
