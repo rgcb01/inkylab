@@ -19,101 +19,104 @@ type FsEntry = { isFile: boolean; isDirectory: boolean; name: string };
 type Fixture = { schemaVersion: number; id: string; title: string; content: string };
 
 async function installProjectMock(page: Page, folder: string, fixture?: Fixture) {
-  await page.addInitScript(({ folder, fixture }) => {
-    const w = window as unknown as Record<string, unknown>;
-    let next = 1;
-    w.isTauri = true;
-    const files = new Map<string, Uint8Array>();
-    const dirs = new Set<string>();
-    const encoder = new TextEncoder();
-    const decoder = new TextDecoder();
-    const parentOf = (p: string) => p.slice(0, p.lastIndexOf("\\"));
-    if (fixture) {
-      const file = folder + "\\" + fixture.title + ".engnb";
-      files.set(file, encoder.encode(JSON.stringify(fixture)));
-      dirs.add(folder);
-      localStorage.setItem(
-        "engnb-recent-files",
-        JSON.stringify([{ path: file, title: fixture.title, lastOpened: Date.now() }]),
-      );
-    }
+  await page.addInitScript(
+    ({ folder, fixture }) => {
+      const w = window as unknown as Record<string, unknown>;
+      let next = 1;
+      w.isTauri = true;
+      const files = new Map<string, Uint8Array>();
+      const dirs = new Set<string>();
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+      const parentOf = (p: string) => p.slice(0, p.lastIndexOf("\\"));
+      if (fixture) {
+        const file = folder + "\\" + fixture.title + ".engnb";
+        files.set(file, encoder.encode(JSON.stringify(fixture)));
+        dirs.add(folder);
+        localStorage.setItem(
+          "engnb-recent-files",
+          JSON.stringify([{ path: file, title: fixture.title, lastOpened: Date.now() }]),
+        );
+      }
 
-    w.__TAURI_INTERNALS__ = {
-      metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
-      transformCallback(cb: unknown) {
-        const id = next++;
-        w[`_${id}`] = cb;
-        return id;
-      },
-      unregisterCallback() {},
-      async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-        if (cmd === "file_schema_version") return 8;
-        if (cmd === "evaluate_sheet") {
-          const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
-          return blocks.map((b) => ({
-            id: b.id,
-            defines: "V",
-            uses: [],
-            value: b.source === "V=2" ? 2 : 3,
-            error: null,
-          }));
-        }
-        if (cmd === "plugin:event|listen") return next++;
-        if (cmd === "plugin:path|join") return (args as { paths: string[] }).paths.join("\\");
-        if (cmd === "plugin:dialog|open") return folder;
-        if (cmd === "plugin:fs|mkdir") {
-          const p = (args as { path: string }).path;
-          dirs.add(p);
-          for (let d = parentOf(p); d; d = parentOf(d)) dirs.add(d);
-          return null;
-        }
-        if (cmd === "plugin:fs|exists") {
-          const p = (args as { path: string }).path;
-          return files.has(p) || dirs.has(p);
-        }
-        if (cmd === "plugin:fs|read_dir") {
-          const p = (args as { path: string }).path;
-          if (!dirs.has(p)) throw new Error(`no existe: ${p}`);
-          const out: FsEntry[] = [];
-          for (const fp of files.keys()) {
-            if (parentOf(fp) === p)
-              out.push({ isFile: true, isDirectory: false, name: fp.slice(p.length + 1) });
+      w.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+        transformCallback(cb: unknown) {
+          const id = next++;
+          w[`_${id}`] = cb;
+          return id;
+        },
+        unregisterCallback() {},
+        async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
+          if (cmd === "file_schema_version") return 8;
+          if (cmd === "evaluate_sheet") {
+            const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
+            return blocks.map((b) => ({
+              id: b.id,
+              defines: "V",
+              uses: [],
+              value: b.source === "V=2" ? 2 : 3,
+              error: null,
+            }));
           }
-          return out;
-        }
-        if (cmd === "plugin:fs|write_text_file") {
-          const path = decodeURIComponent(options?.headers?.path ?? "");
-          files.set(path, args as Uint8Array);
-          dirs.add(parentOf(path));
+          if (cmd === "plugin:event|listen") return next++;
+          if (cmd === "plugin:path|join") return (args as { paths: string[] }).paths.join("\\");
+          if (cmd === "plugin:dialog|open") return folder;
+          if (cmd === "plugin:fs|mkdir") {
+            const p = (args as { path: string }).path;
+            dirs.add(p);
+            for (let d = parentOf(p); d; d = parentOf(d)) dirs.add(d);
+            return null;
+          }
+          if (cmd === "plugin:fs|exists") {
+            const p = (args as { path: string }).path;
+            return files.has(p) || dirs.has(p);
+          }
+          if (cmd === "plugin:fs|read_dir") {
+            const p = (args as { path: string }).path;
+            if (!dirs.has(p)) throw new Error(`no existe: ${p}`);
+            const out: FsEntry[] = [];
+            for (const fp of files.keys()) {
+              if (parentOf(fp) === p)
+                out.push({ isFile: true, isDirectory: false, name: fp.slice(p.length + 1) });
+            }
+            return out;
+          }
+          if (cmd === "plugin:fs|write_text_file") {
+            const path = decodeURIComponent(options?.headers?.path ?? "");
+            files.set(path, args as Uint8Array);
+            dirs.add(parentOf(path));
+            return null;
+          }
+          if (cmd === "plugin:fs|read_text_file") {
+            const p = (args as { path: string }).path;
+            const data = files.get(p);
+            if (!data) throw new Error(`no existe: ${p}`);
+            return Array.from(data);
+          }
+          if (cmd === "plugin:fs|rename") {
+            const { oldPath, newPath } = args as { oldPath: string; newPath: string };
+            const data = files.get(oldPath);
+            if (!data) throw new Error(`no existe: ${oldPath}`);
+            files.delete(oldPath);
+            files.set(newPath, data);
+            return null;
+          }
           return null;
-        }
-        if (cmd === "plugin:fs|read_text_file") {
-          const p = (args as { path: string }).path;
-          const data = files.get(p);
-          if (!data) throw new Error(`no existe: ${p}`);
-          return Array.from(data);
-        }
-        if (cmd === "plugin:fs|rename") {
-          const { oldPath, newPath } = args as { oldPath: string; newPath: string };
-          const data = files.get(oldPath);
-          if (!data) throw new Error(`no existe: ${oldPath}`);
-          files.delete(oldPath);
-          files.set(newPath, data);
-          return null;
-        }
-        return null;
-      },
-    };
+        },
+      };
 
-    // Para inspeccionar el "disco" simulado desde el test (un valor de
-    // retorno serializable: una función no sobrevive page.evaluate()).
-    (w as Record<string, unknown>).__fsDump = () => ({
-      files: [...files.keys()],
-      dirs: [...dirs],
-      contents: Object.fromEntries([...files].map(([p, data]) => [p, decoder.decode(data)])),
-    });
-    void encoder;
-  }, { folder, fixture });
+      // Para inspeccionar el "disco" simulado desde el test (un valor de
+      // retorno serializable: una función no sobrevive page.evaluate()).
+      (w as Record<string, unknown>).__fsDump = () => ({
+        files: [...files.keys()],
+        dirs: [...dirs],
+        contents: Object.fromEntries([...files].map(([p, data]) => [p, decoder.decode(data)])),
+      });
+      void encoder;
+    },
+    { folder, fixture },
+  );
 }
 
 const PROJECT_FOLDER = "C:\\Users\\test\\MiProyecto";
@@ -241,7 +244,8 @@ for (const version of [7, 8]) {
     await recent.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(result).toHaveText("3");
-    await expect.poll(() => field.evaluate((el) => (el as unknown as { value: string }).value))
+    await expect
+      .poll(() => field.evaluate((el) => (el as unknown as { value: string }).value))
       .toBe("V=3");
     await clickRibbonCommand(page, "Guardar", "Guardado");
     await expect.poll(async () => (await readSaved()).content).toContain(`data-math-id="${id}"`);
