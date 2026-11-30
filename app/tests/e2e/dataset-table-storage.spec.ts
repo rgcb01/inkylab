@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { Schema } from "@tiptap/pm/model";
+import { Fragment, Schema, Slice } from "@tiptap/pm/model";
+import { prepareDatasetPaste } from "../../src/lib/shell/datasetPaste";
 import { EditorState } from "@tiptap/pm/state";
 import { attachDataset, readStoredDataset } from "../../src/lib/shell/datasetTableStorage";
 import type { DatasetMetadata } from "../../src/lib/shell/datasetMetadata";
@@ -85,4 +86,39 @@ test("refuses missing column marks instead of guessing units by position", () =>
   );
   expect(readStoredDataset(invalid.doc.firstChild!)).toEqual({ status: "invalid" });
   expect(attachDataset(attached, 0, stored, metadata)).toBeNull();
+});
+
+test("closed table copies get fresh dataset and column IDs", () => {
+  const { state, table } = fixture();
+  const attached = state.apply(attachDataset(state, 0, table, metadata)!);
+  const stored = attached.doc.firstChild!;
+  let next = 10;
+  const copied = prepareDatasetPaste(
+    new Slice(Fragment.from(stored), 0, 0),
+    () => `00000000-0000-4000-8000-${String(next++).padStart(12, "0")}`,
+  ).content.firstChild!;
+  const result = readStoredDataset(copied);
+  expect(result.status).toBe("ready");
+  if (result.status !== "ready") throw new Error("Expected dataset");
+  expect(result.metadata.id).not.toBe(metadata.id);
+  expect(result.metadata.columns.map((column) => column.id)).not.toEqual(
+    metadata.columns.map((column) => column.id),
+  );
+  expect(result.rows).toEqual([["2,5", " A "]]);
+  expect(readStoredDataset(stored)).toEqual({ status: "ready", metadata, rows: [["2,5", " A "]] });
+});
+
+test("open clipboard slices discard metadata without discarding text", () => {
+  const { state, table } = fixture();
+  const attached = state.apply(attachDataset(state, 0, table, metadata)!);
+  const stored = attached.doc.firstChild!;
+  const pasted = prepareDatasetPaste(new Slice(Fragment.from(stored), 1, 1));
+  expect(pasted.openStart).toBe(1);
+  expect(pasted.openEnd).toBe(1);
+  const copied = pasted.content.firstChild!;
+  expect(readStoredDataset(copied)).toEqual({ status: "none" });
+  expect(copied.textContent).toBe(stored.textContent);
+  copied.descendants((node) => {
+    if (node.type.spec.tableRole === "cell") expect(node.attrs.datasetColumnId).toBeNull();
+  });
 });
