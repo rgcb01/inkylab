@@ -31,3 +31,16 @@ títulos, y mostrar diagnósticos al invalidar la fuente.
 Seis pruebas Rust iniciales: prefijos SI, texto, vacíos, decimal
 explícito, notación científica, ids, forma rectangular y errores de
 rango. CI pendiente. No hay UI ni API IPC en M10.3a.
+
+## M10.3b — vista previa contextual (en revisión)
+
+El inspector usa validate_dataset por IPC. Seleccionar una tabla permite
+declarar encabezado opcional, tipos, nombres, unidad simple y separador
+decimal, y pedir validación explícita. Se muestran las primeras cinco filas
+en SI o el primer diagnóstico localizado (coordenadas de la tabla).
+Solo se leen celdas simples: se rechazan combinaciones, bloques científicos,
+tablas irregulares y más de 50 columnas, 1000 celdas o 100 000 caracteres.
+No se cambia el documento. Editar la tabla o salir de ella descarta
+la configuración temporal; aún no hay identificadores persistentes ni
+gráficas vinculadas. Los ids de vista previa no son referencias durables.
+Prueba E2E con IPC simulado; CI y validación nativa pendientes.
