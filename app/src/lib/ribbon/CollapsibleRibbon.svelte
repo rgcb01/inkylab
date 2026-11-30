@@ -81,7 +81,7 @@
 
   const modeByGroup = $derived.by(() => {
     const state: Record<string, RibbonGroupMode> = {};
-    for (const g of groups) state[g.id] = ladder[0];
+    for (const g of groups) state[g.id] = g.menuOnly ? "collapsed" : ladder[0];
 
     const widthOf = (g: RibbonGroupDef): number => {
       const w = widths[g.id] ?? {};
@@ -93,7 +93,7 @@
         0,
       );
 
-    const byPriorityAsc = [...groups].sort((a, b) => a.priority - b.priority);
+    const byPriorityAsc = groups.filter((g) => !g.menuOnly).sort((a, b) => a.priority - b.priority);
     // Un escalón cada vez para todos los grupos (de menor a mayor
     // prioridad) antes de bajar el siguiente: así un grupo importante no se
     // pliega mientras otro menos importante sigue completo.
