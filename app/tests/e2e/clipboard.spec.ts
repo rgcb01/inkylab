@@ -82,7 +82,9 @@ test("Pegar inserta texto real del portapapeles del sistema (plugin nativo simul
     w.isTauri = true;
     Object.defineProperty(navigator.clipboard, "read", {
       configurable: true,
-      value: async () => { throw new Error("HTML clipboard unavailable"); },
+      value: async () => {
+        throw new Error("HTML clipboard unavailable");
+      },
     });
     w.__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
@@ -143,7 +145,6 @@ test("sin violaciones de axe con una selección activa (Copiar/Cortar habilitado
     .analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
-
 
 test("pegar HTML externo normaliza formato compatible y descarta recursos", async ({ page }) => {
   await page.goto("/");

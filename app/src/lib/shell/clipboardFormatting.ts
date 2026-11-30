@@ -55,8 +55,7 @@ function color(value: string, palette: Readonly<Record<string, string>>): string
     if (bytes.some((n) => n > 255)) return undefined;
     hex = "#" + bytes.map((n) => n.toString(16).padStart(2, "0")).join("");
   }
-  if (/^#[0-9a-f]{3}$/.test(hex))
-    hex = "#" + [...hex.slice(1)].map((c) => c + c).join("");
+  if (/^#[0-9a-f]{3}$/.test(hex)) hex = "#" + [...hex.slice(1)].map((c) => c + c).join("");
   for (const [key, candidate] of Object.entries(palette)) {
     if (hex === candidate || hex === names[key]) return key;
   }
@@ -98,12 +97,21 @@ export function normalizeClipboardHtml(html: string): string {
     const decoration = style.textDecorationLine || style.textDecoration;
     const vertical = style.verticalAlign;
     const tag = element.tagName.toLowerCase();
-    const inline = ["span", "font", "b", "strong", "i", "em", "u", "s", "strike", "a", "p"].includes(tag)
-      || /^h[1-6]$/.test(tag);
+    const inline =
+      ["span", "font", "b", "strong", "i", "em", "u", "s", "strike", "a", "p"].includes(tag) ||
+      /^h[1-6]$/.test(tag);
     if (inline && !element.matches("[data-math-inline], [data-math-block]")) {
-      wrap(element, "data-ink-font", family(style.fontFamily || element.getAttribute("face") || ""));
+      wrap(
+        element,
+        "data-ink-font",
+        family(style.fontFamily || element.getAttribute("face") || ""),
+      );
       wrap(element, "data-ink-size", nearest(lengthPt(style.fontSize), FONT_SIZES));
-      wrap(element, "data-ink-color", color(style.color || element.getAttribute("color") || "", TEXT_COLORS));
+      wrap(
+        element,
+        "data-ink-color",
+        color(style.color || element.getAttribute("color") || "", TEXT_COLORS),
+      );
       wrap(element, "data-ink-highlight", color(style.backgroundColor, HIGHLIGHT_COLORS));
       if (vertical === "super" || vertical === "sub") {
         const script = document.createElement(vertical === "super" ? "sup" : "sub");
@@ -114,13 +122,28 @@ export function normalizeClipboardHtml(html: string): string {
     if (tag === "p" || /^h[1-6]$/.test(tag)) {
       const align = style.textAlign || element.getAttribute("align") || "";
       const line = style.lineHeight;
-      const ratio = /^\d+(\.\d+)?%$/.test(line) ? parseFloat(line) / 100 :
-        /^\d+(\.\d+)?$/.test(line) ? Number(line) : NaN;
+      const ratio = /^\d+(\.\d+)?%$/.test(line)
+        ? parseFloat(line) / 100
+        : /^\d+(\.\d+)?$/.test(line)
+          ? Number(line)
+          : NaN;
       const options: [string, string | undefined][] = [
-        ["data-ink-align", (PARAGRAPH_OPTIONS.inkAlign as readonly string[]).includes(align) ? align : undefined],
+        [
+          "data-ink-align",
+          (PARAGRAPH_OPTIONS.inkAlign as readonly string[]).includes(align) ? align : undefined,
+        ],
         ["data-ink-line-height", nearest(ratio, PARAGRAPH_OPTIONS.inkLineHeight)],
-        ["data-ink-indent", nearest((lengthPt(style.paddingInlineStart || style.marginLeft) * 25.4) / 72, PARAGRAPH_OPTIONS.inkIndent)],
-        ["data-ink-first-line", nearest((lengthPt(style.textIndent) * 25.4) / 72, PARAGRAPH_OPTIONS.inkFirstLine)],
+        [
+          "data-ink-indent",
+          nearest(
+            (lengthPt(style.paddingInlineStart || style.marginLeft) * 25.4) / 72,
+            PARAGRAPH_OPTIONS.inkIndent,
+          ),
+        ],
+        [
+          "data-ink-first-line",
+          nearest((lengthPt(style.textIndent) * 25.4) / 72, PARAGRAPH_OPTIONS.inkFirstLine),
+        ],
       ];
       for (const [attr, value] of options)
         if (value !== undefined && !element.hasAttribute(attr)) element.setAttribute(attr, value);
@@ -134,7 +157,17 @@ export function normalizeClipboardHtml(html: string): string {
           element.removeAttribute(attr.name);
       } else if (
         name.startsWith("on") ||
-        ["src", "srcset", "background", "poster", "action", "formaction", "ping", "srcdoc", "style"].includes(name)
+        [
+          "src",
+          "srcset",
+          "background",
+          "poster",
+          "action",
+          "formaction",
+          "ping",
+          "srcdoc",
+          "style",
+        ].includes(name)
       ) {
         element.removeAttribute(attr.name);
       }

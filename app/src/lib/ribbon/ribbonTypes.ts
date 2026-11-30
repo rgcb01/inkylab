@@ -75,6 +75,8 @@ export type RibbonGroupDef = {
   label: string;
   /** Prioridad: los grupos con número más BAJO colapsan primero al faltar espacio. */
   priority: number;
+  /** Grupo de opciones avanzadas que siempre se presenta como menú. */
+  menuOnly?: boolean;
   commands: RibbonCommand[];
 };
 

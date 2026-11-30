@@ -36,7 +36,13 @@ type ItemSpec =
       items: { command: string; preview: string }[];
     };
 
-type GroupSpec = { id: string; label: string; priority: number; items: ItemSpec[] };
+type GroupSpec = {
+  id: string;
+  label: string;
+  priority: number;
+  menuOnly?: boolean;
+  items: ItemSpec[];
+};
 
 export type TabSpec = {
   id: string;
@@ -182,6 +188,7 @@ export function ribbonTabs(): TabSpec[] {
           id: "paragraph-format",
           label: m.paragraphFormat.group,
           priority: 1,
+          menuOnly: true,
           items: (Object.keys(PARAGRAPH_OPTIONS) as ParagraphAttribute[]).map((key) => ({
             menu: `home.${key}`,
             label: m.paragraphFormat[key],
@@ -459,6 +466,7 @@ export function buildRibbonGroups(
     id: g.id,
     label: g.label,
     priority: g.priority,
+    menuOnly: g.menuOnly,
     commands: g.items.map((item) => {
       if ("command" in item) return toRibbonCommand(need(item.command), { size: item.size });
       if ("menu" in item)

@@ -49,7 +49,7 @@ export const groupKeytipId = (groupId: string) => `group:${groupId}`;
  */
 export function assignKeytips(groups: RibbonGroupDef[]): Map<string, string> {
   const items: { id: string; label: string; shortcutKey?: string }[] = [
-    ...groups.flatMap((g) =>
+    ...groups.filter((g) => !g.menuOnly).flatMap((g) =>
       g.commands.flatMap((c) => [
         { id: c.id, label: c.label, shortcutKey: shortcutKey(c.shortcut) },
         // Cada muestra de una galería tiene su propia letra (la galería
