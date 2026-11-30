@@ -6,6 +6,24 @@
 
 ## Milestone actual
 
+**M10.1 — navegación de cálculos en tablas (en revisión)**. Se retoma
+M10 desde el cierre de la etapa B. Tab/Mayús+Tab desde el input de un
+cálculo navega por celdas vecinas con TableMap, enfoca texto o cálculo
+y no modifica el documento. Tab nativo fuera de tabla y en sus límites.
+Tres pruebas E2E nuevas (incluida paginación de 36 filas con cálculos);
+se aplicó el parche exacto de Prettier del primer CI. CI pendiente. Sin nuevo esquema ni cambios al
+motor Rust. Próximos pasos: pruebas de paginación de cálculos, copiar y
+pegar rangos, datasets científicos con unidades y vínculo a gráficas.
+
+**Cierre B**: PR #3–#12 fusionados en main (6af0551), CI posterior a
+la fusión 46376709415 aprobado: 421 Playwright, 143 Rust, 0 errores y
+0 avisos de Svelte. Esquema 14. Ningún PR abierto antes de M10.1.
+Validación nativa de Windows, impresión, accesibilidad y benchmarks
+pendientes; no se equiparan las pruebas con IPC simulado a prueba
+real de WebView2. Los párrafos históricos de abajo describen estados
+de ramas anteriores, no pendientes vigentes de integración.
+
+
 **B05.4 — plantillas personales**: Archivo → Información permite
 guardar una copia de formato con nombre, con contenido opcional; Inicio/Nuevo muestra la
 biblioteca local. IndexedDB guarda el payload del esquema 14 en una

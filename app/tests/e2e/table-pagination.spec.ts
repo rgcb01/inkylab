@@ -172,3 +172,31 @@ test("una tabla partida se imprime sin encoger y sin perder filas", async ({ pag
     expect(h).toBe(297);
   }
 });
+
+test("filas con cálculos se paginan sin duplicar ni perder expresiones", async ({ page }) => {
+  await newDoc(page);
+  const html =
+    "<table><tbody><tr><th><p>Dato</p></th><th><p>Cálculo</p></th></tr>" +
+    Array.from(
+      { length: 36 },
+      (_, i) =>
+        `<tr><td><p>Medición ${i + 1}</p></td><td><div data-calculation="" data-expression="${i + 1} * 2"></div><p></p></td></tr>`,
+    ).join("") +
+    "</tbody></table>";
+  await pasteHtml(page, html);
+  await expect
+    .poll(async () => (await rowsInsideSheets(page, 25.4)).sheets)
+    .toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => (await rowsInsideSheets(page, 25.4)).bad).toEqual([]);
+  expect((await rowsInsideSheets(page, 25.4)).rows).toBe(37);
+  const inputs = editor(page).locator(
+    "table tr:not(.page-table-header-repeat) .calculation-expression",
+  );
+  await expect(inputs).toHaveCount(36);
+  for (const i of [0, 17, 35]) {
+    await expect(inputs.nth(i)).toHaveValue(`${i + 1} * 2`);
+  }
+  await expect(
+    editor(page).locator(".page-table-header-repeat .calculation-expression"),
+  ).toHaveCount(0);
+});

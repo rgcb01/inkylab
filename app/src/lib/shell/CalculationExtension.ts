@@ -3,6 +3,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { insertBlockAtom } from "./insertBlockAtom";
+import { navigateCalculationCell } from "./tableCalculationNavigation";
 import { m, i18n } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import { collectDocumentSheet, type SheetBlock, type Visibility } from "./documentSheet";
@@ -260,6 +261,24 @@ function createCalculationNodeView() {
       calculationResults.markEdited(editor, node.attrs.id as string);
     };
     input.addEventListener("input", syncExpression);
+    const onKeydown = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Tab" ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        event.isComposing
+      ) {
+        return;
+      }
+      const pos = getPos();
+      if (typeof pos !== "number") return;
+      if (navigateCalculationCell(editor.view, pos, event.shiftKey ? -1 : 1)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    input.addEventListener("keydown", onKeydown);
 
     return {
       dom,
@@ -271,6 +290,8 @@ function createCalculationNodeView() {
         return true;
       },
       destroy() {
+        input.removeEventListener("input", syncExpression);
+        input.removeEventListener("keydown", onKeydown);
         unsubscribe();
       },
       stopEvent: () => true,
