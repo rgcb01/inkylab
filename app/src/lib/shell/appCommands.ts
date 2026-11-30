@@ -54,6 +54,7 @@ import { inspectorRequest } from "./inspectorRequest.svelte";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { readText as readClipboardText } from "@tauri-apps/plugin-clipboard-manager";
+import { readRichClipboard } from "./clipboardFormatting";
 import { notices, describeError } from "./notices.svelte";
 
 /**
@@ -1004,31 +1005,51 @@ function registerRibbonRefinementCommands() {
       document.execCommand("cut");
     },
   });
-  commandRegistry.register({
-    id: "edit.paste",
-    label: () => m.cmd.paste,
-    icon: "paste",
-    description: () => m.desc.paste,
-    // Lee el portapapeles del SISTEMA (plugin-clipboard-manager, solo
-    // escritorio): el portapapeles web (navigator.clipboard) exige un
-    // permiso sin UI verificada dentro de WebView2 (ver RIBBON_SPEC.md) —
-    // el plugin nativo de Tauri lo evita. Solo texto plano: el plugin no
-    // expone lectura de HTML del portapapeles todavía.
-    isEnabled: () => editorOpen() && isTauri(),
-    disabledReason: () => (editorOpen() ? m.common.desktopOnly : m.common.noDocument),
-    execute: async () => {
-      const editor = activeEditorState.editor;
-      if (!editor) return;
-      let text: string;
+  const paste = async (plain: boolean) => {
+    const editor = activeEditorState.editor;
+    if (!editor) return;
+    const { doc, selection } = editor.state;
+    const stillCurrent = () =>
+      activeEditorState.editor === editor &&
+      !editor.isDestroyed &&
+      editor.state.doc === doc &&
+      editor.state.selection.eq(selection);
+    const html = plain ? undefined : await readRichClipboard();
+    let text = "";
+    if (!html) {
       try {
         text = await readClipboardText();
       } catch (e) {
         notices.reportError(describeError(e));
         return;
       }
-      if (!text) return;
-      editor.chain().focus().insertContent({ type: "text", text }).run();
-    },
+    }
+    // No insertar en una pestaña o selección distinta durante una lectura.
+    if (!stillCurrent()) {
+      notices.reportInfo(m.clipboard.changedSelection);
+      return;
+    }
+    editor.view.focus();
+    if (html) editor.view.pasteHTML(html);
+    else if (text) editor.view.pasteText(text);
+  };
+  commandRegistry.register({
+    id: "edit.paste",
+    label: () => m.cmd.paste,
+    icon: "paste",
+    description: () => m.desc.paste,
+    isEnabled: () => editorOpen() && isTauri(),
+    disabledReason: () => (editorOpen() ? m.common.desktopOnly : m.common.noDocument),
+    execute: () => paste(false),
+  });
+  // También disponible en la paleta; Ctrl+Shift+V sigue siendo nativo.
+  commandRegistry.register({
+    id: "edit.pastePlain",
+    label: () => m.clipboard.pastePlain,
+    icon: "paste",
+    isEnabled: () => editorOpen() && isTauri(),
+    disabledReason: () => (editorOpen() ? m.common.desktopOnly : m.common.noDocument),
+    execute: () => paste(true),
   });
 
   // ── Insertar ──────────────────────────────────────────────────────────

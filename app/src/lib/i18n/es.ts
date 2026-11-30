@@ -36,6 +36,11 @@ export const es = {
   },
 
   /** Nombres de los comandos del registro (cinta, paleta, menús, atajos). */
+  clipboard: {
+    pastePlain: "Pegar solo texto",
+    changedSelection: "No se pegó: cambió el documento o la selección durante la lectura.",
+  },
+
   paragraphFormat: {
     group: "Formato de párrafo",
     inkAlign: "Alineación",
@@ -153,7 +158,7 @@ export const es = {
     findReplace: "Busca y reemplaza texto en el documento.",
     copy: "Copia la selección actual al portapapeles (Ctrl+C en la página).",
     cut: "Corta la selección actual al portapapeles (Ctrl+X en la página).",
-    paste: "Pega texto del portapapeles en la posición del cursor, sin formato.",
+    paste: "Pega con formato compatible si está disponible; si no, pega texto plano.",
     horizontalRule: "Separador horizontal entre bloques.",
     newPage:
       "Empieza una página en hoja nueva que puede tener su propio tamaño, márgenes y orientación (Inspector › Esta página).",

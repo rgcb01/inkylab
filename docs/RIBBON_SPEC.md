@@ -208,7 +208,7 @@ aparecen en la cinta).
 
 | Pedido | Estado | Por qué |
 |---|---|---|
-| Portapapeles (Pegar, Cortar, Copiar) en Inicio | Hecho (M04, cierre formal) | Copiar/Cortar usan `document.execCommand` sobre la selección real (sin atajo propio, igual que Seleccionar todo — Ctrl+C/X ya los maneja el navegador). Pegar usa `@tauri-apps/plugin-clipboard-manager` (lectura nativa del portapapeles del sistema, verificada en la app real), solo texto plano — el plugin no expone lectura de HTML del portapapeles todavía, así que Pegar con formato sigue sin resolver. |
+| Portapapeles (Pegar, Cortar, Copiar) en Inicio | Hecho (M04, cierre formal) | Copiar/Cortar usan `document.execCommand` sobre la selección real (sin atajo propio, igual que Seleccionar todo — Ctrl+C/X ya los maneja el navegador). Pegar usa `@tauri-apps/plugin-clipboard-manager` (lectura nativa del portapapeles del sistema, verificada en la app real), B03 (en revisión) intenta primero HTML mediante Clipboard API y aplica normalización de estilos compatibles; si WebView2 no lo permite usa el plugin nativo para texto plano. Pegar solo texto sigue disponible en la paleta. Validación real pendiente. |
 | Superficie de la cinta en oscuro `#292F30` | Se mantiene `#2C3334` | La especificación pide usar los tokens semánticos existentes; `--surface-ribbon` oscuro ya es `#2C3334` (contraste verificado con axe). Cambiarlo es una decisión de tokens aparte. |
 | Familia y tamaño de fuente, color, resaltado, superíndice/subíndice de texto | No están | El esquema del documento no tiene esas marcas; añadirlas cambia el formato de archivo (decisión aparte, con migración). |
 | Alineación, sangría, interlineado, espaciado, bordes | No están | Ídem: atributos de párrafo que el esquema no tiene. |
