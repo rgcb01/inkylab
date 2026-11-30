@@ -17,7 +17,18 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 10, B02: párrafo)
+### Esquema actual (versión 11, B04: imagen portable)
+
+Nodo atómico de imagen raster `img[data-ink-image]`, con `src` data URL
+PNG/JPEG/WebP embebido, `alt` y `data-ink-width` (25/50/75/100 %).
+No hay rutas externas ni SVG. Importación local limitada a 5 MiB y 16
+megapíxeles por archivo; el lector valida formato y limita la longitud
+del data URL. Los bytes aumentan el tamaño de JSON en aproximadamente
+un tercio. Migración 10 → 11 aditiva, sin cambios a documentos antiguos.
+Pruebas de apertura/guardado simuladas añadidas; límites acumulados,
+rendimiento, impresión y validación nativa pendientes.
+
+### Esquema 10 (B02: párrafo)
 
 Párrafos y títulos admiten los atributos opcionales `data-ink-align`
 (left/center/right/justify), `data-ink-line-height` (1/1.15/1.5/2),

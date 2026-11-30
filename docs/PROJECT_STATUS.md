@@ -6,6 +6,19 @@
 
 ## Milestone actual
 
+**B04.1 — imágenes portables (rama dependiente de B03)**: importación
+local PNG/JPEG/WebP con límites por archivo, nodo atómico embebido en
+`.engnb`, texto alternativo inicial (nombre de archivo), ancho por
+presets, copia de imágenes propias de Inky. Esquema 11 aditivo.
+Pruebas E2E de selector local, rechazo de URL remota y reapertura
+simulada añadidas, CI pendiente. Manijas de redimensionamiento, edición
+de texto alternativo/pies, enlaces editables, límites agregados e
+impresión real siguen pendientes. B01 CI verde (400 Playwright y 143
+Rust); B02 tuvo siete regresiones de cinta/keytips, se compactó el grupo
+avanzado; B03 recibió el parche exacto de Prettier e incorporó esa
+corrección. Ambos CI pendientes de nueva validación.
+
+
 **B03 — portapapeles enriquecido (rama dependiente de B02)**: Ctrl+V
 normaliza estilos compatibles de HTML externo a las marcas B01/B02
 mediante un template inerte y el esquema del editor. Pegar en la cinta

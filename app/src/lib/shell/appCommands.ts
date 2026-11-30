@@ -29,7 +29,9 @@ import {
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { insertBlockAtom } from "./insertBlockAtom";
+import { chooseLocalImage, IMAGE_WIDTHS, readPortableImage } from "./portableImage";
 import {
   MARGIN_PRESETS,
   ORIENTATIONS,
@@ -1053,6 +1055,66 @@ function registerRibbonRefinementCommands() {
   });
 
   // ── Insertar ──────────────────────────────────────────────────────────
+  commandRegistry.register({
+    id: "insert.portableImage",
+    label: () => m.image.insert,
+    icon: "image",
+    isEnabled: editorOpen,
+    execute: async () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      const { doc, selection } = editor.state;
+      try {
+        const file = await chooseLocalImage();
+        if (!file) return;
+        const src = await readPortableImage(file);
+        if (
+          activeEditorState.editor !== editor ||
+          editor.isDestroyed ||
+          editor.state.doc !== doc ||
+          !editor.state.selection.eq(selection)
+        ) {
+          notices.reportInfo(m.clipboard.changedSelection);
+          return;
+        }
+        editor
+          .chain()
+          .focus()
+          .command(insertBlockAtom("portableImage", { src, alt: file.name.slice(0, 300), width: "75" }))
+          .run();
+      } catch {
+        notices.reportError(m.image.invalid);
+      }
+    },
+  });
+  for (const width of IMAGE_WIDTHS) {
+    const selectedImage = () => {
+      const selection = activeEditorState.editor?.state.selection;
+      return selection instanceof NodeSelection && selection.node.type.name === "portableImage"
+        ? selection
+        : undefined;
+    };
+    commandRegistry.register({
+      id: `format.imageWidth.${width}`,
+      label: () => m.image.widthOption(width),
+      icon: "image",
+      isEnabled: () => !!selectedImage(),
+      checked: () => selectedImage()?.node.attrs.width === width,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        const selection = selectedImage();
+        if (!editor || !selection) return;
+        editor.view.dispatch(
+          editor.state.tr.setNodeMarkup(selection.from, undefined, {
+            ...selection.node.attrs,
+            width,
+          }),
+        );
+        editor.view.focus();
+      },
+    });
+  }
+
   commandRegistry.register({
     id: "insert.horizontalRule",
     label: () => m.cmd.horizontalRule,

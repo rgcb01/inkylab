@@ -31,6 +31,14 @@ export const en: Messages = {
       "Close again to quit anyway.",
   },
 
+  image: {
+    group: "Images",
+    insert: "Insert local image",
+    width: "Image width",
+    widthOption: (value: string) => `Width: ${value}%`,
+    invalid: "Could not open the image. Use PNG, JPEG or WebP up to 5 MB and 16 megapixels.",
+  },
+
   clipboard: {
     pastePlain: "Paste plain text",
     changedSelection: "Paste cancelled: the document or selection changed while reading.",
