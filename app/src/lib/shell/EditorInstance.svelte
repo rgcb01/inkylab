@@ -145,6 +145,7 @@
     void doc.pageSize;
     void doc.margins;
     void doc.orientation;
+    void doc.styleProfile;
     if (editor) requestRelayout(editor.view);
   });
 

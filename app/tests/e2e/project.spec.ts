@@ -16,7 +16,13 @@ import { clickRibbonCommand, chooseRibbonOption } from "./ribbonTestUtils";
 
 type FsEntry = { isFile: boolean; isDirectory: boolean; name: string };
 
-type Fixture = { schemaVersion: number; id: string; title: string; content: string };
+type Fixture = {
+  schemaVersion: number;
+  id: string;
+  title: string;
+  content: string;
+  styleProfile?: string;
+};
 
 async function installProjectMock(page: Page, folder: string, fixture?: Fixture) {
   await page.addInitScript(
@@ -48,7 +54,7 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 12;
+          if (cmd === "file_schema_version") return 13;
           if (cmd === "evaluate_sheet") {
             const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
             return blocks.map((b) => ({
@@ -160,7 +166,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(12);
+  expect(saved.schemaVersion).toBe(13);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -232,7 +238,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(12);
+    expect(saved.schemaVersion).toBe(13);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -291,7 +297,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(12);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(13);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -330,7 +336,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(12);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(13);
   expect((await readSaved()).content).toContain('data-ink-align="center"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -378,7 +384,7 @@ test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", asyn
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(12);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(13);
   expect((await readSaved()).content).toContain(src);
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -387,4 +393,42 @@ test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", asyn
   await expect(image).toHaveAttribute("alt", "Muestra");
   await expect(image).toHaveAttribute("data-ink-width", "63");
   await expect(editor.locator("figcaption")).toHaveText("Figura experimental");
+});
+
+test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const title = "Estilos-v12";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 12,
+    id: "fixture-styles",
+    title,
+    content: "<h1>Informe</h1><p>Resultados</p>",
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  const recent = page.locator(".recent-item:visible").filter({ hasText: title }).first();
+  await recent.click();
+  const slot = page.locator(".editor-slot.active");
+  const profile = page.locator("#inspector-style-profile");
+  await expect(profile).toHaveValue("classic");
+  await profile.selectOption("technical");
+  await expect(slot).toHaveAttribute("data-style-profile", "technical");
+  await expect(slot.locator("h1")).toHaveCSS("font-family", '"IBM Plex Sans", Arial, sans-serif');
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+  const readSaved = () =>
+    page.evaluate((path) => {
+      const dump = (
+        window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+      ).__fsDump();
+      return JSON.parse(dump.contents[path]) as Fixture;
+    }, savedPath);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(13);
+  expect((await readSaved()).styleProfile).toBe("technical");
+  expect((await readSaved()).content).toContain("<h1>Informe</h1>");
+  await clickRibbonCommand(page, "Cerrar documento", "Documento");
+  await expect(page.locator(".document-tab")).toHaveCount(0);
+  await recent.click();
+  await expect(profile).toHaveValue("technical");
+  await expect(slot).toHaveAttribute("data-style-profile", "technical");
 });

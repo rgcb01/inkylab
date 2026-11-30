@@ -90,6 +90,7 @@
       1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
       baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm;"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
+    data-style-profile={doc.styleProfile}
     data-zoom={effectiveZoom(doc)}
     data-pages={pages}
   >
@@ -349,10 +350,31 @@
     padding: var(--page-margin, var(--space-6));
     padding-right: var(--page-inset-right, var(--page-margin, var(--space-6)));
     outline: none;
-    font-family: var(--font-family-document);
-    font-size: 16px;
-    line-height: 1.5;
+    font-family: var(--ink-body-font, var(--font-family-document));
+    font-size: var(--ink-body-size, 16px);
+    line-height: var(--ink-body-leading, 1.5);
     color: var(--document-text);
+  }
+  /* Perfil aplicado solo al documento que lo elige. El clásico conserva
+     exactamente la tipografía anterior y no altera los estilos directos. */
+  .editor-slot[data-style-profile="editorial"] {
+    --ink-body-size: 11pt;
+    --ink-body-leading: 1.65;
+    --ink-h1-size: 1.9em;
+    --ink-h2-size: 1.45em;
+    --ink-h3-size: 1.2em;
+    --ink-heading-weight: 600;
+    --ink-paragraph-spacing: 0.85em;
+  }
+  .editor-slot[data-style-profile="technical"] {
+    --ink-body-font: "IBM Plex Sans", Arial, sans-serif;
+    --ink-body-size: 10pt;
+    --ink-body-leading: 1.35;
+    --ink-h1-size: 1.55em;
+    --ink-h2-size: 1.3em;
+    --ink-h3-size: 1.15em;
+    --ink-heading-weight: 600;
+    --ink-paragraph-spacing: 0.5em;
   }
   .editor-slot :global(.tiptap img[data-ink-image]) {
     display: block;
@@ -430,7 +452,7 @@
     text-underline-offset: 0.12em;
   }
   .editor-slot :global(.tiptap p) {
-    margin: 0 0 0.65em 0;
+    margin: 0 0 var(--ink-paragraph-spacing, 0.65em) 0;
   }
   /* Jerarquía de libro técnico (D03): títulos contenidos, no de página
      web — h1 1.6em, h2 1.25em, h3 1.1em, todos seminegrita STIX. */
@@ -439,17 +461,17 @@
   .editor-slot :global(.tiptap h3) {
     margin: 1.2em 0 0.5em 0;
     line-height: 1.25;
-    font-weight: 600;
+    font-weight: var(--ink-heading-weight, 600);
   }
   .editor-slot :global(.tiptap h1) {
-    font-size: 1.6em;
+    font-size: var(--ink-h1-size, 1.6em);
     margin-top: 0;
   }
   .editor-slot :global(.tiptap h2) {
-    font-size: 1.25em;
+    font-size: var(--ink-h2-size, 1.25em);
   }
   .editor-slot :global(.tiptap h3) {
-    font-size: 1.1em;
+    font-size: var(--ink-h3-size, 1.1em);
   }
   .editor-slot :global(.tiptap blockquote) {
     margin: 0 0 1em 0;

@@ -36,6 +36,13 @@ export const es = {
   },
 
   /** Nombres de los comandos del registro (cinta, paleta, menús, atajos). */
+  documentStyles: {
+    profile: "Perfil de estilo",
+    classic: "Clásico",
+    editorial: "Editorial",
+    technical: "Técnico",
+  },
+
   link: {
     title: "Hipervínculo",
     address: "Dirección",

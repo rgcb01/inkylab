@@ -1,4 +1,5 @@
 import { m } from "../i18n/index.svelte";
+import { DEFAULT_STYLE_PROFILE, type StyleProfile } from "./documentStyles";
 /**
  * Registro de plantillas de documento (D04) — contrato en
  * docs/DOCUMENT_DESIGN.md §Plantillas.
@@ -23,6 +24,7 @@ export type DocumentTemplate = {
   /** Una línea: qué estructura trae, sin promesas de formato. */
   description: string;
   status: TemplateStatus;
+  styleProfile: StyleProfile;
   /** Contenido inicial (solo para "available"). */
   content?: string;
   /** Para "planned": qué falta para habilitarla. */
@@ -55,6 +57,12 @@ function template(id: keyof typeof KEYS, status: TemplateStatus): DocumentTempla
   return {
     id,
     status,
+    styleProfile:
+      id === "lab-report"
+        ? "technical"
+        : id === "technical-report"
+          ? "editorial"
+          : DEFAULT_STYLE_PROFILE,
     get name() {
       return t().name;
     },

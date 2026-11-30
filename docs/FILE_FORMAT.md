@@ -17,7 +17,17 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 12, B04.2b: redimensionamiento)
+### Esquema actual (versión 13, B05.1: perfiles de estilo)
+
+Campo opcional `styleProfile` en el JSON: `classic`, `editorial` o
+`technical`. Ausente o desconocido → `classic`, que reproduce la
+apariencia de los esquemas anteriores. El HTML no cambia: el perfil
+aplica valores CSS acotados a cada documento y conserva el formato
+directo. Se usa el mismo payload para guardado y recuperación.
+Migración 12 → 13 aditiva; el lector antiguo debe advertir que no
+conserva perfiles. Plantillas existentes pueden elegir su perfil.
+
+### Esquema 12 (B04.2b: redimensionamiento)
 
 B04.3 reutiliza la marca HTML `a[href]` de StarterKit sin cambiar el
 esquema. Solo destinos HTTP, HTTPS y mailto explícitos; otros destinos

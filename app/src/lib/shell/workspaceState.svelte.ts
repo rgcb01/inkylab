@@ -9,6 +9,7 @@
  */
 
 import { emptyHeaderFooter, type HeaderFooter } from "./headerFooter";
+import { DEFAULT_STYLE_PROFILE, type StyleProfile } from "./documentStyles";
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_MARGINS,
@@ -40,6 +41,7 @@ export type OpenDocument = {
   /** Encabezado, pie y numeración (M05, headerFooter.ts). Se guarda en el
       archivo (esquema 2). */
   headerFooter: HeaderFooter;
+  styleProfile: StyleProfile;
   /** Contador monótono de cambios reales (ver `markChanged`). Un guardado
       captura la revisión al empezar y solo marca el documento como limpio
       si sigue siendo la misma al terminar — si el usuario editó mientras
@@ -91,7 +93,7 @@ function createWorkspaceState() {
   /** `content` opcional: contenido inicial de una plantilla real (ver
       templates.ts). Sin él, documento en blanco. */
   function newDocument(
-    options: { content?: string; headerFooter?: HeaderFooter } = {},
+    options: { content?: string; headerFooter?: HeaderFooter; styleProfile?: StyleProfile } = {},
   ): OpenDocument {
     const doc: OpenDocument = {
       id: crypto.randomUUID(),
@@ -102,6 +104,7 @@ function createWorkspaceState() {
       margins: DEFAULT_MARGINS,
       orientation: DEFAULT_ORIENTATION,
       headerFooter: options.headerFooter ?? emptyHeaderFooter(),
+      styleProfile: options.styleProfile ?? DEFAULT_STYLE_PROFILE,
       revision: 0,
     };
     documents.push(doc);
@@ -118,6 +121,7 @@ function createWorkspaceState() {
     margins: MarginsPreset;
     orientation: Orientation;
     headerFooter: HeaderFooter;
+    styleProfile?: StyleProfile;
   }): OpenDocument {
     const existing = documents.find((d) => d.filePath === data.filePath);
     if (existing) {
@@ -134,6 +138,7 @@ function createWorkspaceState() {
       margins: data.margins,
       orientation: data.orientation,
       headerFooter: data.headerFooter,
+      styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
       revision: 0,
     };
     documents.push(doc);
@@ -160,6 +165,7 @@ function createWorkspaceState() {
     margins: MarginsPreset;
     orientation: Orientation;
     headerFooter: HeaderFooter;
+    styleProfile?: StyleProfile;
   }): OpenDocument {
     const doc: OpenDocument = {
       id: data.id,
@@ -170,6 +176,7 @@ function createWorkspaceState() {
       margins: data.margins,
       orientation: data.orientation,
       headerFooter: data.headerFooter,
+      styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
       revision: 0,
       recovered: true,
     };
