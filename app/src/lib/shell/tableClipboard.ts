@@ -48,7 +48,10 @@ export function pasteTableRange(view: EditorView, event: ClipboardEvent): boolea
   // En una selección de rango, empezar siempre en la esquina superior izquierda.
   const origin =
     selection instanceof CellSelection
-      ? map.rectBetween(selection.$anchorCell.pos - tableStart, selection.$headCell.pos - tableStart)
+      ? map.rectBetween(
+          selection.$anchorCell.pos - tableStart,
+          selection.$headCell.pos - tableStart,
+        )
       : rect;
   if (origin.top + rows.length > map.height || origin.left + width > map.width) return reject();
   const replacements: { pos: number; node: PMNode; text: string }[] = [];

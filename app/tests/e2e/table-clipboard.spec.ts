@@ -21,7 +21,9 @@ async function paste(page: Page, text: string) {
   }, text);
 }
 
-test("pegar TSV distribuye los datos por celdas y se deshace en una operación", async ({ page }) => {
+test("pegar TSV distribuye los datos por celdas y se deshace en una operación", async ({
+  page,
+}) => {
   await setup(page);
   const cells = editor(page).locator("table td");
   await cells.first().click();
