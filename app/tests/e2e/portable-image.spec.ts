@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
 
-const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=";
+const png =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=";
 
 test("insertar imagen local embebida deja el cursor fuera de la imagen", async ({ page }) => {
   await page.goto("/");
@@ -32,7 +33,10 @@ test("una imagen HTML remota no se incorpora al documento", async ({ page }) => 
   await editor.click();
   await editor.evaluate((el) => {
     const dt = new DataTransfer();
-    dt.setData("text/html", '<img data-ink-image src="https://example.invalid/a.png" alt="Figura">');
+    dt.setData(
+      "text/html",
+      '<img data-ink-image src="https://example.invalid/a.png" alt="Figura">',
+    );
     el.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
     );

@@ -93,7 +93,10 @@ export function normalizeClipboardHtml(html: string): string {
       if (element.hasAttribute("data-ink-image") && isPortableImage(src)) {
         const image = document.createElement("img");
         image.setAttribute("data-ink-image", "");
-        image.setAttribute("data-ink-width", validImageWidth(element.getAttribute("data-ink-width")));
+        image.setAttribute(
+          "data-ink-width",
+          validImageWidth(element.getAttribute("data-ink-width")),
+        );
         image.alt = alt.slice(0, 300);
         image.src = src;
         element.replaceWith(image);

@@ -340,10 +340,10 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
   await expect(paragraph).toHaveText("Informe técnico");
 });
 
-
 test("esquema 10 guarda y reabre una imagen portable en esquema 11", async ({ page }) => {
   const title = "Imagen-v10";
-  const src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=";
+  const src =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=";
   await installProjectMock(page, PROJECT_FOLDER, {
     schemaVersion: 10,
     id: "fixture-image",

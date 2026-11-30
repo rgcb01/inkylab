@@ -1080,7 +1080,9 @@ function registerRibbonRefinementCommands() {
         editor
           .chain()
           .focus()
-          .command(insertBlockAtom("portableImage", { src, alt: file.name.slice(0, 300), width: "75" }))
+          .command(
+            insertBlockAtom("portableImage", { src, alt: file.name.slice(0, 300), width: "75" }),
+          )
           .run();
       } catch {
         notices.reportError(m.image.invalid);
