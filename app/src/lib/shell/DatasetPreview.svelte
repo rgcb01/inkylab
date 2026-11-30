@@ -30,17 +30,17 @@
   const existing = untrack(() => (stored.status === "ready" ? stored.metadata : null));
   let fields = $state(
     initial.status === "ready"
-      ? Array.from({ length: initial.width }, (_, index) => ({
-          id: existing?.columns[index]?.id ?? `column-${index + 1}`,
-          label: existing?.columns[index]?.label ?? m.dataset.column(index + 1),
-          type: (existing?.columns[index]?.kind.type ?? "text") as "text" | "number",
-          unit: existing?.columns[index]?.kind.type === "number"
-            ? existing.columns[index].kind.unit
-            : "",
-          decimal: (existing?.columns[index]?.kind.type === "number"
-            ? existing.columns[index].kind.decimal
-            : "dot") as "dot" | "comma",
-        }))
+      ? Array.from({ length: initial.width }, (_, index) => {
+          const column = existing?.columns[index];
+          const kind = column?.kind;
+          return {
+            id: column?.id ?? `column-${index + 1}`,
+            label: column?.label ?? m.dataset.column(index + 1),
+            type: (kind?.type ?? "text") as "text" | "number",
+            unit: kind?.type === "number" ? kind.unit : "",
+            decimal: (kind?.type === "number" ? kind.decimal : "dot") as "dot" | "comma",
+          };
+        })
       : [],
   );
   let header = $state(existing?.firstRowHeader ?? false);
@@ -58,7 +58,7 @@
   function configuredColumns(rows: string[][]): DatasetColumn[] {
     return fields.map((field, index) => ({
       id: field.id,
-      label: header ? rows[0][index] : field.label,
+      label: existing ? field.label : header ? rows[0][index] : field.label,
       kind:
         field.type === "text"
           ? { type: "text" }
@@ -67,7 +67,7 @@
   }
 
   async function validate() {
-    if (snapshot.status !== "ready" || busy) return;
+    if (snapshot.status !== "ready" || busy || stored.status === "invalid") return;
     invalidate();
     busy = true;
     const rows = snapshot.rows;
@@ -82,7 +82,8 @@
   }
 
   function attach() {
-    if (snapshot.status !== "ready" || stored.status !== "none" || result?.status !== "valid") return;
+    if (snapshot.status !== "ready" || stored.status !== "none" || result?.status !== "valid")
+      return;
     const metadata: DatasetMetadata = {
       version: 1,
       id: crypto.randomUUID(),
