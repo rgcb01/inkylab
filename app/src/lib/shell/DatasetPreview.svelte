@@ -42,16 +42,17 @@
     if (snapshot.status !== "ready" || busy) return;
     invalidate();
     busy = true;
+    const rows = snapshot.rows;
     const columns: DatasetColumn[] = fields.map((field, index) => ({
       id: field.id,
-      label: header ? snapshot.status === "ready" ? snapshot.rows[0][index] : field.label : field.label,
+      label: header ? rows[0][index] : field.label,
       kind:
         field.type === "text"
           ? { type: "text" }
           : { type: "number", unit: field.unit, decimal: field.decimal },
     }));
     try {
-      result = await validateDataset(columns, header ? snapshot.rows.slice(1) : snapshot.rows);
+      result = await validateDataset(columns, header ? rows.slice(1) : rows);
     } catch {
       failed = true;
     } finally {
@@ -79,7 +80,7 @@
         {#if header}
           <span class="column-label">{snapshot.rows[0][index]}</span>
         {:else}
-          <TextInput id={`dataset-label-${index}`} ariaLabel={m.dataset.columnLabel} compact bind:value={field.label} oninput={invalidate} />
+          <TextInput id={`dataset-label-${index}`} ariaLabel={m.dataset.columnLabel} compact bind:value={() => field.label, (value) => { field.label = value; invalidate(); }} />
         {/if}
         <Select
           id={`dataset-kind-${index}`}
@@ -96,7 +97,7 @@
           }}
         />
         {#if field.type === "number"}
-          <TextInput id={`dataset-unit-${index}`} ariaLabel={m.dataset.unit} compact placeholder={m.dataset.unit} bind:value={field.unit} oninput={invalidate} />
+          <TextInput id={`dataset-unit-${index}`} ariaLabel={m.dataset.unit} compact placeholder={m.dataset.unit} bind:value={() => field.unit, (value) => { field.unit = value; invalidate(); }} />
           <Select
             id={`dataset-decimal-${index}`}
             label={m.dataset.decimal}
