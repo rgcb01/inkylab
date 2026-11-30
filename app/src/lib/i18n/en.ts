@@ -31,6 +31,11 @@ export const en: Messages = {
       "Close again to quit anyway.",
   },
 
+  clipboard: {
+    pastePlain: "Paste plain text",
+    changedSelection: "Paste cancelled: the document or selection changed while reading.",
+  },
+
   paragraphFormat: {
     group: "Paragraph formatting",
     inkAlign: "Alignment",
@@ -149,7 +154,7 @@ export const en: Messages = {
     findReplace: "Finds and replaces text in the document.",
     copy: "Copies the current selection to the clipboard (Ctrl+C on the page).",
     cut: "Cuts the current selection to the clipboard (Ctrl+X on the page).",
-    paste: "Pastes clipboard text at the cursor position, without formatting.",
+    paste: "Pastes supported formatting when available; otherwise pastes plain text.",
     horizontalRule: "Horizontal separator between blocks.",
     newPage:
       "Starts a page on a new sheet that can have its own size, margins and orientation (Inspector › This page).",

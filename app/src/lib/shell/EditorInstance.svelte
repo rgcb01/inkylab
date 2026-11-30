@@ -9,6 +9,7 @@
   import { Plot } from "./PlotExtension";
   import { Diagram } from "./DiagramExtension";
   import { FindReplace } from "./FindReplaceExtension";
+  import { normalizeClipboardHtml } from "./clipboardFormatting";
   import { ParagraphFormat } from "./ParagraphFormatExtension";
   import {
     TextFamily,
@@ -87,6 +88,7 @@
       ],
       content: initialContent,
       editorProps: {
+        transformPastedHTML: normalizeClipboardHtml,
         // Función: ProseMirror la reevalúa en cada actualización de la vista,
         // así que nunca vuelve a un nombre viejo.
         attributes: () => ({ "aria-label": m.document.label(doc.title) }),

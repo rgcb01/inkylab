@@ -6,6 +6,19 @@
 
 ## Milestone actual
 
+**B03 — portapapeles enriquecido (rama dependiente de B02)**: Ctrl+V
+normaliza estilos compatibles de HTML externo a las marcas B01/B02
+mediante un template inerte y el esquema del editor. Pegar en la cinta
+intenta leer HTML vía Clipboard API y cae a texto nativo si no está
+disponible; comando Pegar solo texto en la paleta. Si cambia el documento
+o la selección durante una lectura, se cancela. Sin nuevo esquema ni
+permisos Tauri. Tres pruebas nuevas; CI pendiente. Fuentes/colores
+desconocidos y formatos complejos no se reproducen exactamente; imágenes
+se sustituyen por texto alternativo hasta B04. WebView2 y Word reales
+pendientes de verificación; no se declara seguridad exhaustiva ni
+compatibilidad completa con HTML.
+
+
 **B02 — formato de párrafo (rama apilada sobre B01)**: atributos
 acotados para alineación, interlineado y sangrías izquierda/primera
 línea. Aplicación a párrafos/títulos seleccionados en una sola
