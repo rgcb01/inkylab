@@ -165,6 +165,12 @@ de pretender que toda simulación científica posible ya está implementada.
 
 ## Siguiente tramo — estabilización e InkNote Alpha (2026-11-29)
 
+PR #2 fusionado: estabilización de las pruebas de paginación y
+persistencia con 540 pruebas aprobadas; comprobación nativa y benchmarks
+aún pendientes. B01 en revisión: familias locales, tamaños, colores,
+resaltado y super/subíndice; esquema 9. No se cierra B01 hasta validar
+edición, migración, guardado, reapertura e impresión.
+
 El PR #1 ya está fusionado en `main`: ecuaciones MathLive en bloque
 optativas en el grafo de cálculo, esquema 8, Buscar/Reemplazar robusto
 y normalización del formato de CI. El primer CI de main fue exitoso,

@@ -48,7 +48,7 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 8;
+          if (cmd === "file_schema_version") return 9;
           if (cmd === "evaluate_sheet") {
             const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
             return blocks.map((b) => ({
@@ -160,7 +160,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(8);
+  expect(saved.schemaVersion).toBe(9);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -232,7 +232,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(8);
+    expect(saved.schemaVersion).toBe(9);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -251,3 +251,49 @@ for (const version of [7, 8]) {
     await expect.poll(async () => (await readSaved()).content).toContain(`data-math-id="${id}"`);
   });
 }
+
+test("esquema 8 abre sin marcas y guarda/reabre tipografía del esquema 9", async ({ page }) => {
+  const title = "Tipografia-v8";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 8,
+    id: "fixture-typography",
+    title,
+    content: "<p>Texto anterior</p>",
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  const recent = page.locator(".recent-item:visible").filter({ hasText: title }).first();
+  await recent.click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await expect(editor).toHaveText("Texto anterior");
+  await expect(editor.locator("[data-ink-font]")).toHaveCount(0);
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await editor.evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData(
+      "text/html",
+      '<p><span data-ink-font="mono"><span data-ink-size="18"><span data-ink-color="red"><span data-ink-highlight="yellow"><sup>2</sup></span></span></span></span></p>',
+    );
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(editor.locator('[data-ink-font="mono"]')).toHaveText("2");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+  const readSaved = () =>
+    page.evaluate((path) => {
+      const dump = (
+        window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+      ).__fsDump();
+      return JSON.parse(dump.contents[path]) as Fixture;
+    }, savedPath);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(9);
+  expect((await readSaved()).content).toContain('data-ink-font="mono"');
+  await clickRibbonCommand(page, "Cerrar documento", "Documento");
+  await expect(page.locator(".document-tab")).toHaveCount(0);
+  await recent.click();
+  await expect(editor.locator('[data-ink-size="18"]')).toHaveText("2");
+  await expect(editor.locator('[data-ink-color="red"]')).toHaveText("2");
+  await expect(editor.locator('[data-ink-highlight="yellow"]')).toHaveText("2");
+  await expect(editor.locator("sup")).toHaveText("2");
+});

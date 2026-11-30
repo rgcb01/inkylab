@@ -5,6 +5,7 @@ import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapter
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
+import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 
 /**
  * Configuración DECLARATIVA de la cinta de producción (R01, ver
@@ -129,6 +130,39 @@ export function ribbonTabs(): TabSpec[] {
             { command: "format.underline" },
             { command: "format.strike" },
             { command: "format.clearFormatting" },
+          ],
+        },
+        {
+          id: "typography",
+          label: m.typography.group,
+          priority: 2,
+          items: [
+            {
+              menu: "home.fontFamily",
+              label: m.typography.family,
+              icon: "paragraph",
+              commands: [...Object.keys(FONT_FAMILIES), "default"].map((v) => `format.textFamily.${v}`),
+            },
+            {
+              menu: "home.fontSize",
+              label: m.typography.size,
+              icon: "heading1",
+              commands: [...FONT_SIZES, "default"].map((v) => `format.textSize.${v}`),
+            },
+            {
+              menu: "home.textColor",
+              label: m.typography.color,
+              icon: "underline",
+              commands: [...Object.keys(TEXT_COLORS), "default"].map((v) => `format.textColor.${v}`),
+            },
+            {
+              menu: "home.textHighlight",
+              label: m.typography.highlight,
+              icon: "bold",
+              commands: [...Object.keys(HIGHLIGHT_COLORS), "default"].map((v) => `format.textHighlight.${v}`),
+            },
+            { command: "format.superscript" },
+            { command: "format.subscript" },
           ],
         },
         {

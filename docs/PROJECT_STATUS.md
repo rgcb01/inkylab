@@ -6,6 +6,16 @@
 
 ## Milestone actual
 
+**B01 — primera porción (rama de revisión)**: fuentes locales, tamaños
+en puntos, colores de texto y resaltado con paleta fija y super/subíndice
+de texto. Marcas independientes, valores acotados, comandos del registro
+y grupo Tipografía en Inicio; esquema 9 (migración aditiva de 8).
+Pruebas de edición y reapertura preparadas, CI pendiente. Aún no incluye
+fuentes del sistema, color arbitrario, formato de párrafo ni portapapeles
+enriquecido. PR #2 fusionado con 397 Playwright y 143 Rust aprobadas;
+validación nativa y rendimiento de la fase A siguen pendientes.
+
+
 **Estabilización posterior a la fusión del PR #1 (2026-11-29)**: `main`
 (`b6179ae`) incluye MathLive reactivo y Buscar/Reemplazar. CI de la rama:
 395 Playwright + 143 Rust; CI posterior a la fusión: 394 Playwright

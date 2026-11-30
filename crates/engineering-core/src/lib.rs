@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 8;
+pub const FILE_SCHEMA_VERSION: u32 = 9;
 
 pub mod contract;
 pub mod expression;
@@ -36,7 +36,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_8_since_live_math() {
+    fn file_schema_version_is_9_since_text_formatting() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -55,7 +55,8 @@ mod tests {
         // probado en las pruebas e2e de persistencia.
         // 7 → 8: ecuaciones en bloque con evaluación optativa e id estable.
         // La ausencia de data-live conserva la ecuación como notación.
-        assert_eq!(FILE_SCHEMA_VERSION, 8);
+        // 8 → 9: marcas portables de formato de texto, sin alterar las anteriores.
+        assert_eq!(FILE_SCHEMA_VERSION, 9);
     }
 
     #[test]
