@@ -71,7 +71,12 @@
   <p>{m.dataset.previewHint}</p>
   {#if snapshot.status === "ready"}
     <label class="header-option">
-      <input type="checkbox" bind:checked={header} disabled={busy || snapshot.rows.length < 2} onchange={invalidate} />
+      <input
+        type="checkbox"
+        bind:checked={header}
+        disabled={busy || snapshot.rows.length < 2}
+        onchange={invalidate}
+      />
       {m.dataset.firstRowHeader}
     </label>
     {#each fields as field, index (field.id)}
@@ -80,7 +85,18 @@
         {#if header}
           <span class="column-label">{snapshot.rows[0][index]}</span>
         {:else}
-          <TextInput id={`dataset-label-${index}`} ariaLabel={m.dataset.columnLabel} compact bind:value={() => field.label, (value) => { field.label = value; invalidate(); }} />
+          <TextInput
+            id={`dataset-label-${index}`}
+            ariaLabel={m.dataset.columnLabel}
+            compact
+            bind:value={
+              () => field.label,
+              (value) => {
+                field.label = value;
+                invalidate();
+              }
+            }
+          />
         {/if}
         <Select
           id={`dataset-kind-${index}`}
@@ -97,7 +113,19 @@
           }}
         />
         {#if field.type === "number"}
-          <TextInput id={`dataset-unit-${index}`} ariaLabel={m.dataset.unit} compact placeholder={m.dataset.unit} bind:value={() => field.unit, (value) => { field.unit = value; invalidate(); }} />
+          <TextInput
+            id={`dataset-unit-${index}`}
+            ariaLabel={m.dataset.unit}
+            compact
+            placeholder={m.dataset.unit}
+            bind:value={
+              () => field.unit,
+              (value) => {
+                field.unit = value;
+                invalidate();
+              }
+            }
+          />
           <Select
             id={`dataset-decimal-${index}`}
             label={m.dataset.decimal}
@@ -108,20 +136,26 @@
               { value: "comma", label: m.dataset.comma },
             ]}
             onchange={(event) => {
-              field.decimal = (event.target as HTMLSelectElement).value === "comma" ? "comma" : "dot";
+              field.decimal =
+                (event.target as HTMLSelectElement).value === "comma" ? "comma" : "dot";
               invalidate();
             }}
           />
         {/if}
       </fieldset>
     {/each}
-    <Button size="sm" disabled={busy} onclick={validate}>{busy ? m.dataset.validating : m.dataset.validate}</Button>
+    <Button size="sm" disabled={busy} onclick={validate}
+      >{busy ? m.dataset.validating : m.dataset.validate}</Button
+    >
     {#if failed}
       <p role="alert">{m.dataset.unavailable}</p>
     {:else if result?.status === "invalid"}
       <p role="alert">
         {m.dataset.errors[result.error.code]}
-        {m.dataset.location(result.error.row === null ? null : result.error.row + (header ? 1 : 0), result.error.column)}
+        {m.dataset.location(
+          result.error.row === null ? null : result.error.row + (header ? 1 : 0),
+          result.error.column,
+        )}
       </p>
     {:else if result?.status === "valid"}
       <p role="status">{m.dataset.valid(result.cells.length)}</p>
