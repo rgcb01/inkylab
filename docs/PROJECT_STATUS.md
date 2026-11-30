@@ -6,6 +6,18 @@
 
 ## Milestone actual
 
+**M10.2a — pegar rangos TSV (rama dependiente de M10.1)**: desde texto
+tabulado rectangular dentro de una tabla, distribuye las entradas
+literalmente por celdas existentes. Conserva coma/punto decimal y
+estructura, no ejecuta fórmulas; una sola operación de deshacer.
+Rechaza rangos irregulares, fuera de límites, celdas combinadas o
+destinos con bloques científicos, sin modificaciones parciales.
+HTML enriquecido sigue usando ProseMirror. Límite 1000 celdas y
+100000 caracteres. Tres pruebas E2E nuevas. Sin cambio de esquema.
+CI pendiente; copiar rangos, crecimiento automático, TSV citado,
+importación CSV y referencias/datasets siguen pendientes.
+
+
 **M10.1 — navegación de cálculos en tablas (en revisión)**. Se retoma
 M10 desde el cierre de la etapa B. Tab/Mayús+Tab desde el input de un
 cálculo navega por celdas vecinas con TableMap, enfoca texto o cálculo

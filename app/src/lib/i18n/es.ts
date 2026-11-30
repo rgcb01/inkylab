@@ -104,6 +104,8 @@ export const es = {
   },
 
   clipboard: {
+    invalidTableRange:
+      "No se pegó el rango: debe ser rectangular, caber en la tabla y no reemplazar cálculos ni celdas combinadas.",
     pastePlain: "Pegar solo texto",
     changedSelection: "No se pegó: cambió el documento o la selección durante la lectura.",
   },
