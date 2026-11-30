@@ -1,0 +1,88 @@
+import { test, expect } from "@playwright/test";
+import { Schema } from "@tiptap/pm/model";
+import { EditorState } from "@tiptap/pm/state";
+import { attachDataset, readStoredDataset } from "../../src/lib/shell/datasetTableStorage";
+import type { DatasetMetadata } from "../../src/lib/shell/datasetMetadata";
+
+const schema = new Schema({
+  nodes: {
+    doc: { content: "table+" },
+    table: {
+      content: "tableRow+",
+      tableRole: "table",
+      attrs: { datasetMetadata: { default: null } },
+    },
+    tableRow: { content: "tableCell+", tableRole: "row" },
+    tableCell: {
+      content: "paragraph",
+      tableRole: "cell",
+      attrs: {
+        colspan: { default: 1 },
+        rowspan: { default: 1 },
+        colwidth: { default: null },
+        datasetColumnId: { default: null },
+      },
+    },
+    paragraph: { content: "text*" },
+    text: {},
+  },
+});
+
+const metadata: DatasetMetadata = {
+  version: 1,
+  id: "00000000-0000-4000-8000-000000000001",
+  firstRowHeader: true,
+  columns: [
+    {
+      id: "00000000-0000-4000-8000-000000000002",
+      label: "Current",
+      kind: { type: "number", unit: "mA", decimal: "comma" },
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000003",
+      label: "Note",
+      kind: { type: "text" },
+    },
+  ],
+};
+
+function fixture() {
+  const cell = (value: string) =>
+    schema.node("tableCell", null, schema.node("paragraph", null, schema.text(value)));
+  const row = (values: string[]) => schema.node("tableRow", null, values.map(cell));
+  const table = schema.node("table", null, [row(["Current", "Note"]), row(["2,5", " A "])]);
+  const state = EditorState.create({ doc: schema.node("doc", null, [table, table]) });
+  return { state, table };
+}
+
+test("attaches metadata atomically without changing the raw table text", () => {
+  const { state, table } = fixture();
+  const transaction = attachDataset(state, 0, table, metadata);
+  expect(transaction).not.toBeNull();
+  const next = state.apply(transaction!);
+  const stored = next.doc.firstChild!;
+  expect(stored.textContent).toBe(table.textContent);
+  expect(readStoredDataset(stored)).toEqual({
+    status: "ready",
+    metadata,
+    rows: [["2,5", " A "]],
+  });
+  expect(readStoredDataset(next.doc.lastChild!)).toEqual({ status: "none" });
+  const reopened = schema.nodeFromJSON(next.doc.toJSON());
+  expect(readStoredDataset(reopened.firstChild!)).toEqual(readStoredDataset(stored));
+  expect(attachDataset(next, 0, table, metadata)).toBeNull();
+  expect(attachDataset(next, stored.nodeSize, next.doc.lastChild!, metadata)).toBeNull();
+});
+
+test("refuses missing column marks instead of guessing units by position", () => {
+  const { state, table } = fixture();
+  const attached = state.apply(attachDataset(state, 0, table, metadata)!);
+  const stored = attached.doc.firstChild!;
+  const cellPos = 2;
+  const cell = attached.doc.nodeAt(cellPos)!;
+  const invalid = attached.apply(
+    attached.tr.setNodeMarkup(cellPos, undefined, { ...cell.attrs, datasetColumnId: null }),
+  );
+  expect(readStoredDataset(invalid.doc.firstChild!)).toEqual({ status: "invalid" });
+  expect(attachDataset(attached, 0, stored, metadata)).toBeNull();
+});
