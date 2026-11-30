@@ -32,6 +32,7 @@ async function setup(page: Page) {
                 { kind: "missing" },
                 { kind: "missing" },
               ],
+              [{ kind: "missing" }, { kind: "missing" }, { kind: "missing" }],
             ],
           };
         }
@@ -43,7 +44,7 @@ async function setup(page: Page) {
   await newDocument(page);
   await editor(page).click();
   await clickRibbonCommand(page, "Tabla", "Insertar");
-  const cells = editor(page).locator("table td");
+  const cells = editor(page).locator("table th, table td");
   await cells.first().click();
   await editor(page).evaluate((el) => {
     const data = new DataTransfer();
@@ -80,10 +81,13 @@ test("configura encabezados y columnas y valida una copia literal sin editar la 
         { id: "column-2", label: "Nota", kind: { type: "text" } },
         { id: "column-3", label: "Extra", kind: { type: "text" } },
       ],
-      rows: [["2,5", "", ""]],
+      rows: [
+        ["2,5", "", ""],
+        ["", "", ""],
+      ],
     },
   ]);
-  await expect(cells).toHaveText(["Corriente", "Nota", "Extra", "2,5", "", ""]);
+  await expect(cells).toHaveText(["Corriente", "Nota", "Extra", "2,5", "", "", "", "", ""]);
   await cells.nth(3).click();
   await page.keyboard.press("End");
   await page.keyboard.type("0");
