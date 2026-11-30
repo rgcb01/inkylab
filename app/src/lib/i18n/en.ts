@@ -6,6 +6,10 @@ export const en: Messages = {
 
   dataset: {
     title: "Scientific dataset",
+    attach: "Save dataset configuration",
+    storedHint: "Configuration saved in the document. Edit data in the table.",
+    invalidStored: "Inconsistent dataset. Repair its identities before validating.",
+    attachFailed: "Could not save the dataset configuration.",
     previewHint: "Temporary preview. Editing the table resets the configuration.",
     firstRowHeader: "Use first row as header",
     column: (index: number) => `Column ${index}`,
