@@ -806,9 +806,7 @@ function registerRibbonRefinementCommands() {
         checked: () => {
           const editor = activeEditorState.editor;
           if (!editor) return false;
-          return value === "default"
-            ? !editor.isActive(mark)
-            : editor.isActive(mark, { value });
+          return value === "default" ? !editor.isActive(mark) : editor.isActive(mark, { value });
         },
         execute: () => {
           const chain = activeEditorState.editor?.chain().focus();
@@ -822,7 +820,10 @@ function registerRibbonRefinementCommands() {
   registerMark(
     "textFamily",
     Object.keys(FONT_FAMILIES),
-    (v) => m.typography.familyOption(v === "default" ? m.typography.default : FONT_FAMILIES[v as keyof typeof FONT_FAMILIES]),
+    (v) =>
+      m.typography.familyOption(
+        v === "default" ? m.typography.default : FONT_FAMILIES[v as keyof typeof FONT_FAMILIES],
+      ),
     "paragraph",
   );
   registerMark(

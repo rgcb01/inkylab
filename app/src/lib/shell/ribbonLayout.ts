@@ -141,7 +141,9 @@ export function ribbonTabs(): TabSpec[] {
               menu: "home.fontFamily",
               label: m.typography.family,
               icon: "paragraph",
-              commands: [...Object.keys(FONT_FAMILIES), "default"].map((v) => `format.textFamily.${v}`),
+              commands: [...Object.keys(FONT_FAMILIES), "default"].map(
+                (v) => `format.textFamily.${v}`,
+              ),
             },
             {
               menu: "home.fontSize",
@@ -153,13 +155,17 @@ export function ribbonTabs(): TabSpec[] {
               menu: "home.textColor",
               label: m.typography.color,
               icon: "underline",
-              commands: [...Object.keys(TEXT_COLORS), "default"].map((v) => `format.textColor.${v}`),
+              commands: [...Object.keys(TEXT_COLORS), "default"].map(
+                (v) => `format.textColor.${v}`,
+              ),
             },
             {
               menu: "home.textHighlight",
               label: m.typography.highlight,
               icon: "bold",
-              commands: [...Object.keys(HIGHLIGHT_COLORS), "default"].map((v) => `format.textHighlight.${v}`),
+              commands: [...Object.keys(HIGHLIGHT_COLORS), "default"].map(
+                (v) => `format.textHighlight.${v}`,
+              ),
             },
             { command: "format.superscript" },
             { command: "format.subscript" },

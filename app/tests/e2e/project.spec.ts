@@ -275,7 +275,9 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía del esquema 9", asyn
       "text/html",
       '<p><span data-ink-font="mono"><span data-ink-size="18"><span data-ink-color="red"><span data-ink-highlight="yellow"><sup>2</sup></span></span></span></span></p>',
     );
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+    );
   });
   await expect(editor.locator('[data-ink-font="mono"]')).toHaveText("2");
   await clickRibbonCommand(page, "Guardar", "Guardado");
