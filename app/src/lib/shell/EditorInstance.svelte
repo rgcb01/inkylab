@@ -11,6 +11,7 @@
   import { Diagram } from "./DiagramExtension";
   import { FindReplace } from "./FindReplaceExtension";
   import { normalizeClipboardHtml } from "./clipboardFormatting";
+  import { pasteTableRange } from "./tableClipboard";
   import { ParagraphFormat } from "./ParagraphFormatExtension";
   import { PortableImage } from "./PortableImageExtension";
   import {
@@ -99,6 +100,7 @@
       content: initialContent,
       editorProps: {
         transformPastedHTML: normalizeClipboardHtml,
+        handlePaste: (view, event) => pasteTableRange(view, event),
         handleDOMEvents: {
           click: (_view, event) => {
             if (event.target instanceof Element && event.target.closest("a[href]"))

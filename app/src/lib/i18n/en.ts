@@ -98,6 +98,8 @@ export const en: Messages = {
   },
 
   clipboard: {
+    invalidTableRange:
+      "The range was not pasted: it must be rectangular, fit the table, and not replace calculations or merged cells.",
     pastePlain: "Paste plain text",
     changedSelection: "Paste cancelled: the document or selection changed while reading.",
   },
