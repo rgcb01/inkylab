@@ -4,6 +4,8 @@
   import { StarterKit } from "@tiptap/starter-kit";
   import { safeLinkAddress } from "./linkAddress";
   import { TableKit } from "@tiptap/extension-table";
+  import { DatasetTableStorage } from "./datasetTableStorage";
+  import { prepareDatasetPaste } from "./datasetPaste";
   import { MathInline } from "./MathInlineExtension";
   import { MathBlock } from "./MathBlockExtension";
   import { Calculation } from "./CalculationExtension";
@@ -72,6 +74,7 @@
         Superscript,
         Subscript,
         TableKit.configure({ table: { resizable: true } }),
+        DatasetTableStorage,
         MathInline,
         MathBlock,
         Calculation,
@@ -100,6 +103,7 @@
       content: initialContent,
       editorProps: {
         transformPastedHTML: normalizeClipboardHtml,
+        transformPasted: (slice) => prepareDatasetPaste(slice),
         handlePaste: (view, event) => pasteTableRange(view, event),
         clipboardTextSerializer: serializeTableClipboardText,
         handleDOMEvents: {
