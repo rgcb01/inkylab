@@ -58,7 +58,11 @@ function template(id: keyof typeof KEYS, status: TemplateStatus): DocumentTempla
     id,
     status,
     styleProfile:
-      id === "lab-report" ? "technical" : id === "technical-report" ? "editorial" : DEFAULT_STYLE_PROFILE,
+      id === "lab-report"
+        ? "technical"
+        : id === "technical-report"
+          ? "editorial"
+          : DEFAULT_STYLE_PROFILE,
     get name() {
       return t().name;
     },
