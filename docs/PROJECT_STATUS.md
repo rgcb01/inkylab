@@ -6,6 +6,20 @@
 
 ## Milestone actual
 
+**B05.2 — editor de estilos semánticos (rama dependiente de B05.1)**:
+ajustes por texto normal y títulos 1–3, aplicados a todos los bloques
+de ese rol. Fuente, tamaño, peso, color semántico, alineación,
+interlineado y espaciado anterior/posterior, con herencia y reset por
+rol. Esquema 14, validación de valores cerrados y guardado/recuperación.
+Una nueva prueba E2E y extensión de la prueba de round-trip de perfil.
+No modifica el HTML ni el formato directo. Los ajustes se mantienen
+al cambiar de perfil. No son aún estilos de nombre libre, ni tienen
+historial de deshacer independiente; faltan galería, plantillas de
+usuario y comprobación nativa/impresión. CI pendiente.
+B04.2b fusionado (22efd4b), B04.3 aún en validación, B05.1 recibió
+el parche exacto de Prettier.
+
+
 **B05.1 — perfiles de estilo (rama dependiente de B04.3)**: clásico
 (con apariencia anterior), editorial y técnico, seleccionables en el
 inspector. Tipografía base, jerarquía de títulos y espaciado de

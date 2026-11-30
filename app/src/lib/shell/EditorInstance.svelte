@@ -146,6 +146,7 @@
     void doc.margins;
     void doc.orientation;
     void doc.styleProfile;
+    void doc.styleOverrides;
     if (editor) requestRelayout(editor.view);
   });
 

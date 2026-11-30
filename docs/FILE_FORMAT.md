@@ -17,7 +17,17 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 13, B05.1: perfiles de estilo)
+### Esquema actual (versión 14, B05.2: ajustes de estilos)
+
+`styleOverrides` es un objeto opcional y disperso por rol semántico
+(`p`, `h1`, `h2`, `h3`). Cada rol admite valores acotados de fuente,
+tamaño en pt, peso, color semántico, alineación, interlineado y espacio
+anterior/posterior en pt. Valores no reconocidos se ignoran; ausencia
+hereda del perfil activo. No admite CSS arbitrario. Se guarda junto al
+perfil, incluso en recuperación. El HTML y las marcas directas no
+se modifican. Migración 13 → 14 aditiva.
+
+### Esquema 13 (B05.1: perfiles de estilo)
 
 Campo opcional `styleProfile` en el JSON: `classic`, `editorial` o
 `technical`. Ausente o desconocido → `classic`, que reproduce la

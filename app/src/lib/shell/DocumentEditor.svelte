@@ -1,5 +1,6 @@
 <script lang="ts">
   import { renderCell } from "./headerFooter";
+  import { styleOverrideVariables } from "./documentStyles";
   import { pageRule } from "./printPage";
 
   // Regla @page con el tamaño del documento activo (print.css): así
@@ -88,7 +89,7 @@
     class:active={doc.id === workspace.activeId}
     style="width: {widthPx}px; min-height: calc({last.heightsBefore + last.heightPx}px + {pages -
       1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
-      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm;"
+      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm; {styleOverrideVariables(doc.styleOverrides)}"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
     data-style-profile={doc.styleProfile}
     data-zoom={effectiveZoom(doc)}
@@ -472,6 +473,46 @@
   }
   .editor-slot :global(.tiptap h3) {
     font-size: var(--ink-h3-size, 1.1em);
+  }
+  .editor-slot :global(.tiptap p) {
+    font-family: var(--ink-style-p-family, inherit);
+    font-size: var(--ink-style-p-size, inherit);
+    font-weight: var(--ink-style-p-weight, inherit);
+    color: var(--ink-style-p-color, inherit);
+    text-align: var(--ink-style-p-align, inherit);
+    line-height: var(--ink-style-p-leading, inherit);
+    margin-top: var(--ink-style-p-before, 0);
+    margin-bottom: var(--ink-style-p-after, var(--ink-paragraph-spacing, 0.65em));
+  }
+  .editor-slot :global(.tiptap h1) {
+    font-family: var(--ink-style-h1-family, inherit);
+    font-size: var(--ink-style-h1-size, var(--ink-h1-size, 1.6em));
+    font-weight: var(--ink-style-h1-weight, var(--ink-heading-weight, 600));
+    color: var(--ink-style-h1-color, inherit);
+    text-align: var(--ink-style-h1-align, inherit);
+    line-height: var(--ink-style-h1-leading, 1.25);
+    margin-top: var(--ink-style-h1-before, 0);
+    margin-bottom: var(--ink-style-h1-after, 0.5em);
+  }
+  .editor-slot :global(.tiptap h2) {
+    font-family: var(--ink-style-h2-family, inherit);
+    font-size: var(--ink-style-h2-size, var(--ink-h2-size, 1.25em));
+    font-weight: var(--ink-style-h2-weight, var(--ink-heading-weight, 600));
+    color: var(--ink-style-h2-color, inherit);
+    text-align: var(--ink-style-h2-align, inherit);
+    line-height: var(--ink-style-h2-leading, 1.25);
+    margin-top: var(--ink-style-h2-before, 1.2em);
+    margin-bottom: var(--ink-style-h2-after, 0.5em);
+  }
+  .editor-slot :global(.tiptap h3) {
+    font-family: var(--ink-style-h3-family, inherit);
+    font-size: var(--ink-style-h3-size, var(--ink-h3-size, 1.1em));
+    font-weight: var(--ink-style-h3-weight, var(--ink-heading-weight, 600));
+    color: var(--ink-style-h3-color, inherit);
+    text-align: var(--ink-style-h3-align, inherit);
+    line-height: var(--ink-style-h3-leading, 1.25);
+    margin-top: var(--ink-style-h3-before, 1.2em);
+    margin-bottom: var(--ink-style-h3-after, 0.5em);
   }
   .editor-slot :global(.tiptap blockquote) {
     margin: 0 0 1em 0;

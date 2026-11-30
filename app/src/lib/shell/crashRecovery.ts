@@ -123,6 +123,7 @@ export async function recoverUnsavedDocuments(): Promise<number> {
         orientation: fields.orientation,
         headerFooter: fields.headerFooter,
         styleProfile: fields.styleProfile,
+        styleOverrides: fields.styleOverrides,
       });
       if (fields.newerSchema) notices.reportError(newerSchemaMessage(fields.title));
       recovered++;

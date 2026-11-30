@@ -13,3 +13,77 @@ export function isStyleProfile(value: unknown): value is StyleProfile {
 export function normalizeStyleProfile(value: unknown): StyleProfile {
   return isStyleProfile(value) ? value : DEFAULT_STYLE_PROFILE;
 }
+
+/** Overrides dispersos por rol semántico. Ausencia = heredar del perfil.
+ * Valores cerrados: los archivos nunca proporcionan CSS directamente.
+ */
+export const STYLE_ROLES = ["p", "h1", "h2", "h3"] as const;
+export type StyleRole = (typeof STYLE_ROLES)[number];
+export const STYLE_OPTIONS = {
+  family: ["serif", "sans", "mono"],
+  size: ["8", "10", "11", "12", "14", "16", "18", "20", "24", "28", "32", "36", "48"],
+  weight: ["400", "600", "700"],
+  color: ["text", "accent", "secondary"],
+  align: ["left", "center", "right", "justify"],
+  leading: ["1", "1.15", "1.25", "1.35", "1.5", "1.65", "2"],
+  before: ["0", "3", "6", "9", "12", "18", "24"],
+  after: ["0", "3", "6", "9", "12", "18", "24"],
+} as const;
+export type StyleField = keyof typeof STYLE_OPTIONS;
+export const STYLE_FIELDS = Object.keys(STYLE_OPTIONS) as StyleField[];
+export type StyleOverride = Partial<Record<StyleField, string>>;
+export type DocumentStyleOverrides = Partial<Record<StyleRole, StyleOverride>>;
+
+export function isStyleValue(field: StyleField, value: unknown): value is string {
+  return typeof value === "string" && (STYLE_OPTIONS[field] as readonly string[]).includes(value);
+}
+
+export function normalizeStyleOverrides(value: unknown): DocumentStyleOverrides {
+  const result: DocumentStyleOverrides = {};
+  if (!value || typeof value !== "object") return result;
+  const raw = value as Record<string, unknown>;
+  for (const role of STYLE_ROLES) {
+    const entry = raw[role];
+    if (!entry || typeof entry !== "object") continue;
+    const source = entry as Record<string, unknown>;
+    const override: StyleOverride = {};
+    for (const field of STYLE_FIELDS) {
+      const v = source[field];
+      if (isStyleValue(field, v)) override[field] = v;
+    }
+    if (Object.keys(override).length) result[role] = override;
+  }
+  return result;
+}
+
+const FAMILIES: Readonly<Record<string, string>> = {
+  serif: '"STIX Two Text", Georgia, serif',
+  sans: '"IBM Plex Sans", Arial, sans-serif',
+  mono: '"IBM Plex Mono", monospace',
+};
+const COLORS: Readonly<Record<string, string>> = {
+  text: "var(--document-text)",
+  accent: "var(--document-accent)",
+  secondary: "var(--document-text-secondary)",
+};
+
+export function styleOverrideVariables(value: unknown): string {
+  const overrides = normalizeStyleOverrides(value);
+  const variables: string[] = [];
+  for (const role of STYLE_ROLES) {
+    for (const field of STYLE_FIELDS) {
+      const v = overrides[role]?.[field];
+      if (!v) continue;
+      const css =
+        field === "family"
+          ? FAMILIES[v]
+          : field === "color"
+            ? COLORS[v]
+            : field === "size" || field === "before" || field === "after"
+              ? `${v}pt`
+              : v;
+      variables.push(`--ink-style-${role}-${field}: ${css};`);
+    }
+  }
+  return variables.join(" ");
+}
