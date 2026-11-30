@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { clickRibbonCommand } from "./ribbonTestUtils";
 
 /**
  * Proyecto (ADR-0008 §4), primera porción: una carpeta con manifiesto
@@ -15,83 +16,107 @@ import { test, expect, type Page } from "@playwright/test";
 
 type FsEntry = { isFile: boolean; isDirectory: boolean; name: string };
 
-async function installProjectMock(page: Page, folder: string) {
-  await page.addInitScript((folder) => {
-    const w = window as unknown as Record<string, unknown>;
-    let next = 1;
-    w.isTauri = true;
-    const files = new Map<string, Uint8Array>();
-    const dirs = new Set<string>();
-    const encoder = new TextEncoder();
-    const decoder = new TextDecoder();
-    const parentOf = (p: string) => p.slice(0, p.lastIndexOf("\\"));
+type Fixture = { schemaVersion: number; id: string; title: string; content: string };
 
-    w.__TAURI_INTERNALS__ = {
-      metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
-      transformCallback(cb: unknown) {
-        const id = next++;
-        w[`_${id}`] = cb;
-        return id;
-      },
-      unregisterCallback() {},
-      async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-        if (cmd === "file_schema_version") return 6;
-        if (cmd === "plugin:event|listen") return next++;
-        if (cmd === "plugin:path|join") return (args as { paths: string[] }).paths.join("\\");
-        if (cmd === "plugin:dialog|open") return folder;
-        if (cmd === "plugin:fs|mkdir") {
-          const p = (args as { path: string }).path;
-          dirs.add(p);
-          for (let d = parentOf(p); d; d = parentOf(d)) dirs.add(d);
-          return null;
-        }
-        if (cmd === "plugin:fs|exists") {
-          const p = (args as { path: string }).path;
-          return files.has(p) || dirs.has(p);
-        }
-        if (cmd === "plugin:fs|read_dir") {
-          const p = (args as { path: string }).path;
-          if (!dirs.has(p)) throw new Error(`no existe: ${p}`);
-          const out: FsEntry[] = [];
-          for (const fp of files.keys()) {
-            if (parentOf(fp) === p)
-              out.push({ isFile: true, isDirectory: false, name: fp.slice(p.length + 1) });
+async function installProjectMock(page: Page, folder: string, fixture?: Fixture) {
+  await page.addInitScript(
+    ({ folder, fixture }) => {
+      const w = window as unknown as Record<string, unknown>;
+      let next = 1;
+      w.isTauri = true;
+      const files = new Map<string, Uint8Array>();
+      const dirs = new Set<string>();
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+      const parentOf = (p: string) => p.slice(0, p.lastIndexOf("\\"));
+      if (fixture) {
+        const file = folder + "\\" + fixture.title + ".engnb";
+        files.set(file, encoder.encode(JSON.stringify(fixture)));
+        dirs.add(folder);
+        localStorage.setItem(
+          "engnb-recent-files",
+          JSON.stringify([{ path: file, title: fixture.title, lastOpened: Date.now() }]),
+        );
+      }
+
+      w.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+        transformCallback(cb: unknown) {
+          const id = next++;
+          w[`_${id}`] = cb;
+          return id;
+        },
+        unregisterCallback() {},
+        async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
+          if (cmd === "file_schema_version") return 8;
+          if (cmd === "evaluate_sheet") {
+            const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
+            return blocks.map((b) => ({
+              id: b.id,
+              defines: "V",
+              uses: [],
+              value: b.source === "V=2" ? 2 : 3,
+              error: null,
+            }));
           }
-          return out;
-        }
-        if (cmd === "plugin:fs|write_text_file") {
-          const path = decodeURIComponent(options?.headers?.path ?? "");
-          files.set(path, args as Uint8Array);
-          dirs.add(parentOf(path));
+          if (cmd === "plugin:event|listen") return next++;
+          if (cmd === "plugin:path|join") return (args as { paths: string[] }).paths.join("\\");
+          if (cmd === "plugin:dialog|open") return folder;
+          if (cmd === "plugin:fs|mkdir") {
+            const p = (args as { path: string }).path;
+            dirs.add(p);
+            for (let d = parentOf(p); d; d = parentOf(d)) dirs.add(d);
+            return null;
+          }
+          if (cmd === "plugin:fs|exists") {
+            const p = (args as { path: string }).path;
+            return files.has(p) || dirs.has(p);
+          }
+          if (cmd === "plugin:fs|read_dir") {
+            const p = (args as { path: string }).path;
+            if (!dirs.has(p)) throw new Error(`no existe: ${p}`);
+            const out: FsEntry[] = [];
+            for (const fp of files.keys()) {
+              if (parentOf(fp) === p)
+                out.push({ isFile: true, isDirectory: false, name: fp.slice(p.length + 1) });
+            }
+            return out;
+          }
+          if (cmd === "plugin:fs|write_text_file") {
+            const path = decodeURIComponent(options?.headers?.path ?? "");
+            files.set(path, args as Uint8Array);
+            dirs.add(parentOf(path));
+            return null;
+          }
+          if (cmd === "plugin:fs|read_text_file") {
+            const p = (args as { path: string }).path;
+            const data = files.get(p);
+            if (!data) throw new Error(`no existe: ${p}`);
+            return Array.from(data);
+          }
+          if (cmd === "plugin:fs|rename") {
+            const { oldPath, newPath } = args as { oldPath: string; newPath: string };
+            const data = files.get(oldPath);
+            if (!data) throw new Error(`no existe: ${oldPath}`);
+            files.delete(oldPath);
+            files.set(newPath, data);
+            return null;
+          }
           return null;
-        }
-        if (cmd === "plugin:fs|read_text_file") {
-          const p = (args as { path: string }).path;
-          const data = files.get(p);
-          if (!data) throw new Error(`no existe: ${p}`);
-          return Array.from(data);
-        }
-        if (cmd === "plugin:fs|rename") {
-          const { oldPath, newPath } = args as { oldPath: string; newPath: string };
-          const data = files.get(oldPath);
-          if (!data) throw new Error(`no existe: ${oldPath}`);
-          files.delete(oldPath);
-          files.set(newPath, data);
-          return null;
-        }
-        return null;
-      },
-    };
+        },
+      };
 
-    // Para inspeccionar el "disco" simulado desde el test (un valor de
-    // retorno serializable: una función no sobrevive page.evaluate()).
-    (w as Record<string, unknown>).__fsDump = () => ({
-      files: [...files.keys()],
-      dirs: [...dirs],
-      contents: Object.fromEntries([...files].map(([p, data]) => [p, decoder.decode(data)])),
-    });
-    void encoder;
-  }, folder);
+      // Para inspeccionar el "disco" simulado desde el test (un valor de
+      // retorno serializable: una función no sobrevive page.evaluate()).
+      (w as Record<string, unknown>).__fsDump = () => ({
+        files: [...files.keys()],
+        dirs: [...dirs],
+        contents: Object.fromEntries([...files].map(([p, data]) => [p, decoder.decode(data)])),
+      });
+      void encoder;
+    },
+    { folder, fixture },
+  );
 }
 
 const PROJECT_FOLDER = "C:\\Users\\test\\MiProyecto";
@@ -135,7 +160,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(6);
+  expect(saved.schemaVersion).toBe(8);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -161,3 +186,68 @@ test("sin soporte de Tauri (navegador), la sección de proyecto dice que es solo
     0,
   );
 });
+
+// El disco y el IPC se simulan; el editor, sus nodos, la serialización,
+// las migraciones y el flujo de guardar/cerrar/abrir son los reales.
+for (const version of [7, 8]) {
+  test(`esquema ${version}: ecuación viva conserva identidad, modo y LaTeX al reabrir`, async ({
+    page,
+  }) => {
+    const title = `Ecuacion-v${version}`;
+    const originalId = "12345678-1234-4123-8123-123456789abc";
+    const attrs = version === 8 ? ` data-math-id="${originalId}" data-live="true"` : "";
+    await installProjectMock(page, PROJECT_FOLDER, {
+      schemaVersion: version,
+      id: "fixture-id",
+      title,
+      content: `<div data-math-block="" data-latex="V=2"${attrs}></div><p></p>`,
+    });
+    await page.goto("/");
+    await expect(page.locator("[data-home-ready]")).toBeVisible();
+    const recent = page.locator(".recent-item:visible").filter({ hasText: title }).first();
+    await recent.click();
+    const editor = page.locator(".editor-slot.active .tiptap");
+    const toggle = editor.locator(".math-live-toggle");
+    const field = editor.locator("math-field.math-block-field");
+    const result = editor.locator(".math-live-result");
+    await expect(toggle).toHaveAttribute("aria-pressed", String(version === 8));
+    if (version === 7) {
+      await expect(result).toBeHidden();
+      await toggle.click();
+    }
+    await expect(result).toHaveText("2");
+    await field.evaluate((el) => {
+      (el as unknown as { value: string }).value = "V=3";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(result).toHaveText("3");
+    await clickRibbonCommand(page, "Guardar", "Guardado");
+    const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+    const readSaved = () =>
+      page.evaluate((path) => {
+        const dump = (
+          window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+        ).__fsDump();
+        return JSON.parse(dump.contents[path]) as Fixture;
+      }, savedPath);
+    await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
+    const saved = await readSaved();
+    expect(saved.schemaVersion).toBe(8);
+    const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    if (version === 8) expect(id).toBe(originalId);
+    expect(saved.content).toContain('data-live="true"');
+    expect(saved.content).not.toContain("math-live-result");
+
+    await clickRibbonCommand(page, "Cerrar documento", "Documento");
+    await expect(page.locator(".document-tab")).toHaveCount(0);
+    await recent.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(result).toHaveText("3");
+    await expect
+      .poll(() => field.evaluate((el) => (el as unknown as { value: string }).value))
+      .toBe("V=3");
+    await clickRibbonCommand(page, "Guardar", "Guardado");
+    await expect.poll(async () => (await readSaved()).content).toContain(`data-math-id="${id}"`);
+  });
+}

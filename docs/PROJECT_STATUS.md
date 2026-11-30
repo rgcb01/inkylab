@@ -6,6 +6,17 @@
 
 ## Milestone actual
 
+**Estabilización posterior a la fusión del PR #1 (2026-11-29)**: `main`
+(`b6179ae`) incluye MathLive reactivo y Buscar/Reemplazar. CI de la rama:
+395 Playwright + 143 Rust; CI posterior a la fusión: 394 Playwright
+directas, una intermitente recuperada al reintentar (Carta, altura
+desactualizada), 143 Rust; conclusión exitosa. Se prepara una corrección
+de la prueba para esperar ambas dimensiones físicas de la hoja, y dos
+regresiones de migración/round-trip de ecuaciones con IPC y disco
+simulados. CI de esta nueva rama pendiente; la verificación con
+WebView2 y disco reales, benchmarks y empaquetado siguen pendientes.
+
+
 **Integración con Buscar/Reemplazar (2026-11-29)**: se combinan los dos
 trabajos sin descartar ninguno. Se corrigen los límites Unicode de búsqueda,
 el borrado exacto al reemplazar por vacío, el índice al reaparecer coincidencias
