@@ -94,8 +94,9 @@ test("insertar imágenes consecutivas conserva ambas figuras y el texto anterior
   await expect(editor.locator("figure + p").last()).toHaveText("Conclusiones");
 });
 
-
-test("arrastrar una esquina conserva proporciones y deshace el gesto completo", async ({ page }) => {
+test("arrastrar una esquina conserva proporciones y deshace el gesto completo", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
   await newDocument(page);

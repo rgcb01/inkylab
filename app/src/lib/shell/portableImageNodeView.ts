@@ -155,7 +155,11 @@ export function createPortableImageNodeView({
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
       const step = event.shiftKey ? 10 : 1;
-      commit(bounded(Number(validImageWidth(node.attrs.width)) + (event.key === "ArrowRight" ? step : -step)));
+      commit(
+        bounded(
+          Number(validImageWidth(node.attrs.width)) + (event.key === "ArrowRight" ? step : -step),
+        ),
+      );
     });
     return handle;
   });
