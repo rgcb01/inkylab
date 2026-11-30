@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { availableTemplates, type DocumentTemplate } from "./templates";
+  import UserTemplateGallery from "./UserTemplateGallery.svelte";
   import { commandRegistry } from "../commands/commandRegistry.svelte";
   import { workspace } from "./workspaceState.svelte";
   import { backstage } from "./backstageState.svelte";
@@ -42,6 +43,7 @@
     </li>
   {/each}
 </ul>
+<UserTemplateGallery />
 
 <style>
   .templates {

@@ -201,7 +201,12 @@ test.describe("Vista Archivo (D04)", () => {
     const save = fileView(page).getByRole("button", { name: "Guardar", exact: true });
     await expect(save).toBeDisabled();
     await expect(save).toHaveAttribute("title", "Solo disponible en la aplicación de escritorio");
-    await expect(fileView(page).getByRole("button", { name: "Guardar como" })).toBeDisabled();
+    await expect(
+      fileView(page).getByRole("button", { name: "Guardar como", exact: true }),
+    ).toBeDisabled();
+    await expect(
+      fileView(page).getByRole("button", { name: "Guardar como plantilla", exact: true }),
+    ).toBeEnabled();
     // Imprimir y Exportar a PDF existen desde M05 (print.spec.ts); otros
     // formatos de exportación todavía no, y no se simulan.
     await expect(

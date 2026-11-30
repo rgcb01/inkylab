@@ -789,6 +789,20 @@ export const en: Messages = {
       "This page has its own format (Inspector › This page): A4 landscape for a wide table.",
   },
 
+  userTemplates: {
+    library: "My templates",
+    save: "Save as template",
+    name: "Template name",
+    saveHint:
+      "Save the current formatting. Including content also copies text, data and images. Review the content before reusing it.",
+    includeContent: "Include content and structure",
+    storageError: "Could not access local templates. Check storage.",
+    retry: "Retry",
+    delete: "Delete",
+    deleteName: (name: string) => `Delete template ${name}`,
+    confirmDelete: "Confirm deletion",
+  },
+
   templates: {
     blank: {
       name: "Blank document",

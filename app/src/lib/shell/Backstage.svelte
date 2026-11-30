@@ -18,6 +18,7 @@
   import RadioButton from "$lib/ui/RadioButton.svelte";
   import RecentList from "./RecentList.svelte";
   import TemplateGallery from "./TemplateGallery.svelte";
+  import SaveTemplateForm from "./SaveTemplateForm.svelte";
   import { backstage, type BackstageSection } from "./backstageState.svelte";
   import { workspace } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
@@ -344,6 +345,9 @@
           <dd>{m.backstage.info.recovered}</dd>
         {/if}
       </dl>
+      {#key doc.id}
+        <SaveTemplateForm {doc} />
+      {/key}
     {:else if section === "recovery"}
       <header class="bs-header"><h1>{m.backstage.nav.recovery}</h1></header>
       <p class="bs-note">{m.backstage.recoveryNote(AUTOSAVE_INTERVAL_MS / 1000)}</p>

@@ -801,6 +801,20 @@ export const es = {
       "Esta página tiene formato propio (Inspector › Esta página): A4 horizontal para una tabla ancha.",
   },
 
+  userTemplates: {
+    library: "Mis plantillas",
+    save: "Guardar como plantilla",
+    name: "Nombre de la plantilla",
+    saveHint:
+      "Guarda el formato actual. Si incluyes contenido, también se copian textos, datos e imágenes. Revisa el contenido antes de reutilizarlo.",
+    includeContent: "Incluir contenido y estructura",
+    storageError: "No se pudo acceder a las plantillas locales. Revisa el almacenamiento.",
+    retry: "Reintentar",
+    delete: "Eliminar",
+    deleteName: (name: string) => `Eliminar plantilla ${name}`,
+    confirmDelete: "Confirmar eliminación",
+  },
+
   templates: {
     blank: {
       name: "Documento en blanco",
