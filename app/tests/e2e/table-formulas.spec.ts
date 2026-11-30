@@ -154,3 +154,52 @@ test("borrar la columna donde vive el definidor lo saca de la hoja sin romper el
   await addCalc(page, "FueraDeLaTabla := R * 3");
   await expect(blocks(page)).toHaveCount(2);
 });
+
+test("Tab y Mayús+Tab desde un cálculo navegan entre celdas sin modificar expresiones", async ({
+  page,
+}) => {
+  await installSheetMock(page);
+  await page.goto("/");
+  await newDocument(page);
+  const ed = editor(page);
+  await ed.click();
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Tabla", exact: true }).click();
+
+  const cells = ed.locator("table td");
+  await cells.nth(0).click();
+  await addCalc(page, "R := 4.7");
+  await cells.nth(1).click();
+  await addCalc(page, "V := R * 2");
+  const first = cells.nth(0).locator("input.calculation-expression");
+  const second = cells.nth(1).locator("input.calculation-expression");
+
+  await first.click();
+  await first.press("Tab");
+  await expect(second).toBeFocused();
+  await second.press("Shift+Tab");
+  await expect(first).toBeFocused();
+  await first.press("Tab");
+  await second.press("Tab");
+  await page.keyboard.type("Medición");
+  await expect(cells.nth(2)).toHaveText("Medición");
+  await expect(first).toHaveValue("R := 4.7");
+  await expect(second).toHaveValue("V := R * 2");
+  await expect(ed.locator("table tr")).toHaveCount(3);
+  await expect.poll(async () => (await lastRequest(page))?.blocks.length).toBe(2);
+});
+
+test("Tab en un cálculo fuera de una tabla conserva la navegación nativa", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await addCalc(page, "R := 4.7");
+  const input = blocks(page).last().locator("input");
+  const prevented = await input.evaluate((el) => {
+    const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    el.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(false);
+  await expect(input).toHaveValue("R := 4.7");
+});

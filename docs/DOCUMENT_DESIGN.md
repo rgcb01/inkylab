@@ -449,13 +449,14 @@ pruebas de regresión, en vez de reconstruir algo que ya funcionaba.
 - Pruebas: `app/tests/e2e/table-formulas.spec.ts` (cableado del lado
   cliente, con `evaluate_sheet` simulado); nativo, con el núcleo real:
   `app/scripts/native-table-formulas-check.mjs`.
-- Pendiente (fuera de esta porción): navegación con Tab cuando el foco
-  está dentro del campo de un cálculo (es un `<input>` nativo, no parte
-  del contenido editable de ProseMirror — Tab hace foco del navegador,
-  no "celda siguiente"); paginación de una fila con un cálculo adentro
-  (debería funcionar ya, cada fila es su propia unidad de paginación,
-  pero no tiene prueba dedicada todavía); copiar/pegar una tabla con
-  celdas de cálculo.
+- **M10.1 — navegación desde cálculos (en revisión)**: Tab y Mayús+Tab
+  recorren las celdas vecinas según TableMap (las combinadas se visitan
+  una vez), y enfocan el texto o la expresión real de la celda. Fuera de
+  una tabla y en sus límites se conserva Tab nativo: no se crea una fila
+  desde el input de cálculo. No se cambia el documento al navegar.
+  Pruebas E2E de ida/vuelta entre cálculos, salida a una celda de texto y
+  Tab fuera de una tabla. Pendientes CI, validación nativa, paginación de
+  filas con cálculo y copiar/pegar rangos de celdas de cálculo.
 
 ## Gráfica de función (M11 — implementado; ver ADR-0010)
 

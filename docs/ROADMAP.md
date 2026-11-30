@@ -197,6 +197,23 @@ con una prueba de Carta intermitente. Prioridad propuesta:
 
 Subdivisión orientativa; no modifica los criterios formales de M00–M26.
 
+## Reanudación de M10 (2026-11-30)
+
+Fase B integrada: PR #3–#12 fusionados, main 6af0551, CI 46376709415
+aprobado (421 Playwright y 143 Rust). Verificación nativa e impresión
+pendientes. M10 ya admite fórmulas dentro de celdas; no reconstruir el
+motor de cálculo ni las tablas.
+
+Orden de ampliación:
+1. M10.1: navegación desde campos de cálculo y pruebas de paginación.
+2. M10.2: copiar/pegar rangos, preservación de fórmulas y referencias.
+3. M10.3: datasets científicos, metadatos de columnas y unidades.
+4. M10.4: conexión de datasets a gráficas reactivas, validación y
+   cierre del tramo antes de retomar M11.
+
+Estos subhitos son una propuesta de implementación, no un nuevo
+alcance de release ni un plazo de calendario.
+
 ## Estado
 
 Ver [PROJECT_STATUS.md](PROJECT_STATUS.md) para el milestone activo real y su
