@@ -1,4 +1,4 @@
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Node as PMNode, Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import type { EditorView } from "@tiptap/pm/view";
@@ -87,4 +87,50 @@ export function pasteTableRange(view: EditorView, event: ClipboardEvent): boolea
   view.dispatch(tr);
   view.dispatch(closeHistory(view.state.tr));
   return true;
+}
+
+/** Texto del portapapeles para aplicaciones externas. El HTML rico sigue
+ * siendo responsabilidad de ProseMirror: ahí viajan los nodos científicos.
+ * Una celda combinada ocupa su posición superior izquierda; los demás
+ * lugares quedan vacíos. En texto plano las fórmulas son su fuente, no
+ * resultados potencialmente obsoletos ni fórmulas de Excel.
+ */
+export function serializeTableClipboardText(slice: Slice, view: EditorView): string {
+  const selection = view.state.selection;
+  const fallback = () => slice.content.textBetween(0, slice.content.size, "\n\n");
+  if (!(selection instanceof CellSelection)) return fallback();
+
+  const table = selection.$anchorCell.node(-1);
+  if (table.type.spec.tableRole !== "table") return fallback();
+  const start = selection.$anchorCell.start(-1);
+  const map = TableMap.get(table);
+  const rect = map.rectBetween(selection.$anchorCell.pos - start, selection.$headCell.pos - start);
+  const seen = new Set<number>();
+  const rows: string[] = [];
+  for (let r = rect.top; r < rect.bottom; r++) {
+    const cells: string[] = [];
+    for (let c = rect.left; c < rect.right; c++) {
+      const offset = map.map[r * map.width + c];
+      const cell = table.nodeAt(offset);
+      if (!cell || seen.has(offset)) {
+        cells.push("");
+        continue;
+      }
+      seen.add(offset);
+      const value = cell.textBetween(0, cell.content.size, " ", (node) => {
+        if (node.type.name === "calculation") return String(node.attrs.expression ?? "");
+        if (node.type.name === "mathBlock" || node.type.name === "mathInline") {
+          return String(node.attrs.latex ?? "");
+        }
+        if (node.type.name === "portableImage") return String(node.attrs.alt ?? "");
+        const leafText = node.type.spec.leafText;
+        return leafText ? leafText(node) : "";
+      });
+      // TSV inicial sin campos citados: saltos/tabulaciones internos se
+      // convierten en espacios sin introducir columnas ni filas ficticias.
+      cells.push(value.replace(/[\t\r\n]+/g, " "));
+    }
+    rows.push(cells.join("\t"));
+  }
+  return rows.join("\n");
 }
