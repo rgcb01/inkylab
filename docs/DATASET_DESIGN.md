@@ -89,3 +89,21 @@ las marcas científicas, nunca los datos literales. No se reescriben
 referencias externas al dataset. Se añaden dos pruebas de esta política.
 El helper no está conectado todavía al portapapeles: falta distinguir
 corte, movimiento y pegado real antes de activar el esquema 15.
+
+## M10.3c.3 — activación (en revisión)
+
+Se registra DatasetTableStorage, se conecta prepareDatasetPaste y se
+incrementa el esquema a 15. Después de una validación explícita,
+el usuario puede guardar la configuración en la tabla. El inspector
+restaura las columnas guardadas y permite revalidar al modificar datos.
+Configuración guardada de solo lectura por ahora. Identidades
+inconsistentes o duplicadas impiden validar. Una tabla antigua no se
+convierte automáticamente. Se añadió un flujo E2E de abrir esquema 14,
+asociar dataset, guardar 15 y reabrir con disco e IPC simulados.
+
+La copia de tabla completa recibe identidades nuevas; rangos abiertos
+pierden marcas científicas. Cortar y pegar no preserva la identidad
+original; no hay aún gráficas dependientes. El movimiento con identidad
+conservada, edición/reparación de configuración, validación de copia
+real, recuperación nativa y CI siguen pendientes. No se garantiza
+todavía un round-trip de referencias entre documentos.
