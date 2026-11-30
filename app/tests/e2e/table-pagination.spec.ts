@@ -189,10 +189,14 @@ test("filas con cálculos se paginan sin duplicar ni perder expresiones", async 
     .toBeGreaterThanOrEqual(2);
   await expect.poll(async () => (await rowsInsideSheets(page, 25.4)).bad).toEqual([]);
   expect((await rowsInsideSheets(page, 25.4)).rows).toBe(37);
-  const inputs = editor(page).locator("table tr:not(.page-table-header-repeat) .calculation-expression");
+  const inputs = editor(page).locator(
+    "table tr:not(.page-table-header-repeat) .calculation-expression",
+  );
   await expect(inputs).toHaveCount(36);
   for (const i of [0, 17, 35]) {
     await expect(inputs.nth(i)).toHaveValue(`${i + 1} * 2`);
   }
-  await expect(editor(page).locator(".page-table-header-repeat .calculation-expression")).toHaveCount(0);
+  await expect(
+    editor(page).locator(".page-table-header-repeat .calculation-expression"),
+  ).toHaveCount(0);
 });
