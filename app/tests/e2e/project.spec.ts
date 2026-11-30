@@ -201,7 +201,7 @@ for (const version of [7, 8]) {
     });
     await page.goto("/");
     await expect(page.locator("[data-home-ready]")).toBeVisible();
-    const recent = page.locator(".recent-item").filter({ hasText: title }).first();
+    const recent = page.locator(".recent-item:visible").filter({ hasText: title }).first();
     await recent.click();
     const editor = page.locator(".editor-slot.active .tiptap");
     const toggle = editor.locator(".math-live-toggle");
