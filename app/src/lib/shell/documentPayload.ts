@@ -12,6 +12,7 @@ import {
 } from "./pageFormat";
 import type { OpenDocument } from "./workspaceState.svelte";
 import { normalizeHeaderFooter, type HeaderFooter } from "./headerFooter";
+import { normalizeStyleProfile, type StyleProfile } from "./documentStyles";
 import { m } from "../i18n/index.svelte";
 
 /**
@@ -36,6 +37,8 @@ export type DocumentFilePayload = {
   /** Añadido en el esquema 3 (ADR-0008). Ausente → vertical. Las páginas
       conceptuales viajan en `content` como marcas `div[data-page-start]`. */
   orientation?: string;
+  /** Esquema 13: perfil de estilos del documento. */
+  styleProfile?: string;
 };
 
 export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentFilePayload> {
@@ -48,6 +51,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
     margins: doc.margins,
     headerFooter: doc.headerFooter,
     orientation: doc.orientation,
+    styleProfile: doc.styleProfile,
   };
 }
 
@@ -61,7 +65,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
  * Debe coincidir con `FILE_SCHEMA_VERSION` del core de Rust (lo comprueba
  * `persistence.spec.ts` en la app nativa vía `file_schema_version`).
  */
-export const KNOWN_SCHEMA_VERSION = 12;
+export const KNOWN_SCHEMA_VERSION = 13;
 
 export function migratePayloadFields(parsed: DocumentFilePayload): {
   title: string;
@@ -70,6 +74,7 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
   margins: MarginsPreset;
   headerFooter: HeaderFooter;
   orientation: Orientation;
+  styleProfile: StyleProfile;
   /** El archivo es de un esquema más nuevo que el de esta app: puede
       traer datos que esta versión no conoce y perdería al guardar. */
   newerSchema: boolean;
@@ -95,6 +100,7 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
     pageSize,
     margins,
     headerFooter: normalizeHeaderFooter(parsed.headerFooter),
+    styleProfile: normalizeStyleProfile(parsed.styleProfile),
     orientation:
       parsed.orientation && isOrientation(parsed.orientation)
         ? parsed.orientation

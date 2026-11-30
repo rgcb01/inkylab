@@ -190,6 +190,7 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
     margins: fields.margins,
     orientation: fields.orientation,
     headerFooter: fields.headerFooter,
+    styleProfile: fields.styleProfile,
   });
   if (fields.newerSchema) notices.reportError(newerSchemaMessage(path));
   recordRecentFile(path, doc.title);

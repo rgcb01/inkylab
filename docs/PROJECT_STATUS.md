@@ -6,6 +6,19 @@
 
 ## Milestone actual
 
+**B05.1 — perfiles de estilo (rama dependiente de B04.3)**: clásico
+(con apariencia anterior), editorial y técnico, seleccionables en el
+inspector. Tipografía base, jerarquía de títulos y espaciado de
+párrafos se aplican al documento entero; el formato directo prevalece.
+Esquema 13, persistencia y recuperación compartidas. Plantillas de
+laboratorio y reporte técnico eligen perfil técnico/editorial al crear
+un documento. Dos pruebas E2E nuevas: cambio global sin perder marcas
+y migración/guardado/reapertura. CI pendiente. Estilos individuales
+editables, galería con previews del perfil, plantillas de usuario e
+impresión nativa siguen pendientes. B04.2b CI aprobado; B04.3 recibió
+parche exacto de Prettier, CI posterior pendiente; no se fusionaron.
+
+
 **B04.3 — hipervínculos (rama dependiente de B04.2b)**: diálogo para crear
 en selección o cursor, editar y quitar enlace, conservando marcas de
 texto. Solo HTTP/HTTPS/mailto; la navegación del editor no se activa

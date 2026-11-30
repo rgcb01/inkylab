@@ -2,6 +2,7 @@
   import { m } from "$lib/i18n/index.svelte";
   import { NodeSelection } from "@tiptap/pm/state";
   import { IMAGE_WIDTHS, validImageWidth } from "./portableImage";
+  import { STYLE_PROFILES, isStyleProfile } from "./documentStyles";
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
   import Select from "$lib/ui/Select.svelte";
@@ -30,6 +31,10 @@
   import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
   import { inspectorRequest } from "./inspectorRequest.svelte";
   import type { OpenDocument } from "./workspaceState.svelte";
+
+  const styleProfileOptions = $derived(
+    STYLE_PROFILES.map((value) => ({ value, label: m.documentStyles[value] })),
+  );
 
   const pageSizeOptions = $derived.by(() =>
     Object.entries(PAGE_SIZES).map(([value, def]) => ({
@@ -360,6 +365,21 @@
     <InspectorSection title={m.inspector.document} bind:open={openDoc}>
       <PropertyField label={m.inspector.docTitle} for="inspector-title">
         <TextInput id="inspector-title" bind:value={doc.title} compact />
+      </PropertyField>
+      <PropertyField label={m.documentStyles.profile} for="inspector-style-profile">
+        <Select
+          id="inspector-style-profile"
+          compact
+          options={styleProfileOptions}
+          value={doc.styleProfile}
+          onchange={(e: Event) => {
+            const value = (e.target as HTMLSelectElement).value;
+            if (isStyleProfile(value) && value !== doc.styleProfile) {
+              doc.styleProfile = value;
+              workspace.markChanged(doc);
+            }
+          }}
+        />
       </PropertyField>
       <PropertyField label={m.inspector.state}>
         <span class="inspector-value" class:dirty={doc.dirty}

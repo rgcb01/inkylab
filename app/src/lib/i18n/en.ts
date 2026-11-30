@@ -31,6 +31,13 @@ export const en: Messages = {
       "Close again to quit anyway.",
   },
 
+  documentStyles: {
+    profile: "Style profile",
+    classic: "Classic",
+    editorial: "Editorial",
+    technical: "Technical",
+  },
+
   link: {
     title: "Hyperlink",
     address: "Address",

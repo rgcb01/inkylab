@@ -201,7 +201,10 @@ export function registerAppCommands() {
       label: () => m.cmd.newFromTemplate(template.name),
       icon: "newDocument",
       execute: () => {
-        workspace.newDocument({ content: template.content });
+        workspace.newDocument({
+          content: template.content,
+          styleProfile: template.styleProfile,
+        });
         backstage.close();
       },
     });
