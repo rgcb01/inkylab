@@ -25,8 +25,11 @@ export const es = {
     unavailable: "No se pudo validar con el motor científico.",
     valid: (rows: number) => `${rows} filas válidas · vista previa SI (hasta 5 filas)`,
     location: (row: number | null, column: number | null) =>
-      [row === null ? "" : `Fila ${row}`, column === null ? "" : `columna ${column}`].filter(Boolean).join(", "),
-    unsupported: "Solo se admiten celdas de texto simples, sin combinaciones ni bloques científicos.",
+      [row === null ? "" : `Fila ${row}`, column === null ? "" : `columna ${column}`]
+        .filter(Boolean)
+        .join(", "),
+    unsupported:
+      "Solo se admiten celdas de texto simples, sin combinaciones ni bloques científicos.",
     tooLarge: "La vista previa admite hasta 50 columnas, 1000 celdas y 100 000 caracteres.",
     errors: {
       emptyColumns: "Sin columnas.",
