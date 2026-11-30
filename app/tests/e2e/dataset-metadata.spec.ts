@@ -38,10 +38,12 @@ test("invalid or duplicate column identities reject the entire descriptor", () =
 
 test("complete column movement preserves units and identity", () => {
   const metadata = fixture();
-  expect(resolveDatasetColumns(metadata, [[id(3), id(2)], [id(3), id(2)]])).toEqual([
-    metadata.columns[1],
-    metadata.columns[0],
-  ]);
+  expect(
+    resolveDatasetColumns(metadata, [
+      [id(3), id(2)],
+      [id(3), id(2)],
+    ]),
+  ).toEqual([metadata.columns[1], metadata.columns[0]]);
 });
 
 test("missing, mixed, inserted, deleted or duplicated columns fail closed", () => {
@@ -52,7 +54,10 @@ test("missing, mixed, inserted, deleted or duplicated columns fail closed", () =
     [[id(2), id(2)]],
     [[id(2)]],
     [[id(2), id(3), id(4)]],
-    [[id(2), id(3)], [id(3), id(2)]],
+    [
+      [id(2), id(3)],
+      [id(3), id(2)],
+    ],
   ]) {
     expect(resolveDatasetColumns(metadata, layout)).toBeNull();
   }
