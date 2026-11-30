@@ -323,6 +323,189 @@ fn evaluate_plots(
         .collect()
 }
 
+// M10.3b.1 — puente IPC del inspector de datasets. La interpretación
+// científica vive exclusivamente en engineering-core::dataset.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DatasetColumnDto {
+    id: String,
+    label: String,
+    kind: DatasetColumnKindDto,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum DatasetColumnKindDto {
+    Text,
+    Number {
+        unit: String,
+        decimal: DatasetDecimalDto,
+    },
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum DatasetDecimalDto {
+    Dot,
+    Comma,
+}
+
+#[derive(serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum DatasetCellDto {
+    Missing,
+    Text {
+        text: String,
+    },
+    Number {
+        #[serde(rename = "valueSi")]
+        value_si: f64,
+        dimension: String,
+    },
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DatasetDiagnosticDto {
+    code: &'static str,
+    row: Option<usize>,
+    column: Option<usize>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+enum DatasetValidationDto {
+    Valid { cells: Vec<Vec<DatasetCellDto>> },
+    Invalid { error: DatasetDiagnosticDto },
+}
+
+#[tauri::command]
+fn validate_dataset(
+    columns: Vec<DatasetColumnDto>,
+    rows: Vec<Vec<String>>,
+) -> DatasetValidationDto {
+    use engineering_core::dataset::{
+        Cell, Column, ColumnKind, DatasetError, DecimalSeparator, validate,
+    };
+
+    let columns: Vec<Column> = columns
+        .into_iter()
+        .map(|column| Column {
+            id: column.id,
+            label: column.label,
+            kind: match column.kind {
+                DatasetColumnKindDto::Text => ColumnKind::Text,
+                DatasetColumnKindDto::Number { unit, decimal } => ColumnKind::Number {
+                    unit,
+                    decimal: match decimal {
+                        DatasetDecimalDto::Dot => DecimalSeparator::Dot,
+                        DatasetDecimalDto::Comma => DecimalSeparator::Comma,
+                    },
+                },
+            },
+        })
+        .collect();
+
+    match validate(&columns, &rows) {
+        Ok(cells) => DatasetValidationDto::Valid {
+            cells: cells
+                .into_iter()
+                .map(|row| {
+                    row.into_iter()
+                        .map(|cell| match cell {
+                            Cell::Missing => DatasetCellDto::Missing,
+                            Cell::Text(text) => DatasetCellDto::Text { text },
+                            Cell::Number(quantity) => DatasetCellDto::Number {
+                                value_si: quantity.value,
+                                dimension: quantity.dim.to_string(),
+                            },
+                        })
+                        .collect()
+                })
+                .collect(),
+        },
+        Err(error) => {
+            let (code, row, column) = match error {
+                DatasetError::EmptyColumns => ("emptyColumns", None, None),
+                DatasetError::InvalidColumnId(column) => ("invalidColumnId", None, Some(column)),
+                DatasetError::DuplicateColumnId(column) => {
+                    ("duplicateColumnId", None, Some(column))
+                }
+                DatasetError::UnknownUnit(column) => ("unknownUnit", None, Some(column)),
+                DatasetError::WrongWidth(row) => ("wrongWidth", Some(row), None),
+                DatasetError::InvalidNumber { row, column } => {
+                    ("invalidNumber", Some(row), Some(column))
+                }
+                DatasetError::OutOfRange { row, column } => {
+                    ("outOfRange", Some(row), Some(column))
+                }
+            };
+            DatasetValidationDto::Invalid {
+                error: DatasetDiagnosticDto { code, row, column },
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod dataset_ipc_tests {
+    use super::{DatasetColumnDto, validate_dataset};
+    use serde_json::{Value, json};
+
+    fn columns() -> Vec<DatasetColumnDto> {
+        serde_json::from_value(json!([
+            {"id": "sample", "label": "Sample", "kind": {"type": "text"}},
+            {"id": "current", "label": "Current", "kind": {
+                "type": "number", "unit": "mA", "decimal": "comma"
+            }}
+        ]))
+        .unwrap()
+    }
+
+    #[test]
+    fn serializes_si_values_and_missing_cells_separately() {
+        let result = validate_dataset(
+            columns(),
+            vec![
+                vec![" A ".into(), "2,5".into()],
+                vec!["B".into(), "".into()],
+            ],
+        );
+        let value = serde_json::to_value(result).unwrap();
+        assert_eq!(value["status"], "valid");
+        assert_eq!(value["cells"][0][0], json!({"kind": "text", "text": " A "}));
+        assert_eq!(value["cells"][0][1]["kind"], "number");
+        assert_eq!(value["cells"][0][1]["valueSi"].as_f64(), Some(0.0025));
+        assert!(value["cells"][0][1]["dimension"].is_string());
+        assert_eq!(value["cells"][1][1], json!({"kind": "missing"}));
+    }
+
+    #[test]
+    fn diagnostic_keeps_one_based_coordinates_and_no_partial_data() {
+        let result = validate_dataset(
+            columns(),
+            vec![vec!["A".into(), "1".into()], vec!["B".into(), "=2+2".into()]],
+        );
+        let value = serde_json::to_value(result).unwrap();
+        assert_eq!(
+            value,
+            json!({
+                "status": "invalid",
+                "error": {"code": "invalidNumber", "row": 2, "column": 2}
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_decimal_policy_at_the_boundary() {
+        let value: Value = json!({
+            "id": "x", "label": "X",
+            "kind": {"type": "number", "unit": "V", "decimal": "auto"}
+        });
+        assert!(serde_json::from_value::<DatasetColumnDto>(value).is_err());
+    }
+}
+
 // M07, continuación (ADR-0012): traduce el LaTeX de una ecuación a su AST
 // (`engineering_core::math_latex`, que reutiliza el mismo `Expr` de
 // `evaluate_sheet`/`evaluate_plots` en vez de uno nuevo). Sin UI todavía
@@ -511,6 +694,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             file_schema_version,
             evaluate_sheet,
+            validate_dataset,
             evaluate_plots,
             parse_math_latex,
             export_pdf
