@@ -48,7 +48,7 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 11;
+          if (cmd === "file_schema_version") return 12;
           if (cmd === "evaluate_sheet") {
             const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
             return blocks.map((b) => ({
@@ -160,7 +160,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(11);
+  expect(saved.schemaVersion).toBe(12);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -232,7 +232,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(11);
+    expect(saved.schemaVersion).toBe(12);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -291,7 +291,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(11);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(12);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -330,7 +330,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(11);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(12);
   expect((await readSaved()).content).toContain('data-ink-align="center"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -340,7 +340,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
   await expect(paragraph).toHaveText("Informe técnico");
 });
 
-test("esquema 10 guarda y reabre una imagen portable en esquema 11", async ({ page }) => {
+test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", async ({ page }) => {
   const title = "Imagen-v10";
   const src =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGM0SNnCQApgIkn1qIYRpAEADFUBYJjaxWAAAAAASUVORK5CYII=";
@@ -359,7 +359,10 @@ test("esquema 10 guarda y reabre una imagen portable en esquema 11", async ({ pa
   await page.keyboard.press("Control+End");
   await editor.evaluate((el, src) => {
     const dt = new DataTransfer();
-    dt.setData("text/html", `<img data-ink-image src="${src}" alt="Muestra" data-ink-width="50">`);
+    dt.setData(
+      "text/html",
+      `<figure data-ink-figure><img data-ink-image src="${src}" alt="Muestra" data-ink-width="63"><figcaption>Figura experimental</figcaption></figure>`,
+    );
     el.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
     );
@@ -375,12 +378,13 @@ test("esquema 10 guarda y reabre una imagen portable en esquema 11", async ({ pa
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(11);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(12);
   expect((await readSaved()).content).toContain(src);
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
   await recent.click();
   await expect(image).toHaveAttribute("src", src);
   await expect(image).toHaveAttribute("alt", "Muestra");
-  await expect(image).toHaveAttribute("data-ink-width", "50");
+  await expect(image).toHaveAttribute("data-ink-width", "63");
+  await expect(editor.locator("figcaption")).toHaveText("Figura experimental");
 });

@@ -6,6 +6,18 @@
 
 ## Milestone actual
 
+**B04.2b — redimensionamiento de figuras (rama en revisión)**: cuatro
+manijas, vista previa durante el arrastre, ancho entero 10–100 %, alto
+proporcional limitado a 100 mm, una transacción de historial por gesto
+y ajuste con flechas desde una manija enfocada. Esquema 12 aditivo;
+inspector conserva presets y muestra el ancho personalizado actual.
+Controles no serializados ni impresos. Se añaden pruebas de arrastre,
+deshacer y reapertura de ancho personalizado y pie. CI pendiente.
+PR #4–#6 fusionados en main (99403f1), árbol idéntico al CI aprobado
+con 411 Playwright y 143 Rust. CI de main y verificación nativa
+e impresión pendientes. Hipervínculos son el siguiente bloque.
+
+
 **Corrección B04 (CI #29)**: 409/410 Playwright aprobadas; la única
 regresión reproducible eliminaba la imagen al teclear tras insertarla.
 Se sustituye la inserción de figuras por una transacción que localiza

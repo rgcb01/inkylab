@@ -3,6 +3,7 @@ import type { DOMOutputSpec } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { isPortableImage, validImageWidth } from "./portableImage";
+import { createPortableImageNodeView } from "./portableImageNodeView";
 
 function readImage(element: HTMLElement, caption = "") {
   const src = element.getAttribute("src");
@@ -48,6 +49,9 @@ export const PortableImage = Node.create({
         getAttrs: (element) => readImage(element),
       },
     ];
+  },
+  addNodeView() {
+    return createPortableImageNodeView;
   },
   renderHTML({ node }) {
     const width = validImageWidth(node.attrs.width);

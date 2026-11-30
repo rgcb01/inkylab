@@ -32,6 +32,13 @@ export const en: Messages = {
   },
 
   image: {
+    resizeHandle: (corner: string) => `Resize image: ${corner}. Arrow keys adjust width.`,
+    corners: {
+      nw: "top left",
+      ne: "top right",
+      sw: "bottom left",
+      se: "bottom right",
+    },
     alt: "Alternative text",
     caption: "Figure caption",
     group: "Images",

@@ -16,9 +16,7 @@ export function isPortableImage(value: unknown): value is string {
 }
 
 export function validImageWidth(value: unknown): string {
-  return typeof value === "string" && (IMAGE_WIDTHS as readonly string[]).includes(value)
-    ? value
-    : "75";
+  return typeof value === "string" && /^(?:[1-9][0-9]|100)$/.test(value) ? value : "75";
 }
 
 export async function readPortableImage(file: File): Promise<string> {
