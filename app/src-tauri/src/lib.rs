@@ -436,9 +436,7 @@ fn validate_dataset(
                 DatasetError::InvalidNumber { row, column } => {
                     ("invalidNumber", Some(row), Some(column))
                 }
-                DatasetError::OutOfRange { row, column } => {
-                    ("outOfRange", Some(row), Some(column))
-                }
+                DatasetError::OutOfRange { row, column } => ("outOfRange", Some(row), Some(column)),
             };
             DatasetValidationDto::Invalid {
                 error: DatasetDiagnosticDto { code, row, column },
@@ -484,7 +482,10 @@ mod dataset_ipc_tests {
     fn diagnostic_keeps_one_based_coordinates_and_no_partial_data() {
         let result = validate_dataset(
             columns(),
-            vec![vec!["A".into(), "1".into()], vec!["B".into(), "=2+2".into()]],
+            vec![
+                vec!["A".into(), "1".into()],
+                vec!["B".into(), "=2+2".into()],
+            ],
         );
         let value = serde_json::to_value(result).unwrap();
         assert_eq!(
