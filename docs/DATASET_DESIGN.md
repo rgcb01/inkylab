@@ -65,3 +65,27 @@ No registra atributos HTML, no modifica el esquema 14 ni conecta el
 inspector al guardado. La siguiente porción debe añadir atributos,
 transacciones de edición y copia, migración 14 → 15, recuperación y
 pruebas de reapertura. No se debe activar persistencia parcial.
+
+## M10.3c.2a — adaptador de almacenamiento en tabla (en revisión)
+
+DatasetTableStorage declara atributos opcionales data-ink-dataset en
+table y data-ink-column-id en tableCell/tableHeader. attachDataset
+prepara una transacción atómica, sin cambiar el texto, y rechaza nodos
+obsoletos, ids de dataset repetidos, estructura no rectangular y marcas
+previas. readStoredDataset comprueba todos los ids y devuelve filas
+literales; no evalúa ni recupera columnas por posición.
+
+Dos pruebas de transacciones ProseMirror y round-trip JSON añadidas.
+La extensión todavía no se registra en EditorInstance. Falta política
+de copia/corte, conexión al inspector, migración de esquema y pruebas
+de round-trip HTML y archivo real. No se activa persistencia parcial.
+
+### Política de copiado inicial (en preparación)
+
+prepareDatasetPaste duplica tablas completas en slices cerrados con
+UUID nuevos de dataset y columnas; conserva sus valores y unidades.
+Slices abiertos, rangos parciales y tablas inválidas pierden solamente
+las marcas científicas, nunca los datos literales. No se reescriben
+referencias externas al dataset. Se añaden dos pruebas de esta política.
+El helper no está conectado todavía al portapapeles: falta distinguir
+corte, movimiento y pegado real antes de activar el esquema 15.
