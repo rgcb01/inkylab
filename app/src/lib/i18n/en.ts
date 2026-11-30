@@ -4,6 +4,38 @@ import type { Messages } from "./index.svelte";
 export const en: Messages = {
   meta: { language: "English", htmlLang: "en", intl: "en" },
 
+  dataset: {
+    title: "Scientific dataset",
+    previewHint: "Temporary preview. Editing the table resets the configuration.",
+    firstRowHeader: "Use first row as header",
+    column: (index: number) => `Column ${index}`,
+    columnLabel: "Column name",
+    type: "Type",
+    text: "Text",
+    number: "Number",
+    unit: "Unit (e.g. mA)",
+    decimal: "Decimal separator",
+    dot: "Dot",
+    comma: "Comma",
+    validate: "Validate data",
+    validating: "Validating…",
+    unavailable: "Could not validate using the scientific engine.",
+    valid: (rows: number) => `${rows} valid rows · SI preview (up to 5 rows)`,
+    location: (row: number | null, column: number | null) =>
+      [row === null ? "" : `Row ${row}`, column === null ? "" : `column ${column}`].filter(Boolean).join(", "),
+    unsupported: "Only simple text cells without merges or scientific blocks are supported.",
+    tooLarge: "Preview supports up to 50 columns, 1000 cells and 100,000 characters.",
+    errors: {
+      emptyColumns: "No columns.",
+      invalidColumnId: "Invalid identifier.",
+      duplicateColumnId: "Duplicate identifier.",
+      unknownUnit: "Unknown unit.",
+      wrongWidth: "Wrong number of cells.",
+      invalidNumber: "Invalid number.",
+      outOfRange: "Value out of range.",
+    },
+  },
+
   common: {
     close: "Close",
     cancel: "Cancel",
