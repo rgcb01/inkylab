@@ -58,6 +58,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Ecuación en bloque": { tab: "Insertar", group: "Contenido científico" },
   Tabla: { tab: "Insertar", group: "Tablas" },
   "Insertar imagen local": { tab: "Insertar", group: "Imágenes" },
+  Hipervínculo: { tab: "Insertar", group: "Texto" },
   Cálculo: { tab: "Insertar", group: "Contenido científico" },
   Gráfica: { tab: "Insertar", group: "Contenido científico" },
   Diagrama: { tab: "Insertar", group: "Contenido científico" },

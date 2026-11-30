@@ -23,6 +23,8 @@
   import { startAutosave, stopAutosave } from "./autosave";
   import { recoverUnsavedDocuments } from "./crashRecovery";
   import ConfirmCloseDialog from "./ConfirmCloseDialog.svelte";
+  import LinkDialog from "./LinkDialog.svelte";
+  import { linkDialog } from "./linkDialogState.svelte";
   import Backstage from "./Backstage.svelte";
   import { backstage } from "./backstageState.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
@@ -223,6 +225,7 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
+    if (linkDialog.draft) return;
     if (
       e.key === "F6" &&
       !e.ctrlKey &&
@@ -361,6 +364,12 @@
 </div>
 
 <ConfirmCloseDialog />
+{#if linkDialog.draft}
+  <LinkDialog
+    initialHref={linkDialog.draft.href}
+    insertion={linkDialog.draft.from === linkDialog.draft.to}
+  />
+{/if}
 
 <CommandPalette bind:open={paletteOpen} commands={toPaletteCommands(commandRegistry.list())} />
 <FindReplaceBar />

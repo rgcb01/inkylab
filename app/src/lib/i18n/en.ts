@@ -31,6 +31,17 @@ export const en: Messages = {
       "Close again to quit anyway.",
   },
 
+  link: {
+    title: "Hyperlink",
+    address: "Address",
+    text: "Display text",
+    visit: "Open link",
+    remove: "Remove link",
+    hint: "HTTP, HTTPS and email only. Links open only through Open link.",
+    changed: "Link not changed: the document changed or the selection is invalid.",
+    selectionHint: "Select text within one paragraph or place the cursor inside it.",
+  },
+
   image: {
     resizeHandle: (corner: string) => `Resize image: ${corner}. Arrow keys adjust width.`,
     corners: {

@@ -30,6 +30,7 @@ import MagnifyingGlassMinusIcon from "phosphor-svelte/lib/MagnifyingGlassMinusIc
 import ArrowsOutLineHorizontalIcon from "phosphor-svelte/lib/ArrowsOutLineHorizontalIcon";
 import FileIcon from "phosphor-svelte/lib/FileIcon";
 import ImageIcon from "phosphor-svelte/lib/ImageIcon";
+import LinkIcon from "phosphor-svelte/lib/LinkIcon";
 import FilesIcon from "phosphor-svelte/lib/FilesIcon";
 import DeviceRotateIcon from "phosphor-svelte/lib/DeviceRotateIcon";
 import ArrowLineDownIcon from "phosphor-svelte/lib/ArrowLineDownIcon";
@@ -131,6 +132,7 @@ export const iconRegistry = {
   equationBlock: FunctionIcon,
   table: TableIcon,
   image: ImageIcon,
+  link: LinkIcon,
   calculation: CalculatorIcon,
   plot: ChartLineIcon,
   diagram: PolygonIcon,

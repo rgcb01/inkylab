@@ -19,6 +19,10 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 
 ### Esquema actual (versión 12, B04.2b: redimensionamiento)
 
+B04.3 reutiliza la marca HTML `a[href]` de StarterKit sin cambiar el
+esquema. Solo destinos HTTP, HTTPS y mailto explícitos; otros destinos
+no se importan como enlaces activos. No se serializa estado del diálogo.
+
 El atributo `data-ink-width` acepta enteros del 10 al 100 (porcentaje de
 la zona de texto). Los cuatro valores anteriores siguen siendo válidos.
 Migración 11 → 12 aditiva, sin reescribir figuras existentes. Versiones
