@@ -32,6 +32,7 @@ export type DatasetValidation =
 
 export type TableSnapshot = {
   node: PMNode;
+  pos: number;
   result:
     { status: "ready"; rows: string[][]; width: number } | { status: "unsupported" | "tooLarge" };
 };
@@ -42,18 +43,20 @@ export function selectedTableSnapshot(editor: Editor): TableSnapshot | null {
   const selection = editor.state.selection;
   const source = selection instanceof CellSelection ? selection.$anchorCell : selection.$from;
   let table: PMNode | undefined;
+  let pos = -1;
   for (let depth = source.depth; depth > 0; depth--) {
     if (source.node(depth).type.spec.tableRole === "table") {
       if (!(selection instanceof CellSelection) && selection.to > source.end(depth)) return null;
       table = source.node(depth);
+      pos = source.before(depth);
       break;
     }
   }
   if (!table) return null;
   const map = TableMap.get(table);
   const node = table;
-  const unsupported = (): TableSnapshot => ({ node, result: { status: "unsupported" } });
-  const tooLarge = (): TableSnapshot => ({ node, result: { status: "tooLarge" } });
+  const unsupported = (): TableSnapshot => ({ node, pos, result: { status: "unsupported" } });
+  const tooLarge = (): TableSnapshot => ({ node, pos, result: { status: "tooLarge" } });
   if (map.width < 1 || map.height < 1 || map.problems?.length) return unsupported();
   if (map.width > 50 || map.width * map.height > 1000) return tooLarge();
 
@@ -87,7 +90,7 @@ export function selectedTableSnapshot(editor: Editor): TableSnapshot | null {
     }
     rows.push(row);
   }
-  return { node: table, result: { status: "ready", rows, width: map.width } };
+  return { node: table, pos, result: { status: "ready", rows, width: map.width } };
 }
 
 export function validateDataset(
