@@ -26,7 +26,7 @@ async function setup(page: Page) {
           (w.__datasetCalls as unknown[]).push(args);
           return {
             status: "valid",
-            cells: [[{ kind: "number", valueSi: 0.0025, dimension: "A" }, { kind: "missing" }]],
+            cells: [[{ kind: "number", valueSi: 0.0025, dimension: "A" }, { kind: "missing" }, { kind: "missing" }]],
           };
         }
         return null;
@@ -59,7 +59,7 @@ test("configura encabezados y columnas y valida una copia literal sin editar la 
   await page.locator("#dataset-unit-0").fill("mA");
   await page.locator("#dataset-decimal-0").selectOption("comma");
   await page.getByRole("button", { name: "Validar datos" }).click();
-  await expect(page.getByText("0.0025 A | —", { exact: true })).toBeVisible();
+  await expect(page.getByText("0.0025 A | — | —", { exact: true })).toBeVisible();
   const calls = await page.evaluate(() => (window as unknown as Record<string, unknown>).__datasetCalls);
   expect(calls).toEqual([
     {
@@ -75,6 +75,6 @@ test("configura encabezados y columnas y valida una copia literal sin editar la 
   await cells.nth(3).click();
   await page.keyboard.press("End");
   await page.keyboard.type("0");
-  await expect(page.getByText("0.0025 A | —", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("0.0025 A | — | —", { exact: true })).toHaveCount(0);
   await expect(page.locator("#dataset-kind-0")).toHaveValue("text");
 });
