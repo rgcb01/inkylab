@@ -424,6 +424,11 @@
     right: -6px;
     cursor: nwse-resize;
   }
+  .editor-slot :global(.tiptap a[href]) {
+    color: var(--document-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
+  }
   .editor-slot :global(.tiptap p) {
     margin: 0 0 0.65em 0;
   }

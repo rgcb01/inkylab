@@ -6,6 +6,17 @@
 
 ## Milestone actual
 
+**B04.3 — hipervínculos (rama dependiente de B04.2b)**: diálogo para crear
+en selección o cursor, editar y quitar enlace, conservando marcas de
+texto. Solo HTTP/HTTPS/mailto; la navegación del editor no se activa
+con clic y abrir enlace es una acción explícita. Se reutiliza la marca
+link de StarterKit (sin nuevo esquema); autolink y link-on-paste
+automáticos desactivados, HTML válido del portapapeles se conserva.
+Ctrl+K sigue siendo la paleta. Tres pruebas E2E nuevas, CI pendiente.
+B04.2b recibió parche de Prettier, todavía en revisión. No se declara
+B04 cerrado hasta validar CI, impresión y aplicación nativa.
+
+
 **B04.2b — redimensionamiento de figuras (rama en revisión)**: cuatro
 manijas, vista previa durante el arrastre, ancho entero 10–100 %, alto
 proporcional limitado a 100 mm, una transacción de historial por gesto

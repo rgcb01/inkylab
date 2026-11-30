@@ -36,6 +36,17 @@ export const es = {
   },
 
   /** Nombres de los comandos del registro (cinta, paleta, menús, atajos). */
+  link: {
+    title: "Hipervínculo",
+    address: "Dirección",
+    text: "Texto visible",
+    visit: "Abrir enlace",
+    remove: "Quitar enlace",
+    hint: "Solo HTTP, HTTPS y correo. El enlace se abre únicamente al elegir Abrir enlace.",
+    changed: "No se modificó el enlace: cambió el documento o la selección no es válida.",
+    selectionHint: "Selecciona texto dentro de un párrafo o coloca el cursor en él.",
+  },
+
   image: {
     resizeHandle: (corner: string) =>
       `Redimensionar imagen: ${corner}. Flechas para ajustar ancho.`,

@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from "svelte";
   import { Editor } from "@tiptap/core";
   import { StarterKit } from "@tiptap/starter-kit";
+  import { safeLinkAddress } from "./linkAddress";
   import { TableKit } from "@tiptap/extension-table";
   import { MathInline } from "./MathInlineExtension";
   import { MathBlock } from "./MathBlockExtension";
@@ -53,7 +54,14 @@
     editor = new Editor({
       element,
       extensions: [
-        StarterKit,
+        StarterKit.configure({
+          link: {
+            openOnClick: false,
+            autolink: false,
+            linkOnPaste: false,
+            isAllowedUri: (url) => !!safeLinkAddress(url),
+          },
+        }),
         ParagraphFormat,
         PortableImage,
         TextFamily,
@@ -91,6 +99,18 @@
       content: initialContent,
       editorProps: {
         transformPastedHTML: normalizeClipboardHtml,
+        handleDOMEvents: {
+          click: (_view, event) => {
+            if (event.target instanceof Element && event.target.closest("a[href]"))
+              event.preventDefault();
+            return false;
+          },
+          auxclick: (_view, event) => {
+            if (event.target instanceof Element && event.target.closest("a[href]"))
+              event.preventDefault();
+            return false;
+          },
+        },
         // Función: ProseMirror la reevalúa en cada actualización de la vista,
         // así que nunca vuelve a un nombre viejo.
         attributes: () => ({ "aria-label": m.document.label(doc.title) }),

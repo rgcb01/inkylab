@@ -31,6 +31,7 @@ import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { insertPortableImage } from "./PortableImageExtension";
+import { linkDialog } from "./linkDialogState.svelte";
 import { chooseLocalImage, IMAGE_WIDTHS, readPortableImage } from "./portableImage";
 import {
   MARGIN_PRESETS,
@@ -1055,6 +1056,14 @@ function registerRibbonRefinementCommands() {
   });
 
   // ── Insertar ──────────────────────────────────────────────────────────
+  commandRegistry.register({
+    id: "insert.link",
+    label: () => m.link.title,
+    icon: "link",
+    isEnabled: linkDialog.canOpen,
+    disabledReason: () => m.link.selectionHint,
+    execute: () => linkDialog.open(),
+  });
   commandRegistry.register({
     id: "insert.portableImage",
     label: () => m.image.insert,

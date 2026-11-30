@@ -1,6 +1,7 @@
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 import { PARAGRAPH_OPTIONS } from "./ParagraphFormatExtension";
 import { isPortableImage, validImageWidth } from "./portableImage";
+import { safeLinkAddress } from "./linkAddress";
 
 function nearest(value: number, choices: readonly string[]): string | undefined {
   const numbers = choices.map(Number);
@@ -168,7 +169,7 @@ export function normalizeClipboardHtml(html: string): string {
     for (const attr of Array.from(element.attributes)) {
       const name = attr.name.toLowerCase();
       if (name === "href") {
-        if (tag !== "a" || !/^(https?:\/\/|mailto:|#)/i.test(attr.value.trim()))
+        if (tag !== "a" || !safeLinkAddress(attr.value))
           element.removeAttribute(attr.name);
       } else if (
         name.startsWith("on") ||
