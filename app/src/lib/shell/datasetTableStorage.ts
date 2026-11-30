@@ -2,7 +2,11 @@ import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
-import { parseDatasetMetadata, resolveDatasetColumns, type DatasetMetadata } from "./datasetMetadata";
+import {
+  parseDatasetMetadata,
+  resolveDatasetColumns,
+  type DatasetMetadata,
+} from "./datasetMetadata";
 
 const METADATA_ATTR = "data-ink-dataset";
 const COLUMN_ATTR = "data-ink-column-id";
@@ -98,8 +102,7 @@ function plainGrid(table: PMNode): Grid | null {
 }
 
 export type StoredDataset =
-  | { status: "none" | "invalid" }
-  | { status: "ready"; metadata: DatasetMetadata; rows: string[][] };
+  { status: "none" | "invalid" } | { status: "ready"; metadata: DatasetMetadata; rows: string[][] };
 
 /** Reads metadata and cell marks together. Never guess identity by index. */
 export function readStoredDataset(table: PMNode): StoredDataset {
