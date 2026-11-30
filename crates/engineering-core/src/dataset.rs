@@ -197,9 +197,17 @@ mod tests {
 
     #[test]
     fn explicit_decimal_policy_and_scientific_notation() {
-        assert_eq!(parse_number("1,25e-3", DecimalSeparator::Comma), Some(0.00125));
-        assert_eq!(parse_number("1.25e-3", DecimalSeparator::Dot), Some(0.00125));
-        for raw in ["1,234.5", "1.234,5", "1 234", "NaN", "inf", "=2+2", "1e999", "1e-999"] {
+        assert_eq!(
+            parse_number("1,25e-3", DecimalSeparator::Comma),
+            Some(0.00125)
+        );
+        assert_eq!(
+            parse_number("1.25e-3", DecimalSeparator::Dot),
+            Some(0.00125)
+        );
+        for raw in [
+            "1,234.5", "1.234,5", "1 234", "NaN", "inf", "=2+2", "1e999", "1e-999",
+        ] {
             assert_eq!(parse_number(raw, DecimalSeparator::Dot), None);
             assert_eq!(parse_number(raw, DecimalSeparator::Comma), None);
         }
