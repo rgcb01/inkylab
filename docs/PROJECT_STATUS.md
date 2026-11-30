@@ -6,6 +6,17 @@
 
 ## Milestone actual
 
+**M10.2b — copiar rangos TSV (rama dependiente de M10.2a)**: la selección
+rectangular de celdas conserva HTML nativo de ProseMirror y añade
+representación de texto delimitada por tabulaciones y saltos de fila.
+En texto plano, las fórmulas son expresiones fuente, no valores
+potencialmente obsoletos. Las celdas combinadas ocupan una posición
+y las demás quedan vacías; saltos internos se aplanan a espacios.
+Sin cambio de esquema. Dos pruebas E2E para portapapeles real en
+Chromium y selección de texto normal. CI pendiente. Aún no se
+garantiza round-trip de referencias científicas copiadas ni TSV citado.
+
+
 **M10.2a — pegar rangos TSV (rama dependiente de M10.1)**: desde texto
 tabulado rectangular dentro de una tabla, distribuye las entradas
 literalmente por celdas existentes. Conserva coma/punto decimal y
