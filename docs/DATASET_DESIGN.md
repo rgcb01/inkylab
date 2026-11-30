@@ -44,3 +44,24 @@ No se cambia el documento. Editar la tabla o salir de ella descarta
 la configuración temporal; aún no hay identificadores persistentes ni
 gráficas vinculadas. Los ids de vista previa no son referencias durables.
 Prueba E2E con IPC simulado; CI y validación nativa pendientes.
+
+## M10.3c.1 — contrato de identidad persistente (en revisión)
+
+Se propone metadata versionada e independiente de los datos: UUID del
+dataset, indicador de primera fila como encabezado y descriptores de
+columnas con UUID, etiqueta, tipo y unidad/separador cuando corresponde.
+El parser acotado rechaza íntegramente metadata inválida. Las etiquetas
+pueden repetirse y no sirven como identidad.
+
+Cada celda deberá llevar el UUID de su columna. La resolución comprueba
+todas las filas y reordena descriptores solo si se mueve una columna
+completa. Una columna insertada, eliminada, duplicada, una fila nueva
+sin marcas o cualquier inconsistencia impide evaluar hasta resolver
+explícitamente el cambio. La copia de dataset requiere UUID nuevos y
+remapear sus marcas de celda; no reescribe referencias de gráficas.
+
+Esta porción implementa únicamente el contrato y cinco pruebas puras.
+No registra atributos HTML, no modifica el esquema 14 ni conecta el
+inspector al guardado. La siguiente porción debe añadir atributos,
+transacciones de edición y copia, migración 14 → 15, recuperación y
+pruebas de reapertura. No se debe activar persistencia parcial.
