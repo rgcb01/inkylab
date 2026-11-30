@@ -93,3 +93,44 @@ test("insertar imágenes consecutivas conserva ambas figuras y el texto anterior
   await expect(editor.locator("p").first()).toHaveText("Introduccion");
   await expect(editor.locator("figure + p").last()).toHaveText("Conclusiones");
 });
+
+
+test("arrastrar una esquina conserva proporciones y deshace el gesto completo", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/");
+  await newDocument(page);
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await editor.click();
+  await editor.evaluate((el, png) => {
+    const dt = new DataTransfer();
+    dt.setData(
+      "text/html",
+      `<img data-ink-image src="data:image/png;base64,${png}" data-ink-width="50" alt="Muestra">`,
+    );
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+    );
+  }, png);
+  const image = editor.locator("img[data-ink-image]");
+  await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(16);
+  await image.click();
+  const handle = editor.locator(".ink-image-handle-se");
+  await expect(handle).toBeVisible();
+  const before = (await image.boundingBox())!;
+  const box = (await handle.boundingBox())!;
+  const stage = (await editor.locator(".ink-image-stage").boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - stage.width * 0.1, y, { steps: 8 });
+  await expect(image).toHaveAttribute("data-ink-width", "50");
+  await page.mouse.up();
+  await expect(image).toHaveAttribute("data-ink-width", "30");
+  const after = (await image.boundingBox())!;
+  expect(after.width).toBeLessThan(before.width);
+  expect(after.width / after.height).toBeCloseTo(before.width / before.height, 1);
+  await page.keyboard.press("Control+z");
+  await expect(image).toHaveAttribute("data-ink-width", "50");
+  await expect(image).toHaveCount(1);
+});

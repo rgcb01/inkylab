@@ -119,6 +119,12 @@
   .math-live-toggle {
     visibility: hidden !important;
   }
+  .ink-image-handle {
+    display: none !important;
+  }
+  .ink-image-frame {
+    outline: none !important;
+  }
   .column-resize-handle {
     display: none !important;
   }

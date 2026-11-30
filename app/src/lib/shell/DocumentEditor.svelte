@@ -374,10 +374,55 @@
     color: var(--document-text-secondary);
     overflow-wrap: anywhere;
   }
-  .editor-slot :global(.tiptap figure[data-ink-figure].ProseMirror-selectednode),
-  .editor-slot :global(.tiptap img[data-ink-image].ProseMirror-selectednode) {
-    outline: 2px solid var(--document-accent);
-    outline-offset: 2px;
+  .editor-slot :global(.ink-image-stage) {
+    width: 100%;
+  }
+  .editor-slot :global(.ink-image-frame) {
+    position: relative;
+    margin: 0.65em auto;
+    max-width: 100%;
+  }
+  .editor-slot :global(.ink-image-frame img[data-ink-image]) {
+    width: 100%;
+    max-height: none;
+    margin: 0;
+  }
+  .editor-slot :global(.ProseMirror-selectednode .ink-image-frame) {
+    outline: 1px solid var(--document-accent);
+  }
+  .editor-slot :global(.ink-image-handle) {
+    display: none;
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border: 1px solid var(--document-accent);
+    background: var(--surface-panel-raised);
+    border-radius: 2px;
+    touch-action: none;
+  }
+  .editor-slot :global(.ProseMirror-selectednode .ink-image-handle) {
+    display: block;
+  }
+  .editor-slot :global(.ink-image-handle-nw) {
+    top: -6px;
+    left: -6px;
+    cursor: nwse-resize;
+  }
+  .editor-slot :global(.ink-image-handle-ne) {
+    top: -6px;
+    right: -6px;
+    cursor: nesw-resize;
+  }
+  .editor-slot :global(.ink-image-handle-sw) {
+    bottom: -6px;
+    left: -6px;
+    cursor: nesw-resize;
+  }
+  .editor-slot :global(.ink-image-handle-se) {
+    bottom: -6px;
+    right: -6px;
+    cursor: nwse-resize;
   }
   .editor-slot :global(.tiptap p) {
     margin: 0 0 0.65em 0;

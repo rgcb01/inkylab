@@ -37,6 +37,13 @@ export const es = {
 
   /** Nombres de los comandos del registro (cinta, paleta, menús, atajos). */
   image: {
+    resizeHandle: (corner: string) => `Redimensionar imagen: ${corner}. Flechas para ajustar ancho.`,
+    corners: {
+      nw: "superior izquierda",
+      ne: "superior derecha",
+      sw: "inferior izquierda",
+      se: "inferior derecha",
+    },
     alt: "Texto alternativo",
     caption: "Pie de figura",
     group: "Imágenes",

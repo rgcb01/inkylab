@@ -116,7 +116,12 @@
     const editor = activeEditorState.editor;
     return editor ? describeSelection(editor) : undefined;
   });
-  const imageWidths = IMAGE_WIDTHS.map((value) => ({ value, label: `${value}%` }));
+  const imageWidths = $derived.by(() => {
+    const current = selection?.kind === "portableImage" ? selection.width : "75";
+    return [...new Set([...IMAGE_WIDTHS, current])]
+      .sort((a, b) => Number(a) - Number(b))
+      .map((value) => ({ value, label: `${value}%` }));
+  });
   function setImage(key: "alt" | "caption" | "width", value: string) {
     const editor = activeEditorState.editor;
     const current = selection;

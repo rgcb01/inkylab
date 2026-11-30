@@ -17,7 +17,16 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 11, B04: imagen portable)
+### Esquema actual (versión 12, B04.2b: redimensionamiento)
+
+El atributo `data-ink-width` acepta enteros del 10 al 100 (porcentaje de
+la zona de texto). Los cuatro valores anteriores siguen siendo válidos.
+Migración 11 → 12 aditiva, sin reescribir figuras existentes. Versiones
+anteriores no conservan anchos fuera de sus presets y deben advertir
+del esquema nuevo. Las manijas y el estado de arrastre son solo UI;
+no se serializan. El alto se deriva de las proporciones originales.
+
+### Esquema 11 (B04: imagen portable)
 
 Figura atómica `figure[data-ink-figure]` con `img[data-ink-image]` y
 `figcaption` opcional de texto plano (máximo 500 caracteres). También
