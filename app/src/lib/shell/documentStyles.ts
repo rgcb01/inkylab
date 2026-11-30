@@ -87,3 +87,74 @@ export function styleOverrideVariables(value: unknown): string {
   }
   return variables.join(" ");
 }
+
+/** Una única fuente de valores para la página y las muestras del ribbon. */
+const PROFILE_METRICS = {
+  classic: {
+    family: "serif",
+    bodyPx: 16,
+    leading: 1.5,
+    headings: { h1: 1.6, h2: 1.25, h3: 1.1 },
+    paragraphSpacing: 0.65,
+  },
+  editorial: {
+    family: "serif",
+    bodyPx: 44 / 3,
+    leading: 1.65,
+    headings: { h1: 1.9, h2: 1.45, h3: 1.2 },
+    paragraphSpacing: 0.85,
+  },
+  technical: {
+    family: "sans",
+    bodyPx: 40 / 3,
+    leading: 1.35,
+    headings: { h1: 1.55, h2: 1.3, h3: 1.15 },
+    paragraphSpacing: 0.5,
+  },
+} as const;
+
+export function styleProfileVariables(profile: unknown): string {
+  const id = normalizeStyleProfile(profile);
+  if (id === "classic") return "";
+  const p = PROFILE_METRICS[id];
+  return [
+    `--ink-body-font: ${FAMILIES[p.family]};`,
+    `--ink-body-size: ${p.bodyPx}px;`,
+    `--ink-body-leading: ${p.leading};`,
+    `--ink-h1-size: ${p.headings.h1}em;`,
+    `--ink-h2-size: ${p.headings.h2}em;`,
+    `--ink-h3-size: ${p.headings.h3}em;`,
+    "--ink-heading-weight: 600;",
+    `--ink-paragraph-spacing: ${p.paragraphSpacing}em;`,
+  ].join(" ");
+}
+
+export function stylePreviewVariables(
+  name: string,
+  profile: unknown,
+  rawOverrides: unknown,
+): string {
+  const p = PROFILE_METRICS[normalizeStyleProfile(profile)];
+  const role: StyleRole =
+    name === "heading1" ? "h1" : name === "heading2" ? "h2" : name === "heading3" ? "h3" : "p";
+  const override = normalizeStyleOverrides(rawOverrides)[role] ?? {};
+  const sizePx = override.size
+    ? Number(override.size) * (4 / 3)
+    : p.bodyPx * (role === "p" ? 1 : p.headings[role]);
+  const family = FAMILIES[override.family ?? p.family];
+  const color = override.color
+    ? COLORS[override.color]
+    : name === "blockquote"
+      ? COLORS.secondary
+      : COLORS.text;
+  // Escala uniforme; los estilos extremos se limitan en la ficha, no en
+  // el documento. El ancho y alto del ribbon nunca dependen de la fuente.
+  const previewSize = Math.max(8, Math.min(28, sizePx * (11.5 / 16)));
+  return [
+    `--sample-font: ${family};`,
+    `--sample-size: ${previewSize}px;`,
+    `--sample-weight: ${override.weight ?? (role === "p" ? "400" : "600")};`,
+    `--sample-color: ${color};`,
+    `--sample-align: ${override.align ?? "left"};`,
+  ].join(" ");
+}

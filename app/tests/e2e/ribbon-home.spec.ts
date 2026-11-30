@@ -194,3 +194,30 @@ test("sin violaciones de axe en Inicio, Disposición y simplificada, claro y osc
     .analyze();
   expect(r.violations, JSON.stringify(r.violations, null, 2)).toEqual([]);
 });
+
+test("las muestras de estilos reflejan el perfil y los ajustes del documento activo", async ({
+  page,
+}) => {
+  await newDoc(page);
+  const sample = styles(page)
+    .getByRole("button", { name: "Título 1", exact: true })
+    .locator(".sample");
+  const normal = styles(page)
+    .getByRole("button", { name: "Párrafo", exact: true })
+    .locator(".sample");
+  const classicSize = await sample.evaluate((el) => getComputedStyle(el).fontSize);
+  await page.locator("#inspector-style-profile").selectOption("technical");
+  await expect(sample).toHaveCSS("font-family", '"IBM Plex Sans", Arial, sans-serif');
+  await expect(sample).not.toHaveCSS("font-size", classicSize);
+  const normalSize = await normal.evaluate((el) => getComputedStyle(el).fontSize);
+  await page.getByRole("button", { name: "Personalizar estilos" }).click();
+  await page.locator("#style-role").selectOption("h1");
+  await page.locator("#style-field-size").selectOption("24");
+  await page.locator("#style-field-align").selectOption("center");
+  await expect(sample).toHaveCSS("font-size", "23px");
+  await expect(sample).toHaveCSS("text-align", "center");
+  await expect(normal).toHaveCSS("font-size", normalSize);
+  await page.getByRole("button", { name: "Restablecer estilo" }).click();
+  await page.locator("#inspector-style-profile").selectOption("classic");
+  await expect(sample).toHaveCSS("font-size", classicSize);
+});
