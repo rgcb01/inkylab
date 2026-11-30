@@ -104,10 +104,7 @@ export function serializeTableClipboardText(slice: Slice, view: EditorView): str
   if (table.type.spec.tableRole !== "table") return fallback();
   const start = selection.$anchorCell.start(-1);
   const map = TableMap.get(table);
-  const rect = map.rectBetween(
-    selection.$anchorCell.pos - start,
-    selection.$headCell.pos - start,
-  );
+  const rect = map.rectBetween(selection.$anchorCell.pos - start, selection.$headCell.pos - start);
   const seen = new Set<number>();
   const rows: string[] = [];
   for (let r = rect.top; r < rect.bottom; r++) {
