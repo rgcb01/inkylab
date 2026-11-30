@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { clickRibbonCommand } from "./ribbonTestUtils";
+import { clickRibbonCommand, chooseRibbonOption } from "./ribbonTestUtils";
 
 /**
  * Proyecto (ADR-0008 §4), primera porción: una carpeta con manifiesto
@@ -48,7 +48,7 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 9;
+          if (cmd === "file_schema_version") return 10;
           if (cmd === "evaluate_sheet") {
             const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
             return blocks.map((b) => ({
@@ -160,7 +160,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(9);
+  expect(saved.schemaVersion).toBe(10);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -232,7 +232,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(9);
+    expect(saved.schemaVersion).toBe(10);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -252,7 +252,7 @@ for (const version of [7, 8]) {
   });
 }
 
-test("esquema 8 abre sin marcas y guarda/reabre tipografía del esquema 9", async ({ page }) => {
+test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual", async ({ page }) => {
   const title = "Tipografia-v8";
   await installProjectMock(page, PROJECT_FOLDER, {
     schemaVersion: 8,
@@ -289,7 +289,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía del esquema 9", asyn
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(9);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(10);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -298,4 +298,43 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía del esquema 9", asyn
   await expect(editor.locator('[data-ink-color="red"]')).toHaveText("2");
   await expect(editor.locator('[data-ink-highlight="yellow"]')).toHaveText("2");
   await expect(editor.locator("sup")).toHaveText("2");
+});
+
+
+test("esquema 9 guarda y reabre formato de párrafo del esquema 10", async ({ page }) => {
+  const title = "Parrafo-v9";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 9,
+    id: "fixture-paragraph",
+    title,
+    content: "<p>Informe técnico</p>",
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  const recent = page.locator(".recent-item:visible").filter({ hasText: title }).first();
+  await recent.click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  const paragraph = editor.locator("p").first();
+  await expect(paragraph).toHaveText("Informe técnico");
+  await paragraph.click();
+  await chooseRibbonOption(page, "Formato de párrafo", "Alineación", "Alineación: Centro");
+  await chooseRibbonOption(page, "Formato de párrafo", "Interlineado", "Interlineado: 2");
+  await expect(paragraph).toHaveCSS("text-align", "center");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+  const readSaved = () =>
+    page.evaluate((path) => {
+      const dump = (
+        window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+      ).__fsDump();
+      return JSON.parse(dump.contents[path]) as Fixture;
+    }, savedPath);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(10);
+  expect((await readSaved()).content).toContain('data-ink-align="center"');
+  await clickRibbonCommand(page, "Cerrar documento", "Documento");
+  await expect(page.locator(".document-tab")).toHaveCount(0);
+  await recent.click();
+  await expect(paragraph).toHaveAttribute("data-ink-align", "center");
+  await expect(paragraph).toHaveAttribute("data-ink-line-height", "2");
+  await expect(paragraph).toHaveText("Informe técnico");
 });

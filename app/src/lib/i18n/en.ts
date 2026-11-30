@@ -31,6 +31,16 @@ export const en: Messages = {
       "Close again to quit anyway.",
   },
 
+  paragraphFormat: {
+    group: "Paragraph formatting",
+    inkAlign: "Alignment",
+    inkLineHeight: "Line spacing",
+    inkIndent: "Left indent",
+    inkFirstLine: "First-line indent",
+    option: (name: string, value: string) => `${name}: ${value}`,
+    alignments: { left: "Left", center: "Center", right: "Right", justify: "Justify" },
+  },
+
   typography: {
     group: "Typography",
     family: "Font family",

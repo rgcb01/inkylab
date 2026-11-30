@@ -17,7 +17,19 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
-### Esquema actual (versión 9, B01: tipografía)
+### Esquema actual (versión 10, B02: párrafo)
+
+Párrafos y títulos admiten los atributos opcionales `data-ink-align`
+(left/center/right/justify), `data-ink-line-height` (1/1.15/1.5/2),
+`data-ink-indent` (0/6/12/18 mm) y `data-ink-first-line` (0/5/10/15 mm).
+El CSS se genera exclusivamente desde estos valores admitidos; si faltan
+o son inválidos se conserva el estilo heredado. No cambian los márgenes
+del papel ni la estructura de las tablas. Migración 9 → 10 aditiva:
+el contenido anterior se lee igual. Una versión antigua puede perder
+el formato nuevo al guardar y debe advertirlo. Prueba de round-trip con
+IPC/disco simulados añadida; CI, impresión y prueba nativa pendientes.
+
+### Esquema 9 (B01: tipografía)
 
 Añade marcas independientes de texto, representadas por spans con
 `data-ink-font`, `data-ink-size`, `data-ink-color`, `data-ink-highlight`

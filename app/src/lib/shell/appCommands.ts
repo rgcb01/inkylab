@@ -19,6 +19,13 @@ import { getNewDocumentMode } from "./newDocumentPref";
 import { m } from "../i18n/index.svelte";
 import { syncSelectionFromDOM } from "./PageBreakExtension";
 import { findBarState } from "./findBarState.svelte";
+import {
+  PARAGRAPH_OPTIONS,
+  DEFAULT_PARAGRAPH_FORMAT,
+  applyParagraphFormat,
+  selectedParagraphs,
+  type ParagraphAttribute,
+} from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
@@ -877,8 +884,58 @@ function registerRibbonRefinementCommands() {
     icon: "clearFormatting",
     description: () => m.desc.clearFormatting,
     isEnabled: editorOpen,
-    execute: () => activeEditorState.editor?.chain().focus().unsetAllMarks().clearNodes().run(),
+    execute: () =>
+      activeEditorState.editor
+        ?.chain()
+        .focus()
+        .unsetAllMarks()
+        .command(({ tr }) => {
+          applyParagraphFormat(tr, DEFAULT_PARAGRAPH_FORMAT);
+          return true;
+        })
+        .clearNodes()
+        .run(),
   });
+
+  // ── Párrafo ──────────────────────────────────────────────────────────
+  const paragraphChoices = Object.keys(PARAGRAPH_OPTIONS) as ParagraphAttribute[];
+  for (const key of paragraphChoices) {
+    for (const value of [...PARAGRAPH_OPTIONS[key], "default"]) {
+      const attr = value === "default" ? null : value;
+      commandRegistry.register({
+        id: `format.${key}.${value}`,
+        label: () => {
+          const label =
+            value === "default"
+              ? m.typography.default
+              : key === "inkAlign"
+                ? m.paragraphFormat.alignments[value as keyof typeof m.paragraphFormat.alignments]
+                : key === "inkLineHeight"
+                  ? value
+                  : `${value} mm`;
+          return m.paragraphFormat.option(m.paragraphFormat[key], label);
+        },
+        icon: "paragraph",
+        isEnabled: () => {
+          const editor = activeEditorState.editor;
+          return !!editor && selectedParagraphs(editor.state.doc, editor.state.selection).size > 0;
+        },
+        checked: () => {
+          const editor = activeEditorState.editor;
+          if (!editor) return false;
+          const blocks = [...selectedParagraphs(editor.state.doc, editor.state.selection).values()];
+          return blocks.length > 0 && blocks.every((node) => node.attrs[key] === attr);
+        },
+        execute: () => {
+          activeEditorState.editor
+            ?.chain()
+            .focus()
+            .command(({ tr }) => applyParagraphFormat(tr, { [key]: attr }))
+            .run();
+        },
+      });
+    }
+  }
 
   // ── Edición ───────────────────────────────────────────────────────────
   commandRegistry.register({

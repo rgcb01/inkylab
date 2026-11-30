@@ -5,6 +5,7 @@ import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapter
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
+import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 
 /**
@@ -176,6 +177,17 @@ export function ribbonTabs(): TabSpec[] {
           label: m.ribbon.groups.paragraph,
           priority: 8,
           items: [{ command: "format.bulletList" }, { command: "format.orderedList" }],
+        },
+        {
+          id: "paragraph-format",
+          label: m.paragraphFormat.group,
+          priority: 1,
+          items: (Object.keys(PARAGRAPH_OPTIONS) as ParagraphAttribute[]).map((key) => ({
+            menu: `home.${key}`,
+            label: m.paragraphFormat[key],
+            icon: "paragraph",
+            commands: [...PARAGRAPH_OPTIONS[key], "default"].map((v) => `format.${key}.${v}`),
+          })),
         },
         {
           id: "styles",
