@@ -6,6 +6,17 @@
 
 ## Milestone actual
 
+**M10.3a — núcleo de datasets tipados (rama dependiente de M10.2b)**:
+columnas por id único, etiqueta, tipo texto/número, separador decimal
+explícito y unidades simples del motor SI existente. Conversión
+derivada sin modificar texto fuente; vacíos distintos de cero;
+diagnósticos por fila/columna y rechazo de valores no finitos y
+desbordamientos. Seis pruebas Rust añadidas; CI pendiente. Sin UI,
+IPC ni cambio de esquema. Unidades compuestas, incertidumbre y
+temperaturas afines pendientes. M10.1 y M10.2a fusionados;
+M10.2b en CI. El siguiente paso conecta este contrato al editor.
+
+
 **M10.2b — copiar rangos TSV (rama dependiente de M10.2a)**: la selección
 rectangular de celdas conserva HTML nativo de ProseMirror y añade
 representación de texto delimitada por tabulaciones y saltos de fila.

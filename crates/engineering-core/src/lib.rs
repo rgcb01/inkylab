@@ -12,6 +12,7 @@
 pub const FILE_SCHEMA_VERSION: u32 = 14;
 
 pub mod contract;
+pub mod dataset;
 pub mod expression;
 pub mod math_latex;
 pub mod plot;
