@@ -1,6 +1,6 @@
 <script lang="ts">
   import { renderCell } from "./headerFooter";
-  import { styleOverrideVariables } from "./documentStyles";
+  import { styleOverrideVariables, styleProfileVariables } from "./documentStyles";
   import { pageRule } from "./printPage";
 
   // Regla @page con el tamaño del documento activo (print.css): así
@@ -89,9 +89,9 @@
     class:active={doc.id === workspace.activeId}
     style="width: {widthPx}px; min-height: calc({last.heightsBefore + last.heightPx}px + {pages -
       1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
-      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm; {styleOverrideVariables(
-      doc.styleOverrides,
-    )}"
+      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm; {styleProfileVariables(
+      doc.styleProfile,
+    )} {styleOverrideVariables(doc.styleOverrides)}"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
     data-style-profile={doc.styleProfile}
     data-zoom={effectiveZoom(doc)}
@@ -357,27 +357,6 @@
     font-size: var(--ink-body-size, 16px);
     line-height: var(--ink-body-leading, 1.5);
     color: var(--document-text);
-  }
-  /* Perfil aplicado solo al documento que lo elige. El clásico conserva
-     exactamente la tipografía anterior y no altera los estilos directos. */
-  .editor-slot[data-style-profile="editorial"] {
-    --ink-body-size: 11pt;
-    --ink-body-leading: 1.65;
-    --ink-h1-size: 1.9em;
-    --ink-h2-size: 1.45em;
-    --ink-h3-size: 1.2em;
-    --ink-heading-weight: 600;
-    --ink-paragraph-spacing: 0.85em;
-  }
-  .editor-slot[data-style-profile="technical"] {
-    --ink-body-font: "IBM Plex Sans", Arial, sans-serif;
-    --ink-body-size: 10pt;
-    --ink-body-leading: 1.35;
-    --ink-h1-size: 1.55em;
-    --ink-h2-size: 1.3em;
-    --ink-h3-size: 1.15em;
-    --ink-heading-weight: 600;
-    --ink-paragraph-spacing: 0.5em;
   }
   .editor-slot :global(.tiptap img[data-ink-image]) {
     display: block;

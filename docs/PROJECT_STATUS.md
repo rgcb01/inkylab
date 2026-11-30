@@ -6,6 +6,17 @@
 
 ## Milestone actual
 
+**B05.3 — galería dinámica (rama preparatoria)**: la galería existente
+de Inicio usa el perfil y los overrides del documento activo para
+mostrar fuente, tamaño relativo, peso, color y alineación. Valores
+base compartidos con la página; fichas de tamaño fijo, sin alterar
+el documento ni el sistema de overflow/keytips. Sin nuevo esquema.
+Prueba E2E para perfil, personalización y reset; todavía sin ejecutar.
+No se abre PR hasta estabilizar #8–#10. El menú compacto conserva
+las etiquetas de los comandos, no muestras tipográficas. Plantillas
+de usuario son el siguiente bloque.
+
+
 **B05.2 — editor de estilos semánticos (rama dependiente de B05.1)**:
 ajustes por texto normal y títulos 1–3, aplicados a todos los bloques
 de ese rol. Fuente, tamaño, peso, color semántico, alineación,
