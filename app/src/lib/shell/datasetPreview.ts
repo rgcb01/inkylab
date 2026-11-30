@@ -28,14 +28,12 @@ export type DatasetDiagnostic = {
 };
 
 export type DatasetValidation =
-  | { status: "valid"; cells: DatasetCell[][] }
-  | { status: "invalid"; error: DatasetDiagnostic };
+  { status: "valid"; cells: DatasetCell[][] } | { status: "invalid"; error: DatasetDiagnostic };
 
 export type TableSnapshot = {
   node: PMNode;
   result:
-    | { status: "ready"; rows: string[][]; width: number }
-    | { status: "unsupported" | "tooLarge" };
+    { status: "ready"; rows: string[][]; width: number } | { status: "unsupported" | "tooLarge" };
 };
 
 /** Captura literal y de solo lectura. No interpreta nodos científicos ni
