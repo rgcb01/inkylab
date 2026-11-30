@@ -61,9 +61,7 @@ export function navigateCalculationCell(
     view.focus();
     return true;
   }
-  view.dispatch(
-    view.state.tr.setSelection(NodeSelection.create(doc, target.pos)).scrollIntoView(),
-  );
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, target.pos)).scrollIntoView());
   if (target.node.type.name === "calculation") {
     const dom = view.nodeDOM(target.pos);
     if (dom instanceof HTMLElement) {

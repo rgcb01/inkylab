@@ -10,7 +10,8 @@
 M10 desde el cierre de la etapa B. Tab/Mayús+Tab desde el input de un
 cálculo navega por celdas vecinas con TableMap, enfoca texto o cálculo
 y no modifica el documento. Tab nativo fuera de tabla y en sus límites.
-Dos pruebas E2E nuevas; CI pendiente. Sin nuevo esquema ni cambios al
+Tres pruebas E2E nuevas (incluida paginación de 36 filas con cálculos);
+se aplicó el parche exacto de Prettier del primer CI. CI pendiente. Sin nuevo esquema ni cambios al
 motor Rust. Próximos pasos: pruebas de paginación de cálculos, copiar y
 pegar rangos, datasets científicos con unidades y vínculo a gráficas.
 

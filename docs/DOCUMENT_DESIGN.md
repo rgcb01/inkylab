@@ -456,7 +456,9 @@ pruebas de regresión, en vez de reconstruir algo que ya funcionaba.
   desde el input de cálculo. No se cambia el documento al navegar.
   Pruebas E2E de ida/vuelta entre cálculos, salida a una celda de texto y
   Tab fuera de una tabla. Pendientes CI, validación nativa, paginación de
-  filas con cálculo y copiar/pegar rangos de celdas de cálculo.
+  filas con cálculo y copiar/pegar rangos de celdas de cálculo. Una prueba
+  adicional verifica 36 filas con expresiones, sin duplicación visual,
+  pérdida ni corte de filas; pendiente de ejecutar.
 
 ## Gráfica de función (M11 — implementado; ver ADR-0010)
 
