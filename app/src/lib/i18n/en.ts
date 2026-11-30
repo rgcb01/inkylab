@@ -22,7 +22,9 @@ export const en: Messages = {
     unavailable: "Could not validate using the scientific engine.",
     valid: (rows: number) => `${rows} valid rows · SI preview (up to 5 rows)`,
     location: (row: number | null, column: number | null) =>
-      [row === null ? "" : `Row ${row}`, column === null ? "" : `column ${column}`].filter(Boolean).join(", "),
+      [row === null ? "" : `Row ${row}`, column === null ? "" : `column ${column}`]
+        .filter(Boolean)
+        .join(", "),
     unsupported: "Only simple text cells without merges or scientific blocks are supported.",
     tooLarge: "Preview supports up to 50 columns, 1000 cells and 100,000 characters.",
     errors: {
