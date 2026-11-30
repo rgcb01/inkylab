@@ -26,7 +26,13 @@ async function setup(page: Page) {
           (w.__datasetCalls as unknown[]).push(args);
           return {
             status: "valid",
-            cells: [[{ kind: "number", valueSi: 0.0025, dimension: "A" }, { kind: "missing" }, { kind: "missing" }]],
+            cells: [
+              [
+                { kind: "number", valueSi: 0.0025, dimension: "A" },
+                { kind: "missing" },
+                { kind: "missing" },
+              ],
+            ],
           };
         }
         return null;
@@ -60,11 +66,17 @@ test("configura encabezados y columnas y valida una copia literal sin editar la 
   await page.locator("#dataset-decimal-0").selectOption("comma");
   await page.getByRole("button", { name: "Validar datos" }).click();
   await expect(page.getByText("0.0025 A | — | —", { exact: true })).toBeVisible();
-  const calls = await page.evaluate(() => (window as unknown as Record<string, unknown>).__datasetCalls);
+  const calls = await page.evaluate(
+    () => (window as unknown as Record<string, unknown>).__datasetCalls,
+  );
   expect(calls).toEqual([
     {
       columns: [
-        { id: "column-1", label: "Corriente", kind: { type: "number", unit: "mA", decimal: "comma" } },
+        {
+          id: "column-1",
+          label: "Corriente",
+          kind: { type: "number", unit: "mA", decimal: "comma" },
+        },
         { id: "column-2", label: "Nota", kind: { type: "text" } },
         { id: "column-3", label: "Extra", kind: { type: "text" } },
       ],
