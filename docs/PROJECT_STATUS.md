@@ -6,6 +6,15 @@
 
 ## Milestone actual
 
+**B02 — formato de párrafo (rama apilada sobre B01)**: atributos
+acotados para alineación, interlineado y sangrías izquierda/primera
+línea. Aplicación a párrafos/títulos seleccionados en una sola
+transacción; no altera átomos científicos. Comandos en Inicio, opción
+de restaurar valores y Borrar formato. Esquema 10 con migración aditiva;
+tres pruebas E2E nuevas, una de persistencia. CI y verificación visual
+pendientes; depende de la aceptación de B01.
+
+
 **B01 — primera porción (rama de revisión)**: fuentes locales, tamaños
 en puntos, colores de texto y resaltado con paleta fija y super/subíndice
 de texto. Marcas independientes, valores acotados, comandos del registro

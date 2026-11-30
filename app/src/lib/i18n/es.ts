@@ -36,6 +36,16 @@ export const es = {
   },
 
   /** Nombres de los comandos del registro (cinta, paleta, menús, atajos). */
+  paragraphFormat: {
+    group: "Formato de párrafo",
+    inkAlign: "Alineación",
+    inkLineHeight: "Interlineado",
+    inkIndent: "Sangría izquierda",
+    inkFirstLine: "Sangría de primera línea",
+    option: (name: string, value: string) => `${name}: ${value}`,
+    alignments: { left: "Izquierda", center: "Centro", right: "Derecha", justify: "Justificar" },
+  },
+
   typography: {
     group: "Tipografía",
     family: "Familia tipográfica",

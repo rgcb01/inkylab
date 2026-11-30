@@ -9,6 +9,7 @@
   import { Plot } from "./PlotExtension";
   import { Diagram } from "./DiagramExtension";
   import { FindReplace } from "./FindReplaceExtension";
+  import { ParagraphFormat } from "./ParagraphFormatExtension";
   import {
     TextFamily,
     TextSize,
@@ -51,6 +52,7 @@
       element,
       extensions: [
         StarterKit,
+        ParagraphFormat,
         TextFamily,
         TextSize,
         TextColor,

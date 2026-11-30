@@ -167,7 +167,9 @@ de pretender que toda simulación científica posible ya está implementada.
 
 PR #2 fusionado: estabilización de las pruebas de paginación y
 persistencia con 540 pruebas aprobadas; comprobación nativa y benchmarks
-aún pendientes. B01 en revisión: familias locales, tamaños, colores,
+aún pendientes. B02 en rama dependiente de B01: alineación, interlineado,
+sangría izquierda y primera línea; esquema 10, CI pendiente.
+B01 en revisión: familias locales, tamaños, colores,
 resaltado y super/subíndice; esquema 9. No se cierra B01 hasta validar
 edición, migración, guardado, reapertura e impresión.
 

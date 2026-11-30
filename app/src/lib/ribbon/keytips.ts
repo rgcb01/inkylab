@@ -49,16 +49,22 @@ export const groupKeytipId = (groupId: string) => `group:${groupId}`;
  */
 export function assignKeytips(groups: RibbonGroupDef[]): Map<string, string> {
   const items: { id: string; label: string; shortcutKey?: string }[] = [
-    ...groups.flatMap((g) =>
-      g.commands.flatMap((c) => [
-        { id: c.id, label: c.label, shortcutKey: shortcutKey(c.shortcut) },
-        // Cada muestra de una galería tiene su propia letra (la galería
-        // también, para cuando se presenta como desplegable).
-        ...(c.kind === "gallery"
-          ? c.items.map((i) => ({ id: i.id, label: i.label, shortcutKey: shortcutKey(i.shortcut) }))
-          : []),
-      ]),
-    ),
+    ...groups
+      .filter((g) => !g.menuOnly)
+      .flatMap((g) =>
+        g.commands.flatMap((c) => [
+          { id: c.id, label: c.label, shortcutKey: shortcutKey(c.shortcut) },
+          // Cada muestra de una galería tiene su propia letra (la galería
+          // también, para cuando se presenta como desplegable).
+          ...(c.kind === "gallery"
+            ? c.items.map((i) => ({
+                id: i.id,
+                label: i.label,
+                shortcutKey: shortcutKey(i.shortcut),
+              }))
+            : []),
+        ]),
+      ),
     ...groups.map((g) => ({ id: groupKeytipId(g.id), label: g.label })),
   ];
   const result = new Map<string, string>();

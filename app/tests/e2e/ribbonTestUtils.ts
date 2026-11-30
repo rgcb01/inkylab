@@ -163,3 +163,16 @@ export async function setRibbonDisplay(
 export async function useNewDocumentMode(page: Page, mode: "demo" | "blank") {
   await page.evaluate((v) => localStorage.setItem("scientific-ink.newDocument", v), mode);
 }
+
+/** Menú de formato en un grupo que puede estar colapsado. */
+export async function chooseRibbonOption(page: Page, group: string, menu: string, option: string) {
+  const panel = page.getByRole("tabpanel");
+  const direct = panel.getByRole("button", { name: menu, exact: true });
+  if (await isVisibleRetrying(direct, 1500)) {
+    await direct.click();
+  } else {
+    await panel.getByRole("button", { name: group, exact: true }).click();
+    await page.getByRole("menuitem", { name: menu, exact: true }).click();
+  }
+  await page.getByRole("menuitemcheckbox", { name: option, exact: true }).click();
+}
