@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
 
 const png =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=";
+  "iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGM0SNnCQApgIkn1qIYRpAEADFUBYJjaxWAAAAAASUVORK5CYII=";
 
 test("insertar imagen local embebida deja el cursor fuera de la imagen", async ({ page }) => {
   await page.goto("/");
@@ -12,11 +12,7 @@ test("insertar imagen local embebida deja el cursor fuera de la imagen", async (
   const chooserPromise = page.waitForEvent("filechooser");
   await clickRibbonCommand(page, "Insertar imagen local", "Imágenes");
   const chooser = await chooserPromise;
-  await chooser.setFiles({
-    name: "muestra.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(png, "base64"),
-  });
+  await chooser.setFiles("tests/fixtures/muestra.png");
   const image = editor.locator("img[data-ink-image]");
   await expect(image).toHaveAttribute("src", `data:image/png;base64,${png}`);
   await expect(image).toHaveAttribute("alt", "muestra.png");
