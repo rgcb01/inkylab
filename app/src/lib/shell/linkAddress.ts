@@ -4,7 +4,13 @@
 export function safeLinkAddress(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const address = value.trim();
-  if (!address || address.length > 2048 || /\s/u.test(address) || [...address].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return null;
+  if (
+    !address ||
+    address.length > 2048 ||
+    /\s/u.test(address) ||
+    [...address].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+  )
+    return null;
   if (!/^(https?:\/\/|mailto:)/i.test(address)) return null;
   try {
     const url = new URL(address);

@@ -169,8 +169,7 @@ export function normalizeClipboardHtml(html: string): string {
     for (const attr of Array.from(element.attributes)) {
       const name = attr.name.toLowerCase();
       if (name === "href") {
-        if (tag !== "a" || !safeLinkAddress(attr.value))
-          element.removeAttribute(attr.name);
+        if (tag !== "a" || !safeLinkAddress(attr.value)) element.removeAttribute(attr.name);
       } else if (
         name.startsWith("on") ||
         [

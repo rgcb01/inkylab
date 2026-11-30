@@ -16,7 +16,9 @@ test("crear, editar y quitar hipervínculo conserva el texto seleccionado", asyn
   await expect(link).toHaveAttribute("href", "https://example.org/paper");
   await link.click();
   await clickRibbonCommand(page, "Hipervínculo", "Texto");
-  await expect(page.getByLabel("Dirección", { exact: true })).toHaveValue("https://example.org/paper");
+  await expect(page.getByLabel("Dirección", { exact: true })).toHaveValue(
+    "https://example.org/paper",
+  );
   await page.getByLabel("Dirección", { exact: true }).fill("https://example.org/revised");
   await page.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(link).toHaveAttribute("href", "https://example.org/revised");

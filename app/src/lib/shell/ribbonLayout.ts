@@ -254,10 +254,7 @@ export function ribbonTabs(): TabSpec[] {
           id: "text",
           label: m.ribbon.groups.text,
           priority: 6,
-          items: [
-            { command: "insert.horizontalRule", size: "large" },
-            { command: "insert.link" },
-          ],
+          items: [{ command: "insert.horizontalRule", size: "large" }, { command: "insert.link" }],
         },
         {
           id: "media",
