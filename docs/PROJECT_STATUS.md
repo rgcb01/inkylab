@@ -6,6 +6,17 @@
 
 ## Milestone actual
 
+**B04.2a — inspector de figuras (PR #6)**: edición del texto alternativo,
+pie de figura de texto plano y ancho por presets en el inspector
+contextual. La figura se serializa en esquema 11 (todavía no publicado);
+lee también la imagen suelta de B04.1. Una nueva prueba E2E verifica la
+edición; todavía no se ejecutó. Manijas de arrastre, enlaces editables,
+round-trip del pie, impresión y revisión visual siguen pendientes.
+B01 fusionado tras 400 Playwright y 143 Rust aprobadas. Los PR #4–#6
+recibieron los parches exactos de Prettier de sus respectivos CI;
+validación posterior pendiente.
+
+
 **B04.1 — imágenes portables (rama dependiente de B03)**: importación
 local PNG/JPEG/WebP con límites por archivo, nodo atómico embebido en
 `.engnb`, texto alternativo inicial (nombre de archivo), ancho por

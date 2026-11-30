@@ -14,6 +14,7 @@ export type SelectionContext =
   | { kind: "table"; rows: number; columns: number; row: number; column: number }
   | { kind: "mathInline" | "mathBlock"; latex: string }
   | { kind: "calculation"; expression: string; id: string; pos: number }
+  | { kind: "portableImage"; pos: number; alt: string; caption: string; width: string }
   | { kind: "heading"; level: number }
   | { kind: "listItem"; ordered: boolean }
   | { kind: "blockquote" }
@@ -24,6 +25,14 @@ function contextFromNode(node: PMNode, pos: number): SelectionContext | undefine
     case "mathInline":
     case "mathBlock":
       return { kind: node.type.name, latex: String(node.attrs.latex ?? "") };
+    case "portableImage":
+      return {
+        kind: "portableImage",
+        pos,
+        alt: String(node.attrs.alt ?? ""),
+        caption: String(node.attrs.caption ?? ""),
+        width: String(node.attrs.width ?? "75"),
+      };
     case "calculation":
       return {
         kind: "calculation",

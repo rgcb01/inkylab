@@ -363,6 +363,18 @@
     margin: 0.65em auto;
     cursor: default;
   }
+  .editor-slot :global(.tiptap figure[data-ink-figure]) {
+    margin: 0.65em 0;
+    max-width: 100%;
+    break-inside: avoid;
+  }
+  .editor-slot :global(.tiptap figure[data-ink-figure] figcaption) {
+    text-align: center;
+    font-size: 0.875em;
+    color: var(--document-text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .editor-slot :global(.tiptap figure[data-ink-figure].ProseMirror-selectednode),
   .editor-slot :global(.tiptap img[data-ink-image].ProseMirror-selectednode) {
     outline: 2px solid var(--document-accent);
     outline-offset: 2px;

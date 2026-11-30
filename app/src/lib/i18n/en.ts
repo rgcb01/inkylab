@@ -32,6 +32,8 @@ export const en: Messages = {
   },
 
   image: {
+    alt: "Alternative text",
+    caption: "Figure caption",
     group: "Images",
     insert: "Insert local image",
     width: "Image width",
@@ -492,6 +494,7 @@ export const en: Messages = {
     title: "Properties",
     selection: (kind: string) => `Selection: ${kind}`,
     kinds: {
+      portableImage: "Image",
       table: "Table",
       mathInline: "Inline equation",
       mathBlock: "Display equation",

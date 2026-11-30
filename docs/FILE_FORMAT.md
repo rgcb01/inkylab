@@ -19,7 +19,11 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 
 ### Esquema actual (versión 11, B04: imagen portable)
 
-Nodo atómico de imagen raster `img[data-ink-image]`, con `src` data URL
+Figura atómica `figure[data-ink-figure]` con `img[data-ink-image]` y
+`figcaption` opcional de texto plano (máximo 500 caracteres). También
+lee el nodo de imagen suelto de la primera implementación de B04.1,
+sin pie. El inspector permite modificar texto alternativo y ancho.
+La imagen raster tiene `src` data URL
 PNG/JPEG/WebP embebido, `alt` y `data-ink-width` (25/50/75/100 %).
 No hay rutas externas ni SVG. Importación local limitada a 5 MiB y 16
 megapíxeles por archivo; el lector valida formato y limita la longitud

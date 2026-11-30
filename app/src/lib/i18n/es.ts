@@ -37,6 +37,8 @@ export const es = {
 
   /** Nombres de los comandos del registro (cinta, paleta, menús, atajos). */
   image: {
+    alt: "Texto alternativo",
+    caption: "Pie de figura",
     group: "Imágenes",
     insert: "Insertar imagen local",
     width: "Ancho de imagen",
@@ -503,6 +505,7 @@ export const es = {
     title: "Propiedades",
     selection: (kind: string) => `Selección: ${kind}`,
     kinds: {
+      portableImage: "Imagen",
       table: "Tabla",
       mathInline: "Ecuación en línea",
       mathBlock: "Ecuación en bloque",
