@@ -72,7 +72,6 @@ test("el inspector permite editar texto alternativo, pie y ancho de una figura",
   await expect(editor.locator("figcaption")).toHaveText("Figura 1. Muestra experimental.");
 });
 
-
 test("insertar imágenes consecutivas conserva ambas figuras y el texto anterior", async ({
   page,
 }) => {

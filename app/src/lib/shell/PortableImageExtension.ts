@@ -72,7 +72,6 @@ export const PortableImage = Node.create({
   },
 });
 
-
 /** Inserta la figura y garantiza un cursor de texto real a continuación.
  * ProseMirror puede ajustar la posición al encajar un bloque dentro de
  * un párrafo. No se puede sumar nodeSize a la posición original.
