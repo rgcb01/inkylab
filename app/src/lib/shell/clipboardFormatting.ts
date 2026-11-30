@@ -1,5 +1,6 @@
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 import { PARAGRAPH_OPTIONS } from "./ParagraphFormatExtension";
+import { isPortableImage, validImageWidth } from "./portableImage";
 
 function nearest(value: number, choices: readonly string[]): string | undefined {
   const numbers = choices.map(Number);
@@ -87,8 +88,22 @@ export function normalizeClipboardHtml(html: string): string {
       continue;
     }
     if (element.tagName === "IMG") {
-      // B04 incorporará imágenes reales. No cargar recursos al pegar.
-      element.replaceWith(document.createTextNode(element.getAttribute("alt") ?? ""));
+      const src = element.getAttribute("src");
+      const alt = element.getAttribute("alt") ?? "";
+      if (element.hasAttribute("data-ink-image") && isPortableImage(src)) {
+        const image = document.createElement("img");
+        image.setAttribute("data-ink-image", "");
+        image.setAttribute(
+          "data-ink-width",
+          validImageWidth(element.getAttribute("data-ink-width")),
+        );
+        image.alt = alt.slice(0, 300);
+        image.src = src;
+        element.replaceWith(image);
+      } else {
+        // No cargar recursos externos ni HTML de imágenes no reconocidas.
+        element.replaceWith(document.createTextNode(alt));
+      }
       continue;
     }
     const style = element.style;

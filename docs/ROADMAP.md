@@ -169,6 +169,8 @@ PR #2 fusionado: estabilización de las pruebas de paginación y
 persistencia con 540 pruebas aprobadas; comprobación nativa y benchmarks
 aún pendientes. B02 en rama dependiente de B01: alineación, interlineado,
 sangría izquierda y primera línea; esquema 10, CI pendiente.
+B04.1 en rama dependiente de B03: imágenes locales embebidas, ancho por
+presets y esquema 11; manijas, pies, enlaces y verificación pendientes.
 B03 en rama dependiente de B02: normalización de HTML del portapapeles,
 lectura enriquecida cuando esté disponible y fallback de texto nativo.
 B01 en revisión: familias locales, tamaños, colores,

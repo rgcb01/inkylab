@@ -11,6 +11,7 @@
   import { FindReplace } from "./FindReplaceExtension";
   import { normalizeClipboardHtml } from "./clipboardFormatting";
   import { ParagraphFormat } from "./ParagraphFormatExtension";
+  import { PortableImage } from "./PortableImageExtension";
   import {
     TextFamily,
     TextSize,
@@ -54,6 +55,7 @@
       extensions: [
         StarterKit,
         ParagraphFormat,
+        PortableImage,
         TextFamily,
         TextSize,
         TextColor,

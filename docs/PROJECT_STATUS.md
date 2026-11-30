@@ -6,6 +6,41 @@
 
 ## Milestone actual
 
+**Corrección B04 (CI #29)**: 409/410 Playwright aprobadas; la única
+regresión reproducible eliminaba la imagen al teclear tras insertarla.
+Se sustituye la inserción de figuras por una transacción que localiza
+el nodo real tras el ajuste de ProseMirror, garantiza un bloque de
+texto siguiente y selecciona su interior. No se cambia el helper de
+inserción de ecuaciones/cálculos. Se refuerza la prueba original y se
+añade inserción consecutiva con texto anterior y posterior. CI del
+arreglo pendiente. Las pruebas de archivos, inspector y portapapeles
+pasaron en la ejecución anterior.
+
+
+**B04.2a — inspector de figuras (PR #6)**: edición del texto alternativo,
+pie de figura de texto plano y ancho por presets en el inspector
+contextual. La figura se serializa en esquema 11 (todavía no publicado);
+lee también la imagen suelta de B04.1. Una nueva prueba E2E verifica la
+edición; todavía no se ejecutó. Manijas de arrastre, enlaces editables,
+round-trip del pie, impresión y revisión visual siguen pendientes.
+B01 fusionado tras 400 Playwright y 143 Rust aprobadas. Los PR #4–#6
+recibieron los parches exactos de Prettier de sus respectivos CI;
+validación posterior pendiente.
+
+
+**B04.1 — imágenes portables (rama dependiente de B03)**: importación
+local PNG/JPEG/WebP con límites por archivo, nodo atómico embebido en
+`.engnb`, texto alternativo inicial (nombre de archivo), ancho por
+presets, copia de imágenes propias de Inky. Esquema 11 aditivo.
+Pruebas E2E de selector local, rechazo de URL remota y reapertura
+simulada añadidas, CI pendiente. Manijas de redimensionamiento, edición
+de texto alternativo/pies, enlaces editables, límites agregados e
+impresión real siguen pendientes. B01 CI verde (400 Playwright y 143
+Rust); B02 tuvo siete regresiones de cinta/keytips, se compactó el grupo
+avanzado; B03 recibió el parche exacto de Prettier e incorporó esa
+corrección. Ambos CI pendientes de nueva validación.
+
+
 **B03 — portapapeles enriquecido (rama dependiente de B02)**: Ctrl+V
 normaliza estilos compatibles de HTML externo a las marcas B01/B02
 mediante un template inerte y el esquema del editor. Pegar en la cinta

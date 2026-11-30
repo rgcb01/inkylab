@@ -36,6 +36,16 @@ export const es = {
   },
 
   /** Nombres de los comandos del registro (cinta, paleta, menús, atajos). */
+  image: {
+    alt: "Texto alternativo",
+    caption: "Pie de figura",
+    group: "Imágenes",
+    insert: "Insertar imagen local",
+    width: "Ancho de imagen",
+    widthOption: (value: string) => `Ancho: ${value} %`,
+    invalid: "No se pudo abrir la imagen. Usa PNG, JPEG o WebP de hasta 5 MB y 16 megapíxeles.",
+  },
+
   clipboard: {
     pastePlain: "Pegar solo texto",
     changedSelection: "No se pegó: cambió el documento o la selección durante la lectura.",
@@ -495,6 +505,7 @@ export const es = {
     title: "Propiedades",
     selection: (kind: string) => `Selección: ${kind}`,
     kinds: {
+      portableImage: "Imagen",
       table: "Tabla",
       mathInline: "Ecuación en línea",
       mathBlock: "Ecuación en bloque",

@@ -5,6 +5,7 @@ import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapter
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
+import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 
@@ -254,6 +255,21 @@ export function ribbonTabs(): TabSpec[] {
           label: m.ribbon.groups.text,
           priority: 6,
           items: [{ command: "insert.horizontalRule", size: "large" }],
+        },
+        {
+          id: "media",
+          label: m.image.group,
+          priority: 1,
+          menuOnly: true,
+          items: [
+            { command: "insert.portableImage" },
+            {
+              menu: "format.imageWidth",
+              label: m.image.width,
+              icon: "image",
+              commands: IMAGE_WIDTHS.map((v) => `format.imageWidth.${v}`),
+            },
+          ],
         },
         {
           id: "science",

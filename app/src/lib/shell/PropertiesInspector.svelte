@@ -1,5 +1,7 @@
 <script lang="ts">
   import { m } from "$lib/i18n/index.svelte";
+  import { NodeSelection } from "@tiptap/pm/state";
+  import { IMAGE_WIDTHS, validImageWidth } from "./portableImage";
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
   import Select from "$lib/ui/Select.svelte";
@@ -114,6 +116,23 @@
     const editor = activeEditorState.editor;
     return editor ? describeSelection(editor) : undefined;
   });
+  const imageWidths = IMAGE_WIDTHS.map((value) => ({ value, label: `${value}%` }));
+  function setImage(key: "alt" | "caption" | "width", value: string) {
+    const editor = activeEditorState.editor;
+    const current = selection;
+    if (!editor || current?.kind !== "portableImage") return;
+    const node = editor.state.doc.nodeAt(current.pos);
+    if (node?.type.name !== "portableImage") return;
+    const next =
+      key === "width" ? validImageWidth(value) : value.slice(0, key === "alt" ? 300 : 500);
+    if (node.attrs[key] === next) return;
+    const tr = editor.state.tr.setNodeMarkup(current.pos, undefined, {
+      ...node.attrs,
+      [key]: next,
+    });
+    tr.setSelection(NodeSelection.create(tr.doc, current.pos));
+    editor.view.dispatch(tr);
+  }
   const words = $derived.by(() => {
     void activeEditorState.version;
     const editor = activeEditorState.editor;
@@ -278,6 +297,36 @@
             </PropertyField>
           {/if}
           <p class="inspector-hint">{m.inspector.calcHint}</p>
+        {:else if selection.kind === "portableImage"}
+          <PropertyField label={m.image.alt} for="inspector-image-alt">
+            <TextInput
+              id="inspector-image-alt"
+              compact
+              bind:value={
+                () => (selection?.kind === "portableImage" ? selection.alt : ""),
+                (v) => setImage("alt", v)
+              }
+            />
+          </PropertyField>
+          <PropertyField label={m.image.caption} for="inspector-image-caption">
+            <TextInput
+              id="inspector-image-caption"
+              compact
+              bind:value={
+                () => (selection?.kind === "portableImage" ? selection.caption : ""),
+                (v) => setImage("caption", v)
+              }
+            />
+          </PropertyField>
+          <PropertyField label={m.image.width} for="inspector-image-width">
+            <Select
+              id="inspector-image-width"
+              compact
+              options={imageWidths}
+              value={selection.width}
+              onchange={(e: Event) => setImage("width", (e.target as HTMLSelectElement).value)}
+            />
+          </PropertyField>
         {:else if selection.kind === "heading"}
           <PropertyField label={m.inspector.level}>
             <NumericInput
