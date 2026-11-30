@@ -252,7 +252,9 @@ for (const version of [7, 8]) {
   });
 }
 
-test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual", async ({ page }) => {
+test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual", async ({
+  page,
+}) => {
   const title = "Tipografia-v8";
   await installProjectMock(page, PROJECT_FOLDER, {
     schemaVersion: 8,
@@ -299,7 +301,6 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
   await expect(editor.locator('[data-ink-highlight="yellow"]')).toHaveText("2");
   await expect(editor.locator("sup")).toHaveText("2");
 });
-
 
 test("esquema 9 guarda y reabre formato de párrafo del esquema 10", async ({ page }) => {
   const title = "Parrafo-v9";

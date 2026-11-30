@@ -55,9 +55,7 @@ export const ParagraphFormat = Extension.create({
               },
               renderHTML: (attrs: Record<string, unknown>) => {
                 const value = attrs[key];
-                return valid(key, value)
-                  ? { [htmlNames[key]]: value, style: css(key, value) }
-                  : {};
+                return valid(key, value) ? { [htmlNames[key]]: value, style: css(key, value) } : {};
               },
             },
           ]),

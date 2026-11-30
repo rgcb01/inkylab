@@ -164,7 +164,6 @@ export async function useNewDocumentMode(page: Page, mode: "demo" | "blank") {
   await page.evaluate((v) => localStorage.setItem("scientific-ink.newDocument", v), mode);
 }
 
-
 /** Menú de formato en un grupo que puede estar colapsado. */
 export async function chooseRibbonOption(page: Page, group: string, menu: string, option: string) {
   const panel = page.getByRole("tabpanel");
