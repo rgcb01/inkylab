@@ -195,7 +195,6 @@ test("sin violaciones de axe en Inicio, Disposición y simplificada, claro y osc
   expect(r.violations, JSON.stringify(r.violations, null, 2)).toEqual([]);
 });
 
-
 test("las muestras de estilos reflejan el perfil y los ajustes del documento activo", async ({
   page,
 }) => {
