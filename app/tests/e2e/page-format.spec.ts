@@ -9,10 +9,6 @@ import { newDocument } from "./ribbonTestUtils";
  * que excede una página) queda fuera de esta porción.
  */
 
-async function activePageBox(page: import("@playwright/test").Page) {
-  return page.locator(".editor-slot.active").boundingBox();
-}
-
 test.describe("Formato de página (M05)", () => {
   test("un documento nuevo usa A4/Normal por defecto", async ({ page }) => {
     await page.goto("/");
@@ -26,13 +22,20 @@ test.describe("Formato de página (M05)", () => {
   }) => {
     await page.goto("/");
     await newDocument(page);
-    const before = await activePageBox(page);
+    // El layout de paginación llega de forma asíncrona. Esperar las dos
+    // dimensiones físicas evita aceptar un estado intermedio del lienzo.
+    const sheet = page.locator(".editor-slot.active .page-sheet").first();
+    const matchesSize = async (widthMm: number, heightMm: number) => {
+      const box = await sheet.boundingBox();
+      return (
+        box !== null &&
+        Math.abs(box.width - (widthMm * 96) / 25.4) < 1 &&
+        Math.abs(box.height - (heightMm * 96) / 25.4) < 1
+      );
+    };
+    await expect.poll(() => matchesSize(210, 297)).toBe(true);
     await page.getByRole("combobox", { name: "Tamaño de página" }).selectOption("letter");
-    const after = await activePageBox(page);
-    // Carta (215.9mm) es más ancha que A4 (210mm) y más baja (279.4mm vs
-    // 297mm) — ambas dimensiones deben reflejar el cambio real, no solo una.
-    expect(after!.width).toBeGreaterThan(before!.width);
-    expect(after!.height).toBeLessThan(before!.height);
+    await expect.poll(() => matchesSize(215.9, 279.4)).toBe(true);
   });
 
   test("cambiar los márgenes a 'Ancho' reduce el ancho útil de escritura (más padding)", async ({
@@ -43,8 +46,9 @@ test.describe("Formato de página (M05)", () => {
     const editor = page.locator(".editor-slot.active .tiptap");
     const paddingBefore = await editor.evaluate((el) => getComputedStyle(el).paddingLeft);
     await page.getByRole("combobox", { name: "Márgenes" }).selectOption("wide");
-    const paddingAfter = await editor.evaluate((el) => getComputedStyle(el).paddingLeft);
-    expect(parseFloat(paddingAfter)).toBeGreaterThan(parseFloat(paddingBefore));
+    await expect
+      .poll(async () => parseFloat(await editor.evaluate((el) => getComputedStyle(el).paddingLeft)))
+      .toBeGreaterThan(parseFloat(paddingBefore));
   });
 
   test("cada documento conserva su propio formato de página independientemente", async ({

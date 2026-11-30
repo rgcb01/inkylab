@@ -163,6 +163,28 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.
 
+## Siguiente tramo — estabilización e InkNote Alpha (2026-11-29)
+
+El PR #1 ya está fusionado en `main`: ecuaciones MathLive en bloque
+optativas en el grafo de cálculo, esquema 8, Buscar/Reemplazar robusto
+y normalización del formato de CI. El primer CI de main fue exitoso,
+con una prueba de Carta intermitente. Prioridad propuesta:
+
+1. Estabilizar la paginación y verificar migración 7 → 8 y guardado/reapertura;
+   validar en Windows nativo y medir MathLive/búsqueda en documentos grandes.
+2. Fase Word: formato de fuente y párrafo, portapapeles enriquecido,
+   imágenes y vínculos; diferir mejoras avanzadas según uso.
+3. M10: navegación de cálculos en tablas, copiar/pegar rangos y datasets
+   con unidades, referencias y conexión a gráficas.
+4. M11: regresión lineal, series, ejes y datos reactivos; corregir la
+   ambigüedad de coma decimal.
+5. M12: manijas de rectángulo, más formas, cotas y restricciones.
+6. InkNote Alpha: cuaderno usable de principio a fin, persistencia,
+   impresión y accesibilidad verificadas. Ink básico como línea
+   transversal; motores especializados M13+ después de la base.
+
+Subdivisión orientativa; no modifica los criterios formales de M00–M26.
+
 ## Estado
 
 Ver [PROJECT_STATUS.md](PROJECT_STATUS.md) para el milestone activo real y su
