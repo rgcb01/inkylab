@@ -62,7 +62,8 @@
     <h2>{m.userTemplates.library}</h2>
     {#if failed}
       <p role="alert">{m.userTemplates.storageError}</p>
-      <Button disabled={loading || busy} onclick={() => void load()}>{m.userTemplates.retry}</Button>
+      <Button disabled={loading || busy} onclick={() => void load()}>{m.userTemplates.retry}</Button
+      >
     {/if}
     <ul>
       {#each templates as template (template.id)}

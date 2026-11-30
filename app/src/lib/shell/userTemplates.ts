@@ -48,7 +48,11 @@ async function access<T>(
   }
 }
 
-export async function saveUserTemplate(doc: OpenDocument, name: string): Promise<void> {
+export async function saveUserTemplate(
+  doc: OpenDocument,
+  name: string,
+  includeContent = false,
+): Promise<void> {
   const title = name.trim();
   if (!title || title.length > 100) throw new Error("template-name");
   const id = crypto.randomUUID();
@@ -60,7 +64,7 @@ export async function saveUserTemplate(doc: OpenDocument, name: string): Promise
       schemaVersion: KNOWN_SCHEMA_VERSION,
       id,
       title,
-      content: doc.content,
+      content: includeContent ? doc.content : "<p></p>",
       pageSize: doc.pageSize,
       margins: doc.margins,
       orientation: doc.orientation,

@@ -7,14 +7,14 @@
 ## Milestone actual
 
 **B05.4 — plantillas personales**: Archivo → Información permite
-guardar una copia completa con nombre; Inicio/Nuevo muestra la
+guardar una copia de formato con nombre, con contenido opcional; Inicio/Nuevo muestra la
 biblioteca local. IndexedDB guarda el payload del esquema 14 en una
 transacción, sin copiar ruta ni identidad original. Crear desde una
 plantilla restaura contenido, estilos, papel, márgenes, orientación,
 encabezados y pies con un nuevo identificador. Borrar requiere
 confirmación; no afecta documentos existentes. Errores de almacenamiento
-visibles. El contenido completo incluye datos e imágenes: se informa
-antes de guardar. Sin nuevo esquema .engnb. Prueba E2E de creación,
+visibles. Por defecto solo se copia el formato; incluir contenido copia datos e
+imágenes y requiere marcar una opción explícita. Sin nuevo esquema .engnb. Prueba E2E de creación,
 persistencia tras recarga, independencia y eliminación. CI pendiente.
 Biblioteca local sin sincronización ni exportación de plantillas;
 validación nativa pendiente. PR #8–#10 fusionados; galería en PR #11.

@@ -794,7 +794,8 @@ export const en: Messages = {
     save: "Save as template",
     name: "Template name",
     saveHint:
-      "Save a local copy of all current content and formatting, including data and images. Review the content before reusing it.",
+      "Save the current formatting. Including content also copies text, data and images. Review the content before reusing it.",
+    includeContent: "Include content and structure",
     storageError: "Could not access local templates. Check storage.",
     retry: "Retry",
     delete: "Delete",

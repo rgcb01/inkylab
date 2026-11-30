@@ -17,6 +17,15 @@ pruebas. El contenido serializado sigue siendo el HTML de Tiptap
 (`editor.getHTML()`), no todavía el modelo de bloques de
 [DOCUMENT_MODEL.md](DOCUMENT_MODEL.md) — eso llega con M07+.
 
+### Biblioteca de plantillas personales (B05.4)
+
+IndexedDB local (`scientific-ink-templates` / `templates`) almacena
+copias del payload de documento con identidad propia de plantilla.
+Por defecto guarda formato de página, estilos, encabezados/pies y un
+párrafo vacío; incluir contenido copia el HTML completo. No conserva
+la ruta ni la identidad del documento origen. No se sincroniza ni se
+exporta la biblioteca todavía. No cambia el esquema del documento.
+
 ### Esquema actual (versión 14, B05.2: ajustes de estilos)
 
 `styleOverrides` es un objeto opcional y disperso por rol semántico

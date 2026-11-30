@@ -88,7 +88,6 @@ export function styleOverrideVariables(value: unknown): string {
   return variables.join(" ");
 }
 
-
 /** Una única fuente de valores para la página y las muestras del ribbon. */
 const PROFILE_METRICS = {
   classic: {

@@ -806,7 +806,8 @@ export const es = {
     save: "Guardar como plantilla",
     name: "Nombre de la plantilla",
     saveHint:
-      "Guarda una copia local de todo el contenido y formato actual, incluidos datos e imágenes. Revisa el contenido antes de reutilizarlo.",
+      "Guarda el formato actual. Si incluyes contenido, también se copian textos, datos e imágenes. Revisa el contenido antes de reutilizarlo.",
+    includeContent: "Incluir contenido y estructura",
     storageError: "No se pudo acceder a las plantillas locales. Revisa el almacenamiento.",
     retry: "Reintentar",
     delete: "Eliminar",
