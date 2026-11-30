@@ -6,6 +6,14 @@
 
 ## Milestone actual
 
+**M10.3c.3 — activación de datasets (rama en revisión)**: esquema 15,
+configuración guardada tras validar, marcas de columna y lectura en
+inspector. Datos literales como única fuente. PR #18–#20 fusionados
+tras CI aprobado. Esta rama añade prueba de migración/reapertura con
+IPC y disco simulados; CI pendiente. Configuración de solo lectura,
+reparación de estructura, corte/movimiento y validación nativa pendientes.
+
+
 **M10.3a — núcleo de datasets tipados (rama dependiente de M10.2b)**:
 columnas por id único, etiqueta, tipo texto/número, separador decimal
 explícito y unidades simples del motor SI existente. Conversión
