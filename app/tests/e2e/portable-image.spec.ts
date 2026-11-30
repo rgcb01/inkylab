@@ -45,7 +45,9 @@ test("una imagen HTML remota no se incorpora al documento", async ({ page }) => 
   await expect(editor).toContainText("Figura");
 });
 
-test("el inspector permite editar texto alternativo, pie y ancho de una figura", async ({ page }) => {
+test("el inspector permite editar texto alternativo, pie y ancho de una figura", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
   await newDocument(page);
@@ -53,7 +55,10 @@ test("el inspector permite editar texto alternativo, pie y ancho de una figura",
   await editor.click();
   await editor.evaluate((el, png) => {
     const dt = new DataTransfer();
-    dt.setData("text/html", `<img data-ink-image src="data:image/png;base64,${png}" alt="Muestra">`);
+    dt.setData(
+      "text/html",
+      `<img data-ink-image src="data:image/png;base64,${png}" alt="Muestra">`,
+    );
     el.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
     );

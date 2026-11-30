@@ -123,7 +123,8 @@
     if (!editor || current?.kind !== "portableImage") return;
     const node = editor.state.doc.nodeAt(current.pos);
     if (node?.type.name !== "portableImage") return;
-    const next = key === "width" ? validImageWidth(value) : value.slice(0, key === "alt" ? 300 : 500);
+    const next =
+      key === "width" ? validImageWidth(value) : value.slice(0, key === "alt" ? 300 : 500);
     if (node.attrs[key] === next) return;
     const tr = editor.state.tr.setNodeMarkup(current.pos, undefined, {
       ...node.attrs,
@@ -302,7 +303,7 @@
               id="inspector-image-alt"
               compact
               bind:value={
-                () => selection?.kind === "portableImage" ? selection.alt : "",
+                () => (selection?.kind === "portableImage" ? selection.alt : ""),
                 (v) => setImage("alt", v)
               }
             />
@@ -312,7 +313,7 @@
               id="inspector-image-caption"
               compact
               bind:value={
-                () => selection?.kind === "portableImage" ? selection.caption : "",
+                () => (selection?.kind === "portableImage" ? selection.caption : ""),
                 (v) => setImage("caption", v)
               }
             />
