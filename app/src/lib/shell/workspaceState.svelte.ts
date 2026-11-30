@@ -9,7 +9,12 @@
  */
 
 import { emptyHeaderFooter, type HeaderFooter } from "./headerFooter";
-import { DEFAULT_STYLE_PROFILE, type StyleProfile } from "./documentStyles";
+import {
+  DEFAULT_STYLE_PROFILE,
+  normalizeStyleOverrides,
+  type DocumentStyleOverrides,
+  type StyleProfile,
+} from "./documentStyles";
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_MARGINS,
@@ -42,6 +47,7 @@ export type OpenDocument = {
       archivo (esquema 2). */
   headerFooter: HeaderFooter;
   styleProfile: StyleProfile;
+  styleOverrides: DocumentStyleOverrides;
   /** Contador monótono de cambios reales (ver `markChanged`). Un guardado
       captura la revisión al empezar y solo marca el documento como limpio
       si sigue siendo la misma al terminar — si el usuario editó mientras
@@ -93,7 +99,12 @@ function createWorkspaceState() {
   /** `content` opcional: contenido inicial de una plantilla real (ver
       templates.ts). Sin él, documento en blanco. */
   function newDocument(
-    options: { content?: string; headerFooter?: HeaderFooter; styleProfile?: StyleProfile } = {},
+    options: {
+      content?: string;
+      headerFooter?: HeaderFooter;
+      styleProfile?: StyleProfile;
+      styleOverrides?: DocumentStyleOverrides;
+    } = {},
   ): OpenDocument {
     const doc: OpenDocument = {
       id: crypto.randomUUID(),
@@ -105,6 +116,7 @@ function createWorkspaceState() {
       orientation: DEFAULT_ORIENTATION,
       headerFooter: options.headerFooter ?? emptyHeaderFooter(),
       styleProfile: options.styleProfile ?? DEFAULT_STYLE_PROFILE,
+      styleOverrides: normalizeStyleOverrides(options.styleOverrides),
       revision: 0,
     };
     documents.push(doc);
@@ -122,6 +134,7 @@ function createWorkspaceState() {
     orientation: Orientation;
     headerFooter: HeaderFooter;
     styleProfile?: StyleProfile;
+    styleOverrides?: DocumentStyleOverrides;
   }): OpenDocument {
     const existing = documents.find((d) => d.filePath === data.filePath);
     if (existing) {
@@ -139,6 +152,7 @@ function createWorkspaceState() {
       orientation: data.orientation,
       headerFooter: data.headerFooter,
       styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
+      styleOverrides: normalizeStyleOverrides(data.styleOverrides),
       revision: 0,
     };
     documents.push(doc);
@@ -166,6 +180,7 @@ function createWorkspaceState() {
     orientation: Orientation;
     headerFooter: HeaderFooter;
     styleProfile?: StyleProfile;
+    styleOverrides?: DocumentStyleOverrides;
   }): OpenDocument {
     const doc: OpenDocument = {
       id: data.id,
@@ -177,6 +192,7 @@ function createWorkspaceState() {
       orientation: data.orientation,
       headerFooter: data.headerFooter,
       styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
+      styleOverrides: normalizeStyleOverrides(data.styleOverrides),
       revision: 0,
       recovered: true,
     };

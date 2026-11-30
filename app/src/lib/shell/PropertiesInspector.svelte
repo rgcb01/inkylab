@@ -3,6 +3,7 @@
   import { NodeSelection } from "@tiptap/pm/state";
   import { IMAGE_WIDTHS, validImageWidth } from "./portableImage";
   import { STYLE_PROFILES, isStyleProfile } from "./documentStyles";
+  import DocumentStyleEditor from "./DocumentStyleEditor.svelte";
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
   import Select from "$lib/ui/Select.svelte";
@@ -398,6 +399,8 @@
         <code class="inspector-code">{doc.id.slice(0, 8)}</code>
       </PropertyField>
     </InspectorSection>
+
+    <DocumentStyleEditor {doc} />
 
     {#if currentChapter}
       <InspectorSection title={m.inspector.thisChapter} bind:open={openChapter}>

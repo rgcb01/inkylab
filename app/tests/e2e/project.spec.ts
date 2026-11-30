@@ -22,6 +22,7 @@ type Fixture = {
   title: string;
   content: string;
   styleProfile?: string;
+  styleOverrides?: unknown;
 };
 
 async function installProjectMock(page: Page, folder: string, fixture?: Fixture) {
@@ -54,7 +55,7 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 13;
+          if (cmd === "file_schema_version") return 14;
           if (cmd === "evaluate_sheet") {
             const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
             return blocks.map((b) => ({
@@ -166,7 +167,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(13);
+  expect(saved.schemaVersion).toBe(14);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -238,7 +239,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(13);
+    expect(saved.schemaVersion).toBe(14);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -297,7 +298,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(13);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(14);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -336,7 +337,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(13);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(14);
   expect((await readSaved()).content).toContain('data-ink-align="center"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -384,7 +385,7 @@ test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", asyn
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(13);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(14);
   expect((await readSaved()).content).toContain(src);
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -414,6 +415,10 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
   await profile.selectOption("technical");
   await expect(slot).toHaveAttribute("data-style-profile", "technical");
   await expect(slot.locator("h1")).toHaveCSS("font-family", '"IBM Plex Sans", Arial, sans-serif');
+  await page.getByRole("button", { name: "Personalizar estilos" }).click();
+  await page.locator("#style-role").selectOption("h1");
+  await page.locator("#style-field-size").selectOption("24");
+  await expect(slot.locator("h1")).toHaveCSS("font-size", "32px");
   await clickRibbonCommand(page, "Guardar", "Guardado");
   const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
   const readSaved = () =>
@@ -423,12 +428,14 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(13);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(14);
   expect((await readSaved()).styleProfile).toBe("technical");
+  expect((await readSaved()).styleOverrides).toEqual({ h1: { size: "24" } });
   expect((await readSaved()).content).toContain("<h1>Informe</h1>");
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
   await recent.click();
   await expect(profile).toHaveValue("technical");
   await expect(slot).toHaveAttribute("data-style-profile", "technical");
+  await expect(slot.locator("h1")).toHaveCSS("font-size", "32px");
 });
