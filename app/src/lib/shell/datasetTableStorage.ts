@@ -228,7 +228,6 @@ export function updateDatasetConfiguration(
   return state.tr.setNodeMarkup(tablePos, undefined, { ...table.attrs, datasetMetadata: raw });
 }
 
-
 export type DatasetRepairPlan = {
   metadata: DatasetMetadata;
   rows: string[][];
