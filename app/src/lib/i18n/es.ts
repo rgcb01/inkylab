@@ -479,6 +479,13 @@ export const es = {
     kindDataset: "Datos",
     kindBars: "Barras",
     kindLinked: "Dataset vinculado",
+    sourceDataset: "Dataset",
+    sourceX: "Columna X",
+    sourceY: "Columna Y",
+    chooseDataset: "Seleccionar dataset",
+    chooseX: "Seleccionar columna X",
+    chooseY: "Seleccionar columna Y",
+    sourceUnavailable: "Fuente no disponible",
     linkedErrors: {
       missingDataset: "No se encontró el dataset vinculado.",
       duplicateDataset: "Identidad de dataset duplicada.",

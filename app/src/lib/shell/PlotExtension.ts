@@ -7,6 +7,7 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import { collectDocumentSheet, type SheetBlock, type PlotNode } from "./documentSheet";
 import { plotResults, type PlotResult, type PlotSample } from "./plotResults.svelte";
 import { collectLinkedPlots, evaluateLinkedPlot } from "./linkedPlotEvaluation";
+import { linkedDatasetChoices } from "./linkedPlotSource";
 
 /**
  * Bloque de gráfica de función (M11): traza `y = f(x)` en un rango,
@@ -340,9 +341,7 @@ function createPlotNodeView() {
     kindOption("function", m.plot.kindFunction);
     kindOption("dataset", m.plot.kindDataset);
     kindOption("bars", m.plot.kindBars);
-    // El selector de fuentes se añade en M10.4c; los archivos ya vinculados se pueden leer.
     kindOption("linked", m.plot.kindLinked);
-    kindSelect.options[kindSelect.options.length - 1].disabled = true;
     kindSelect.value = normalizeKind(node.attrs.kind);
 
     const fLabel = document.createElement("span");
@@ -397,7 +396,75 @@ function createPlotNodeView() {
 
     const datasetFields = document.createElement("span");
     datasetFields.className = "plot-dataset-fields";
-    datasetFields.append(pointsInput, connectLabel);
+    const sourceFields = document.createElement("span");
+    sourceFields.className = "plot-linked-fields";
+    const sourceSelect = document.createElement("select");
+    sourceSelect.className = "plot-source-select";
+    const xSelect = document.createElement("select");
+    xSelect.className = "plot-x-column";
+    const ySelect = document.createElement("select");
+    ySelect.className = "plot-y-column";
+    sourceFields.append(sourceSelect, xSelect, ySelect);
+    datasetFields.append(pointsInput, sourceFields, connectLabel);
+
+    type Option = { value: string; label: string; disabled?: boolean };
+    function syncOptions(select: HTMLSelectElement, choices: Option[], value: string) {
+      const signature = JSON.stringify(choices);
+      if (select.dataset.options !== signature) {
+        select.replaceChildren();
+        for (const choice of choices) {
+          const option = document.createElement("option");
+          option.value = choice.value;
+          option.textContent = choice.label;
+          option.disabled = Boolean(choice.disabled);
+          select.appendChild(option);
+        }
+        select.dataset.options = signature;
+      }
+      if (select.value !== value) select.value = value;
+    }
+    const refreshSources = () => {
+      if (normalizeKind(node.attrs.kind) !== "linked") return;
+      sourceSelect.setAttribute("aria-label", m.plot.sourceDataset);
+      xSelect.setAttribute("aria-label", m.plot.sourceX);
+      ySelect.setAttribute("aria-label", m.plot.sourceY);
+      const choices = linkedDatasetChoices(editor.state.doc);
+      const datasetId = String(node.attrs.datasetId ?? "");
+      const xId = String(node.attrs.xColumnId ?? "");
+      const yId = String(node.attrs.yColumnId ?? "");
+      const sources: Option[] = [
+        { value: "", label: m.plot.chooseDataset },
+        ...choices.map((choice, index) => ({
+          value: choice.id,
+          label: `${m.plot.sourceDataset} ${index + 1} · ${choice.id.slice(0, 8)}`,
+        })),
+      ];
+      const selected = choices.find((choice) => choice.id === datasetId);
+      if (datasetId && !selected) {
+        sources.push({ value: datasetId, label: m.plot.sourceUnavailable, disabled: true });
+      }
+      syncOptions(sourceSelect, sources, datasetId);
+
+      function axes(current: string, other: string, placeholder: string): Option[] {
+        const options: Option[] = [{ value: "", label: placeholder }];
+        for (const column of selected?.columns ?? []) {
+          const unit = column.kind.type === "number" ? column.kind.unit : "";
+          options.push({
+            value: column.id,
+            label: `${column.label || column.id.slice(0, 8)} [${unit || "1"}] · ${column.id.slice(0, 8)}`,
+            disabled: column.id === other && column.id !== current,
+          });
+        }
+        if (current && !options.some((option) => option.value === current)) {
+          options.push({ value: current, label: m.plot.sourceUnavailable, disabled: true });
+        }
+        return options;
+      }
+      syncOptions(xSelect, axes(xId, yId, m.plot.chooseX), xId);
+      syncOptions(ySelect, axes(yId, xId, m.plot.chooseY), yId);
+      xSelect.disabled = !selected;
+      ySelect.disabled = !selected;
+    };
 
     const titleInput = document.createElement("input");
     titleInput.type = "text";
@@ -454,6 +521,8 @@ function createPlotNodeView() {
       // sentido entre barras).
       connectLabel.hidden = kind === "bars";
       pointsInput.hidden = kind === "linked";
+      sourceFields.hidden = kind !== "linked";
+      refreshSources();
       pointsInput.placeholder = kind === "bars" ? m.plot.barsPlaceholder : m.plot.pointsPlaceholder;
       pointsInput.setAttribute("aria-label", kind === "bars" ? m.plot.bars : m.plot.points);
     };
@@ -654,6 +723,13 @@ function createPlotNodeView() {
     fromInput.addEventListener("input", () => commitNumber(fromInput, "from"));
     toInput.addEventListener("input", () => commitNumber(toInput, "to"));
     kindSelect.addEventListener("change", () => commit({ kind: kindSelect.value }));
+    sourceSelect.addEventListener("change", () =>
+      commit({ datasetId: sourceSelect.value || null, xColumnId: null, yColumnId: null }),
+    );
+    xSelect.addEventListener("change", () => commit({ xColumnId: xSelect.value || null }));
+    ySelect.addEventListener("change", () => commit({ yColumnId: ySelect.value || null }));
+    editor.on("update", refreshSources);
+    const offSourcesLocale = i18n.onChange(refreshSources);
     pointsInput.addEventListener("input", () => commit({ points: pointsInput.value }));
     connectInput.addEventListener("change", () => commit({ connect: connectInput.checked }));
     titleInput.addEventListener("input", () => commit({ title: titleInput.value }));
@@ -686,6 +762,8 @@ function createPlotNodeView() {
       },
       destroy() {
         unsubscribe();
+        editor.off("update", refreshSources);
+        offSourcesLocale();
       },
       stopEvent: () => true,
     };

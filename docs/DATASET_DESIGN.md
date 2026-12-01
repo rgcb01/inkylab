@@ -141,3 +141,24 @@ SI; una fuente inválida no conserva una curva anterior. No se guardan
 muestras derivadas. El selector de fuentes queda para M10.4c: el tipo
 vinculado se puede abrir desde un archivo, no crearlo desde la cinta.
 Migración aditiva a esquema 16. CI y prueba nativa pendientes.
+
+## M10.4c — selector visual (en revisión)
+
+El tipo Dataset vinculado queda habilitado en la gráfica. El usuario
+elige explícitamente una tabla del documento y dos columnas numéricas.
+Las opciones muestran etiqueta, unidad declarada y una abreviatura
+del UUID para distinguir fuentes con nombres iguales. No se selecciona
+una tabla ni columna automáticamente. Cambiar el dataset limpia ambos
+ejes; el selector impide escoger el mismo eje dos veces.
+
+Solo se ofrecen tablas estructuralmente válidas, con UUID único y dos
+columnas numéricas como mínimo. Una referencia desaparecida conserva
+su identidad y muestra Fuente no disponible; no se reasigna por orden
+ni título. La lista se actualiza al editar el documento y al cambiar
+el idioma. La gráfica mantiene la validación estricta del motor y
+muestra dimensiones SI, no la unidad original como si fuera SI.
+
+Se amplía la prueba E2E de gráfica vinculada para seleccionar la fuente
+y los ejes desde la UI. Sin cambio adicional del esquema 16. CI,
+validación nativa y pruebas de copia/movimiento entre documentos
+pendientes.

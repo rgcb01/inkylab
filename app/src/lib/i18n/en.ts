@@ -470,6 +470,13 @@ export const en: Messages = {
     kindDataset: "Data",
     kindBars: "Bars",
     kindLinked: "Linked dataset",
+    sourceDataset: "Dataset",
+    sourceX: "X column",
+    sourceY: "Y column",
+    chooseDataset: "Select dataset",
+    chooseX: "Select X column",
+    chooseY: "Select Y column",
+    sourceUnavailable: "Source unavailable",
     linkedErrors: {
       missingDataset: "Linked dataset not found.",
       duplicateDataset: "Duplicate dataset identity.",

@@ -135,3 +135,27 @@ export async function evaluateLinkedPlotSource(
     return { status: "invalid", error: { code: "engineUnavailable" } };
   }
 }
+
+export type DatasetChoice = {
+  id: string;
+  columns: DatasetColumn[];
+};
+
+/** Enumerate only unambiguous, structurally valid datasets with two numeric
+ * axes. The labels are presentation only; the values remain UUIDs. */
+export function linkedDatasetChoices(doc: PMNode): DatasetChoice[] {
+  const counts = new Map<string, number>();
+  const candidates: DatasetChoice[] = [];
+  doc.descendants((node) => {
+    if (node.type.spec.tableRole !== "table") return;
+    const raw: unknown = node.attrs.datasetMetadata;
+    const meta = typeof raw === "string" ? parseDatasetMetadata(raw) : null;
+    if (!meta) return;
+    counts.set(meta.id, (counts.get(meta.id) ?? 0) + 1);
+    const stored = readStoredDataset(node);
+    if (stored.status !== "ready") return;
+    const columns = stored.metadata.columns.filter((column) => column.kind.type === "number");
+    if (columns.length >= 2) candidates.push({ id: meta.id, columns });
+  });
+  return candidates.filter((candidate) => counts.get(candidate.id) === 1);
+}
