@@ -154,11 +154,15 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
    word" — cerrar los huecos de paridad con Word documentados en
-   RIBBON_SPEC.md §9): ~~Buscar/Reemplazar (barra flotante no modal,
-   Ctrl+F/Ctrl+H, ADR-0013)~~ hecho; pendiente, sin pieza siguiente
-   elegida todavía: Pegar con formato (el plugin de portapapeles de Tauri
-   solo expone texto plano), comentarios, notas al pie, estilos, revisión
-   ortográfica, importar `.docx`, atajos configurables, Ink.
+   RIBBON_SPEC.md §9): ~~Buscar/Reemplazar (ADR-0013)~~, ~~tipografía y
+   formato de párrafo (B01/B02)~~, ~~portapapeles enriquecido (B03)~~,
+   ~~imágenes/hipervínculos (B04)~~ y ~~estilos y plantillas (B05)~~ hechos
+   (ver PROJECT_STATUS.md §Milestone actual — fusionados en 28 PRs el
+   2026-11-30, CI verde, verificación local 456 Playwright/152 Rust);
+   pendiente, sin pieza siguiente elegida todavía: comentarios, notas al
+   pie, revisión ortográfica, importar `.docx`, atajos configurables,
+   Ink. Validación nativa real (WebView2, portapapeles, impresión) de
+   B01–B05 sigue pendiente — ver PROJECT_STATUS.md.
 
 Más allá de M26: mantener un roadmap de capacidades avanzadas post-1.0 en vez
 de pretender que toda simulación científica posible ya está implementada.

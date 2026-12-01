@@ -6,17 +6,19 @@
 
 ## Milestone actual
 
-**M10.5d — cierre de implementación M10 (en revisión)**. M10.1–M10.4c
-fusionados en main (2343cee); último esquema integrado: 16.
-PR #25–#27 contienen edición de configuración, reparación e historial;
-CI pendiente. Esta rama optimiza la resolución mediante índice de
-documento inmutable y comparte una validación Rust por dataset y
-lote de evaluación. Añade pruebas de 20 gráficas y 1000 celdas.
-El cierre de integración requiere CI verde y fusión de las ramas.
-No se declara validación nativa: WebView2, portapapeles, impresión,
-benchmark real y movimiento que preserve identidad siguen pendientes.
-Cortar/pegar una tabla crea una identidad independiente; las gráficas
-no se reasignan automáticamente. Ver DATASET_DESIGN.md.
+**M10.5d — cierre de implementación M10: fusionado e integrado**
+(2026-11-30; PR #13–#28, 28 PRs en total desde B01, todos fusionados en
+`main`, CI verde en cada uno; último esquema integrado: 16). Esta rama
+optimizó la resolución mediante índice de documento inmutable y comparte
+una validación Rust por dataset y lote de evaluación; añade pruebas de 20
+gráficas y 1000 celdas. Re-verificado en esta sesión tras traer el
+trabajo: 152 pruebas Rust, `eslint`/`svelte-check` limpios, 456 Playwright
+— todo en verde. **No declarado**, y sigue siendo así tras la fusión:
+validación nativa real (WebView2, portapapeles, impresión, round-trip de
+archivo real y benchmark de rendimiento) de este tramo completo, hecha
+hasta ahora solo con IPC/disco simulados en CI. Cortar/pegar una tabla
+sigue creando una identidad de dataset independiente; las gráficas no se
+reasignan automáticamente. Ver DATASET_DESIGN.md.
 
 ### Historial de hitos (estados al momento de su implementación)
 
@@ -3793,44 +3795,41 @@ configurables, Ink) — ninguna elegida todavía como siguiente pieza.
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
-2. Leer este archivo completo.
+2. Leer este archivo completo — en particular **§Milestone actual** (arriba
+   del todo), que es la fuente de verdad real sobre dónde está el proyecto
+   hoy. Las secciones fechadas más abajo son el historial de cómo se llegó
+   ahí, no una lista de pendientes vigente por sí sola.
 3. Ejecutar los comandos de `CONTRIBUTING.md` y corregir este documento si
    alguno ya no es exacto.
-4. M00–M09 **cerrados formalmente**
-   (ver §Milestone actual arriba para el detalle real de cada uno). M05 se
-   cerró en esta sesión: de los tres gaps que el usuario pidió cerrar completos
-   junto con M04-M06 (2026-11-27, alcance máximo), repetir el encabezado
-   de una tabla partida y las reglas horizontal/vertical quedaron hechos
-   (ver las dos secciones propias arriba); el resto de huérfanas/viudas
-   (un párrafo de 3+ líneas puede dejar 1 sola línea de un lado) quedó
-   deliberadamente fuera del cierre — intento revertido y documentado con
-   el diagnóstico real que falta (candidato a su propia sesión). Con M05
-   cerrado, esta sesión siguió con el AST matemático de M07 (ADR-0012):
-   traductor LaTeX real, sin integración visual todavía (ver sección
-   propia arriba) — con eso, **M07 también quedó cerrado formalmente**
-   (2026-11-28). **M10**
-   (tablas con fórmulas y
-   referencias reales) quedó hecho — era un hallazgo, no una construcción
-   (ver la sección propia arriba y DOCUMENT_DESIGN.md §Tablas con
-   fórmulas). **M11** (graficación 2D): primera, segunda y tercera
-   porción hechas — gráfica de función `y = f(x)`, SVG propio (ADR-0010),
-   la gráfica puede referenciar una variable de otro cálculo del
-   documento con la misma regla de alcance que un cálculo, y el mismo
-   bloque alterna a un dataset de puntos propios con marcadores y unión
-   opcional (ver las tres secciones propias arriba); pendiente gráficos
-   estadísticos, personalización, referenciar un cálculo desde un dataset
-   y la referencia calificada/por id desde una gráfica. **M12** (diagramas
-   vectoriales): arquitectura decidida, CUATRO porciones hechas (ADR-0011
-   — SVG propio; rectángulo y línea seleccionables, arrastre con vista
-   previa, entrada numérica exacta, snapping a grilla visible y a
-   esquinas/extremos de otras formas durante el arrastre, y conectores
-   entre formas —botón "Conectar" + dos clics— recortados en el borde de
-   cada una y recalculados en cada render, nunca coordenadas fijas; sin
-   módulo de Rust todavía — ni la geometría, ningún snapping ni los
-   conectores son álgebra real, ver ADR-0011 §Decisión/§Enmienda/§Cuarta
-   porción). De paso se corrigió un defecto real del ribbon
-   (`CollapsibleRibbon` no descontaba su propio padding al decidir si un
-   grupo entraba completo — ver la sección propia arriba). Siguiente:
-   snapping a ángulos notables y restricciones de M12 y/o seguir
-   profundizando M11 (estadísticos, personalización) — ver ROADMAP.md
-   §Backlog ordenado, punto 8.
+
+**Resumen de §Milestone actual, al 2026-11-30** (no reemplaza leerla
+completa): M00–M09 cerrados formalmente. La "fase Word" (B01–B05:
+tipografía, formato de párrafo, portapapeles enriquecido, imágenes e
+hipervínculos, estilos y plantillas) y M10.1–M10.5d (navegación de tablas,
+portapapeles de rangos, datasets tipados con unidades SI, gráficas
+vinculadas a datasets, reparación/historial/optimización) — 28 PRs
+fusionados por un pipeline separado, CI verde en cada uno, esquema de
+archivo en 16 — fueron verificados de nuevo en esta sesión tras traerlos:
+152 pruebas Rust, `eslint`/`svelte-check` limpios, 456 pruebas Playwright,
+todo en verde. Buscar/Reemplazar (ADR-0013) se construyó en esta sesión
+aparte, con revisión final que corrigió 6 hallazgos Importantes. M11
+(graficación) tiene cinco porciones hechas, M12 (diagramas) cinco
+porciones hechas — ver sus secciones propias más abajo para el detalle de
+cada una.
+
+**Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,
+DATASET_DESIGN.md y RIBBON_SPEC.md §9 para el detalle completo): validación
+nativa real (WebView2, portapapeles, impresión, round-trip de archivo y
+benchmark de rendimiento) de todo B01–B05 y M10.3–M10.5, hecha hasta ahora
+solo con IPC/disco simulados en CI; identidad de dataset al cortar/mover
+una tabla y re-vinculación de gráficas al copiar; dispersión con regresión
+lineal, número de muestras configurable y ticks intermedios en M11;
+redimensionar con manijas y restricciones en M12; huérfanas/viudas de 3+
+líneas en M05 (intento revertido, diagnóstico pendiente); siguiente pieza
+de la fase Word sin elegir todavía (comentarios, notas al pie, revisión
+ortográfica, importar `.docx`, atajos configurables, Ink).
+
+**Huecos de documentación conocidos** (encontrados en auditoría,
+2026-11-30): `docs/MASTER_DESIGN_AUDIT.md` no se actualizó desde el
+2026-11-27 (antes de B01–B05, Buscar/Reemplazar y M10.1–M10.5d) — sus
+tablas §01–§08 no reflejan ese trabajo todavía.
