@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { Fragment, Schema, Slice } from "@tiptap/pm/model";
 import { prepareDatasetPaste } from "../../src/lib/shell/datasetPaste";
 import { EditorState } from "@tiptap/pm/state";
+import { history, undo, redo } from "@tiptap/pm/history";
 import {
   applyDatasetRepair,
   attachDataset,
@@ -249,4 +250,47 @@ test("repair refuses conflicting marks across rows or columns", () => {
     }),
   );
   expect(planDatasetRepair(broken.doc.firstChild!)).toBeNull();
+});
+
+test("undo and redo attachment and configuration as separate scientific operations", () => {
+  const initial = fixture();
+  let state = EditorState.create({ doc: initial.state.doc, plugins: [history()] });
+  const table = state.doc.firstChild!;
+  state = state.apply(attachDataset(state, 0, table, metadata)!);
+  const attached = state.doc;
+  const next: DatasetMetadata = {
+    ...metadata,
+    firstRowHeader: false,
+  };
+  state = state.apply(updateDatasetConfiguration(state, 0, state.doc.firstChild!, next)!);
+  const configured = state.doc;
+  expect(undo(state, (tr) => (state = state.apply(tr)))).toBe(true);
+  expect(state.doc.eq(attached)).toBe(true);
+  expect(undo(state, (tr) => (state = state.apply(tr)))).toBe(true);
+  expect(state.doc.eq(initial.state.doc)).toBe(true);
+  expect(redo(state, (tr) => (state = state.apply(tr)))).toBe(true);
+  expect(state.doc.eq(attached)).toBe(true);
+  expect(redo(state, (tr) => (state = state.apply(tr)))).toBe(true);
+  expect(state.doc.eq(configured)).toBe(true);
+});
+
+test("undo and redo repair preserve exactly the previous and repaired identities", () => {
+  const initial = fixture();
+  const attached = initial.state.apply(attachDataset(initial.state, 0, initial.table, metadata)!);
+  const cell = attached.doc.nodeAt(2)!;
+  const broken = attached.apply(
+    attached.tr.setNodeMarkup(2, undefined, { ...cell.attrs, datasetColumnId: null }),
+  );
+  let state = EditorState.create({ doc: broken.doc, plugins: [history()] });
+  const table = state.doc.firstChild!;
+  const plan = planDatasetRepair(table)!;
+  state = state.apply(applyDatasetRepair(state, 0, table, plan)!);
+  const repaired = state.doc;
+  expect(readStoredDataset(repaired.firstChild!).status).toBe("ready");
+  expect(undo(state, (tr) => (state = state.apply(tr)))).toBe(true);
+  expect(state.doc.eq(broken.doc)).toBe(true);
+  expect(readStoredDataset(state.doc.firstChild!).status).toBe("invalid");
+  expect(redo(state, (tr) => (state = state.apply(tr)))).toBe(true);
+  expect(state.doc.eq(repaired)).toBe(true);
+  expect(readStoredDataset(state.doc.firstChild!).status).toBe("ready");
 });

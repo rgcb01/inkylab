@@ -1,4 +1,5 @@
 import { Extension } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
@@ -176,7 +177,7 @@ export function attachDataset(
     }
   }
 
-  const tr = state.tr.setNodeMarkup(tablePos, undefined, {
+  const tr = closeHistory(state.tr).setNodeMarkup(tablePos, undefined, {
     ...table.attrs,
     datasetMetadata: JSON.stringify(parsed),
   });
@@ -225,7 +226,10 @@ export function updateDatasetConfiguration(
 
   const raw = JSON.stringify(proposed);
   if (table.attrs.datasetMetadata === raw) return null;
-  return state.tr.setNodeMarkup(tablePos, undefined, { ...table.attrs, datasetMetadata: raw });
+  return closeHistory(state.tr).setNodeMarkup(tablePos, undefined, {
+    ...table.attrs,
+    datasetMetadata: raw,
+  });
 }
 
 export type DatasetRepairPlan = {
@@ -324,7 +328,7 @@ export function applyDatasetRepair(
 
   const grid = plainGrid(table);
   if (!grid) return null;
-  const tr = state.tr.setNodeMarkup(tablePos, undefined, {
+  const tr = closeHistory(state.tr).setNodeMarkup(tablePos, undefined, {
     ...table.attrs,
     datasetMetadata: JSON.stringify(plan.metadata),
   });
