@@ -183,7 +183,6 @@ test("configuration edits cannot change or reorder existing identities", () => {
   ).toBeNull();
 });
 
-
 test("repairs missing marks from surviving identities without changing cell content", () => {
   const { state, table } = fixture();
   const attached = state.apply(attachDataset(state, 0, table, metadata)!);
