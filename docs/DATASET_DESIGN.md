@@ -128,3 +128,16 @@ no cambia el esquema 15 y no activa evaluación reactiva. La siguiente
 integración debe persistir referencias, invalidar el resultado al editar
 la fuente y descartar respuestas IPC obsoletas, además de mostrar
 unidades SI y diagnósticos localizados en el editor.
+
+## M10.4b — evaluación reactiva (en revisión)
+
+Se añade un tipo de gráfica linked y tres referencias UUID en el HTML.
+El lote de gráficas tradicionales permanece separado del de fuentes
+vinculadas. La firma de evaluación incluye columnas resueltas, filas
+literales y diagnósticos de fuente. Cuando cambia, se invalida el
+resultado vinculado inmediatamente y se descartan respuestas obsoletas
+incluso durante el debounce de 200 ms. Las etiquetas muestran dimensiones
+SI; una fuente inválida no conserva una curva anterior. No se guardan
+muestras derivadas. El selector de fuentes queda para M10.4c: el tipo
+vinculado se puede abrir desde un archivo, no crearlo desde la cinta.
+Migración aditiva a esquema 16. CI y prueba nativa pendientes.

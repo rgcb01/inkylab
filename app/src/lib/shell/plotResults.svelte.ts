@@ -20,6 +20,7 @@ export type PlotSample = {
 
 export type PlotResult = {
   id: string;
+  dimensions?: { x: string; y: string };
   samples: PlotSample[];
   /** Diagnóstico de toda la gráfica (no parsea, o una referencia que no
       resuelve) — a diferencia de un error de dominio en un punto (que va en

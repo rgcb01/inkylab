@@ -6,6 +6,7 @@ import { m, i18n } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import { collectDocumentSheet, type SheetBlock, type PlotNode } from "./documentSheet";
 import { plotResults, type PlotResult, type PlotSample } from "./plotResults.svelte";
+import { collectLinkedPlots, evaluateLinkedPlot } from "./linkedPlotEvaluation";
 
 /**
  * Bloque de gráfica de función (M11): traza `y = f(x)` en un rango,
@@ -133,34 +134,42 @@ function plotPlugin(editor: Editor) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let lastSent = "";
       let seq = 0;
-      const run = (force = false) => {
-        timer = undefined;
+      const schedule = (delay = DEBOUNCE_MS, force = false) => {
         if (view.isDestroyed) return;
-        // Las referencias por id (ADR-0007 §2) son cosa de un cálculo que
-        // referencia a otro cálculo, no de una gráfica: aquí basta resolver
-        // siempre por nombre (sin `refs`), ver el comentario del módulo.
-        const { calc, plots } = collectDocumentSheet(view.state.doc, () => ({}));
-        const signature = JSON.stringify({ calc, plots });
+        const doc = view.state.doc;
+        const { calc, plots } = collectDocumentSheet(doc, () => ({}));
+        const linked = collectLinkedPlots(doc);
+        const signature = JSON.stringify({ calc, plots, linked, locale: i18n.locale });
         if (!force && signature === lastSent) return;
         lastSent = signature;
-        if (plots.length === 0) return;
         const mine = ++seq;
-        void evaluatePlots(calc, plots).then((results) => {
-          if (mine !== seq || view.isDestroyed) return;
-          plotResults.set(editor, results);
-        });
-      };
-      const schedule = (delay = DEBOUNCE_MS) => {
         if (timer) clearTimeout(timer);
-        timer = setTimeout(run, delay);
+        // Invalidate linked plots immediately, including the debounce window.
+        // Keep unaffected legacy charts until their existing batch completes.
+        const previous = plots.flatMap((plot) => {
+          const result = plotResults.get(editor, plot.id);
+          return result ? [result] : [];
+        });
+        plotResults.set(editor, previous);
+        timer = setTimeout(() => {
+          timer = undefined;
+          if (view.isDestroyed || mine !== seq) return;
+          const ordinary = plots.length ? evaluatePlots(calc, plots) : Promise.resolve([]);
+          const live = Promise.all(linked.map(evaluateLinkedPlot));
+          void Promise.all([ordinary, live]).then(([legacy, sources]) => {
+            if (mine !== seq || view.isDestroyed) return;
+            plotResults.set(editor, [...legacy, ...sources]);
+          });
+        }, delay);
       };
       schedule(0);
-      const offLocale = i18n.onChange(() => run(true));
+      const offLocale = i18n.onChange(() => schedule(0, true));
       return {
         update(v, prev) {
           if (v.state.doc !== prev.doc) schedule();
         },
         destroy() {
+          seq++;
           if (timer) clearTimeout(timer);
           offLocale();
         },
@@ -331,6 +340,9 @@ function createPlotNodeView() {
     kindOption("function", m.plot.kindFunction);
     kindOption("dataset", m.plot.kindDataset);
     kindOption("bars", m.plot.kindBars);
+    // El selector de fuentes se añade en M10.4c; los archivos ya vinculados se pueden leer.
+    kindOption("linked", m.plot.kindLinked);
+    kindSelect.options[kindSelect.options.length - 1].disabled = true;
     kindSelect.value = normalizeKind(node.attrs.kind);
 
     const fLabel = document.createElement("span");
@@ -441,6 +453,7 @@ function createPlotNodeView() {
       // placeholder/aria-label, y sin la casilla "Unir puntos" (no tiene
       // sentido entre barras).
       connectLabel.hidden = kind === "bars";
+      pointsInput.hidden = kind === "linked";
       pointsInput.placeholder = kind === "bars" ? m.plot.barsPlaceholder : m.plot.pointsPlaceholder;
       pointsInput.setAttribute("aria-label", kind === "bars" ? m.plot.bars : m.plot.points);
     };
@@ -494,7 +507,12 @@ function createPlotNodeView() {
     /** Dataset (tercera porción): sin dominio continuo, los límites de cada
         eje vienen de los propios puntos; se dibujan como marcadores sueltos,
         unidos por un polígono solo si `connect` está activo. */
-    function renderPoints(samples: PlotSample[], error: string | null, connect: boolean) {
+    function renderPoints(
+      samples: PlotSample[],
+      error: string | null,
+      connect: boolean,
+      dimensions?: PlotResult["dimensions"],
+    ) {
       svg.replaceChildren();
       if (error) {
         errorBanner.hidden = false;
@@ -508,13 +526,14 @@ function createPlotNodeView() {
       );
       const [xMin, xMax] = withMargin(points.map((p) => p.x));
       const [yMin, yMax] = withMargin(points.map((p) => p.y));
-      const area = plotArea(node.attrs as { title: string; xLabel: string; yLabel: string });
+      const labels = {
+        title: String(node.attrs.title),
+        xLabel: dimensions ? `${node.attrs.xLabel || "X"} [${dimensions.x}]` : node.attrs.xLabel,
+        yLabel: dimensions ? `${node.attrs.yLabel || "Y"} [${dimensions.y}]` : node.attrs.yLabel,
+      };
+      const area = plotArea(labels);
       svg.setAttribute("viewBox", `0 0 ${area.width} ${area.height}`);
-      drawFrame(svg, xMin, xMax, yMin, yMax, area, {
-        title: node.attrs.title,
-        xLabel: node.attrs.xLabel,
-        yLabel: node.attrs.yLabel,
-      });
+      drawFrame(svg, xMin, xMax, yMin, yMax, area, labels);
 
       if (connect && points.length >= 2) {
         const coords = points.map((p) =>
@@ -607,8 +626,8 @@ function createPlotNodeView() {
       const kind = normalizeKind(node.attrs.kind);
       if (kind === "bars") {
         renderBars(r.samples, r.error);
-      } else if (kind === "dataset") {
-        renderPoints(r.samples, r.error, Boolean(node.attrs.connect));
+      } else if (kind === "dataset" || kind === "linked") {
+        renderPoints(r.samples, r.error, Boolean(node.attrs.connect), r.dimensions);
       } else {
         renderCurve(r.samples, r.error);
       }
@@ -676,8 +695,8 @@ function createPlotNodeView() {
 /** `kind` normalizado a los tres valores reales — cualquier otra cosa
     (incluido un archivo de antes de la quinta porción, sin este valor
     todavía) cae a `"function"`, el default de siempre. */
-function normalizeKind(kind: string): "function" | "dataset" | "bars" {
-  if (kind === "dataset" || kind === "bars") return kind;
+function normalizeKind(kind: string): "function" | "dataset" | "bars" | "linked" {
+  if (kind === "dataset" || kind === "bars" || kind === "linked") return kind;
   return "function";
 }
 
@@ -686,8 +705,26 @@ function normalizeKind(kind: string): "function" | "dataset" | "bars" {
     puro de la gráfica. */
 function formatTick(value: number): string {
   if (!Number.isFinite(value)) return "";
+  if (value !== 0 && (Math.abs(value) < 0.001 || Math.abs(value) >= 1e9)) {
+    return value.toExponential(2);
+  }
   const rounded = Math.round(value * 1000) / 1000;
   return String(rounded);
+}
+
+function linkedIdAttribute(html: string, key: string) {
+  const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  return {
+    default: null,
+    parseHTML: (element: HTMLElement) => {
+      const value = element.getAttribute(`data-${html}`);
+      return value && pattern.test(value) ? value : null;
+    },
+    renderHTML: (attrs: Record<string, unknown>) =>
+      typeof attrs[key] === "string" && pattern.test(attrs[key])
+        ? { [`data-${html}`]: attrs[key] }
+        : {},
+  };
 }
 
 export const Plot = Node.create({
@@ -733,13 +770,14 @@ export const Plot = Node.create({
         default: "function",
         parseHTML: (element: HTMLElement) => {
           const value = element.getAttribute("data-kind");
-          return value === "dataset" || value === "bars" ? value : "function";
+          return normalizeKind(value ?? "");
         },
         renderHTML: (attributes: { kind: string }) =>
-          attributes.kind === "dataset" || attributes.kind === "bars"
-            ? { "data-kind": attributes.kind }
-            : {},
+          normalizeKind(attributes.kind) !== "function" ? { "data-kind": attributes.kind } : {},
       },
+      datasetId: linkedIdAttribute("dataset-id", "datasetId"),
+      xColumnId: linkedIdAttribute("x-column-id", "xColumnId"),
+      yColumnId: linkedIdAttribute("y-column-id", "yColumnId"),
       points: {
         default: "0, 0\n1, 1\n2, 4",
         parseHTML: (element: HTMLElement) =>
