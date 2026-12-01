@@ -215,3 +215,28 @@ Dos pruebas de historial ProseMirror comparan documentos completos
 antes y después de undo/redo; se amplía la prueba E2E de gráfica
 vinculada para restaurar datos inválidos y volver al diagnóstico.
 La política de corte/movimiento y las pruebas nativas siguen pendientes.
+
+## M10.5d — cierre y eficiencia (en revisión)
+
+El índice de tablas se comparte por documento ProseMirror inmutable;
+un documento nuevo no reutiliza el índice anterior. Cada lote
+comparte la promesa de validación Rust de columnas y filas iguales,
+independientemente de los ejes de cada gráfica. No se persisten
+valores derivados ni se cachea entre lotes. La política fail-closed
+y la secuencia que descarta resultados obsoletos no cambian.
+
+Dos pruebas verifican una sola validación para veinte gráficas
+y resolución/proyección en el límite de 1000 celdas (IPC simulado).
+No son mediciones de latencia o memoria del binario nativo.
+
+Copia/corte: las tablas completas copiadas reciben nuevas identidades;
+rangos parciales pierden marcas de origen. Una gráfica copiada conserva
+sus referencias originales; no se vincula a un dataset copiado
+automáticamente. El corte/pegado no es movimiento con identidad
+conservada. Los datos literales se mantienen y una referencia sin
+fuente muestra un diagnóstico. Este límite requiere seguimiento
+explícito; no se da por probado el portapapeles nativo.
+
+Criterios de cierre: CI de #25–#27 y de esta rama, integración en main,
+y verificación manual nativa de edición, reapertura, portapapeles,
+historial, exportación y rendimiento. El esquema permanece en 16.
