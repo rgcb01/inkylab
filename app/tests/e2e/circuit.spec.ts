@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { newDocument, clickRibbonCommand } from "./ribbonTestUtils";
+import AxeBuilder from "@axe-core/playwright";
+import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
 /** Mismo patrón que table-formulas.spec.ts/calculation-sheet.spec.ts: un
     mock de `evaluate_sheet` clave-por-fuente-exacta — prueba el cableado
@@ -340,4 +341,21 @@ test("dos componentes con el mismo nombre se mandan los dos a evaluar (diagnóst
       return req?.blocks.filter((b) => b.source === "R1 := 1 kΩ").length;
     })
     .toBe(2);
+});
+
+test("sin violaciones de axe con un circuito insertado y un componente seleccionado", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-resistor").click();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
+test("sin documento abierto, el comando Circuito está deshabilitado", async ({ page }) => {
+  await page.goto("/");
+  await expect(await ribbonCommandLocator(page, "Circuito", "Contenido científico")).toBeDisabled();
 });
