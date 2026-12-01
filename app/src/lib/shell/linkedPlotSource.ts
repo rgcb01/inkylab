@@ -149,6 +149,23 @@ export async function evaluateLinkedPlotSource(
   }
 }
 
+/** One Rust validation per distinct dataset revision in this evaluation
+ * batch. Axis selections are projections of the same immutable result. */
+export function sharedDatasetValidator(
+  validate: typeof validateDataset = validateDataset,
+): typeof validateDataset {
+  const cache = new Map<string, ReturnType<typeof validateDataset>>();
+  return (columns, rows) => {
+    const signature = JSON.stringify({ columns, rows });
+    let pending = cache.get(signature);
+    if (!pending) {
+      pending = Promise.resolve().then(() => validate(columns, rows));
+      cache.set(signature, pending);
+    }
+    return pending;
+  };
+}
+
 export type DatasetChoice = {
   id: string;
   columns: DatasetColumn[];
