@@ -49,9 +49,9 @@ function duplicateTable(table: PMNode, makeId: () => string): PMNode {
  * duplication with new IDs. An open slice can be merged into an existing
  * table and must never bring foreign column markers with it.
  *
- * This helper is not installed until clipboard/cut/move policy and
- * schema migration are validated. In particular, cutting a dataset is
- * not yet a supported way to move its original identity. */
+ * Copy and cut/paste intentionally create independent datasets; linked
+ * plots keep their original reference and never silently bind to a copy.
+ * Identity-preserving cut/move is not supported by this policy. */
 export function prepareDatasetPaste(
   slice: Slice,
   makeId: () => string = () => crypto.randomUUID(),

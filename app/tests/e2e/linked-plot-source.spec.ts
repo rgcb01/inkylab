@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { Schema } from "@tiptap/pm/model";
+import { Fragment, Schema } from "@tiptap/pm/model";
 import {
   evaluateLinkedPlotSource,
   resolveLinkedPlotSource,
+  sharedDatasetValidator,
   type DatasetPlotReference,
 } from "../../src/lib/shell/linkedPlotSource";
 import type { DatasetMetadata } from "../../src/lib/shell/datasetMetadata";
@@ -151,4 +152,70 @@ test("rejects malformed results and IPC failures", async () => {
       throw new Error("offline");
     }),
   ).toEqual({ status: "invalid", error: { code: "engineUnavailable" } });
+});
+
+test("many graphs sharing a table use one validation per batch and never reuse edited rows", async () => {
+  const resolved = resolveLinkedPlotSource(schema.node("doc", null, table()), reference);
+  if (resolved.status !== "ready") throw new Error("Expected source");
+  let calls = 0;
+  const validate = sharedDatasetValidator(async () => {
+    calls++;
+    return {
+      status: "valid",
+      cells: [
+        [
+          { kind: "number", valueSi: 0.0025, dimension: "A" },
+          { kind: "number", valueSi: 5, dimension: "V" },
+        ],
+      ],
+    };
+  });
+  const results = await Promise.all(
+    Array.from({ length: 20 }, () => evaluateLinkedPlotSource(resolved.source, validate)),
+  );
+  expect(calls).toBe(1);
+  expect(results.every((result) => result.status === "ready")).toBe(true);
+  await evaluateLinkedPlotSource({ ...resolved.source, rows: [["3,5", "5"]] }, validate);
+  expect(calls).toBe(2);
+});
+
+test("resolves and projects a table at the 1000-cell limit", async () => {
+  const columns: DatasetMetadata["columns"] = Array.from({ length: 20 }, (_, index) => ({
+    id: id(index + 2),
+    label: `C${index + 1}`,
+    kind: { type: "number", unit: "V", decimal: "dot" },
+  }));
+  const meta: DatasetMetadata = { ...metadata, columns };
+  const rows = Array.from({ length: 50 }, (_, row) =>
+    schema.node(
+      "tableRow",
+      null,
+      columns.map((column, index) =>
+        schema.node(
+          "tableCell",
+          { datasetColumnId: column.id },
+          schema.node("paragraph", null, schema.text(String(row + index))),
+        ),
+      ),
+    ),
+  );
+  const source = schema.node("table", { datasetMetadata: JSON.stringify(meta) }, rows);
+  const doc = schema.node("doc", null, source);
+  const resolved = resolveLinkedPlotSource(doc, reference);
+  if (resolved.status !== "ready") throw new Error("Expected source");
+  expect(resolved.source.rows).toHaveLength(49);
+  const result = await evaluateLinkedPlotSource(resolved.source, async (_columns, values) => ({
+    status: "valid",
+    cells: values.map((row) =>
+      row.map((value) => ({ kind: "number", valueSi: Number(value), dimension: "V" })),
+    ),
+  }));
+  expect(result.status).toBe("ready");
+  if (result.status !== "ready") throw new Error("Expected samples");
+  expect(result.samples).toHaveLength(49);
+  expect(result.samples[48]).toEqual({ x: 49, y: 50, error: null });
+  const oversized = source.copy(source.content.append(Fragment.from(rows[0])));
+  expect(resolveLinkedPlotSource(schema.node("doc", null, oversized), reference).status).toBe(
+    "invalid",
+  );
 });

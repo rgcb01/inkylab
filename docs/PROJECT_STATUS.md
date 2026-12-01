@@ -6,6 +6,20 @@
 
 ## Milestone actual
 
+**M10.5d — cierre de implementación M10 (en revisión)**. M10.1–M10.4c
+fusionados en main (2343cee); último esquema integrado: 16.
+PR #25–#27 contienen edición de configuración, reparación e historial;
+CI pendiente. Esta rama optimiza la resolución mediante índice de
+documento inmutable y comparte una validación Rust por dataset y
+lote de evaluación. Añade pruebas de 20 gráficas y 1000 celdas.
+El cierre de integración requiere CI verde y fusión de las ramas.
+No se declara validación nativa: WebView2, portapapeles, impresión,
+benchmark real y movimiento que preserve identidad siguen pendientes.
+Cortar/pegar una tabla crea una identidad independiente; las gráficas
+no se reasignan automáticamente. Ver DATASET_DESIGN.md.
+
+### Historial de hitos (estados al momento de su implementación)
+
 **M10.3c.3 — activación de datasets (rama en revisión)**: esquema 15,
 configuración guardada tras validar, marcas de columna y lectura en
 inspector. Datos literales como única fuente. PR #18–#20 fusionados
