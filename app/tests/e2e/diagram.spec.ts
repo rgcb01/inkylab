@@ -25,6 +25,24 @@ async function rectCenter(page: Page) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+/** Arrastra una manija de redimensionar por un delta EXACTO en unidades
+    del diagrama (1:1 con píxeles de pantalla a este zoom/viewport):
+    mueve el mouse al CENTRO de la manija antes de bajarlo, así el delta
+    real nunca depende del tamaño exacto de la manija en píxeles (a
+    diferencia de moverse a una posición absoluta derivada de `box.x`,
+    que sí dependía de eso — encontrado en la revisión final de esta
+    porción). */
+async function dragRectHandle(page: Page, dir: string, dx: number, dy: number) {
+  const handle = blocks(page).locator(`.diagram-rect-handle[data-resize-handle="${dir}"]`);
+  const box = (await handle.boundingBox())!;
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + dx, startY + dy, { steps: 5 });
+  await page.mouse.up();
+}
+
 test.use({ viewport: { width: 1600, height: 900 } });
 
 test("insertar un diagrama crea un rectángulo visible, sin nada seleccionado", async ({ page }) => {
@@ -236,23 +254,22 @@ test("arrastrar la manija de una esquina cambia ancho y alto, no la posición de
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();
-  await insertDiagram(page);
+  await insertDiagram(page); // x=40,y=40,width=160,height=100 -> esquina opuesta (left,top)=(40,40)
   await blocks(page).locator("rect.diagram-shape").first().click();
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  const yField = blocks(page).getByLabel("Y", { exact: true });
   const widthField = blocks(page).getByLabel("Ancho");
   const heightField = blocks(page).getByLabel("Alto");
   await page.waitForTimeout(600);
 
-  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="se"]');
-  const box = (await handle.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 50, box.y + 30, { steps: 5 });
-  await page.mouse.up();
+  // (50, 30) sin ninguna otra forma cerca cae a la grilla: (200+50,140+30)
+  // = (250,170) -> snap (260,180); ancho = |260-40| = 220, alto = |180-40| = 140.
+  await dragRectHandle(page, "se", 50, 30);
 
-  const newWidth = Number(await widthField.inputValue());
-  const newHeight = Number(await heightField.inputValue());
-  expect(newWidth).toBeGreaterThan(160);
-  expect(newHeight).toBeGreaterThan(100);
+  await expect(xField).toHaveValue("40");
+  await expect(yField).toHaveValue("40");
+  await expect(widthField).toHaveValue("220");
+  await expect(heightField).toHaveValue("140");
 });
 
 test("arrastrar una esquina más allá de la opuesta voltea el rectángulo sin tamaño negativo", async ({
@@ -263,19 +280,21 @@ test("arrastrar una esquina más allá de la opuesta voltea el rectángulo sin t
   await editor(page).click();
   await insertDiagram(page); // rect por defecto: x=40,y=40,width=160,height=100
   await blocks(page).locator("rect.diagram-shape").first().click();
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  const yField = blocks(page).getByLabel("Y", { exact: true });
   const widthField = blocks(page).getByLabel("Ancho");
   const heightField = blocks(page).getByLabel("Alto");
   await page.waitForTimeout(600);
 
-  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="nw"]');
-  const box = (await handle.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 300, box.y + 200, { steps: 5 });
-  await page.mouse.up();
+  // nw arrastrada a (40+300,40+200)=(340,240), exacto en la grilla; la
+  // esquina opuesta (right,bottom)=(200,140) queda fija y se convierte en
+  // la nueva (x,y) — el rectángulo se "voltea" en vez de ir a negativo.
+  await dragRectHandle(page, "nw", 300, 200);
 
-  expect(Number(await widthField.inputValue())).toBeGreaterThan(0);
-  expect(Number(await heightField.inputValue())).toBeGreaterThan(0);
+  await expect(xField).toHaveValue("200");
+  await expect(yField).toHaveValue("140");
+  await expect(widthField).toHaveValue("140");
+  await expect(heightField).toHaveValue("100");
 });
 
 test("arrastrar la manija de un borde cambia solo esa dimensión, nunca la otra", async ({
@@ -286,44 +305,117 @@ test("arrastrar la manija de un borde cambia solo esa dimensión, nunca la otra"
   await editor(page).click();
   await insertDiagram(page);
   await blocks(page).locator("rect.diagram-shape").first().click();
-  const xField = blocks(page).getByLabel("X");
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  const yField = blocks(page).getByLabel("Y", { exact: true });
   const widthField = blocks(page).getByLabel("Ancho");
   const heightField = blocks(page).getByLabel("Alto");
-  const originalX = await xField.inputValue();
-  const originalWidth = await widthField.inputValue();
   await page.waitForTimeout(600);
 
-  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="s"]');
-  const box = (await handle.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x, box.y + 40, { steps: 5 });
-  await page.mouse.up();
+  // "s" (borde inferior, y=140) + 40 = 180, exacto en la grilla: alto
+  // pasa de 100 a 140; x, y (borde superior fijo) y ancho no se tocan.
+  await dragRectHandle(page, "s", 0, 40);
 
-  await expect(xField).toHaveValue(originalX);
-  await expect(widthField).toHaveValue(originalWidth);
-  expect(Number(await heightField.inputValue())).toBeGreaterThan(100);
+  await expect(xField).toHaveValue("40");
+  await expect(yField).toHaveValue("40");
+  await expect(widthField).toHaveValue("160");
+  await expect(heightField).toHaveValue("140");
 });
 
-test("arrastrar un borde casi hasta el opuesto nunca colapsa esa dimensión a cero", async ({
+test("cada manija de esquina deja fija la esquina diagonalmente opuesta", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page); // left=40,top=40,right=200,bottom=140
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  const yField = blocks(page).getByLabel("Y", { exact: true });
+
+  // Por diseño (ADR-0011 §Sexta porción): la esquina opuesta a la
+  // arrastrada queda fija. Para el rectángulo por defecto, el valor del
+  // campo X es literalmente el borde izquierdo y el de Y el superior —
+  // así que "X fijo" ocurre solo cuando la esquina opuesta comparte el
+  // borde izquierdo (ne/se), y "Y fijo" solo cuando comparte el superior
+  // (se/sw). nw mueve las dos; se no mueve ninguna.
+  const cases: [string, boolean, boolean][] = [
+    ["se", true, true],
+    ["nw", false, false],
+    ["ne", true, false],
+    ["sw", false, true],
+  ];
+  for (const [dir, xFixed, yFixed] of cases) {
+    await blocks(page).locator("rect.diagram-shape").first().click();
+    const beforeX = await xField.inputValue();
+    const beforeY = await yField.inputValue();
+    await page.waitForTimeout(600);
+    await dragRectHandle(page, dir, 30, 25);
+    expect((await xField.inputValue()) === beforeX, `dirección ${dir}, X`).toBe(xFixed);
+    expect((await yField.inputValue()) === beforeY, `dirección ${dir}, Y`).toBe(yFixed);
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(600);
+  }
+});
+
+test("cada manija de borde lateral (e/w) deja intactos Y y Alto", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  const yField = blocks(page).getByLabel("Y", { exact: true });
+  const heightField = blocks(page).getByLabel("Alto");
+
+  for (const dir of ["e", "w"]) {
+    await blocks(page).locator("rect.diagram-shape").first().click();
+    const beforeY = await yField.inputValue();
+    const beforeHeight = await heightField.inputValue();
+    await page.waitForTimeout(600);
+    await dragRectHandle(page, dir, dir === "e" ? 30 : -30, 0);
+    await expect(yField).toHaveValue(beforeY);
+    await expect(heightField).toHaveValue(beforeHeight);
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(600);
+  }
+});
+
+test("arrastrar un borde hasta tocar el opuesto colapsa esa dimensión exactamente a MIN_RECT_SIZE, nunca a cero", async ({
   page,
 }) => {
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();
-  await insertDiagram(page); // height=100
+  await insertDiagram(page); // top=40, bottom=140 -> un múltiplo de grilla
   await blocks(page).locator("rect.diagram-shape").first().click();
+  const yField = blocks(page).getByLabel("Y", { exact: true });
   const heightField = blocks(page).getByLabel("Alto");
   await page.waitForTimeout(600);
 
-  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="n"]'); // borde superior, y=40
-  const box = (await handle.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x, box.y + 300, { steps: 5 }); // intenta invertir
-  await page.mouse.up();
+  // "n" (borde superior, y=40) + 100 = 140: cae EXACTO sobre el borde
+  // inferior fijo (bottom=140) — sin el guard, alto sería 0.
+  await dragRectHandle(page, "n", 0, 100);
 
-  expect(Number(await heightField.inputValue())).toBeGreaterThan(0);
+  await expect(yField).toHaveValue("140");
+  await expect(heightField).toHaveValue("1");
+});
+
+test("arrastrar una esquina hasta la otra colapsa esa dimensión exactamente a MIN_RECT_SIZE, nunca a cero", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page); // left=40, right=200
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  const widthField = blocks(page).getByLabel("Ancho");
+  const heightField = blocks(page).getByLabel("Alto");
+  await page.waitForTimeout(600);
+
+  // "se" (borde derecho, x=200) - 160 = 40: cae EXACTO sobre el borde
+  // izquierdo fijo (left=40) — sin el guard, ancho sería 0. El alto, que
+  // esta esquina también controla, no se toca (dy=0).
+  await dragRectHandle(page, "se", -160, 0);
+
+  await expect(xField).toHaveValue("40");
+  await expect(widthField).toHaveValue("1");
+  await expect(heightField).toHaveValue("100");
 });
 
 test("redimensionar una esquina engancha a la esquina de otra forma dentro del radio", async ({
@@ -341,15 +433,13 @@ test("redimensionar una esquina engancha a la esquina de otra forma dentro del r
   const heightField = blocks(page).getByLabel("Alto");
   await page.waitForTimeout(600);
 
-  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="se"]');
-  const box = (await handle.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 3, box.y + 3, { steps: 3 });
-  await page.mouse.up();
+  // Un empujón pequeño (5,5), bien dentro de SNAP_RADIUS=12 de la esquina
+  // nw del segundo rectángulo (205,145): debe enganchar ahí EXACTO, no a
+  // la grilla más cercana (que daría 160,100 — sin cambio).
+  await dragRectHandle(page, "se", 5, 5);
 
-  expect(Number(await widthField.inputValue())).toBe(165);
-  expect(Number(await heightField.inputValue())).toBe(105);
+  await expect(widthField).toHaveValue("165");
+  await expect(heightField).toHaveValue("105");
 });
 
 test("redimensionar un rectángulo con un conector enganchado mueve el conector con él", async ({
@@ -374,12 +464,7 @@ test("redimensionar un rectángulo con un conector enganchado mueve el conector 
 
   await blocks(page).locator("rect.diagram-shape").first().click();
   await page.waitForTimeout(600);
-  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="se"]');
-  const box = (await handle.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 60, box.y + 60, { steps: 5 });
-  await page.mouse.up();
+  await dragRectHandle(page, "se", 60, 60);
 
   const afterX1 = await connector.getAttribute("x1");
   const afterY1 = await connector.getAttribute("y1");
@@ -396,12 +481,7 @@ test("deshacer tras redimensionar un rectángulo es un solo paso", async ({ page
   const originalWidth = await widthField.inputValue();
   await page.waitForTimeout(600);
 
-  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="e"]');
-  const box = (await handle.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 40, box.y, { steps: 5 });
-  await page.mouse.up();
+  await dragRectHandle(page, "e", 40, 0);
   await expect(widthField).not.toHaveValue(originalWidth);
 
   await page.keyboard.press("Control+z");

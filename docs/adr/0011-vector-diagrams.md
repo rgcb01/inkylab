@@ -395,6 +395,41 @@ esquinas después sin rediseñar nada.
   paralelo — mismo patrón de un solo `mousemove`/`mouseup` en `window` y
   una sola transacción al soltar.
 
+## Verificado (sexta porción)
+
+- `diagram.spec.ts`: 48/48 (19 pruebas nuevas de redimensionado). Suite
+  completa del proyecto en verde, lint y `svelte-check` limpios.
+- Verificación visual nativa real (WebView2, no solo Playwright):
+  `scripts/native-diagram-rect-resize-check.mjs`,
+  capturas en `docs/screenshots/diagram-rect-resize-native-*.png`.
+- Revisión final de rama (fresh reviewer, modelo opus): código de
+  producción correcto, sin hallazgo Crítico. Dos Importantes, los dos
+  sobre pruebas débiles (no sobre el código): la prueba de "nunca
+  colapsa a cero" nunca llegaba de verdad al guard `MIN_RECT_SIZE`, y
+  varias pruebas de geometría solo comprobaban signos (`> 0`) en vez de
+  fijar los valores exactos esperados, así que no habrían atrapado una
+  regresión futura. Corregido: nuevo helper `dragRectHandle` con delta
+  exacto (el patrón anterior, una posición absoluta relativa a
+  `box.x`, dependía del tamaño en píxeles de la manija); pruebas de
+  "colapsa a MIN_RECT_SIZE" rediseñadas para aterrizar EXACTO sobre el
+  borde/esquina fijo; valores exactos fijados donde antes solo se
+  comprobaba una desigualdad; dos pruebas paramétricas nuevas que
+  cubren las 8 direcciones (antes solo 3 de 8 tenían su punto fijo
+  verificado). Las dos pruebas de `MIN_RECT_SIZE` se confirmaron
+  RED→GREEN quitando el guard a propósito, viéndolas fallar, y
+  restaurándolo.
+
+Diferidos deliberadamente (Minor de la misma revisión, ninguno
+bloqueante): con `GRID_SIZE = 20` y `MIN_RECT_SIZE = 1`, colapsar cerca
+del lado opuesto dentro del radio de snap a grilla deja una "astilla"
+de 1 unidad en vez de caer al punto crudo del cursor (inconsistente con
+el guard de línea de la quinta porción, que sí cae al punto crudo —
+ver `snappedEndpoint`); en un rectángulo más angosto que ~8 unidades
+las manijas de borde pueden tapar el cuerpo entero, sin espacio para
+arrastrar la forma completa (mismo límite que Word); el script nativo
+registra booleans por consola pero nunca sale con código de error
+(sirve para lectura humana, no como gate automatizado).
+
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 
 - Enganchar un borde arrastrado (punto medio) al borde de OTRA forma —
