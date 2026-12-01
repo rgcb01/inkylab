@@ -441,7 +441,6 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
   await expect(slot.locator("h1")).toHaveCSS("font-size", "32px");
 });
 
-
 test("esquema 14 guarda un dataset en 15 y restaura su configuración al reabrir", async ({
   page,
 }) => {
@@ -451,7 +450,8 @@ test("esquema 14 guarda un dataset en 15 y restaura su configuración al reabrir
     schemaVersion: 14,
     id: "fixture-dataset",
     title,
-    content: "<table><tbody><tr><th><p>Corriente</p></th></tr><tr><td><p>2,5</p></td></tr></tbody></table><p></p>",
+    content:
+      "<table><tbody><tr><th><p>Corriente</p></th></tr><tr><td><p>2,5</p></td></tr></tbody></table><p></p>",
   });
   await page.goto("/");
   await expect(page.locator("[data-home-ready]")).toBeVisible();
@@ -467,7 +467,9 @@ test("esquema 14 guarda un dataset en 15 y restaura su configuración al reabrir
   await page.locator("#dataset-decimal-0").selectOption("comma");
   await page.getByRole("button", { name: "Validar datos" }).click();
   await page.getByRole("button", { name: "Guardar configuración del dataset" }).click();
-  await expect(page.getByText("Configuración guardada en el documento.", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("Configuración guardada en el documento.", { exact: false }),
+  ).toBeVisible();
   await clickRibbonCommand(page, "Guardar", "Guardado");
   const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
   const readSaved = () =>
