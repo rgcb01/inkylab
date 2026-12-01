@@ -145,12 +145,14 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      (snapping a esquinas/extremos de otras formas)~~, ~~cuarta porción
      (conectores entre formas: botón "Conectar" + dos clics, recortados
      en el borde de cada forma, recalculados en cada render, borrado en
-     cascada)~~ y ~~quinta porción (manijas de extremo de una línea y
-     snapping a ángulos notables cada 45°)~~ hechas (ADR-0011); pendiente
-     redimensionar un rectángulo con manijas, arrastrar desde el borde
-     para crear un conector, restricciones, cotas con unidad real, más
-     formas, integración con el inspector de propiedades (ver ADR-0011
-     §Pendiente).
+     cascada)~~, ~~quinta porción (manijas de extremo de una línea y
+     snapping a ángulos notables cada 45°)~~ y ~~sexta porción
+     (redimensionar un rectángulo con 8 manijas, esquina/borde, volteo
+     seguro sin tamaño negativo)~~ hechas (ADR-0011); pendiente enganchar
+     un borde al borde de otra forma, guía visual de enganche, arrastrar
+     desde el borde para crear un conector, restricciones, cotas con
+     unidad real, más formas, integración con el inspector de propiedades
+     (ver ADR-0011 §Pendiente).
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
    word" — cerrar los huecos de paridad con Word documentados en

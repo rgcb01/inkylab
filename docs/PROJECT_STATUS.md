@@ -3792,6 +3792,61 @@ Restan otras piezas de la fase Word (Pegar con formato, Comentarios, notas
 al pie, estilos, revisión ortográfica, importar .docx, atajos
 configurables, Ink) — ninguna elegida todavía como siguiente pieza.
 
+## M12: redimensionar un rectángulo con manijas, sexta porción (esta sesión, ADR-0011)
+
+El usuario pidió seguir con M12 ("M12 en adelante", sin pasar a M13
+todavía). Primer ítem del "Pendiente" de ADR-0011: un rectángulo
+seleccionado gana 8 manijas arrastrables (4 esquinas + 4 puntos medios de
+borde), mismo patrón visual que las manijas de extremo de línea de la
+quinta porción — decisión de diseño (8 manijas, como Word/PowerPoint/
+Fusion 360) documentada como Ruling en ADR-0011 §Sexta porción tras no
+llegar una respuesta directa del usuario a la pregunta puntual.
+
+**`DiagramExtension.ts`**: nueva función `resizedShape(original, handle, dx, dy)`
+— una esquina mueve esa esquina y deja fija la diagonalmente OPUESTA,
+normalizando con min/max de las dos esquinas (arrastrar más allá de la
+opuesta "voltea" el rectángulo en vez de ir a tamaño negativo); un punto
+medio de borde mueve solo esa coordenada, dejando intactos el borde
+opuesto y la otra dimensión. `MIN_RECT_SIZE = 1` evita colapsar a un
+rectángulo invisible (mismo motivo que el guard de línea de longitud cero
+de la quinta porción). Una esquina reusa `snapAnchor` (grilla + esquina de
+otra forma); un borde usa solo `snap()` (grilla) en su única coordenada
+libre — enganchar un borde al borde de OTRA forma queda fuera de esta
+porción. Reusa la infraestructura de arrastre existente (`dragging` gana
+un campo opcional `resizeHandle`) en vez de un mecanismo paralelo. Un
+rectángulo con un conector enganchado lo sigue sin cambios extra (el
+conector recalcula su punto en cada render desde la geometría actual).
+100% TypeScript/SVG, sin tocar `engineering-core` (ADR-0011 §Decisión/
+§Enmienda siguen aplicando).
+
+**Revisión final de la rama** (fresh reviewer, modelo opus): sin
+hallazgos Críticos. Dos Importantes, los dos sobre pruebas débiles, no
+sobre el código de producción (verificado correcto por lectura) — la
+prueba de "nunca colapsa a cero" nunca llegaba de verdad al guard
+`MIN_RECT_SIZE`, y varias pruebas de geometría solo comprobaban `> 0` en
+vez de fijar los valores exactos esperados. Corregidas con un nuevo
+helper de arrastre de delta exacto y dos pruebas paramétricas que cubren
+las 8 direcciones; las dos pruebas de `MIN_RECT_SIZE` se confirmaron
+RED→GREEN quitando el guard a propósito. Cuatro Minor quedan diferidos
+(ver ADR-0011 §Verificado): una "astilla" de 1 unidad al colapsar cerca
+del borde opuesto en vez de caer al punto crudo del cursor (inconsistente
+con el guard de línea); manijas que tapan el cuerpo en un rectángulo muy
+angosto; el script nativo no sale con código de error; conteo de pruebas
+impreciso en el informe.
+
+**Verificado**: `diagram.spec.ts` 48/48 (19 pruebas nuevas); suite
+completa 469/469; lint y `svelte-check` limpios; verificación visual
+nativa real con `scripts/native-diagram-rect-resize-check.mjs` —
+capturas en `docs/screenshots/diagram-rect-resize-native-*.png`
+confirman el crecimiento de la esquina "se" (160×100→200×120) y el
+volteo seguro de "nw" (sin colapsar, nunca negativo).
+
+**Pendiente, fuera de esta porción**: ver ADR-0011 §Pendiente — enganchar
+un borde al borde de otra forma, guía visual de enganche, modo para
+desactivar snapping, conectores arrastrables desde el borde,
+restricciones explícitas, cotas con unidad real, integración con el
+inspector de propiedades.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -3813,9 +3868,10 @@ archivo en 16 — fueron verificados de nuevo en esta sesión tras traerlos:
 152 pruebas Rust, `eslint`/`svelte-check` limpios, 456 pruebas Playwright,
 todo en verde. Buscar/Reemplazar (ADR-0013) se construyó en esta sesión
 aparte, con revisión final que corrigió 6 hallazgos Importantes. M11
-(graficación) tiene cinco porciones hechas, M12 (diagramas) cinco
-porciones hechas — ver sus secciones propias más abajo para el detalle de
-cada una.
+(graficación) tiene cinco porciones hechas, M12 (diagramas) seis
+porciones hechas (la sexta, redimensionar un rectángulo con manijas,
+también esta sesión) — ver sus secciones propias más abajo para el
+detalle de cada una.
 
 **Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,
 DATASET_DESIGN.md y RIBBON_SPEC.md §9 para el detalle completo): validación
