@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import type { DatasetMetadata } from "./datasetMetadata";
+  import type { StoredDataset } from "./datasetTableStorage";
   import { m } from "$lib/i18n/index.svelte";
   import Button from "$lib/ui/Button.svelte";
   import Select from "$lib/ui/Select.svelte";
@@ -12,23 +14,37 @@
     type TableSnapshot,
   } from "./datasetPreview";
 
-  let { snapshot }: { snapshot: TableSnapshot["result"] } = $props();
+  let {
+    snapshot,
+    stored,
+    onAttach,
+  }: {
+    snapshot: TableSnapshot["result"];
+    stored: StoredDataset;
+    onAttach: (metadata: DatasetMetadata) => boolean;
+  } = $props();
 
   // El padre usa la identidad del nodo como key: una edición de la tabla
   // invalida la vista previa y nunca reutiliza tipos por posición.
   const initial = untrack(() => snapshot);
+  const existing = untrack(() => (stored.status === "ready" ? stored.metadata : null));
   let fields = $state(
     initial.status === "ready"
-      ? Array.from({ length: initial.width }, (_, index) => ({
-          id: `column-${index + 1}`,
-          label: m.dataset.column(index + 1),
-          type: "text" as "text" | "number",
-          unit: "",
-          decimal: "dot" as "dot" | "comma",
-        }))
+      ? Array.from({ length: initial.width }, (_, index) => {
+          const column = existing?.columns[index];
+          const kind = column?.kind;
+          return {
+            id: column?.id ?? `column-${index + 1}`,
+            label: column?.label ?? m.dataset.column(index + 1),
+            type: (kind?.type ?? "text") as "text" | "number",
+            unit: kind?.type === "number" ? kind.unit : "",
+            decimal: (kind?.type === "number" ? kind.decimal : "dot") as "dot" | "comma",
+          };
+        })
       : [],
   );
-  let header = $state(false);
+  let header = $state(existing?.firstRowHeader ?? false);
+  let attachFailed = $state(false);
   let busy = $state(false);
   let failed = $state(false);
   let result = $state<DatasetValidation | null>(null);
@@ -36,21 +52,26 @@
   function invalidate() {
     result = null;
     failed = false;
+    attachFailed = false;
   }
 
-  async function validate() {
-    if (snapshot.status !== "ready" || busy) return;
-    invalidate();
-    busy = true;
-    const rows = snapshot.rows;
-    const columns: DatasetColumn[] = fields.map((field, index) => ({
+  function configuredColumns(rows: string[][]): DatasetColumn[] {
+    return fields.map((field, index) => ({
       id: field.id,
-      label: header ? rows[0][index] : field.label,
+      label: existing ? field.label : header ? rows[0][index] : field.label,
       kind:
         field.type === "text"
           ? { type: "text" }
           : { type: "number", unit: field.unit, decimal: field.decimal },
     }));
+  }
+
+  async function validate() {
+    if (snapshot.status !== "ready" || busy || stored.status === "invalid") return;
+    invalidate();
+    busy = true;
+    const rows = snapshot.rows;
+    const columns = configuredColumns(rows);
     try {
       result = await validateDataset(columns, header ? rows.slice(1) : rows);
     } catch {
@@ -58,6 +79,21 @@
     } finally {
       busy = false;
     }
+  }
+
+  function attach() {
+    if (snapshot.status !== "ready" || stored.status !== "none" || result?.status !== "valid")
+      return;
+    const metadata: DatasetMetadata = {
+      version: 1,
+      id: crypto.randomUUID(),
+      firstRowHeader: header,
+      columns: configuredColumns(snapshot.rows).map((column) => ({
+        ...column,
+        id: crypto.randomUUID(),
+      })),
+    };
+    attachFailed = !onAttach(metadata);
   }
 
   function cellText(cell: DatasetCell): string {
@@ -68,19 +104,21 @@
 </script>
 
 <div class="dataset-preview">
-  <p>{m.dataset.previewHint}</p>
-  {#if snapshot.status === "ready"}
+  {#if stored.status === "invalid"}
+    <p role="alert">{m.dataset.invalidStored}</p>
+  {:else if snapshot.status === "ready"}
+    <p>{stored.status === "ready" ? m.dataset.storedHint : m.dataset.previewHint}</p>
     <label class="header-option">
       <input
         type="checkbox"
         bind:checked={header}
-        disabled={busy || snapshot.rows.length < 2}
+        disabled={busy || stored.status === "ready" || snapshot.rows.length < 2}
         onchange={invalidate}
       />
       {m.dataset.firstRowHeader}
     </label>
     {#each fields as field, index (field.id)}
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || stored.status === "ready"}>
         <legend>{m.dataset.column(index + 1)}</legend>
         {#if header}
           <span class="column-label">{snapshot.rows[0][index]}</span>
@@ -147,6 +185,9 @@
     <Button size="sm" disabled={busy} onclick={validate}
       >{busy ? m.dataset.validating : m.dataset.validate}</Button
     >
+    {#if attachFailed}
+      <p role="alert">{m.dataset.attachFailed}</p>
+    {/if}
     {#if failed}
       <p role="alert">{m.dataset.unavailable}</p>
     {:else if result?.status === "invalid"}
@@ -159,6 +200,9 @@
       </p>
     {:else if result?.status === "valid"}
       <p role="status">{m.dataset.valid(result.cells.length)}</p>
+      {#if stored.status === "none"}
+        <Button size="sm" onclick={attach}>{m.dataset.attach}</Button>
+      {/if}
       <div class="preview-values">
         {#each result.cells.slice(0, 5) as row, index (index)}
           <div>{row.map(cellText).join(" | ")}</div>

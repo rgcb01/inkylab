@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 14;
+pub const FILE_SCHEMA_VERSION: u32 = 15;
 
 pub mod contract;
 pub mod dataset;
@@ -37,7 +37,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_14_since_style_overrides() {
+    fn file_schema_version_is_15_since_datasets() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -59,7 +59,8 @@ mod tests {
         // 8 → 9: marcas portables de formato de texto, sin alterar las anteriores.
         // 9 → 10: atributos de párrafo opcionales; ausencia = estilo heredado.
         // 10 → 11: imágenes raster embebidas en el HTML del documento.
-        assert_eq!(FILE_SCHEMA_VERSION, 14);
+        // 14 → 15: optional dataset metadata and per-cell column identity.
+        assert_eq!(FILE_SCHEMA_VERSION, 15);
     }
 
     #[test]

@@ -26,7 +26,21 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 14, B05.2: ajustes de estilos)
+### Esquema actual (versión 15, M10.3c: datasets científicos)
+
+Las tablas pueden llevar el atributo HTML opcional `data-ink-dataset`
+con JSON versionado (versión interna 1): UUID de dataset, primera fila
+como encabezado y columnas con UUID, etiqueta, tipo, unidad y política
+decimal. Cada celda de la tabla lleva `data-ink-column-id` cuando
+pertenece a un dataset. El texto literal sigue siendo la autoridad;
+no se serializan resultados de validación ni valores SI derivados.
+Migración 14 → 15 aditiva: una tabla ordinaria no gana identidad ni
+se convierte automáticamente. El mismo HTML viaja por guardado,
+plantillas y recuperación. La app anterior puede perder los atributos
+y debe advertir de un esquema más nuevo. Prueba de archivo simulado
+añadida; validación nativa pendiente.
+
+### Esquema 14 (B05.2: ajustes de estilos)
 
 `styleOverrides` es un objeto opcional y disperso por rol semántico
 (`p`, `h1`, `h2`, `h3`). Cada rol admite valores acotados de fuente,

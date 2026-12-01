@@ -55,7 +55,8 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 14;
+          if (cmd === "file_schema_version") return 15;
+          if (cmd === "validate_dataset") return { status: "valid", cells: [] };
           if (cmd === "evaluate_sheet") {
             const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
             return blocks.map((b) => ({
@@ -167,7 +168,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(14);
+  expect(saved.schemaVersion).toBe(15);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -239,7 +240,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(14);
+    expect(saved.schemaVersion).toBe(15);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -298,7 +299,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(14);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -337,7 +338,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(14);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
   expect((await readSaved()).content).toContain('data-ink-align="center"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -385,7 +386,7 @@ test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", asyn
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(14);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
   expect((await readSaved()).content).toContain(src);
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -428,7 +429,7 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(14);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
   expect((await readSaved()).styleProfile).toBe("technical");
   expect((await readSaved()).styleOverrides).toEqual({ h1: { size: "24" } });
   expect((await readSaved()).content).toContain("<h1>Informe</h1>");
@@ -438,4 +439,72 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
   await expect(profile).toHaveValue("technical");
   await expect(slot).toHaveAttribute("data-style-profile", "technical");
   await expect(slot.locator("h1")).toHaveCSS("font-size", "32px");
+});
+
+test("esquema 14 guarda un dataset en 15 y restaura su configuración al reabrir", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const title = "Dataset-v14";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 14,
+    id: "fixture-dataset",
+    title,
+    content:
+      "<table><tbody><tr><th><p>Corriente</p></th></tr><tr><td><p>2,5</p></td></tr></tbody></table><p></p>",
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  const recent = page.locator(".recent-item:visible").filter({ hasText: title }).first();
+  await recent.click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await editor.locator("td").click();
+  const section = page.getByRole("button", { name: "Dataset científico", exact: true });
+  await section.click();
+  await page.getByLabel("Primera fila como encabezado").check();
+  await page.locator("#dataset-kind-0").selectOption("number");
+  await page.locator("#dataset-unit-0").fill("mA");
+  await page.locator("#dataset-decimal-0").selectOption("comma");
+  await page.getByRole("button", { name: "Validar datos" }).click();
+  await page.getByRole("button", { name: "Guardar configuración del dataset" }).click();
+  await expect(
+    page.getByText("Configuración guardada en el documento.", { exact: false }),
+  ).toBeVisible();
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+  const readSaved = () =>
+    page.evaluate((path) => {
+      const dump = (
+        window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+      ).__fsDump();
+      return JSON.parse(dump.contents[path]) as Fixture;
+    }, savedPath);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
+  const saved = await readSaved();
+  const parsed = await page.evaluate((html) => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return {
+      metadata: JSON.parse(doc.querySelector("table")!.getAttribute("data-ink-dataset")!),
+      marks: Array.from(doc.querySelectorAll("th,td"), (cell) =>
+        cell.getAttribute("data-ink-column-id"),
+      ),
+    };
+  }, saved.content);
+  expect(parsed.metadata.columns[0].kind).toEqual({
+    type: "number",
+    unit: "mA",
+    decimal: "comma",
+  });
+  expect(parsed.marks).toEqual([parsed.metadata.columns[0].id, parsed.metadata.columns[0].id]);
+  await clickRibbonCommand(page, "Cerrar documento", "Documento");
+  await expect(page.locator(".document-tab")).toHaveCount(0);
+  await recent.click();
+  await editor.locator("td").click();
+  if ((await section.getAttribute("aria-expanded")) === "false") await section.click();
+  await expect(page.locator("#dataset-kind-0")).toHaveValue("number");
+  await expect(page.locator("#dataset-unit-0")).toHaveValue("mA");
+  await expect(page.locator("#dataset-decimal-0")).toHaveValue("comma");
+  await expect(editor.locator("td")).toHaveText("2,5");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  await expect.poll(async () => (await readSaved()).content).toBe(saved.content);
 });

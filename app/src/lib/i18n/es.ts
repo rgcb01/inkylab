@@ -9,6 +9,10 @@ export const es = {
 
   dataset: {
     title: "Dataset científico",
+    attach: "Guardar configuración del dataset",
+    storedHint: "Configuración guardada en el documento. Los datos se editan en la tabla.",
+    invalidStored: "Dataset inconsistente. No se puede validar hasta reparar sus identidades.",
+    attachFailed: "No se pudo guardar la configuración del dataset.",
     previewHint: "Vista previa temporal. Editar la tabla reinicia la configuración.",
     firstRowHeader: "Primera fila como encabezado",
     column: (index: number) => `Columna ${index}`,

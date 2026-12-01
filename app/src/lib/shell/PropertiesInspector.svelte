@@ -5,7 +5,9 @@
   import { STYLE_PROFILES, isStyleProfile } from "./documentStyles";
   import DocumentStyleEditor from "./DocumentStyleEditor.svelte";
   import DatasetPreview from "./DatasetPreview.svelte";
-  import { selectedTableSnapshot } from "./datasetPreview";
+  import { selectedTableSnapshot, type TableSnapshot } from "./datasetPreview";
+  import { parseDatasetMetadata, type DatasetMetadata } from "./datasetMetadata";
+  import { attachDataset, readStoredDataset, type StoredDataset } from "./datasetTableStorage";
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
   import Select from "$lib/ui/Select.svelte";
@@ -129,6 +131,31 @@
     const editor = activeEditorState.editor;
     return editor ? selectedTableSnapshot(editor) : null;
   });
+  const storedDataset = $derived.by((): StoredDataset => {
+    const table = tableSnapshot;
+    const editor = activeEditorState.editor;
+    if (!table || !editor) return { status: "none" };
+    const stored = readStoredDataset(table.node);
+    if (stored.status !== "ready") return stored;
+    let matches = 0;
+    editor.state.doc.descendants((node) => {
+      const raw: unknown = node.attrs.datasetMetadata;
+      if (typeof raw === "string" && parseDatasetMetadata(raw)?.id === stored.metadata.id) {
+        matches++;
+      }
+    });
+    return matches === 1 ? stored : { status: "invalid" };
+  });
+
+  function storeDataset(snapshot: TableSnapshot, metadata: DatasetMetadata): boolean {
+    const editor = activeEditorState.editor;
+    if (!editor || tableSnapshot?.node !== snapshot.node) return false;
+    const tr = attachDataset(editor.state, snapshot.pos, snapshot.node, metadata);
+    if (!tr) return false;
+    editor.view.dispatch(tr);
+    return true;
+  }
+
   const imageWidths = $derived.by(() => {
     const current = selection?.kind === "portableImage" ? selection.width : "75";
     return [...new Set([...IMAGE_WIDTHS, current])]
@@ -374,7 +401,12 @@
     {#if tableSnapshot}
       <InspectorSection title={m.dataset.title} bind:open={openDataset}>
         {#key tableSnapshot.node}
-          <DatasetPreview snapshot={tableSnapshot.result} />
+          {@const captured = tableSnapshot}
+          <DatasetPreview
+            snapshot={captured.result}
+            stored={storedDataset}
+            onAttach={(metadata) => storeDataset(captured, metadata)}
+          />
         {/key}
       </InspectorSection>
     {/if}
