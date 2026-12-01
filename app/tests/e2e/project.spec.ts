@@ -525,6 +525,21 @@ test("esquema 14 guarda un dataset en el esquema actual y restaura su configurac
   await expect(editor.locator("td")).toHaveText("2,5");
   await clickRibbonCommand(page, "Guardar", "Guardado");
   await expect.poll(async () => (await readSaved()).content).toBe(saved.content);
+  await page.getByRole("button", { name: "Editar configuración" }).click();
+  await page.locator("#dataset-unit-0").fill("A");
+  await page.getByRole("button", { name: "Validar datos" }).click();
+  await page.getByRole("button", { name: "Aplicar configuración" }).click();
+  await expect(page.locator("#dataset-unit-0")).toHaveValue("A");
+  await expect(editor.locator("td")).toHaveText("2,5");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  await expect.poll(async () => (await readSaved()).content).not.toBe(saved.content);
+  const updated = await page.evaluate((html) => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return JSON.parse(doc.querySelector("table")!.getAttribute("data-ink-dataset")!);
+  }, (await readSaved()).content);
+  expect(updated.id).toBe(parsed.metadata.id);
+  expect(updated.columns[0].id).toBe(parsed.metadata.columns[0].id);
+  expect(updated.columns[0].kind.unit).toBe("A");
 });
 
 test("una gráfica vinculada se actualiza al editar su tabla y no conserva muestras inválidas", async ({
