@@ -5,6 +5,10 @@ export const en: Messages = {
   meta: { language: "English", htmlLang: "en", intl: "en" },
 
   dataset: {
+    editConfiguration: "Edit configuration",
+    applyConfiguration: "Apply configuration",
+    cancelEdit: "Cancel editing",
+    editHint: "Unit and type changes reinterpret data without changing its text.",
     title: "Scientific dataset",
     attach: "Save dataset configuration",
     storedHint: "Configuration saved in the document. Edit data in the table.",

@@ -162,3 +162,20 @@ Se amplía la prueba E2E de gráfica vinculada para seleccionar la fuente
 y los ejes desde la UI. Sin cambio adicional del esquema 16. CI,
 validación nativa y pruebas de copia/movimiento entre documentos
 pendientes.
+
+## M10.5a — edición de configuración persistida (en revisión)
+
+El inspector permite editar explícitamente la configuración, cancelar
+el borrador o aplicar tras una validación del motor. Se conservan los
+UUID del dataset y de todas sus columnas, las marcas de las celdas y
+el texto literal. Cambiar unidades o tipos reinterpreta los valores;
+no modifica ni convierte el texto, y se informa al usuario antes de
+aplicar. El cambio se realiza en una sola transacción de ProseMirror.
+Se rechazan revisiones obsoletas, cambios de identidad, datasets
+ambiguos e inconsistencias estructurales. Una gráfica enlazada seguirá
+la misma columna; si deja de ser numérica mostrará un diagnóstico.
+
+Se añaden dos pruebas de transacción y se amplía la prueba de reapertura
+para editar unidad desde el inspector y verificar los UUID guardados.
+No cambia el esquema 16. Reparación estructural, pruebas explícitas
+de undo/redo, corte/movimiento y validación nativa aún pendientes.

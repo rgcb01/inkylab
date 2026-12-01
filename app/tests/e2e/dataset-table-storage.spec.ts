@@ -2,7 +2,11 @@ import { test, expect } from "@playwright/test";
 import { Fragment, Schema, Slice } from "@tiptap/pm/model";
 import { prepareDatasetPaste } from "../../src/lib/shell/datasetPaste";
 import { EditorState } from "@tiptap/pm/state";
-import { attachDataset, readStoredDataset } from "../../src/lib/shell/datasetTableStorage";
+import {
+  attachDataset,
+  readStoredDataset,
+  updateDatasetConfiguration,
+} from "../../src/lib/shell/datasetTableStorage";
 import type { DatasetMetadata } from "../../src/lib/shell/datasetMetadata";
 
 const schema = new Schema({
@@ -121,4 +125,58 @@ test("open clipboard slices discard metadata without discarding text", () => {
   copied.descendants((node) => {
     if (node.type.spec.tableRole === "cell") expect(node.attrs.datasetColumnId).toBeNull();
   });
+});
+
+test("updates units and labels without rewriting cells or identities", () => {
+  const { state, table } = fixture();
+  const attached = state.apply(attachDataset(state, 0, table, metadata)!);
+  const stored = attached.doc.firstChild!;
+  const next: DatasetMetadata = {
+    ...metadata,
+    columns: [
+      {
+        ...metadata.columns[0],
+        label: "Measured current",
+        kind: { type: "number", unit: "A", decimal: "comma" },
+      },
+      metadata.columns[1],
+    ],
+  };
+  const tr = updateDatasetConfiguration(attached, 0, stored, next);
+  expect(tr).not.toBeNull();
+  const changed = attached.apply(tr!);
+  const updated = changed.doc.firstChild!;
+  expect(updated.content.eq(stored.content)).toBe(true);
+  expect(readStoredDataset(updated)).toEqual({
+    status: "ready",
+    metadata: next,
+    rows: [["2,5", " A "]],
+  });
+  expect(updateDatasetConfiguration(changed, 0, stored, metadata)).toBeNull();
+  expect(updateDatasetConfiguration(changed, 0, updated, next)).toBeNull();
+});
+
+test("configuration edits cannot change or reorder existing identities", () => {
+  const { state, table } = fixture();
+  const attached = state.apply(attachDataset(state, 0, table, metadata)!);
+  const stored = attached.doc.firstChild!;
+  expect(
+    updateDatasetConfiguration(attached, 0, stored, {
+      ...metadata,
+      columns: [...metadata.columns].reverse(),
+    }),
+  ).toBeNull();
+  expect(
+    updateDatasetConfiguration(attached, 0, stored, {
+      ...metadata,
+      id: "00000000-0000-4000-8000-000000000099",
+    }),
+  ).toBeNull();
+  const duplicated = EditorState.create({ doc: schema.node("doc", null, [stored, stored]) });
+  expect(
+    updateDatasetConfiguration(duplicated, 0, stored, {
+      ...metadata,
+      firstRowHeader: false,
+    }),
+  ).toBeNull();
 });

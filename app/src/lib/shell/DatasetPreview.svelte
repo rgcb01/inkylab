@@ -44,6 +44,7 @@
       : [],
   );
   let header = $state(existing?.firstRowHeader ?? false);
+  let editing = $state(false);
   let attachFailed = $state(false);
   let busy = $state(false);
   let failed = $state(false);
@@ -53,6 +54,20 @@
     result = null;
     failed = false;
     attachFailed = false;
+  }
+
+  function cancelEdit() {
+    if (!existing) return;
+    header = existing.firstRowHeader;
+    fields = existing.columns.map((column) => ({
+      id: column.id,
+      label: column.label,
+      type: column.kind.type,
+      unit: column.kind.type === "number" ? column.kind.unit : "",
+      decimal: column.kind.type === "number" ? column.kind.decimal : "dot",
+    }));
+    editing = false;
+    invalidate();
   }
 
   function configuredColumns(rows: string[][]): DatasetColumn[] {
@@ -82,15 +97,15 @@
   }
 
   function attach() {
-    if (snapshot.status !== "ready" || stored.status !== "none" || result?.status !== "valid")
-      return;
+    if (snapshot.status !== "ready" || result?.status !== "valid" || busy) return;
+    if (stored.status === "invalid" || (stored.status === "ready" && !editing)) return;
     const metadata: DatasetMetadata = {
       version: 1,
-      id: crypto.randomUUID(),
+      id: existing?.id ?? crypto.randomUUID(),
       firstRowHeader: header,
       columns: configuredColumns(snapshot.rows).map((column) => ({
         ...column,
-        id: crypto.randomUUID(),
+        id: existing ? column.id : crypto.randomUUID(),
       })),
     };
     attachFailed = !onAttach(metadata);
@@ -108,19 +123,36 @@
     <p role="alert">{m.dataset.invalidStored}</p>
   {:else if snapshot.status === "ready"}
     <p>{stored.status === "ready" ? m.dataset.storedHint : m.dataset.previewHint}</p>
+    {#if stored.status === "ready"}
+      {#if editing}
+        <Button size="sm" disabled={busy} onclick={cancelEdit}>{m.dataset.cancelEdit}</Button>
+        <p>{m.dataset.editHint}</p>
+      {:else}
+        <Button
+          size="sm"
+          disabled={busy}
+          onclick={() => {
+            editing = true;
+            invalidate();
+          }}
+        >
+          {m.dataset.editConfiguration}
+        </Button>
+      {/if}
+    {/if}
     <label class="header-option">
       <input
         type="checkbox"
         bind:checked={header}
-        disabled={busy || stored.status === "ready" || snapshot.rows.length < 2}
+        disabled={busy || (stored.status === "ready" && !editing) || snapshot.rows.length < 2}
         onchange={invalidate}
       />
       {m.dataset.firstRowHeader}
     </label>
     {#each fields as field, index (field.id)}
-      <fieldset disabled={busy || stored.status === "ready"}>
+      <fieldset disabled={busy || (stored.status === "ready" && !editing)}>
         <legend>{m.dataset.column(index + 1)}</legend>
-        {#if header}
+        {#if header && !existing}
           <span class="column-label">{snapshot.rows[0][index]}</span>
         {:else}
           <TextInput
@@ -200,8 +232,10 @@
       </p>
     {:else if result?.status === "valid"}
       <p role="status">{m.dataset.valid(result.cells.length)}</p>
-      {#if stored.status === "none"}
-        <Button size="sm" onclick={attach}>{m.dataset.attach}</Button>
+      {#if stored.status === "none" || editing}
+        <Button size="sm" onclick={attach}>
+          {existing ? m.dataset.applyConfiguration : m.dataset.attach}
+        </Button>
       {/if}
       <div class="preview-values">
         {#each result.cells.slice(0, 5) as row, index (index)}

@@ -7,7 +7,12 @@
   import DatasetPreview from "./DatasetPreview.svelte";
   import { selectedTableSnapshot, type TableSnapshot } from "./datasetPreview";
   import { parseDatasetMetadata, type DatasetMetadata } from "./datasetMetadata";
-  import { attachDataset, readStoredDataset, type StoredDataset } from "./datasetTableStorage";
+  import {
+    attachDataset,
+    readStoredDataset,
+    updateDatasetConfiguration,
+    type StoredDataset,
+  } from "./datasetTableStorage";
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
   import Select from "$lib/ui/Select.svelte";
@@ -150,7 +155,10 @@
   function storeDataset(snapshot: TableSnapshot, metadata: DatasetMetadata): boolean {
     const editor = activeEditorState.editor;
     if (!editor || tableSnapshot?.node !== snapshot.node) return false;
-    const tr = attachDataset(editor.state, snapshot.pos, snapshot.node, metadata);
+    const tr =
+      storedDataset.status === "ready"
+        ? updateDatasetConfiguration(editor.state, snapshot.pos, snapshot.node, metadata)
+        : attachDataset(editor.state, snapshot.pos, snapshot.node, metadata);
     if (!tr) return false;
     editor.view.dispatch(tr);
     return true;
