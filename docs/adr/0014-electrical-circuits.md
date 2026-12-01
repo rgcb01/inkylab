@@ -129,8 +129,67 @@ esquemático nuevo; los dos juntos). Eligió **esquemático primero**
 - **i18n**: nuevas claves bajo `m.circuit.*` (nombre, insertar cada pieza,
   campos de nombre/valor, sin selección).
 
+## Verificado
+
+- `circuit.spec.ts`: 18/18. Suite completa del proyecto: 487/487. Lint
+  y `svelte-check` limpios.
+- Verificación visual nativa real (WebView2, no solo Playwright):
+  `scripts/native-circuit-check.mjs`, capturas en
+  `docs/screenshots/circuit-native-*.png` — confirma contra el núcleo
+  REAL (no el mock de `circuit.spec.ts`) que el valor de un componente
+  se evalúa y muestra ("R1 = 1 kΩ", "V1 = 5 V"); un cable conecta dos
+  terminales; rotar mueve el cable al terminal nuevo con coordenadas
+  enteras exactas.
+- **Revisión final de la rama**: dos pasadas independientes con
+  fresh reviewers (modelo opus) — ambas encontraron, por su cuenta y
+  de forma reproducible (una incluso escribió una prueba temporal con
+  tecleo real para confirmarlo), los mismos tres hallazgos reales:
+  - **Crítico, corregido**: escribir en Nombre/Valor/X/Y perdía el
+    foco a la primera tecla — cada evento `input` dispara `commit()` →
+    `update()` → `renderFields()`, que reconstruía el DOM de los
+    campos sin condición. Las pruebas no lo detectaban porque usaban
+    `.fill()` (un solo evento, no tecla por tecla). `renderFields()`
+    ahora solo reconstruye cuando cambia la selección; con la misma
+    forma seleccionada, refresca los campos que NO tienen el foco.
+  - **Importante, corregido**: `terminalsOf()` daba el mismo par de
+    puntos para 0°/180° y 90°/270°, así que la polaridad de la fuente
+    DC (la placa larga "+" siempre junto al terminal "a") nunca
+    cambiaba al rotar 180°/270° — un segmento de dos puntos tiene
+    simetría de 180° (mismos puntos absolutos), así que el fix
+    intercambia cuál extremo es "a"/"b" para 180°/270° sin tocar la
+    geometría.
+  - **Importante, corregido**: borrar el componente que era el origen
+    pendiente de un cable no limpiaba `pendingWireFrom` — el siguiente
+    clic en otro terminal podía confirmar un `WireShape` apuntando a
+    un id ya borrado. Limpiado en tres lugares (botón Eliminar,
+    `update()`, `handleTerminalClick`).
+  - **Importante, diferido deliberadamente**: el esquemático es
+    operable solo con mouse (selección, arrastre, cable y rotar no
+    tienen ruta de teclado); "Rotar"/"Eliminar componente" ahora se
+    deshabilitan sin selección (mitigación parcial ya hecha, mismo
+    criterio "nada de botones falsos" de CLAUDE.md), pero falta una
+    ruta de teclado real para seleccionar un componente y crear un
+    cable — mismo hueco heredado de M12 (manijas de línea/rectángulo
+    también son solo de mouse), ver Pendiente abajo.
+
+Diferidos deliberadamente (Minor de ambas revisiones, ninguno
+bloqueante): un cable es difícil de clickear por sí solo (trazo de
+1.5px sin área ancha, a diferencia de los componentes); editar el
+valor de un componente no marca "pendiente/obsoleto" a los cálculos
+que dependen de él (`calculationResults.markEdited` no se llama
+todavía); un nombre con texto inválido genera un mensaje de error
+del núcleo un poco confuso en vez de uno específico para circuitos;
+la prueba de nombre duplicado solo prueba que las dos definiciones se
+mandan a evaluar, no el diagnóstico real (ya cubierto aparte en
+sheet.rs); sin límites de lienzo (arrastrar o el desplazamiento de
+`shapes.length*20` al agregar puede sacar un componente del
+`viewBox` visible tras varias piezas).
+
 ## Pendiente (fuera de esta porción)
 
+- Ruta de teclado para seleccionar un componente, crear un cable y
+  rotar — hoy todo el esquemático es solo de mouse (ver "Verificado"
+  arriba).
 - Resolución de circuito: ley de Ohm para el caso serie trivial como
   primer paso; análisis nodal general queda para cuando exista la
   infraestructura de sistemas de ecuaciones de M15 (Cómputo numérico) —

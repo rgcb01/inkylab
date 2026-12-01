@@ -86,6 +86,33 @@ out.afterRotate = { x1: await wire.getAttribute("x1"), y1: await wire.getAttribu
 
 await slot.screenshot({ path: path.join(outDir, "circuit-native-rotated.png") });
 
+// Revisión final (fix pass): rotar la FUENTE 90°/180°/270° más — el
+// cable (conectado a su terminal "a") debe moverse en cada paso, y
+// 180° debe diferir de 0° — antes del fix, terminalsOf() daba el mismo
+// punto en 0°/180°, así que la polaridad nunca se invertía.
+await circuit.locator(".circuit-source").click({ force: true });
+const wireX2Y2 = async () => ({ x2: await wire.getAttribute("x2"), y2: await wire.getAttribute("y2") });
+const rot0 = await wireX2Y2();
+await circuit.getByRole("button", { name: "Rotar" }).click();
+const rot90 = await wireX2Y2();
+await circuit.getByRole("button", { name: "Rotar" }).click();
+const rot180 = await wireX2Y2();
+await circuit.getByRole("button", { name: "Rotar" }).click();
+const rot270 = await wireX2Y2();
+out.sourceRotation = { rot0, rot90, rot180, rot270 };
+
+await slot.screenshot({ path: path.join(outDir, "circuit-native-polarity.png") });
+
+// Revisión final (fix pass): escribir tecla por tecla en Nombre sin
+// perder el foco — antes del fix, cada tecla reconstruía el campo y
+// solo la primera letra quedaba.
+await circuit.locator(".circuit-resistor").click({ force: true });
+const nameField = circuit.getByLabel("Nombre");
+await nameField.click();
+await page.keyboard.press("End");
+await page.keyboard.type("xyz", { delay: 60 });
+out.nameAfterTyping = await nameField.inputValue();
+
 // Cerrar sin guardar.
 await page.keyboard.press("Control+w");
 const dont = page.getByRole("button", { name: /^(No guardar|Don't save)$/ });
