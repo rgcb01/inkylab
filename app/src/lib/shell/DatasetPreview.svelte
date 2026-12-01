@@ -128,7 +128,14 @@
         <Button size="sm" disabled={busy} onclick={cancelEdit}>{m.dataset.cancelEdit}</Button>
         <p>{m.dataset.editHint}</p>
       {:else}
-        <Button size="sm" disabled={busy} onclick={() => { editing = true; invalidate(); }}>
+        <Button
+          size="sm"
+          disabled={busy}
+          onclick={() => {
+            editing = true;
+            invalidate();
+          }}
+        >
           {m.dataset.editConfiguration}
         </Button>
       {/if}
