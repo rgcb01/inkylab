@@ -252,7 +252,6 @@ test("repair refuses conflicting marks across rows or columns", () => {
   expect(planDatasetRepair(broken.doc.firstChild!)).toBeNull();
 });
 
-
 test("undo and redo attachment and configuration as separate scientific operations", () => {
   const initial = fixture();
   let state = EditorState.create({ doc: initial.state.doc, plugins: [history()] });
