@@ -8,6 +8,12 @@ export const es = {
   meta: { language: "Español", htmlLang: "es", intl: "es" },
 
   dataset: {
+    prepareRepair: "Preparar reparación",
+    applyRepair: "Aplicar reparación",
+    repairSummary: (added: number, removed: number, marks: number) =>
+      `Columnas nuevas: ${added}. Eliminadas: ${removed}. Marcas a recuperar: ${marks}.`,
+    repairRemoved: "Las gráficas que usen estas columnas perderán su referencia:",
+    repairFailed: "No se pudo reparar el dataset de forma segura.",
     editConfiguration: "Editar configuración",
     applyConfiguration: "Aplicar configuración",
     cancelEdit: "Cancelar edición",
