@@ -136,7 +136,6 @@ export async function evaluateLinkedPlotSource(
   }
 }
 
-
 export type DatasetChoice = {
   id: string;
   columns: DatasetColumn[];
