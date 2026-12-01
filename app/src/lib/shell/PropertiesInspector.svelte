@@ -5,12 +5,15 @@
   import { STYLE_PROFILES, isStyleProfile } from "./documentStyles";
   import DocumentStyleEditor from "./DocumentStyleEditor.svelte";
   import DatasetPreview from "./DatasetPreview.svelte";
+  import DatasetRepair from "./DatasetRepair.svelte";
   import { selectedTableSnapshot, type TableSnapshot } from "./datasetPreview";
   import { parseDatasetMetadata, type DatasetMetadata } from "./datasetMetadata";
   import {
+    applyDatasetRepair,
     attachDataset,
     readStoredDataset,
     updateDatasetConfiguration,
+    type DatasetRepairPlan,
     type StoredDataset,
   } from "./datasetTableStorage";
   import PropertyField from "$lib/ui/PropertyField.svelte";
@@ -159,6 +162,15 @@
       storedDataset.status === "ready"
         ? updateDatasetConfiguration(editor.state, snapshot.pos, snapshot.node, metadata)
         : attachDataset(editor.state, snapshot.pos, snapshot.node, metadata);
+    if (!tr) return false;
+    editor.view.dispatch(tr);
+    return true;
+  }
+
+  function repairDataset(snapshot: TableSnapshot, plan: DatasetRepairPlan): boolean {
+    const editor = activeEditorState.editor;
+    if (!editor || tableSnapshot?.node !== snapshot.node) return false;
+    const tr = applyDatasetRepair(editor.state, snapshot.pos, snapshot.node, plan);
     if (!tr) return false;
     editor.view.dispatch(tr);
     return true;
@@ -415,6 +427,12 @@
             stored={storedDataset}
             onAttach={(metadata) => storeDataset(captured, metadata)}
           />
+          {#if storedDataset.status === "invalid"}
+            <DatasetRepair
+              table={captured.node}
+              onApply={(plan) => repairDataset(captured, plan)}
+            />
+          {/if}
         {/key}
       </InspectorSection>
     {/if}
