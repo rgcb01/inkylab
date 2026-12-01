@@ -227,3 +227,118 @@ export function updateDatasetConfiguration(
   if (table.attrs.datasetMetadata === raw) return null;
   return state.tr.setNodeMarkup(tablePos, undefined, { ...table.attrs, datasetMetadata: raw });
 }
+
+
+export type DatasetRepairPlan = {
+  metadata: DatasetMetadata;
+  rows: string[][];
+  added: string[];
+  removed: string[];
+  missingMarks: number;
+};
+
+/** Plan a conservative repair. Only surviving, consistent cell marks are
+ * evidence of an old column. A wholly unmarked column receives a fresh
+ * identity and text type; mixed or duplicated marks are never guessed. */
+export function planDatasetRepair(
+  table: PMNode,
+  makeId: () => string = () => crypto.randomUUID(),
+): DatasetRepairPlan | null {
+  const raw: unknown = table.attrs.datasetMetadata;
+  if (typeof raw !== "string" || readStoredDataset(table).status !== "invalid") return null;
+  const old = parseDatasetMetadata(raw);
+  const grid = plainGrid(table);
+  if (!old || !grid || (old.firstRowHeader && grid.length < 2)) return null;
+
+  const known = new Map(old.columns.map((column) => [column.id, column]));
+  const used = new Set<string>();
+  const reserved = new Set([old.id, ...known.keys()]);
+  const columns: DatasetMetadata["columns"] = [];
+  const added: string[] = [];
+  let missingMarks = 0;
+  for (let index = 0; index < grid[0].length; index++) {
+    const marks = new Set<string>();
+    for (const row of grid) {
+      const { node } = row[index];
+      if (!Object.hasOwn(node.type.spec.attrs ?? {}, "datasetColumnId")) return null;
+      const mark: unknown = node.attrs.datasetColumnId;
+      if (mark == null) {
+        missingMarks++;
+      } else if (typeof mark === "string" && known.has(mark)) {
+        marks.add(mark);
+      } else {
+        return null;
+      }
+    }
+    if (marks.size > 1) return null;
+    const mark = [...marks][0];
+    if (mark) {
+      if (used.has(mark)) return null;
+      used.add(mark);
+      columns.push(known.get(mark)!);
+    } else {
+      const id = makeId();
+      if (!ID_PATTERN.test(id) || reserved.has(id)) return null;
+      reserved.add(id);
+      added.push(id);
+      columns.push({
+        id,
+        label: old.firstRowHeader ? grid[0][index].node.textContent : "",
+        kind: { type: "text" },
+      });
+    }
+  }
+  // No surviving identity means there is no safe automatic repair.
+  if (used.size === 0) return null;
+  const metadata = parseDatasetMetadata(JSON.stringify({ ...old, columns }));
+  if (!metadata) return null;
+  const rows = grid.map((row) => row.map(({ node }) => node.textContent));
+  return {
+    metadata,
+    rows: old.firstRowHeader ? rows.slice(1) : rows,
+    added,
+    removed: old.columns.filter((column) => !used.has(column.id)).map((column) => column.id),
+    missingMarks,
+  };
+}
+
+/** Caller must validate the exact plan with Rust and obtain explicit
+ * approval. Rebuild from the unchanged node to reject stale/forged plans. */
+export function applyDatasetRepair(
+  state: EditorState,
+  tablePos: number,
+  expectedTable: PMNode,
+  plan: DatasetRepairPlan,
+): Transaction | null {
+  const table = state.doc.nodeAt(tablePos);
+  if (table !== expectedTable) return null;
+  let next = 0;
+  const rebuilt = planDatasetRepair(table, () => plan.added[next++] ?? "");
+  if (!rebuilt || JSON.stringify(rebuilt) !== JSON.stringify(plan)) return null;
+
+  let matches = 0;
+  state.doc.descendants((node) => {
+    const raw: unknown = node.attrs.datasetMetadata;
+    if (typeof raw === "string" && parseDatasetMetadata(raw)?.id === plan.metadata.id) matches++;
+  });
+  if (matches !== 1) return null;
+
+  const grid = plainGrid(table);
+  if (!grid) return null;
+  const tr = state.tr.setNodeMarkup(tablePos, undefined, {
+    ...table.attrs,
+    datasetMetadata: JSON.stringify(plan.metadata),
+  });
+  for (const row of grid) {
+    row.forEach(({ node, offset }, index) => {
+      const id = plan.metadata.columns[index].id;
+      if (node.attrs.datasetColumnId !== id) {
+        tr.setNodeMarkup(tablePos + 1 + offset, undefined, {
+          ...node.attrs,
+          datasetColumnId: id,
+        });
+      }
+    });
+  }
+  return tr;
+}
