@@ -26,7 +26,19 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 15, M10.3c: datasets científicos)
+### Esquema actual (versión 16, M10.4b: gráficas vinculadas)
+
+El nodo `div[data-plot]` admite `data-kind="linked"` y los atributos
+`data-dataset-id`, `data-x-column-id` y `data-y-column-id` con UUID.
+La fuente debe ser una tabla del mismo documento con identidad única.
+Las muestras SI y los diagnósticos son derivados, no se serializan.
+Migración 15 → 16 aditiva: las gráficas anteriores conservan su tipo
+y puntos propios. Una versión anterior no interpreta el tipo nuevo;
+debe advertir de esquema desconocido. El selector de fuentes se
+añadirá en M10.4c. Prueba de reapertura y edición con IPC simulado
+pendiente de CI.
+
+### Esquema 15 (M10.3c: datasets científicos)
 
 Las tablas pueden llevar el atributo HTML opcional `data-ink-dataset`
 con JSON versionado (versión interna 1): UUID de dataset, primera fila
