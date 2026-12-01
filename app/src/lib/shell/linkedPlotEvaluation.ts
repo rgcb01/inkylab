@@ -68,7 +68,6 @@ export async function evaluateLinkedPlot(
   };
 }
 
-
 export function evaluateLinkedPlots(requests: LinkedPlotRequest[]): Promise<PlotResult[]> {
   const validate = sharedDatasetValidator();
   return Promise.all(requests.map((request) => evaluateLinkedPlot(request, validate)));
