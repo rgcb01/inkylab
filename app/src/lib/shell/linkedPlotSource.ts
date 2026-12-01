@@ -29,18 +29,31 @@ export type ResolvedPlotSource =
 
 /** Resolve against the current document, never against labels or cached
  * indices. Duplicate IDs are ambiguous even if one table is invalid. */
+type DatasetIndex = Map<string, PMNode[]>;
+const indexes = new WeakMap<PMNode, DatasetIndex>();
+
+function datasetIndex(doc: PMNode): DatasetIndex {
+  const cached = indexes.get(doc);
+  if (cached) return cached;
+  const index: DatasetIndex = new Map();
+  doc.descendants((node) => {
+    if (node.type.spec.tableRole !== "table") return;
+    const raw: unknown = node.attrs.datasetMetadata;
+    const metadata = typeof raw === "string" ? parseDatasetMetadata(raw) : null;
+    if (!metadata) return;
+    const matches = index.get(metadata.id) ?? [];
+    matches.push(node);
+    index.set(metadata.id, matches);
+  });
+  indexes.set(doc, index);
+  return index;
+}
+
 export function resolveLinkedPlotSource(
   doc: PMNode,
   reference: DatasetPlotReference,
 ): ResolvedPlotSource {
-  const matches: PMNode[] = [];
-  doc.descendants((node) => {
-    if (node.type.spec.tableRole !== "table") return;
-    const raw: unknown = node.attrs.datasetMetadata;
-    if (typeof raw === "string" && parseDatasetMetadata(raw)?.id === reference.datasetId) {
-      matches.push(node);
-    }
-  });
+  const matches = datasetIndex(doc).get(reference.datasetId) ?? [];
   if (matches.length === 0) return { status: "invalid", error: { code: "missingDataset" } };
   if (matches.length !== 1) return { status: "invalid", error: { code: "duplicateDataset" } };
   const stored = readStoredDataset(matches[0]);
@@ -144,18 +157,13 @@ export type DatasetChoice = {
 /** Enumerate only unambiguous, structurally valid datasets with two numeric
  * axes. The labels are presentation only; the values remain UUIDs. */
 export function linkedDatasetChoices(doc: PMNode): DatasetChoice[] {
-  const counts = new Map<string, number>();
   const candidates: DatasetChoice[] = [];
-  doc.descendants((node) => {
-    if (node.type.spec.tableRole !== "table") return;
-    const raw: unknown = node.attrs.datasetMetadata;
-    const meta = typeof raw === "string" ? parseDatasetMetadata(raw) : null;
-    if (!meta) return;
-    counts.set(meta.id, (counts.get(meta.id) ?? 0) + 1);
-    const stored = readStoredDataset(node);
-    if (stored.status !== "ready") return;
+  for (const [id, matches] of datasetIndex(doc)) {
+    if (matches.length !== 1) continue;
+    const stored = readStoredDataset(matches[0]);
+    if (stored.status !== "ready") continue;
     const columns = stored.metadata.columns.filter((column) => column.kind.type === "number");
-    if (columns.length >= 2) candidates.push({ id: meta.id, columns });
-  });
-  return candidates.filter((candidate) => counts.get(candidate.id) === 1);
+    if (columns.length >= 2) candidates.push({ id, columns });
+  }
+  return candidates;
 }
