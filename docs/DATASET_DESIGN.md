@@ -107,3 +107,24 @@ original; no hay aún gráficas dependientes. El movimiento con identidad
 conservada, edición/reparación de configuración, validación de copia
 real, recuperación nativa y CI siguen pendientes. No se garantiza
 todavía un round-trip de referencias entre documentos.
+
+## M10.4a — fuente de gráficas vinculadas (en revisión)
+
+Una referencia contiene tres UUID: dataset, columna X y columna Y.
+Se resuelve contra el documento actual y exige un único dataset con
+marcas consistentes y dos columnas numéricas distintas. El orden
+físico de las columnas no es parte de la referencia. Toda la tabla
+se valida por IPC con validate_dataset; se proyectan los resultados
+SI a muestras XY, conservando dimensiones y orden de filas.
+
+Un valor ausente en X o Y bloquea la gráfica con diagnóstico de fila
+y columna; no se convierte a cero ni se omite silenciosamente.
+También se rechazan errores de validación en otras columnas,
+respuestas IPC inconsistentes y fuentes borradas o duplicadas.
+Cinco pruebas de resolución y proyección con motor simulado.
+
+Esta porción aún no registra referencias en los nodos de gráfica,
+no cambia el esquema 15 y no activa evaluación reactiva. La siguiente
+integración debe persistir referencias, invalidar el resultado al editar
+la fuente y descartar respuestas IPC obsoletas, además de mostrar
+unidades SI y diagnósticos localizados en el editor.
