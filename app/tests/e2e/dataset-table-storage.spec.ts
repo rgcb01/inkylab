@@ -127,7 +127,6 @@ test("open clipboard slices discard metadata without discarding text", () => {
   });
 });
 
-
 test("updates units and labels without rewriting cells or identities", () => {
   const { state, table } = fixture();
   const attached = state.apply(attachDataset(state, 0, table, metadata)!);
