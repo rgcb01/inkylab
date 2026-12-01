@@ -25,8 +25,7 @@ export type LinkedPlotError =
   | { code: "invalidResult" | "emptyData" | "engineUnavailable" };
 
 export type ResolvedPlotSource =
-  | { status: "ready"; source: LinkedPlotSource }
-  | { status: "invalid"; error: LinkedPlotError };
+  { status: "ready"; source: LinkedPlotSource } | { status: "invalid"; error: LinkedPlotError };
 
 /** Resolve against the current document, never against labels or cached
  * indices. Duplicate IDs are ambiguous even if one table is invalid. */
