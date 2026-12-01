@@ -62,6 +62,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Cálculo: { tab: "Insertar", group: "Contenido científico" },
   Gráfica: { tab: "Insertar", group: "Contenido científico" },
   Diagrama: { tab: "Insertar", group: "Contenido científico" },
+  Circuito: { tab: "Insertar", group: "Contenido científico" },
   "Salto de página": { tab: "Insertar", group: "Páginas" },
   "Combinar celdas": { tab: TABLE_TAB, group: "Combinar" },
   "Dividir celda": { tab: TABLE_TAB, group: "Combinar" },

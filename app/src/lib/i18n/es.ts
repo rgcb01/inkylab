@@ -233,6 +233,7 @@ export const es = {
     calculation: "Cálculo",
     plot: "Gráfica",
     diagram: "Diagrama",
+    circuit: "Circuito",
     pageBreak: "Salto de página",
     horizontalRule: "Línea horizontal",
     mergeCells: "Combinar celdas",
@@ -536,6 +537,21 @@ export const es = {
     y1: "Y1",
     x2: "X2",
     y2: "Y2",
+  },
+
+  circuit: {
+    name: "Circuito",
+    addResistor: "Agregar resistencia",
+    addSource: "Agregar fuente",
+    addWire: "Cable",
+    rotate: "Rotar",
+    delete: "Eliminar componente",
+    noSelection: "Seleccioná un componente para editar sus valores",
+    wireSelected: "Cable entre dos terminales",
+    x: "X",
+    y: "Y",
+    fieldName: "Nombre",
+    fieldValue: "Valor",
   },
 
   chapter: {

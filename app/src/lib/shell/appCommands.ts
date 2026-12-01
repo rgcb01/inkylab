@@ -654,6 +654,14 @@ export function registerAppCommands() {
     execute: () => activeEditorState.editor?.chain().focus().insertDiagram().run(),
   });
 
+  commandRegistry.register({
+    id: "insert.circuit",
+    label: () => m.cmd.circuit,
+    icon: "circuit",
+    isEnabled: () => !!activeEditorState.editor,
+    execute: () => activeEditorState.editor?.chain().focus().insertCircuit().run(),
+  });
+
   registerRibbonRefinementCommands();
   registerHeaderFooterCommands();
   registerPrintCommands();

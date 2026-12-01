@@ -25,6 +25,7 @@ import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import CaretUpIcon from "phosphor-svelte/lib/CaretUpIcon";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import CircleHalfIcon from "phosphor-svelte/lib/CircleHalfIcon";
+import CircuitryIcon from "phosphor-svelte/lib/CircuitryIcon";
 import MagnifyingGlassPlusIcon from "phosphor-svelte/lib/MagnifyingGlassPlusIcon";
 import MagnifyingGlassMinusIcon from "phosphor-svelte/lib/MagnifyingGlassMinusIcon";
 import ArrowsOutLineHorizontalIcon from "phosphor-svelte/lib/ArrowsOutLineHorizontalIcon";
@@ -136,6 +137,7 @@ export const iconRegistry = {
   calculation: CalculatorIcon,
   plot: ChartLineIcon,
   diagram: PolygonIcon,
+  circuit: CircuitryIcon,
   pageBreak: ArrowLineDownIcon,
   newPage: FilesIcon,
   newChapter: BookOpenIcon,

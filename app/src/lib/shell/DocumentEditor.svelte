@@ -1088,6 +1088,104 @@
   .editor-slot :global(.diagram-rect-handle[data-resize-handle="w"]) {
     cursor: ew-resize;
   }
+
+  /* Circuito eléctrico (M13, primera porción, ADR-0014) — mismas reglas
+     visuales que un diagrama (M12), prefijo propio porque es un bloque
+     independiente. */
+  .editor-slot :global(.circuit-block) {
+    margin: 0.5em 0 0.75em 0;
+    padding-left: var(--space-5);
+  }
+  .editor-slot :global(.circuit-toolbar) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+  .editor-slot :global(.circuit-tool-button) {
+    background: transparent;
+    border: 1px solid var(--document-rule);
+    border-radius: var(--radius-sm);
+    padding: 2px var(--space-2);
+    color: var(--document-text);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+  }
+  .editor-slot :global(.circuit-tool-button:hover:not(:disabled)) {
+    border-color: var(--document-accent);
+  }
+  .editor-slot :global(.circuit-fields) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+    font-family: var(--font-family-mono);
+    font-size: 14px;
+    min-height: 1.6em;
+  }
+  .editor-slot :global(.circuit-field) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .editor-slot :global(.circuit-field-label) {
+    color: var(--document-text-secondary);
+  }
+  .editor-slot :global(.circuit-field-input) {
+    field-sizing: content;
+    width: 6ch;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 1px var(--space-1);
+    color: var(--document-text);
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .editor-slot :global(.circuit-field-input:hover) {
+    border-color: var(--document-rule);
+  }
+  .editor-slot :global(.circuit-field-input:focus) {
+    border-color: var(--document-accent);
+    background: var(--document-table-header-bg);
+    box-shadow: 0 0 0 1px var(--document-accent);
+    outline: none;
+  }
+  .editor-slot :global(.circuit-no-selection) {
+    color: var(--document-text-secondary);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+  }
+  .editor-slot :global(.circuit-canvas) {
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    height: auto;
+  }
+  .editor-slot :global(.circuit-resistor),
+  .editor-slot :global(.circuit-source) {
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    cursor: move;
+  }
+  .editor-slot :global(.circuit-selected) {
+    stroke-width: 2.5;
+  }
+  .editor-slot :global(.circuit-shape-hitarea) {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14px;
+    pointer-events: stroke;
+    cursor: move;
+  }
+  .editor-slot :global(.circuit-wire) {
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    cursor: default;
+  }
+
   .editor-slot :global(.plot-title-text) {
     fill: var(--document-text);
     font-family: var(--font-family-ui);

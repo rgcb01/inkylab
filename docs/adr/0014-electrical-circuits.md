@@ -1,0 +1,148 @@
+# ADR-0014: Circuitos eléctricos — esquemático semántico (M13, primera porción)
+
+## Estado
+
+Aceptada la arquitectura y la primera porción (2026-12-01): resistencia,
+fuente de tensión DC y cable, con terminales fijos, conectividad real y
+valor semántico con unidad — sin resolución de circuito todavía (ver
+"Pendiente").
+
+## Contexto
+
+M13 ("Ingeniería eléctrica", ROADMAP.md) no tenía ninguna porción
+implementada. La meta final, ya escrita en `docs/PRODUCT_VISION.md`
+§Ejemplo A, es un circuito RC con esquemático editable, R y C como
+variables con unidad, ecuación de constante de tiempo y gráfico de
+respuesta reactivo — pero esa es la meta, no el primer paso, igual
+criterio que M12 empezó con "un rectángulo y una línea, sin álgebra".
+
+Se preguntó al usuario por dónde arrancar, con tres caminos concretos
+(esquemático sin resolver; cálculo con variables existentes sin
+esquemático nuevo; los dos juntos). Eligió **esquemático primero**
+(2026-11-30/12-01).
+
+## Decisión
+
+1. **Nodo átomo nuevo `circuit`** (misma familia que `diagram`/`plot`/
+   `calculation`/`mathBlock`), archivo `CircuitExtension.ts` — **no**
+   extiende `DiagramExtension.ts` (M12). La conectividad es distinta en
+   naturaleza: un componente eléctrico tiene **terminales fijos** (puntos
+   de conexión en posiciones conocidas según su tipo y rotación, nunca
+   arbitrarias), mientras que un conector de M12 une dos formas libres
+   centro-a-centro. Mezclar los dos modelos en un mismo motor de
+   interacción sería forzar una abstracción que no comparten.
+2. **Tres piezas en esta porción**: resistencia, fuente de tensión DC,
+   cable — lo mínimo para que "conectividad" signifique algo real (una
+   sola pieza no tiene nada que conectar).
+3. **Símbolos**: ya decidido en `docs/SCIENTIFIC_VISUAL_LANGUAGE.md`
+   §Contratos de muestras futuras — resistencia en zigzag (ANSI) entre
+   dos terminales. La fuente DC usa el símbolo de dos líneas paralelas
+   de distinto largo (+ larga, − corta), misma convención.
+4. **El valor de un componente es una variable real con unidad**, no
+   texto libre: se evalúa con el motor de expresiones YA existente
+   (`evaluate_sheet`, `crates/engineering-core/src/sheet.rs`) — mismo
+   criterio que "M10: tablas con fórmulas" fue un hallazgo, no una
+   construcción. Un componente con nombre `R1` y valor `10 kΩ` se maneja
+   exactamente como una definición de cálculo (`R1 := 10 kΩ`) metida en
+   el mismo grafo de variables del documento: utilizable después en
+   cualquier otra fórmula (p. ej. una ecuación de ley de Ohm escrita a
+   mano, que ya funciona hoy sin código nuevo). Las unidades eléctricas
+   (V, Ω, A, F) ya existen en `units.rs` — sin trabajo nuevo de Rust para
+   esto.
+5. **Terminales y cables**: cada componente declara sus terminales como
+   offsets fijos relativos a su posición/rotación (p. ej. una resistencia
+   horizontal de ancho `W` tiene terminales en `(0, h/2)` y `(W, h/2)`).
+   Un cable (`WireShape`) conecta DOS terminales por referencia
+   (`{componentId, terminal}` en cada extremo) — nunca coordenadas
+   propias para sus extremos conectados, mismo principio que el
+   `ConnectorShape` de M12 §Cuarta porción (la relación se recalcula en
+   cada render desde la geometría actual, nunca se guarda una posición
+   que pueda desincronizarse). Un cable puede además tener un tramo
+   intermedio con uno o más vértices arrastrables (para no forzar
+   siempre una línea recta entre dos puntos cualquiera), guardados como
+   coordenadas propias de ESE cable (no de un terminal).
+6. **Snapping**: mismo criterio de M12 — grilla durante el arrastre de un
+   componente completo; un cable debe enganchar EXACTO a un terminal
+   dentro de un radio (reusa `SNAP_RADIUS`), nunca queda "cerca pero sin
+   conectar". Rotación de un componente en pasos de 90° (0/90/180/270°,
+   sin ángulos libres en esta porción — los componentes eléctricos casi
+   siempre se dibujan en horizontal o vertical).
+7. **Sin resolución de circuito en esta porción**: ni ley de Ohm
+   automática, ni verificación de que el circuito esté cerrado o tenga
+   cortos. Eso es la(s) siguiente(s) porción(es) (ver Pendiente).
+
+## Por qué
+
+- **Nodo nuevo, no extensión de M12**: forzar terminales fijos dentro del
+  modelo de "forma libre + conector centro-a-centro" de `DiagramExtension.ts`
+  habría significado una rama de comportamiento paralela dentro del mismo
+  archivo para un modelo de datos incompatible (terminales con offsets
+  fijos por tipo de componente vs. coordenadas libres) — más confuso que
+  un archivo propio, y consistente con que M12 y M13 son milestones
+  distintos del roadmap con sus propios ADR.
+- **Reusar `evaluate_sheet` para el valor**: evita inventar un segundo
+  parser de cantidades con unidad cuando ya existe uno probado,
+  consistente con `scientific-computing` (toda cantidad física con
+  unidad pasa por una sola fuente de verdad) y con el principio general
+  del proyecto de no duplicar lógica científica entre TypeScript y Rust
+  (CLAUDE.md). También es lo que hace que "R1" ya sea usable en una
+  ecuación de otra parte del documento sin ningún trabajo adicional.
+- **Terminales fijos, no arrastrables por separado**: un terminal es
+  parte de la IDENTIDAD semántica del componente (una resistencia de dos
+  terminales siempre tiene exactamente dos, en los extremos de su
+  cuerpo) — dejar que el usuario los mueva libremente rompería la
+  correspondencia entre el símbolo dibujado y lo que representa
+  eléctricamente.
+- **Sin resolución todavía**: resolver un circuito real (ley de Ohm para
+  el caso serie trivial, análisis nodal para topologías arbitrarias)
+  significa decidir el alcance de un solver nuevo — mejor decidirlo con
+  evidencia de cómo se usa la conectividad real en esta porción, no
+  antes. Mientras tanto, nada impide a un usuario avanzado escribir la
+  ecuación a mano.
+
+## Diseño
+
+- **`CircuitExtension.ts`** (nuevo): nodo átomo de bloque (`circuit`).
+  Sus piezas (`ResistorShape`, `SourceShape`, `WireShape`) se guardan como
+  JSON en un único atributo `components` — aditivo, sin cambio de
+  esquema (un archivo sin `data-components` es un circuito vacío, mismo
+  criterio que `shapes` en `DiagramExtension.ts`).
+  - `ResistorShape`/`SourceShape`: `{id, kind, x, y, rotation: 0|90|180|270, name, valueExpr}`.
+    `name` es el nombre de variable (`R1`, `V1`, editable); `valueExpr` es
+    la expresión de su valor (`10 kΩ`), evaluada como una definición
+    `name := valueExpr` inyectada en `collectDocumentSheet`.
+  - `WireShape`: `{id, kind: "wire", from: {componentId, terminal}, to: {componentId, terminal}, waypoints: {x,y}[]}`.
+  - Terminales por tipo/rotación: función pura `terminalsOf(shape)` que
+    devuelve los puntos absolutos de un componente dados su posición y
+    rotación — la misma función la usan el render, el hit-testing de
+    "enganchar un cable" y el recálculo de un `WireShape` en cada render.
+- **`documentSheet.ts`**: `collectDocumentSheet` gana una rama
+  `node.type.name === "circuit"` que, por cada componente con `name`, agrega
+  un `SheetBlock` con `source: \`${name} := ${valueExpr}\`` e id derivado
+  (`circuit:<circuitId>:<componentId>`, mismo patrón que `liveMathId`) —
+  sin tocar la forma de `evaluate_sheet` en Rust.
+- **Ribbon**: pestaña Insertar, nuevo grupo "Circuito" (o dentro de
+  "Contenido científico", a decidir en el plan con el inventario real de
+  espacio) con "Circuito" (inserta el nodo con una resistencia y una
+  fuente ya conectadas, mismo criterio que un diagrama/gráfica trae algo
+  visible de entrada), "Resistencia", "Fuente de tensión", "Cable".
+- **i18n**: nuevas claves bajo `m.circuit.*` (nombre, insertar cada pieza,
+  campos de nombre/valor, sin selección).
+
+## Pendiente (fuera de esta porción)
+
+- Resolución de circuito: ley de Ohm para el caso serie trivial como
+  primer paso; análisis nodal general queda para cuando exista la
+  infraestructura de sistemas de ecuaciones de M15 (Cómputo numérico) —
+  decidir explícitamente si se adelanta una versión mínima antes.
+- Validación de topología (circuito abierto, corto, terminal sin
+  conectar) — hoy no se verifica nada de esto.
+- Capacitor, inductor, fuente AC, tierra/referencia — piezas que faltan
+  para el Ejemplo A completo (circuito RC).
+- Rotulado automático de nombres (R1, R2, … sin colisión) — hoy el
+  nombre se escribe a mano.
+- Guía visual al enganchar un cable a un terminal (como el Pendiente ya
+  anotado para M12).
+- Integración con el inspector de propiedades.
+- Serialización estable a través de versiones de esquema (cuando el
+  modelo deje de ser solo geometría + una expresión de valor).

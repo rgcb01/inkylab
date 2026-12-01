@@ -281,6 +281,7 @@ export function ribbonTabs(): TabSpec[] {
             { command: "insert.calculation", size: "large" },
             { command: "insert.plot", size: "large" },
             { command: "insert.diagram", size: "large" },
+            { command: "insert.circuit", size: "large" },
           ],
         },
         {

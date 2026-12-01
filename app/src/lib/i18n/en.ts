@@ -226,6 +226,7 @@ export const en: Messages = {
     calculation: "Calculation",
     plot: "Chart",
     diagram: "Diagram",
+    circuit: "Circuit",
     pageBreak: "Page break",
     horizontalRule: "Horizontal line",
     mergeCells: "Merge cells",
@@ -527,6 +528,21 @@ export const en: Messages = {
     y1: "Y1",
     x2: "X2",
     y2: "Y2",
+  },
+
+  circuit: {
+    name: "Circuit",
+    addResistor: "Add resistor",
+    addSource: "Add source",
+    addWire: "Wire",
+    rotate: "Rotate",
+    delete: "Delete component",
+    noSelection: "Select a component to edit its values",
+    wireSelected: "Wire between two terminals",
+    x: "X",
+    y: "Y",
+    fieldName: "Name",
+    fieldValue: "Value",
   },
 
   chapter: {

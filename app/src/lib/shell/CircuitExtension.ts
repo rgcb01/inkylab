@@ -1,0 +1,506 @@
+import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
+import { insertBlockAtom } from "./insertBlockAtom";
+import { m } from "../i18n/index.svelte";
+import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
+
+/**
+ * Bloque de circuito eléctrico (M13, primera porción — ver
+ * docs/adr/0014-electrical-circuits.md): componentes semánticos
+ * (resistencia, fuente de tensión DC) con terminales FIJOS (a
+ * diferencia de las formas libres de `DiagramExtension.ts`, M12), cable
+ * que conecta dos terminales por referencia, y un valor real con unidad
+ * que se evalúa como una variable más del documento (`collectDocumentSheet`
+ * en `documentSheet.ts`, sin motor de expresiones nuevo). Módulo
+ * independiente de `DiagramExtension.ts` a propósito (ADR-0014 §Por qué):
+ * el modelo de conectividad (terminales fijos por tipo) es incompatible
+ * con el de un conector libre centro-a-centro.
+ */
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    circuit: {
+      insertCircuit: () => ReturnType;
+    };
+  }
+}
+
+export type Rotation = 0 | 90 | 180 | 270;
+
+export type ResistorShape = {
+  id: string;
+  kind: "resistor";
+  x: number;
+  y: number;
+  rotation: Rotation;
+  name: string;
+  valueExpr: string;
+};
+
+export type SourceShape = {
+  id: string;
+  kind: "source";
+  x: number;
+  y: number;
+  rotation: Rotation;
+  name: string;
+  valueExpr: string;
+};
+
+export type Terminal = "a" | "b";
+
+/** Cable (segunda porción, ADR-0014 §Diseño): referencia dos terminales
+    por `{componentId, terminal}`, nunca coordenadas propias en sus
+    extremos — se recalculan en cada render desde la geometría actual del
+    componente referenciado (mismo principio que `ConnectorShape` de
+    M12). */
+export type WireShape = {
+  id: string;
+  kind: "wire";
+  from: { componentId: string; terminal: Terminal };
+  to: { componentId: string; terminal: Terminal };
+};
+
+export type CircuitComponent = ResistorShape | SourceShape;
+export type CircuitShape = CircuitComponent | WireShape;
+
+const VIEW_W = 400;
+const VIEW_H = 240;
+/** Tamaño del cuerpo de un componente de dos terminales (unidades del
+    diagrama): sus terminales están en `(x, y)` y, según la rotación, a
+    esta distancia de ahí en línea recta — ver `terminalsOf`. */
+const SYMBOL_WIDTH = 100;
+const GRID_SIZE = 20;
+const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
+
+/** Formas por defecto al insertar: una resistencia y una fuente ya
+    visibles, igual criterio que un diagrama trae un rectángulo y una
+    gráfica trae `sin(x)`. */
+function defaultComponents(): CircuitComponent[] {
+  return [
+    { id: newId(), kind: "resistor", x: 60, y: 80, rotation: 0, name: "R1", valueExpr: "1 kΩ" },
+    { id: newId(), kind: "source", x: 240, y: 80, rotation: 0, name: "V1", valueExpr: "5 V" },
+  ];
+}
+
+/** Lee `components` del HTML: JSON inválido o ausente es un circuito
+    vacío, nunca un error (mismo criterio que `parseShapes` en
+    DiagramExtension.ts). */
+function parseComponents(raw: string | null): CircuitShape[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CircuitShape[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const svgNS = "http://www.w3.org/2000/svg";
+
+/** Selección por id del BLOQUE (no de la instancia de `NodeView`), mismo
+    motivo que `selectionByDiagram` en DiagramExtension.ts: sobrevive a
+    que ProseMirror reconstruya la vista (p. ej. al deshacer). */
+const selectionByCircuit = new Map<string, string | null>();
+
+/** Punto del cliente al espacio del `viewBox` del SVG — duplicado a
+    propósito de `clientToSvg` en DiagramExtension.ts: son módulos
+    independientes (ADR-0014 §Por qué), y es una utilidad pura de 10
+    líneas sin estado que compartir. */
+function clientToSvg(
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } {
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return { x: 0, y: 0 };
+  const point = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+  return { x: point.x, y: point.y };
+}
+
+/** Los dos terminales FIJOS de un componente de dos terminales, en
+    coordenadas absolutas del lienzo, según su posición y rotación
+    (ADR-0014 §Diseño). 180°/270° reusan el cálculo de 0°/90°: un
+    terminal no tiene un orden con signo, solo importa el PAR de puntos.
+    Vectores unitarios exactos por múltiplo de 90° (nunca `Math.cos`/
+    `Math.sin` crudos) para no guardar un residuo de coma flotante —
+    mismo cuidado que ADR-0011 §Quinta porción. */
+export function terminalsOf(shape: CircuitComponent): { a: { x: number; y: number }; b: { x: number; y: number } } {
+  const horizontal = shape.rotation === 0 || shape.rotation === 180;
+  return horizontal
+    ? { a: { x: shape.x, y: shape.y }, b: { x: shape.x + SYMBOL_WIDTH, y: shape.y } }
+    : { a: { x: shape.x, y: shape.y }, b: { x: shape.x, y: shape.y + SYMBOL_WIDTH } };
+}
+
+function createCircuitNodeView() {
+  return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
+    let node = initialNode;
+    let shapes = parseComponents(node.attrs.components);
+    const getSelected = () => selectionByCircuit.get(node.attrs.id) ?? null;
+    const setSelected = (id: string | null) => selectionByCircuit.set(node.attrs.id, id);
+
+    const dom = document.createElement("div");
+    dom.className = "circuit-block";
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "circuit-toolbar";
+
+    const addResistorButton = document.createElement("button");
+    addResistorButton.type = "button";
+    addResistorButton.className = "circuit-tool-button";
+    addResistorButton.textContent = m.circuit.addResistor;
+
+    const addSourceButton = document.createElement("button");
+    addSourceButton.type = "button";
+    addSourceButton.className = "circuit-tool-button";
+    addSourceButton.textContent = m.circuit.addSource;
+
+    toolbar.append(addResistorButton, addSourceButton);
+
+    const fields = document.createElement("div");
+    fields.className = "circuit-fields";
+
+    const svg = document.createElementNS(svgNS, "svg") as SVGSVGElement;
+    svg.setAttribute("class", "circuit-canvas");
+    svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", m.circuit.name);
+
+    dom.append(toolbar, fields, svg);
+
+    const commit = (next: CircuitShape[]) => {
+      shapes = next;
+      const pos = getPos();
+      if (typeof pos !== "number") return;
+      editor.view.dispatch(
+        editor.view.state.tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          components: JSON.stringify(next),
+        }),
+      );
+    };
+
+    const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
+
+    function textField(label: string, value: string, onChange: (value: string) => void): HTMLElement {
+      const wrap = document.createElement("label");
+      wrap.className = "circuit-field";
+      const span = document.createElement("span");
+      span.className = "circuit-field-label";
+      span.textContent = label;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "circuit-field-input";
+      input.setAttribute("aria-label", label);
+      input.value = value;
+      input.addEventListener("input", () => onChange(input.value));
+      wrap.append(span, input);
+      return wrap;
+    }
+
+    function numberField(label: string, value: number, onChange: (value: number) => void): HTMLElement {
+      const wrap = document.createElement("label");
+      wrap.className = "circuit-field";
+      const span = document.createElement("span");
+      span.className = "circuit-field-label";
+      span.textContent = label;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.className = "circuit-field-input";
+      input.setAttribute("aria-label", label);
+      input.value = String(value);
+      input.addEventListener("input", () => {
+        const v = Number(input.value);
+        if (Number.isFinite(v)) onChange(v);
+      });
+      wrap.append(span, input);
+      return wrap;
+    }
+
+    function renderFields() {
+      fields.replaceChildren();
+      const shape = selectedShape();
+      if (!shape) {
+        const hint = document.createElement("span");
+        hint.className = "circuit-no-selection";
+        hint.textContent = m.circuit.noSelection;
+        fields.append(hint);
+        return;
+      }
+      if (shape.kind === "wire") {
+        const info = document.createElement("span");
+        info.className = "circuit-no-selection";
+        info.textContent = m.circuit.wireSelected;
+        fields.append(info);
+        return;
+      }
+      const replace = (patch: Partial<CircuitComponent>) =>
+        commit(shapes.map((s) => (s.id === shape.id ? ({ ...s, ...patch } as CircuitShape) : s)));
+      fields.append(
+        numberField(m.circuit.x, shape.x, (x) => replace({ x })),
+        numberField(m.circuit.y, shape.y, (y) => replace({ y })),
+        textField(m.circuit.fieldName, shape.name, (name) => replace({ name })),
+        textField(m.circuit.fieldValue, shape.valueExpr, (valueExpr) => replace({ valueExpr })),
+      );
+    }
+
+    /** Camino en zigzag de una resistencia (ANSI, ya decidido en
+        docs/SCIENTIFIC_VISUAL_LANGUAGE.md): 6 picos entre los dos
+        tercios centrales del cuerpo, tramos rectos en los extremos para
+        que el terminal quede libre de picos. */
+    function resistorPath(a: { x: number; y: number }, b: { x: number; y: number }): string {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      // Perpendicular unitario.
+      const px = -uy;
+      const py = ux;
+      const zigLen = len * 0.6;
+      const leadLen = (len - zigLen) / 2;
+      const amp = 10;
+      const peaks = 6;
+      const start = { x: a.x + ux * leadLen, y: a.y + uy * leadLen };
+      let d = `M ${a.x} ${a.y} L ${start.x} ${start.y}`;
+      for (let i = 1; i <= peaks; i++) {
+        const t = leadLen + (zigLen * i) / (peaks + 1);
+        const sign = i % 2 === 1 ? 1 : -1;
+        const px2 = a.x + ux * t + px * amp * sign;
+        const py2 = a.y + uy * t + py * amp * sign;
+        d += ` L ${px2} ${py2}`;
+      }
+      const end = { x: a.x + ux * (leadLen + zigLen), y: a.y + uy * (leadLen + zigLen) };
+      d += ` L ${end.x} ${end.y} L ${b.x} ${b.y}`;
+      return d;
+    }
+
+    function renderShapes() {
+      svg.replaceChildren();
+      const currentSelection = getSelected();
+
+      for (const shape of shapes) {
+        if (shape.kind === "wire") continue;
+        const selected = shape.id === currentSelection;
+        const { a, b } = terminalsOf(shape);
+        const extraClass = selected ? " circuit-selected" : "";
+
+        // Área de clic invisible más ancha que el trazo real, mismo
+        // motivo que `diagram-shape-hitarea` en DiagramExtension.ts.
+        const hit = document.createElementNS(svgNS, "line");
+        hit.setAttribute("x1", String(a.x));
+        hit.setAttribute("y1", String(a.y));
+        hit.setAttribute("x2", String(b.x));
+        hit.setAttribute("y2", String(b.y));
+        hit.setAttribute("class", "circuit-shape-hitarea");
+        hit.setAttribute("data-shape-id", shape.id);
+        svg.appendChild(hit);
+
+        if (shape.kind === "resistor") {
+          const el = document.createElementNS(svgNS, "path");
+          el.setAttribute("d", resistorPath(a, b));
+          el.setAttribute("class", `circuit-resistor${extraClass}`);
+          el.setAttribute("data-shape-id", shape.id);
+          el.setAttribute("fill", "none");
+          svg.appendChild(el);
+        } else {
+          // Fuente de tensión DC: dos trazos paralelos de distinto largo
+          // (+ más largo, − más corto), perpendiculares a la línea entre
+          // terminales, en su punto medio.
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len;
+          const uy = dy / len;
+          const px = -uy;
+          const py = ux;
+          const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          const gap = 6;
+          const longHalf = 14;
+          const shortHalf = 7;
+          const p1 = { x: mid.x - ux * gap, y: mid.y - uy * gap };
+          const p2 = { x: mid.x + ux * gap, y: mid.y + uy * gap };
+          const group = document.createElementNS(svgNS, "g");
+          group.setAttribute("class", `circuit-source${extraClass}`);
+          group.setAttribute("data-shape-id", shape.id);
+          const lead1 = document.createElementNS(svgNS, "line");
+          lead1.setAttribute("x1", String(a.x));
+          lead1.setAttribute("y1", String(a.y));
+          lead1.setAttribute("x2", String(p1.x));
+          lead1.setAttribute("y2", String(p1.y));
+          const plate1 = document.createElementNS(svgNS, "line");
+          plate1.setAttribute("x1", String(p1.x - px * longHalf));
+          plate1.setAttribute("y1", String(p1.y - py * longHalf));
+          plate1.setAttribute("x2", String(p1.x + px * longHalf));
+          plate1.setAttribute("y2", String(p1.y + py * longHalf));
+          const plate2 = document.createElementNS(svgNS, "line");
+          plate2.setAttribute("x1", String(p2.x - px * shortHalf));
+          plate2.setAttribute("y1", String(p2.y - py * shortHalf));
+          plate2.setAttribute("x2", String(p2.x + px * shortHalf));
+          plate2.setAttribute("y2", String(p2.y + py * shortHalf));
+          const lead2 = document.createElementNS(svgNS, "line");
+          lead2.setAttribute("x1", String(p2.x));
+          lead2.setAttribute("y1", String(p2.y));
+          lead2.setAttribute("x2", String(b.x));
+          lead2.setAttribute("y2", String(b.y));
+          group.append(lead1, plate1, plate2, lead2);
+          svg.appendChild(group);
+        }
+      }
+    }
+
+    const render = () => {
+      renderShapes();
+      renderFields();
+    };
+    render();
+
+    let dragging:
+      | {
+          id: string;
+          start: { x: number; y: number };
+          original: CircuitComponent;
+        }
+      | undefined;
+
+    function draggedShape(original: CircuitComponent, dx: number, dy: number): CircuitComponent {
+      return { ...original, x: snap(original.x + dx), y: snap(original.y + dy) };
+    }
+
+    /** Vista previa LOCAL del arrastre (sin tocar el documento todavía):
+        reemplaza `shapes` un instante para reusar `renderShapes()` tal
+        cual, y lo restaura enseguida — recién al soltar el mouse
+        (`onMouseUp`) se confirma con `commit`, mismo principio que
+        DiagramExtension.ts (un solo paso de deshacer por arrastre). */
+    function previewDrag(moved: CircuitComponent) {
+      const original = shapes;
+      shapes = shapes.map((s) => (s.id === moved.id ? moved : s));
+      renderShapes();
+      shapes = original;
+    }
+
+    const onMouseMove = (event: MouseEvent) => {
+      if (!dragging) return;
+      const point = clientToSvg(svg, event.clientX, event.clientY);
+      const dx = point.x - dragging.start.x;
+      const dy = point.y - dragging.start.y;
+      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
+      previewDrag(moved);
+    };
+
+    const onMouseUp = (event: MouseEvent) => {
+      if (!dragging) return;
+      const point = clientToSvg(svg, event.clientX, event.clientY);
+      const dx = point.x - dragging.start.x;
+      const dy = point.y - dragging.start.y;
+      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      dragging = undefined;
+      commit(shapes.map((s) => (s.id === moved.id ? moved : s)));
+      renderFields();
+    };
+
+    svg.addEventListener("mousedown", (event) => {
+      const target = (event.target as Element).closest("[data-shape-id]");
+      const id = target?.getAttribute("data-shape-id") ?? null;
+      setSelected(id);
+      renderFields();
+      renderShapes();
+      if (!id) return;
+      const shape = shapes.find((s) => s.id === id);
+      if (!shape || shape.kind === "wire") return;
+      event.preventDefault();
+      dragging = {
+        id,
+        start: clientToSvg(svg, event.clientX, event.clientY),
+        original: { ...shape },
+      };
+      window.addEventListener("mousemove", onMouseMove);
+      window.addEventListener("mouseup", onMouseUp);
+    });
+
+    addResistorButton.addEventListener("click", () => {
+      const offset = shapes.length * 20;
+      const id = newId();
+      commit([
+        ...shapes,
+        { id, kind: "resistor", x: 60 + offset, y: 60 + offset, rotation: 0, name: "", valueExpr: "" },
+      ]);
+      setSelected(id);
+      render();
+    });
+    addSourceButton.addEventListener("click", () => {
+      const offset = shapes.length * 20;
+      const id = newId();
+      commit([
+        ...shapes,
+        { id, kind: "source", x: 60 + offset, y: 60 + offset, rotation: 0, name: "", valueExpr: "" },
+      ]);
+      setSelected(id);
+      render();
+    });
+
+    return {
+      dom,
+      update(updatedNode: typeof node) {
+        if (updatedNode.type.name !== node.type.name) return false;
+        node = updatedNode;
+        shapes = parseComponents(node.attrs.components);
+        const selected = getSelected();
+        if (selected && !shapes.some((s) => s.id === selected)) setSelected(null);
+        render();
+        return true;
+      },
+      destroy() {
+        window.removeEventListener("mousemove", onMouseMove);
+        window.removeEventListener("mouseup", onMouseUp);
+      },
+      stopEvent: () => true,
+    };
+  };
+}
+
+export const Circuit = Node.create({
+  name: "circuit",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: false,
+
+  addAttributes() {
+    return {
+      id: idAttribute("circuit-id"),
+      components: {
+        default: "[]",
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-components") ?? "[]",
+        renderHTML: (attributes: { components: string }) => ({ "data-components": attributes.components }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "div[data-circuit]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes({ "data-circuit": "" }, HTMLAttributes)];
+  },
+
+  addCommands() {
+    return {
+      insertCircuit: () => (props) =>
+        insertBlockAtom(this.name, {
+          components: JSON.stringify(defaultComponents()),
+          id: newId(),
+        })(props),
+    };
+  },
+
+  addProseMirrorPlugins() {
+    return [uniqueIdPlugin(this.name)];
+  },
+
+  addNodeView() {
+    return createCircuitNodeView();
+  },
+});

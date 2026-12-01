@@ -11,6 +11,7 @@
   import { Calculation } from "./CalculationExtension";
   import { Plot } from "./PlotExtension";
   import { Diagram } from "./DiagramExtension";
+  import { Circuit } from "./CircuitExtension";
   import { FindReplace } from "./FindReplaceExtension";
   import { normalizeClipboardHtml } from "./clipboardFormatting";
   import { pasteTableRange, serializeTableClipboardText } from "./tableClipboard";
@@ -80,6 +81,7 @@
         Calculation,
         Plot,
         Diagram,
+        Circuit,
         FindReplace,
         PageBreak,
         PageBreakKeymap,
