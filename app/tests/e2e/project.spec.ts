@@ -533,10 +533,13 @@ test("esquema 14 guarda un dataset en el esquema actual y restaura su configurac
   await expect(editor.locator("td")).toHaveText("2,5");
   await clickRibbonCommand(page, "Guardar", "Guardado");
   await expect.poll(async () => (await readSaved()).content).not.toBe(saved.content);
-  const updated = await page.evaluate((html) => {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    return JSON.parse(doc.querySelector("table")!.getAttribute("data-ink-dataset")!);
-  }, (await readSaved()).content);
+  const updated = await page.evaluate(
+    (html) => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      return JSON.parse(doc.querySelector("table")!.getAttribute("data-ink-dataset")!);
+    },
+    (await readSaved()).content,
+  );
   expect(updated.id).toBe(parsed.metadata.id);
   expect(updated.columns[0].id).toBe(parsed.metadata.columns[0].id);
   expect(updated.columns[0].kind.unit).toBe("A");
