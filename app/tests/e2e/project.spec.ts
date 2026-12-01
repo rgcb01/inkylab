@@ -55,8 +55,26 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 15;
-          if (cmd === "validate_dataset") return { status: "valid", cells: [] };
+          if (cmd === "file_schema_version") return 16;
+          if (cmd === "validate_dataset") {
+            if (fixture?.title !== "Linked-v16") return { status: "valid", cells: [] };
+            const { rows } = args as { rows: string[][] };
+            return {
+              status: "valid",
+              cells: rows.map((row) =>
+                row.map((value, index) =>
+                  value.trim() === ""
+                    ? { kind: "missing" }
+                    : {
+                        kind: "number",
+                        valueSi: Number(value),
+                        dimension: index === 0 ? "A" : "V",
+                      },
+                ),
+              ),
+            };
+          }
+          if (cmd === "evaluate_plots") return [];
           if (cmd === "evaluate_sheet") {
             const blocks = (args as { blocks: { id: string; source: string }[] }).blocks;
             return blocks.map((b) => ({
@@ -168,7 +186,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(15);
+  expect(saved.schemaVersion).toBe(16);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -240,7 +258,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(15);
+    expect(saved.schemaVersion).toBe(16);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -299,7 +317,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(16);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -338,7 +356,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(16);
   expect((await readSaved()).content).toContain('data-ink-align="center"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -386,7 +404,7 @@ test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", asyn
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(16);
   expect((await readSaved()).content).toContain(src);
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -429,7 +447,7 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(16);
   expect((await readSaved()).styleProfile).toBe("technical");
   expect((await readSaved()).styleOverrides).toEqual({ h1: { size: "24" } });
   expect((await readSaved()).content).toContain("<h1>Informe</h1>");
@@ -441,7 +459,7 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
   await expect(slot.locator("h1")).toHaveCSS("font-size", "32px");
 });
 
-test("esquema 14 guarda un dataset en 15 y restaura su configuración al reabrir", async ({
+test("esquema 14 guarda un dataset en el esquema actual y restaura su configuración al reabrir", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -479,7 +497,7 @@ test("esquema 14 guarda un dataset en 15 y restaura su configuración al reabrir
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(15);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(16);
   const saved = await readSaved();
   const parsed = await page.evaluate((html) => {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -507,4 +525,84 @@ test("esquema 14 guarda un dataset en 15 y restaura su configuración al reabrir
   await expect(editor.locator("td")).toHaveText("2,5");
   await clickRibbonCommand(page, "Guardar", "Guardado");
   await expect.poll(async () => (await readSaved()).content).toBe(saved.content);
+});
+
+
+test("una gráfica vinculada se actualiza al editar su tabla y no conserva muestras inválidas", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const title = "Linked-v16";
+  const dataset = "00000000-0000-4000-8000-000000000001";
+  const x = "00000000-0000-4000-8000-000000000002";
+  const y = "00000000-0000-4000-8000-000000000003";
+  const meta = JSON.stringify({
+    version: 1,
+    id: dataset,
+    firstRowHeader: true,
+    columns: [
+      { id: x, label: "I", kind: { type: "number", unit: "A", decimal: "dot" } },
+      { id: y, label: "V", kind: { type: "number", unit: "V", decimal: "dot" } },
+    ],
+  }).replaceAll('"', "&quot;");
+  const row = (a: string, b: string, tag = "td") =>
+    `<tr><${tag} data-ink-column-id="${x}"><p>${a}</p></${tag}><${tag} data-ink-column-id="${y}"><p>${b}</p></${tag}></tr>`;
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 16,
+    id: "fixture-linked",
+    title,
+    content:
+      `<table data-ink-dataset="${meta}"><tbody>${row("I", "V", "th")}${row("1", "2")}${row("2", "4")}${row("3", "6")}</tbody></table>` +
+      `<div data-plot="" data-kind="linked" data-dataset-id="${dataset}" data-x-column-id="${x}" data-y-column-id="${y}"></div><p></p>`,
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await page.locator(".recent-item:visible").filter({ hasText: title }).first().click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  const points = editor.locator(".plot-point");
+  await expect(points).toHaveCount(3);
+  await expect(editor.locator(".plot-axis-label")).toHaveText(["X [A]", "Y [V]"]);
+  const original = await points.nth(1).getAttribute("cy");
+  const target = editor.locator("td").nth(3);
+  await target.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("0");
+  await expect(points).toHaveCount(3);
+  await expect(points.nth(1)).not.toHaveAttribute("cy", original!);
+  await target.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(points).toHaveCount(0);
+  await expect(editor.locator(".plot-error")).toContainText("Coordenada ausente.");
+  await expect(editor.locator(".plot-error")).toContainText("Fila 3");
+});
+
+test("esquema 15 conserva los puntos manuales al guardar en 16", async ({ page }) => {
+  const title = "Plot-v15";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 15,
+    id: "fixture-plot-v15",
+    title,
+    content: '<div data-plot="" data-kind="dataset" data-points="1, 2"></div><p></p>',
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await page.locator(".recent-item:visible").filter({ hasText: title }).first().click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await expect(editor.locator(".plot-kind")).toHaveValue("dataset");
+  await expect(editor.locator(".plot-points")).toHaveValue("1, 2");
+  await editor.locator(".plot-points").fill("1, 3");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+  const readSaved = () =>
+    page.evaluate((path) => {
+      const dump = (
+        window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+      ).__fsDump();
+      return JSON.parse(dump.contents[path]) as Fixture;
+    }, savedPath);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(16);
+  expect((await readSaved()).content).toContain('data-points="1, 3"');
+  expect((await readSaved()).content).not.toContain("data-dataset-id");
 });
