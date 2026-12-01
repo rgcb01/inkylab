@@ -120,6 +120,8 @@ export function collectDocumentSheet(
       return false;
     }
     if (node.type.name === "plot") {
+      // Las gráficas vinculadas tienen su propio lote y fuente por UUID.
+      if (node.attrs.kind === "linked") return false;
       if (node.attrs.id) {
         plots.push({
           id: node.attrs.id as string,
