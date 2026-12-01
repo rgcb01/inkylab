@@ -1064,6 +1064,30 @@
     stroke-width: 1.5;
     cursor: move;
   }
+  /* Manijas de redimensionar un rectángulo (M12, sexta porción,
+     ADR-0011) — un cursor por dirección, igual convención que
+     Word/Fusion 360 (skill professional-desktop-ui). */
+  .editor-slot :global(.diagram-rect-handle) {
+    fill: var(--document-page-bg);
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+  }
+  .editor-slot :global(.diagram-rect-handle[data-resize-handle="nw"]),
+  .editor-slot :global(.diagram-rect-handle[data-resize-handle="se"]) {
+    cursor: nwse-resize;
+  }
+  .editor-slot :global(.diagram-rect-handle[data-resize-handle="ne"]),
+  .editor-slot :global(.diagram-rect-handle[data-resize-handle="sw"]) {
+    cursor: nesw-resize;
+  }
+  .editor-slot :global(.diagram-rect-handle[data-resize-handle="n"]),
+  .editor-slot :global(.diagram-rect-handle[data-resize-handle="s"]) {
+    cursor: ns-resize;
+  }
+  .editor-slot :global(.diagram-rect-handle[data-resize-handle="e"]),
+  .editor-slot :global(.diagram-rect-handle[data-resize-handle="w"]) {
+    cursor: ew-resize;
+  }
   .editor-slot :global(.plot-title-text) {
     fill: var(--document-text);
     font-family: var(--font-family-ui);

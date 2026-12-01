@@ -92,6 +92,16 @@ const SNAP_RADIUS = 12;
 const ANGLE_SNAP_STEP_DEG = 45;
 const ANGLE_SNAP_TOLERANCE_DEG = 6;
 
+/** Manija de redimensionar un rectángulo (sexta porción, ADR-0011): 4
+    esquinas (cambian ancho y alto juntos) + 4 puntos medios de borde
+    (cambian solo uno de los dos). */
+type ResizeHandle = "nw" | "ne" | "sw" | "se" | "n" | "s" | "e" | "w";
+/** Ancho/alto nunca bajan de esto al redimensionar — mismo motivo que el
+    guard de línea de longitud cero de la quinta porción: un rectángulo
+    de tamaño 0 es invisible y sin área de clic, un fantasma del que solo
+    se puede salir deshaciendo de inmediato. */
+const MIN_RECT_SIZE = 1;
+
 /** Formas por defecto al insertar: un rectángulo visible de entrada, igual
     criterio que un cálculo o una gráfica no empiezan completamente vacíos. */
 function defaultShapes(): DiagramShape[] {
@@ -302,6 +312,7 @@ function createDiagramNodeView() {
 
       const currentSelection = getSelected();
       let selectedLineForHandles: LineShape | undefined;
+      let selectedRectForHandles: RectShape | undefined;
 
       // Los conectores se dibujan primero (ADR-0011 §Cuarta porción): sus
       // puntos se calculan en cada render a partir de las formas que
@@ -354,6 +365,7 @@ function createDiagramNodeView() {
           el.setAttribute("class", `diagram-shape${extraClass}`);
           el.setAttribute("data-shape-id", shape.id);
           svg.appendChild(el);
+          if (selected) selectedRectForHandles = shape;
         } else {
           const el = document.createElementNS(svgNS, "line");
           el.setAttribute("x1", String(shape.x1));
@@ -400,6 +412,35 @@ function createDiagramNodeView() {
         handle(shape.x1, shape.y1, 1);
         handle(shape.x2, shape.y2, 2);
       }
+
+      // Manijas de redimensionar (sexta porción, ADR-0011): mismo motivo
+      // de pase final que las de línea arriba. Nunca coexisten con las de
+      // línea — `shapes` tiene como máximo una selección a la vez.
+      if (selectedRectForHandles) {
+        const shape = selectedRectForHandles;
+        const handle = (x: number, y: number, dir: ResizeHandle) => {
+          const h = document.createElementNS(svgNS, "rect");
+          h.setAttribute("x", String(x - 4));
+          h.setAttribute("y", String(y - 4));
+          h.setAttribute("width", "8");
+          h.setAttribute("height", "8");
+          h.setAttribute("class", "diagram-rect-handle");
+          h.setAttribute("data-shape-id", shape.id);
+          h.setAttribute("data-resize-handle", dir);
+          svg.appendChild(h);
+        };
+        const { x, y, width, height } = shape;
+        const midX = x + width / 2;
+        const midY = y + height / 2;
+        handle(x, y, "nw");
+        handle(x + width, y, "ne");
+        handle(x, y + height, "sw");
+        handle(x + width, y + height, "se");
+        handle(midX, y, "n");
+        handle(midX, y + height, "s");
+        handle(x, midY, "w");
+        handle(x + width, midY, "e");
+      }
     }
 
     const render = () => {
@@ -414,6 +455,7 @@ function createDiagramNodeView() {
           start: { x: number; y: number };
           original: RectShape | LineShape;
           endpoint?: 1 | 2;
+          resizeHandle?: ResizeHandle;
         }
       | undefined;
 
@@ -481,6 +523,83 @@ function createDiagramNodeView() {
         x2: anchor.x + (original.x2 - original.x1),
         y2: anchor.y + (original.y2 - original.y1),
       };
+    }
+
+    /** Redimensiona un rectángulo arrastrando una manija (sexta porción,
+        ADR-0011 §Sexta porción). Una esquina mueve esa esquina y deja fija
+        la diagonalmente OPUESTA; un punto medio de borde mueve solo esa
+        coordenada y deja fijo el borde opuesto Y la otra dimensión. El
+        rectángulo final se arma con min/max entre el punto fijo y el
+        arrastrado (ya ajustado), así que arrastrar más allá del lado
+        opuesto "voltea" el rectángulo en vez de dejarlo con tamaño
+        negativo, y `MIN_RECT_SIZE` evita que colapse a invisible. Una
+        esquina ajusta su punto 2D con `snapAnchor` (grilla + esquina de
+        otra forma); un borde ajusta su única coordenada libre solo con
+        `snap()` (grilla) — no es un punto 2D contra otras formas, así que
+        `snapAnchor` no aplica ahí (ver ADR-0011 §Sexta porción). */
+    function resizedShape(original: RectShape, handle: ResizeHandle, dx: number, dy: number): RectShape {
+      const left = original.x;
+      const top = original.y;
+      const right = original.x + original.width;
+      const bottom = original.y + original.height;
+
+      function fromCorner(
+        fixed: { x: number; y: number },
+        rawX: number,
+        rawY: number,
+      ): RectShape {
+        const anchor = snapAnchor(rawX, rawY, original.id);
+        return {
+          ...original,
+          x: Math.min(fixed.x, anchor.x),
+          y: Math.min(fixed.y, anchor.y),
+          width: Math.max(MIN_RECT_SIZE, Math.abs(anchor.x - fixed.x)),
+          height: Math.max(MIN_RECT_SIZE, Math.abs(anchor.y - fixed.y)),
+        };
+      }
+
+      switch (handle) {
+        case "nw":
+          return fromCorner({ x: right, y: bottom }, left + dx, top + dy);
+        case "ne":
+          return fromCorner({ x: left, y: bottom }, right + dx, top + dy);
+        case "sw":
+          return fromCorner({ x: right, y: top }, left + dx, bottom + dy);
+        case "se":
+          return fromCorner({ x: left, y: top }, right + dx, bottom + dy);
+        case "n": {
+          const snapped = snap(top + dy);
+          return {
+            ...original,
+            y: Math.min(bottom, snapped),
+            height: Math.max(MIN_RECT_SIZE, Math.abs(snapped - bottom)),
+          };
+        }
+        case "s": {
+          const snapped = snap(bottom + dy);
+          return {
+            ...original,
+            y: Math.min(top, snapped),
+            height: Math.max(MIN_RECT_SIZE, Math.abs(snapped - top)),
+          };
+        }
+        case "w": {
+          const snapped = snap(left + dx);
+          return {
+            ...original,
+            x: Math.min(right, snapped),
+            width: Math.max(MIN_RECT_SIZE, Math.abs(snapped - right)),
+          };
+        }
+        case "e": {
+          const snapped = snap(right + dx);
+          return {
+            ...original,
+            x: Math.min(left, snapped),
+            width: Math.max(MIN_RECT_SIZE, Math.abs(snapped - left)),
+          };
+        }
+      }
     }
 
     /** Arrastra SOLO un extremo de una línea (quinta porción, ADR-0011):
@@ -696,10 +815,12 @@ function createDiagramNodeView() {
     function draggedResult(
       original: RectShape | LineShape,
       endpoint: 1 | 2 | undefined,
+      resizeHandle: ResizeHandle | undefined,
       dx: number,
       dy: number,
     ): RectShape | LineShape {
       if (dx === 0 && dy === 0) return original;
+      if (resizeHandle) return resizedShape(original as RectShape, resizeHandle, dx, dy);
       return endpoint
         ? draggedEndpoint(original as LineShape, endpoint, dx, dy)
         : draggedShape(original, dx, dy);
@@ -710,7 +831,7 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = draggedResult(dragging.original, dragging.endpoint, dx, dy);
+      const moved = draggedResult(dragging.original, dragging.endpoint, dragging.resizeHandle, dx, dy);
       renderShapes(shapes.map((s) => (s.id === dragging!.id ? moved : s)));
     };
     const onMouseUp = (event: MouseEvent) => {
@@ -718,7 +839,7 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = draggedResult(dragging.original, dragging.endpoint, dx, dy);
+      const moved = draggedResult(dragging.original, dragging.endpoint, dragging.resizeHandle, dx, dy);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;
@@ -750,11 +871,17 @@ function createDiagramNodeView() {
         shape.kind === "line" && endpointTarget
           ? (Number(endpointTarget.getAttribute("data-endpoint")) as 1 | 2)
           : undefined;
+      const resizeTarget = (event.target as Element).closest("[data-resize-handle]");
+      const resizeHandle =
+        shape.kind === "rect" && resizeTarget
+          ? (resizeTarget.getAttribute("data-resize-handle") as ResizeHandle)
+          : undefined;
       dragging = {
         id,
         start: clientToSvg(svg, event.clientX, event.clientY),
         original: { ...shape },
         endpoint,
+        resizeHandle,
       };
       window.addEventListener("mousemove", onMouseMove);
       window.addEventListener("mouseup", onMouseUp);

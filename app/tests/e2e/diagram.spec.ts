@@ -214,6 +214,224 @@ test("una línea seleccionada muestra una manija en cada extremo", async ({ page
   await expect(blocks(page).locator(".diagram-line-handle")).toHaveCount(2);
 });
 
+test("un rectángulo seleccionado muestra una manija en cada esquina y en cada punto medio de borde", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  await expect(blocks(page).locator(".diagram-rect-handle")).toHaveCount(8);
+  for (const dir of ["nw", "ne", "sw", "se", "n", "s", "e", "w"]) {
+    await expect(
+      blocks(page).locator(`.diagram-rect-handle[data-resize-handle="${dir}"]`),
+    ).toHaveCount(1);
+  }
+});
+
+test("arrastrar la manija de una esquina cambia ancho y alto, no la posición de la esquina opuesta", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const widthField = blocks(page).getByLabel("Ancho");
+  const heightField = blocks(page).getByLabel("Alto");
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="se"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 50, box.y + 30, { steps: 5 });
+  await page.mouse.up();
+
+  const newWidth = Number(await widthField.inputValue());
+  const newHeight = Number(await heightField.inputValue());
+  expect(newWidth).toBeGreaterThan(160);
+  expect(newHeight).toBeGreaterThan(100);
+});
+
+test("arrastrar una esquina más allá de la opuesta voltea el rectángulo sin tamaño negativo", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page); // rect por defecto: x=40,y=40,width=160,height=100
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const widthField = blocks(page).getByLabel("Ancho");
+  const heightField = blocks(page).getByLabel("Alto");
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="nw"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 300, box.y + 200, { steps: 5 });
+  await page.mouse.up();
+
+  expect(Number(await widthField.inputValue())).toBeGreaterThan(0);
+  expect(Number(await heightField.inputValue())).toBeGreaterThan(0);
+});
+
+test("arrastrar la manija de un borde cambia solo esa dimensión, nunca la otra", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const xField = blocks(page).getByLabel("X");
+  const widthField = blocks(page).getByLabel("Ancho");
+  const heightField = blocks(page).getByLabel("Alto");
+  const originalX = await xField.inputValue();
+  const originalWidth = await widthField.inputValue();
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="s"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x, box.y + 40, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(xField).toHaveValue(originalX);
+  await expect(widthField).toHaveValue(originalWidth);
+  expect(Number(await heightField.inputValue())).toBeGreaterThan(100);
+});
+
+test("arrastrar un borde casi hasta el opuesto nunca colapsa esa dimensión a cero", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page); // height=100
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const heightField = blocks(page).getByLabel("Alto");
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="n"]'); // borde superior, y=40
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x, box.y + 300, { steps: 5 }); // intenta invertir
+  await page.mouse.up();
+
+  expect(Number(await heightField.inputValue())).toBeGreaterThan(0);
+});
+
+test("redimensionar una esquina engancha a la esquina de otra forma dentro del radio", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page); // rect 1: x=40,y=40,w=160,h=100 -> esquina se en (200,140)
+  await blocks(page).getByRole("button", { name: "Agregar rectángulo" }).click();
+  await blocks(page).getByLabel("X").fill("205");
+  await blocks(page).getByLabel("Y").fill("145");
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const widthField = blocks(page).getByLabel("Ancho");
+  const heightField = blocks(page).getByLabel("Alto");
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="se"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 3, box.y + 3, { steps: 3 });
+  await page.mouse.up();
+
+  expect(Number(await widthField.inputValue())).toBe(165);
+  expect(Number(await heightField.inputValue())).toBe(105);
+});
+
+test("redimensionar un rectángulo con un conector enganchado mueve el conector con él", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  await blocks(page).getByRole("button", { name: "Conectar" }).click();
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  await blocks(page).locator("line.diagram-shape").first().click();
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(1);
+  const connector = blocks(page).locator(".diagram-connector").first();
+  // x1/y1 es el extremo del lado del RECTÁNGULO (recortado a su borde);
+  // x2/y2 es el lado de la línea, que no cambia al redimensionar el
+  // rectángulo (es su propio punto medio, sin recorte — ADR-0011 §Cuarta
+  // porción, punto 1).
+  const beforeX1 = await connector.getAttribute("x1");
+  const beforeY1 = await connector.getAttribute("y1");
+
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  await page.waitForTimeout(600);
+  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="se"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 60, { steps: 5 });
+  await page.mouse.up();
+
+  const afterX1 = await connector.getAttribute("x1");
+  const afterY1 = await connector.getAttribute("y1");
+  expect(afterX1 === beforeX1 && afterY1 === beforeY1).toBe(false);
+});
+
+test("deshacer tras redimensionar un rectángulo es un solo paso", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const widthField = blocks(page).getByLabel("Ancho");
+  const originalWidth = await widthField.inputValue();
+  await page.waitForTimeout(600);
+
+  const handle = blocks(page).locator('.diagram-rect-handle[data-resize-handle="e"]');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y, { steps: 5 });
+  await page.mouse.up();
+  await expect(widthField).not.toHaveValue(originalWidth);
+
+  await page.keyboard.press("Control+z");
+  await expect(widthField).toHaveValue(originalWidth);
+});
+
+test("seleccionar una línea no muestra manijas de rectángulo, y viceversa", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).getByRole("button", { name: "Agregar línea" }).click();
+  await expect(blocks(page).locator(".diagram-line-handle")).toHaveCount(2);
+  await expect(blocks(page).locator(".diagram-rect-handle")).toHaveCount(0);
+
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  await expect(blocks(page).locator(".diagram-rect-handle")).toHaveCount(8);
+  await expect(blocks(page).locator(".diagram-line-handle")).toHaveCount(0);
+});
+
+test("sin violaciones de axe con las manijas de un rectángulo visibles", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
 test("arrastrar la manija de un extremo mueve solo ese extremo, no la línea entera", async ({
   page,
 }) => {

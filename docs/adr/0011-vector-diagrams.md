@@ -355,11 +355,50 @@ con el modo "Conectar" activo — un clic ahí sigue resolviendo por
 clic en cualquier otro punto de la forma, sin caso especial para modo
 Conectar.
 
+## Sexta porción: redimensionar un rectángulo con manijas
+
+Primer ítem del "Pendiente" de abajo. Decisión de diseño (2026-11-30):
+**8 manijas, como Word/PowerPoint/Fusion 360** — 4 esquinas (cambian
+ancho y alto juntos) + 4 puntos medios de borde (cambian solo ancho o
+solo alto), en vez de solo 4 esquinas. Se preguntó al usuario; no llegó
+una respuesta directa a esa pregunta puntual, así que se toma como
+Ruling la opción recomendada (el patrón estándar de estas referencias,
+`professional-desktop-ui`) — costo si está mal: bajo, es aditivo (4
+manijas más no rompen las 4 de esquina) y se puede recortar a solo
+esquinas después sin rediseñar nada.
+
+- **Arrastrar una esquina** mueve esa esquina; la esquina DIAGONALMENTE
+  OPUESTA queda fija. El nuevo rectángulo se normaliza tomando min/max de
+  las dos esquinas (la fija y la arrastrada, ya snapeada) — así que
+  arrastrar una esquina más allá de la opuesta "voltea" el rectángulo en
+  vez de colapsarlo o invertir ancho/alto negativos, mismo comportamiento
+  que Word/PowerPoint permiten a propósito.
+- **Arrastrar un punto medio de borde** mueve solo esa coordenada (alto
+  para los bordes superior/inferior, ancho para los laterales); el borde
+  opuesto y la otra dimensión quedan exactamente sin tocar.
+- **Tamaño mínimo**: ancho y alto nunca bajan de `MIN_RECT_SIZE` (1 unidad)
+  — mismo motivo que el guard de línea de longitud cero de la quinta
+  porción (CLAUDE.md: nada de funcionalidad que deje un objeto fantasma,
+  invisible y sin área de clic).
+- **Snapping**: una esquina arrastrada usa `snapAnchor` tal cual existe
+  (grilla + esquina/extremo de otra forma, gana la forma dentro de
+  `SNAP_RADIUS`) — es, igual que mover una forma entera, el punto de
+  ancla de un rectángulo. Un punto medio de borde solo mueve UNA
+  coordenada suelta (no un punto 2D), así que usa el snap de grilla
+  (`snap()`) en esa sola coordenada — enganchar un borde al borde de OTRA
+  forma queda fuera de esta porción (ver Pendiente actualizado). Ningún
+  snapping a ángulo (ya existe para líneas): un rectángulo no tiene
+  ángulo que fijar al redimensionar.
+- **Reusa la infraestructura de arrastre existente**: el `dragging` que ya
+  existía para mover una forma o un extremo de línea gana un tercer campo
+  opcional (`resizeHandle`), en vez de un segundo mecanismo de arrastre
+  paralelo — mismo patrón de un solo `mousemove`/`mouseup` en `window` y
+  una sola transacción al soltar.
+
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 
-- Manijas de extremo y redimensionar un rectángulo arrastrando (hoy solo
-  una línea gana manijas; un rectángulo solo cambia de tamaño por sus
-  campos numéricos).
+- Enganchar un borde arrastrado (punto medio) al borde de OTRA forma —
+  hoy solo engancha a la grilla (ver "Sexta porción" arriba).
 - Guía visual al enganchar con otra forma o con un ángulo notable (hoy el
   enganche es real pero silencioso en los dos casos — no hay una línea
   punteada ni resaltado que indique CON QUÉ se alineó).
