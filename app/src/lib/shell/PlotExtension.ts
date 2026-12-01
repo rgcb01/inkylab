@@ -342,6 +342,7 @@ function createPlotNodeView() {
     kindOption("bars", m.plot.kindBars);
     // El selector de fuentes se añade en M10.4c; los archivos ya vinculados se pueden leer.
     kindOption("linked", m.plot.kindLinked);
+    kindSelect.options[kindSelect.options.length - 1].disabled = true;
     kindSelect.value = normalizeKind(node.attrs.kind);
 
     const fLabel = document.createElement("span");
@@ -704,6 +705,9 @@ function normalizeKind(kind: string): "function" | "dataset" | "bars" | "linked"
     puro de la gráfica. */
 function formatTick(value: number): string {
   if (!Number.isFinite(value)) return "";
+  if (value !== 0 && (Math.abs(value) < 0.001 || Math.abs(value) >= 1e9)) {
+    return value.toExponential(2);
+  }
   const rounded = Math.round(value * 1000) / 1000;
   return String(rounded);
 }
