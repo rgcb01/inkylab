@@ -527,7 +527,6 @@ test("esquema 14 guarda un dataset en el esquema actual y restaura su configurac
   await expect.poll(async () => (await readSaved()).content).toBe(saved.content);
 });
 
-
 test("una gráfica vinculada se actualiza al editar su tabla y no conserva muestras inválidas", async ({
   page,
 }) => {
