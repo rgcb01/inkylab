@@ -1185,6 +1185,22 @@
     stroke-width: 1.5;
     cursor: default;
   }
+  .editor-slot :global(.circuit-tool-button-active) {
+    background: var(--document-table-header-bg);
+    border-color: var(--document-accent);
+    color: var(--document-accent);
+  }
+  /* Terminales (M13, segunda porción) — visibles solo con el modo
+     "Cable" activo. */
+  .editor-slot :global(.circuit-terminal) {
+    fill: var(--document-page-bg);
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    cursor: crosshair;
+  }
+  .editor-slot :global(.circuit-terminal-pending) {
+    fill: var(--document-accent);
+  }
 
   .editor-slot :global(.plot-title-text) {
     fill: var(--document-text);

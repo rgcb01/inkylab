@@ -138,6 +138,12 @@ function createCircuitNodeView() {
     const getSelected = () => selectionByCircuit.get(node.attrs.id) ?? null;
     const setSelected = (id: string | null) => selectionByCircuit.set(node.attrs.id, id);
 
+    // Modo "Cable" (segunda porción, ADR-0014): ninguno de los dos es un
+    // atributo del nodo — efímeros, como `dragging` más abajo. Mismo
+    // patrón que `connectMode`/`pendingConnectFrom` de DiagramExtension.ts.
+    let wireMode = false;
+    let pendingWireFrom: { componentId: string; terminal: Terminal } | null = null;
+
     const dom = document.createElement("div");
     dom.className = "circuit-block";
 
@@ -154,7 +160,23 @@ function createCircuitNodeView() {
     addSourceButton.className = "circuit-tool-button";
     addSourceButton.textContent = m.circuit.addSource;
 
-    toolbar.append(addResistorButton, addSourceButton);
+    const addWireButton = document.createElement("button");
+    addWireButton.type = "button";
+    addWireButton.className = "circuit-tool-button";
+    addWireButton.textContent = m.circuit.addWire;
+    addWireButton.setAttribute("aria-pressed", "false");
+
+    const rotateButton = document.createElement("button");
+    rotateButton.type = "button";
+    rotateButton.className = "circuit-tool-button";
+    rotateButton.textContent = m.circuit.rotate;
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "circuit-tool-button";
+    deleteButton.textContent = m.circuit.delete;
+
+    toolbar.append(addResistorButton, addSourceButton, addWireButton, rotateButton, deleteButton);
 
     const fields = document.createElement("div");
     fields.className = "circuit-fields";
@@ -346,6 +368,72 @@ function createCircuitNodeView() {
           svg.appendChild(group);
         }
       }
+
+      // Cables (segunda porción, ADR-0014 §Diseño): cada uno resuelve sus
+      // dos puntos EN CADA RENDER desde la geometría actual del
+      // componente referenciado — nunca guarda una coordenada propia.
+      // Defensivo: si el componente referenciado ya no existe, no dibuja
+      // nada (mismo criterio que un conector de M12 sin forma válida).
+      for (const shape of shapes) {
+        if (shape.kind !== "wire") continue;
+        const from = terminalPoint(shape.from);
+        const to = terminalPoint(shape.to);
+        if (!from || !to) continue;
+        const selected = shape.id === currentSelection;
+        const el = document.createElementNS(svgNS, "line");
+        el.setAttribute("x1", String(from.x));
+        el.setAttribute("y1", String(from.y));
+        el.setAttribute("x2", String(to.x));
+        el.setAttribute("y2", String(to.y));
+        el.setAttribute("class", selected ? "circuit-wire circuit-selected" : "circuit-wire");
+        el.setAttribute("data-shape-id", shape.id);
+        svg.appendChild(el);
+      }
+
+      // Terminales (segunda porción): manijas de enganche visibles SOLO
+      // con el modo "Cable" activo, en un pase final (mismo motivo que
+      // las manijas de M12 — por encima de todo para que el clic nunca
+      // quede tapado). Fuera de ese modo no hace falta que existan en el
+      // DOM: un clic en un componente selecciona/arrastra como siempre.
+      if (wireMode) {
+        for (const shape of shapes) {
+          if (shape.kind === "wire") continue;
+          const { a, b } = terminalsOf(shape);
+          for (const [terminal, point] of [
+            ["a", a],
+            ["b", b],
+          ] as const) {
+            const isPending =
+              pendingWireFrom?.componentId === shape.id && pendingWireFrom.terminal === terminal;
+            const el = document.createElementNS(svgNS, "circle");
+            el.setAttribute("cx", String(point.x));
+            el.setAttribute("cy", String(point.y));
+            el.setAttribute("r", "5");
+            el.setAttribute(
+              "class",
+              isPending ? "circuit-terminal circuit-terminal-pending" : "circuit-terminal",
+            );
+            el.setAttribute("data-component-id", shape.id);
+            el.setAttribute("data-terminal", terminal);
+            svg.appendChild(el);
+          }
+        }
+      }
+    }
+
+    /** Punto absoluto de un extremo de cable (`{componentId, terminal}`),
+        resuelto contra la geometría ACTUAL del componente referenciado —
+        `undefined` si ese componente ya no existe (borrado). */
+    function terminalPoint(ref: {
+      componentId: string;
+      terminal: Terminal;
+    }): { x: number; y: number } | undefined {
+      const component = shapes.find(
+        (s): s is CircuitComponent => s.id === ref.componentId && s.kind !== "wire",
+      );
+      if (!component) return undefined;
+      const { a, b } = terminalsOf(component);
+      return ref.terminal === "a" ? a : b;
     }
 
     const render = () => {
@@ -400,7 +488,39 @@ function createCircuitNodeView() {
       renderFields();
     };
 
+    /** Segundo clic del modo "Cable" sobre un terminal DISTINTO del
+        pendiente crea el `WireShape`; sobre el MISMO cancela el origen
+        sin crear nada (mismo criterio que M12 con una forma consigo
+        misma). Nunca sale del modo "Cable" solo — el usuario decide
+        cuándo terminar, igual que "Conectar" en DiagramExtension.ts. */
+    function handleTerminalClick(componentId: string, terminal: Terminal) {
+      if (!pendingWireFrom) {
+        pendingWireFrom = { componentId, terminal };
+        renderShapes();
+        return;
+      }
+      const isSame =
+        pendingWireFrom.componentId === componentId && pendingWireFrom.terminal === terminal;
+      if (!isSame) {
+        commit([
+          ...shapes,
+          { id: newId(), kind: "wire", from: pendingWireFrom, to: { componentId, terminal } },
+        ]);
+      }
+      pendingWireFrom = null;
+      render();
+    }
+
     svg.addEventListener("mousedown", (event) => {
+      const terminalTarget = (event.target as Element).closest("[data-terminal]");
+      if (wireMode && terminalTarget) {
+        event.preventDefault();
+        handleTerminalClick(
+          terminalTarget.getAttribute("data-component-id")!,
+          terminalTarget.getAttribute("data-terminal") as Terminal,
+        );
+        return;
+      }
       const target = (event.target as Element).closest("[data-shape-id]");
       const id = target?.getAttribute("data-shape-id") ?? null;
       setSelected(id);
@@ -417,6 +537,39 @@ function createCircuitNodeView() {
       };
       window.addEventListener("mousemove", onMouseMove);
       window.addEventListener("mouseup", onMouseUp);
+    });
+
+    addWireButton.addEventListener("click", () => {
+      wireMode = !wireMode;
+      pendingWireFrom = null;
+      addWireButton.setAttribute("aria-pressed", String(wireMode));
+      addWireButton.classList.toggle("circuit-tool-button-active", wireMode);
+      renderShapes();
+    });
+
+    rotateButton.addEventListener("click", () => {
+      const shape = selectedShape();
+      if (!shape || shape.kind === "wire") return;
+      const next: Rotation = ((shape.rotation + 90) % 360) as Rotation;
+      commit(shapes.map((s) => (s.id === shape.id ? { ...s, rotation: next } : s)));
+      render();
+    });
+
+    deleteButton.addEventListener("click", () => {
+      const selected = getSelected();
+      if (!selected) return;
+      // Cascada (mismo criterio que M12 §Cuarta porción con conectores):
+      // borrar un componente borra también cualquier cable que lo
+      // referencie, en la MISMA transacción — nunca una referencia a un
+      // id que ya no existe.
+      const remaining = shapes.filter(
+        (s) =>
+          s.id !== selected &&
+          !(s.kind === "wire" && (s.from.componentId === selected || s.to.componentId === selected)),
+      );
+      commit(remaining);
+      setSelected(null);
+      render();
     });
 
     addResistorButton.addEventListener("click", () => {
