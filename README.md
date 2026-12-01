@@ -15,6 +15,19 @@ Este es un producto real de largo plazo, no una demo. Ver
 [docs/PRODUCT_VISION.md](docs/PRODUCT_VISION.md) para la visión completa y
 [docs/ROADMAP.md](docs/ROADMAP.md) para el plan de hitos (M00–M26).
 
+## Capturas
+
+Capturas reales de la aplicación de escritorio (Windows, app nativa, sin
+retoque), no mockups.
+
+| Documento con texto, ecuaciones y navegación por capítulos | Cálculo vivo con unidades reales |
+|---|---|
+| ![Documento de demostración](docs/screenshots/readme-overview.png) | ![Cálculo vivo](docs/screenshots/readme-calculo-vivo.png) |
+
+| Gráfica de función | Diagrama vectorial |
+|---|---|
+| ![Gráfica de función](docs/screenshots/readme-grafica.png) | ![Diagrama vectorial](docs/screenshots/readme-diagrama.png) |
+
 ## Estado actual
 
 Ver [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) — milestone en curso,
