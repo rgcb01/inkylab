@@ -179,3 +179,26 @@ Se añaden dos pruebas de transacción y se amplía la prueba de reapertura
 para editar unidad desde el inspector y verificar los UUID guardados.
 No cambia el esquema 16. Reparación estructural, pruebas explícitas
 de undo/redo, corte/movimiento y validación nativa aún pendientes.
+
+## M10.5b — reparación estructural conservadora (en revisión)
+
+Una tabla inconsistente ofrece preparar una reparación explícita.
+La estructura debe ser rectangular, simple y conservar al menos una
+identidad de columna conocida. Una marca superviviente inequívoca
+permite rellenar marcas ausentes de esa columna. Una columna sin
+marcas recibe UUID nuevo y tipo texto; se eliminan del contrato los
+UUID de columnas desaparecidas. No se adivinan identidades por
+etiquetas ni posiciones. Marcas contradictorias, duplicadas, ajenas
+o ausencia total de evidencia impiden reparar.
+
+El plan muestra las columnas nuevas, eliminadas y marcas a recuperar;
+advierte qué UUID pierden las referencias. Se valida por IPC antes de
+aplicar en una única transacción, rechazando cambios de revisión
+o identidades duplicadas en el documento. El texto literal no cambia.
+Las columnas eliminadas no se reasignan a gráficas antiguas. El
+inspector permite configurar las nuevas después de reparar.
+
+Tres pruebas de transacción cubren pérdida de marcas, sustitución
+de columnas y conflicto. No cambia el esquema 16. Falta comprobar
+la interacción de comandos reales de tabla, undo/redo, corte/movimiento
+y recuperación en la aplicación nativa.
