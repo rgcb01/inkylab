@@ -3,7 +3,9 @@ import { Fragment, Schema, Slice } from "@tiptap/pm/model";
 import { prepareDatasetPaste } from "../../src/lib/shell/datasetPaste";
 import { EditorState } from "@tiptap/pm/state";
 import {
+  applyDatasetRepair,
   attachDataset,
+  planDatasetRepair,
   readStoredDataset,
   updateDatasetConfiguration,
 } from "../../src/lib/shell/datasetTableStorage";
@@ -179,4 +181,73 @@ test("configuration edits cannot change or reorder existing identities", () => {
       firstRowHeader: false,
     }),
   ).toBeNull();
+});
+
+
+test("repairs missing marks from surviving identities without changing cell content", () => {
+  const { state, table } = fixture();
+  const attached = state.apply(attachDataset(state, 0, table, metadata)!);
+  const cell = attached.doc.nodeAt(2)!;
+  const broken = attached.apply(
+    attached.tr.setNodeMarkup(2, undefined, { ...cell.attrs, datasetColumnId: null }),
+  );
+  const expected = broken.doc.firstChild!;
+  const plan = planDatasetRepair(expected)!;
+  expect(plan.missingMarks).toBe(1);
+  expect(plan.added).toEqual([]);
+  expect(plan.removed).toEqual([]);
+  expect(plan.metadata).toEqual(metadata);
+  const fixed = broken.apply(applyDatasetRepair(broken, 0, expected, plan)!);
+  expect(readStoredDataset(fixed.doc.firstChild!)).toEqual({
+    status: "ready",
+    metadata,
+    rows: [["2,5", " A "]],
+  });
+  expect(fixed.doc.firstChild!.textContent).toBe(expected.textContent);
+  expect(applyDatasetRepair(fixed, 0, expected, plan)).toBeNull();
+});
+
+test("repair drops removed columns and assigns fresh text identities to new columns", () => {
+  const { state, table } = fixture();
+  const attached = state.apply(attachDataset(state, 0, table, metadata)!);
+  const stored = attached.doc.firstChild!;
+  const rows = [];
+  for (let i = 0; i < stored.childCount; i++) {
+    const row = stored.child(i);
+    const added = schema.node(
+      "tableCell",
+      null,
+      schema.node("paragraph", null, schema.text(i === 0 ? "New" : "raw")),
+    );
+    rows.push(row.copy(Fragment.fromArray([row.child(0), added])));
+  }
+  const broken = stored.copy(Fragment.fromArray(rows));
+  const id = "00000000-0000-4000-8000-000000000099";
+  const plan = planDatasetRepair(broken, () => id)!;
+  expect(plan.added).toEqual([id]);
+  expect(plan.removed).toEqual([metadata.columns[1].id]);
+  expect(plan.metadata.columns).toEqual([
+    metadata.columns[0],
+    { id, label: "New", kind: { type: "text" } },
+  ]);
+  const revision = EditorState.create({ doc: schema.node("doc", null, [broken]) });
+  const fixed = revision.apply(applyDatasetRepair(revision, 0, broken, plan)!);
+  expect(readStoredDataset(fixed.doc.firstChild!)).toEqual({
+    status: "ready",
+    metadata: plan.metadata,
+    rows: [["2,5", "raw"]],
+  });
+});
+
+test("repair refuses conflicting marks across rows or columns", () => {
+  const { state, table } = fixture();
+  const attached = state.apply(attachDataset(state, 0, table, metadata)!);
+  const cell = attached.doc.nodeAt(2)!;
+  const broken = attached.apply(
+    attached.tr.setNodeMarkup(2, undefined, {
+      ...cell.attrs,
+      datasetColumnId: metadata.columns[1].id,
+    }),
+  );
+  expect(planDatasetRepair(broken.doc.firstChild!)).toBeNull();
 });
