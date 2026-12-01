@@ -5,6 +5,12 @@ export const en: Messages = {
   meta: { language: "English", htmlLang: "en", intl: "en" },
 
   dataset: {
+    prepareRepair: "Prepare repair",
+    applyRepair: "Apply repair",
+    repairSummary: (added: number, removed: number, marks: number) =>
+      `New columns: ${added}. Removed: ${removed}. Missing marks: ${marks}.`,
+    repairRemoved: "Charts using these columns will lose their reference:",
+    repairFailed: "The dataset could not be repaired safely.",
     editConfiguration: "Edit configuration",
     applyConfiguration: "Apply configuration",
     cancelEdit: "Cancel editing",
