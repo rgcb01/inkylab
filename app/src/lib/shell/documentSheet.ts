@@ -68,6 +68,13 @@ export type PlotNode = {
     nivel): un bloque puede estar dentro de una cita o una celda de tabla. */
 export const liveMathId = (id: string) => `math:${id}`;
 
+/** Id estable del valor de un componente de circuito (M13, ADR-0014
+    §Diseño), por el mismo motivo que `liveMathId`: para que
+    `CircuitExtension.ts` pueda leer su resultado de vuelta de
+    `calculationResults` con el id exacto que generó esta función. */
+export const circuitComponentId = (circuitId: string, componentId: string) =>
+  `circuit:${circuitId}:${componentId}`;
+
 export function collectDocumentSheet(
   doc: PMNode,
   refsOf: (id: string) => Record<string, string>,
@@ -137,6 +144,33 @@ export function collectDocumentSheet(
           scope,
           page,
         });
+      }
+      return false;
+    }
+    if (node.type.name === "circuit") {
+      if (node.attrs.id) {
+        const circuitId = node.attrs.id as string;
+        let components: unknown[] = [];
+        try {
+          const parsed: unknown = JSON.parse(String(node.attrs.components ?? "[]"));
+          if (Array.isArray(parsed)) components = parsed;
+        } catch {
+          components = [];
+        }
+        for (const raw of components) {
+          const c = raw as { id?: string; kind?: string; name?: string; valueExpr?: string };
+          if (c.kind === "wire" || !c.id || !c.name) continue;
+          const id = circuitComponentId(circuitId, c.id);
+          calc.push({
+            id,
+            source: `${c.name} := ${c.valueExpr ?? ""}`,
+            scope,
+            page,
+            visibility: "public",
+            chapterTitle,
+            refs: refsOf(id),
+          });
+        }
       }
       return false;
     }

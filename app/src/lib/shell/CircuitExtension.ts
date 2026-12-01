@@ -2,6 +2,8 @@ import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core"
 import { insertBlockAtom } from "./insertBlockAtom";
 import { m } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
+import { circuitComponentId } from "./documentSheet";
+import { calculationResults, formatResult } from "./calculationResults.svelte";
 
 /**
  * Bloque de circuito eléctrico (M13, primera porción — ver
@@ -296,6 +298,33 @@ function createCircuitNodeView() {
       return d;
     }
 
+    /** Etiqueta con el nombre y el valor evaluado de un componente
+        (tercera porción, ADR-0014 §Diseño): el valor es una variable
+        real del documento (`name := valueExpr`, inyectada por
+        `collectDocumentSheet` — ver documentSheet.ts), evaluada por el
+        mismo `evaluate_sheet` que cualquier bloque de cálculo. Sin
+        resultado todavía (primera evaluación en vuelo) no dibuja nada;
+        con un error, lo muestra en vez del valor — nunca rompe el
+        render del esquemático (mismo criterio que un bloque de cálculo
+        normal con un error). */
+    function renderValueLabel(
+      shape: CircuitComponent,
+      a: { x: number; y: number },
+      b: { x: number; y: number },
+    ) {
+      if (!shape.name) return;
+      const r = calculationResults.get(editor, circuitComponentId(node.attrs.id, shape.id));
+      if (!r) return;
+      const text = document.createElementNS(svgNS, "text");
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const vertical = shape.rotation === 90 || shape.rotation === 270;
+      text.setAttribute("x", String(mid.x + (vertical ? 10 : 0)));
+      text.setAttribute("y", String(mid.y - (vertical ? 0 : 14)));
+      text.setAttribute("class", r.error ? "circuit-value circuit-value-error" : "circuit-value");
+      text.textContent = r.error ?? `${shape.name} = ${formatResult(r)}`;
+      svg.appendChild(text);
+    }
+
     function renderShapes() {
       svg.replaceChildren();
       const currentSelection = getSelected();
@@ -367,6 +396,8 @@ function createCircuitNodeView() {
           group.append(lead1, plate1, plate2, lead2);
           svg.appendChild(group);
         }
+
+        renderValueLabel(shape, a, b);
       }
 
       // Cables (segunda porción, ADR-0014 §Diseño): cada uno resuelve sus
@@ -441,6 +472,10 @@ function createCircuitNodeView() {
       renderFields();
     };
     render();
+    // Redibuja cuando llega una evaluación nueva del documento (incluida
+    // la de los valores de este mismo circuito) — mismo patrón que
+    // CalculationExtension.ts/mathNodeView.ts.
+    const unsubscribeResults = calculationResults.subscribe(editor, renderShapes);
 
     let dragging:
       | {
@@ -605,6 +640,7 @@ function createCircuitNodeView() {
         return true;
       },
       destroy() {
+        unsubscribeResults();
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
       },

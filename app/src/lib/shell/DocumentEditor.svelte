@@ -1201,6 +1201,14 @@
   .editor-slot :global(.circuit-terminal-pending) {
     fill: var(--document-accent);
   }
+  .editor-slot :global(.circuit-value) {
+    font-family: var(--font-family-ui);
+    font-size: 11px;
+    fill: var(--document-text);
+  }
+  .editor-slot :global(.circuit-value-error) {
+    fill: var(--document-error-text);
+  }
 
   .editor-slot :global(.plot-title-text) {
     fill: var(--document-text);

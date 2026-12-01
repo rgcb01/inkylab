@@ -1,6 +1,75 @@
 import { test, expect, type Page } from "@playwright/test";
 import { newDocument, clickRibbonCommand } from "./ribbonTestUtils";
 
+/** Mismo patrón que table-formulas.spec.ts/calculation-sheet.spec.ts: un
+    mock de `evaluate_sheet` clave-por-fuente-exacta — prueba el cableado
+    del lado cliente (el valor de un componente llega como una definición
+    más, junto a los demás bloques del documento), nunca el álgebra real
+    de unidades (eso ya está probado en units.rs/sheet.rs). */
+type SheetReq = { blocks: { id: string; source: string }[] };
+type MockResult = {
+  value?: number;
+  /** Número a mostrar en `unit` (p. ej. 1 para "1 kΩ") — por defecto
+      igual a `value` si no se da (mismo número, sin reducir a otra
+      unidad), nunca lo calcula de verdad (eso es trabajo de units.rs). */
+  displayValue?: number;
+  unit?: string;
+  error?: string;
+  defines?: string | null;
+};
+
+async function installCircuitSheetMock(page: Page, results: Record<string, MockResult>) {
+  await page.addInitScript((results: Record<string, MockResult>) => {
+    const w = window as unknown as Record<string, unknown>;
+    let next = 1;
+    w.isTauri = true;
+    w.__sheetRequests = [] as SheetReq[];
+    w.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+      transformCallback(cb: unknown) {
+        const id = next++;
+        w[`_${id}`] = cb;
+        return id;
+      },
+      unregisterCallback() {},
+      async invoke(cmd: string, args: Record<string, unknown>) {
+        if (cmd === "file_schema_version") return 6;
+        if (cmd === "plugin:event|listen") return next++;
+        if (cmd === "plugin:fs|read_dir") return [];
+        if (cmd === "evaluate_sheet") {
+          const req = args as unknown as SheetReq;
+          (w.__sheetRequests as SheetReq[]).push(req);
+          return req.blocks.map((b) => {
+            const r = results[b.source] ?? { error: `sin respuesta para ${b.source}` };
+            return {
+              id: b.id,
+              defines: r.defines ?? null,
+              uses: [],
+              value: r.value ?? null,
+              displayValue: r.displayValue ?? r.value ?? null,
+              unit: r.unit ?? "",
+              dimension: "1",
+              error: r.error ?? null,
+            };
+          });
+        }
+        return null;
+      },
+    };
+  }, results);
+}
+
+const lastRequest = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sheetRequests: SheetReq[] }).__sheetRequests.at(-1));
+
+async function addCalc(page: Page, source: string) {
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Cálculo", exact: true }).click();
+  const input = page.locator(".calculation-block").last().locator("input");
+  await input.click();
+  await input.pressSequentially(source);
+}
+
 /**
  * Circuito eléctrico (M13, primera porción) — docs/adr/0014-electrical-circuits.md:
  * resistencia y fuente de tensión DC seleccionables, con terminales
@@ -199,4 +268,76 @@ test("borrar un componente borra también su cable, en un solo paso de deshacer"
   await page.keyboard.press("Control+z");
   await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(1);
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+});
+
+test("el valor de un componente del circuito se puede usar en un cálculo normal del documento", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, displayValue: 1, unit: "kΩ", defines: "R1" },
+    "V1 := 5 V": { value: 5, displayValue: 5, unit: "V", defines: "V1" },
+    "R1 * 2": { value: 2000, displayValue: 2, unit: "kΩ" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page); // R1 := 1 kΩ, V1 := 5 V por defecto
+  await page.keyboard.press("Enter");
+  await addCalc(page, "R1 * 2");
+
+  const result = page.locator(".calculation-block").last().locator(".calculation-result");
+  await expect(result).toContainText("2");
+  await expect(result).toContainText("kΩ");
+
+  // El valor de R1 también se muestra junto al símbolo en el esquemático.
+  await expect(blocks(page).locator(".circuit-value", { hasText: "R1" })).toContainText("1 kΩ");
+});
+
+test("un valor con unidad incompatible para el componente muestra el error del núcleo, sin romper nada", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := abc": { error: "no definida" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-resistor").click();
+  const valueField = blocks(page).getByLabel("Valor");
+  await valueField.fill("abc");
+
+  await expect(blocks(page).locator(".circuit-value-error")).toContainText("no definida");
+  // El resto del circuito sigue ahí, sin romperse.
+  await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(1);
+  await expect(blocks(page).locator(".circuit-source")).toHaveCount(1);
+});
+
+test("dos componentes con el mismo nombre se mandan los dos a evaluar (diagnóstico real de sheet.rs)", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { error: "nombre repetido" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  // `force: true`: un `<line>` de la fuente es geométricamente de 1.5px
+  // de alto — la comprobación de "accionabilidad" de Playwright antes de
+  // clickear puede no confirmarlo como objetivo válido pese a que SÍ
+  // recibe el clic de verdad (confirmado aparte); mismo motivo que otros
+  // elementos SVG delgados de este proyecto necesitan `force` en pruebas,
+  // no un defecto del producto.
+  await blocks(page).locator(".circuit-source line").first().click({ force: true });
+  await blocks(page).getByLabel("Nombre").fill("R1");
+  await blocks(page).getByLabel("Valor").fill("1 kΩ");
+
+  await expect
+    .poll(async () => {
+      const req = await lastRequest(page);
+      return req?.blocks.filter((b) => b.source === "R1 := 1 kΩ").length;
+    })
+    .toBe(2);
 });
