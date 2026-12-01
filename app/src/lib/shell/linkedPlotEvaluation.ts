@@ -3,11 +3,13 @@ import { m } from "../i18n/index.svelte";
 import {
   evaluateLinkedPlotSource,
   resolveLinkedPlotSource,
+  sharedDatasetValidator,
   type DatasetPlotReference,
   type LinkedPlotError,
   type ResolvedPlotSource,
 } from "./linkedPlotSource";
 import type { PlotResult } from "./plotResults.svelte";
+import { validateDataset } from "./datasetPreview";
 
 export type LinkedPlotRequest = { id: string; resolved: ResolvedPlotSource };
 
@@ -46,12 +48,15 @@ function diagnostic(error: LinkedPlotError): string {
   }
 }
 
-export async function evaluateLinkedPlot(request: LinkedPlotRequest): Promise<PlotResult> {
+export async function evaluateLinkedPlot(
+  request: LinkedPlotRequest,
+  validate: typeof validateDataset = validateDataset,
+): Promise<PlotResult> {
   const { id, resolved } = request;
   if (resolved.status === "invalid") {
     return { id, samples: [], error: diagnostic(resolved.error) };
   }
-  const result = await evaluateLinkedPlotSource(resolved.source);
+  const result = await evaluateLinkedPlotSource(resolved.source, validate);
   if (result.status === "invalid") {
     return { id, samples: [], error: diagnostic(result.error) };
   }
@@ -61,4 +66,10 @@ export async function evaluateLinkedPlot(request: LinkedPlotRequest): Promise<Pl
     error: null,
     dimensions: { x: result.xDimension, y: result.yDimension },
   };
+}
+
+
+export function evaluateLinkedPlots(requests: LinkedPlotRequest[]): Promise<PlotResult[]> {
+  const validate = sharedDatasetValidator();
+  return Promise.all(requests.map((request) => evaluateLinkedPlot(request, validate)));
 }
