@@ -359,3 +359,112 @@ test("sin documento abierto, el comando Circuito está deshabilitado", async ({ 
   await page.goto("/");
   await expect(await ribbonCommandLocator(page, "Circuito", "Contenido científico")).toBeDisabled();
 });
+
+test("escribir carácter por carácter en Nombre y Valor no pierde el foco", async ({ page }) => {
+  // Regresión de la revisión final: cada tecla llama a commit(), que
+  // dispara update() -> render() -> renderFields(); reconstruir el campo
+  // en cada tecla (antes de este fix) le hacía perder el foco a la
+  // primera, y las pruebas con `.fill()` (un solo evento) nunca lo
+  // notaban.
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-resistor").click();
+
+  const nameField = blocks(page).getByLabel("Nombre");
+  await nameField.click();
+  await page.keyboard.press("End");
+  await nameField.pressSequentially("xyz");
+  await expect(nameField).toHaveValue("R1xyz");
+  await expect(nameField).toBeFocused();
+
+  const valueField = blocks(page).getByLabel("Valor");
+  await valueField.click();
+  await page.keyboard.press("End");
+  await valueField.pressSequentially("0");
+  await expect(valueField).toHaveValue("1 kΩ0");
+  await expect(valueField).toBeFocused();
+});
+
+test("rotar 180°/270° invierte la polaridad de la fuente, no solo 90°", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  const wire = blocks(page).locator(".circuit-wire");
+  const read = async () => ({ x2: await wire.getAttribute("x2"), y2: await wire.getAttribute("y2") });
+
+  // Una sola selección inicial: rotar no deselecciona (la selección
+  // sigue siendo la misma forma mientras no se la deselecciona a
+  // propósito), así que cuatro clics seguidos en "Rotar" recorren las
+  // cuatro orientaciones sin volver a seleccionar entre uno y otro —
+  // reseleccionar la fuente clickeándola de nuevo es frágil una vez que
+  // la polaridad se invierte (el trazo largo "+" puede terminar justo
+  // donde empieza el cable, que queda encima).
+  await blocks(page).locator(".circuit-source line").first().click({ force: true });
+  const rot0 = await read();
+  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  const rot90 = await read();
+  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  const rot180 = await read();
+  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  const rot270 = await read();
+  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  const rot360 = await read();
+
+  // El terminal "a" (al que sigue el cable) es el punto de anclaje
+  // (x, y) tal cual en 0°/90° — sin voltear, las dos rotaciones
+  // comparten ese mismo punto, así que rot90 == rot0 es lo esperado,
+  // no un bug. El cambio real ocurre al cruzar a 180°/270°: ahí "a"
+  // pasa a ser el OTRO extremo — sin el fix de esta revisión, 180°
+  // habría quedado idéntico a 0° (ninguna inversión de polaridad).
+  expect(rot180).not.toEqual(rot0);
+  expect(rot270).not.toEqual(rot90);
+  // Una vuelta completa (360°) recupera exactamente el punto original
+  // — sin residuo de ningún tipo.
+  expect(rot360).toEqual(rot0);
+});
+
+test("borrar el origen pendiente de un cable nunca confirma un cable colgante", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  // Seleccionar la MISMA resistencia (en modo Cable, un clic fuera de un
+  // terminal selecciona como siempre) y borrarla con el origen todavía
+  // pendiente.
+  await blocks(page).locator(".circuit-resistor").click();
+  await blocks(page).getByRole("button", { name: "Eliminar componente" }).click();
+  await clickTerminal(page, ".circuit-source", "a");
+
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(0);
+  // Deshacer/rehacer no debería tampoco resucitar un cable colgante; si
+  // `handleTerminalClick` hubiera confirmado uno igual, esto lo expondría.
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+Shift+z");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(0);
+});
+
+test("Rotar y Eliminar componente están deshabilitados sin ninguna selección", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await expect(blocks(page).getByRole("button", { name: "Rotar" })).toBeDisabled();
+  await expect(blocks(page).getByRole("button", { name: "Eliminar componente" })).toBeDisabled();
+
+  await blocks(page).locator(".circuit-resistor").click();
+  await expect(blocks(page).getByRole("button", { name: "Rotar" })).toBeEnabled();
+  await expect(blocks(page).getByRole("button", { name: "Eliminar componente" })).toBeEnabled();
+});

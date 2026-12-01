@@ -1115,6 +1115,10 @@
   .editor-slot :global(.circuit-tool-button:hover:not(:disabled)) {
     border-color: var(--document-accent);
   }
+  .editor-slot :global(.circuit-tool-button:disabled) {
+    color: var(--document-text-secondary);
+    cursor: not-allowed;
+  }
   .editor-slot :global(.circuit-fields) {
     display: flex;
     flex-wrap: wrap;

@@ -128,9 +128,21 @@ function clientToSvg(
     mismo cuidado que ADR-0011 §Quinta porción. */
 export function terminalsOf(shape: CircuitComponent): { a: { x: number; y: number }; b: { x: number; y: number } } {
   const horizontal = shape.rotation === 0 || shape.rotation === 180;
-  return horizontal
-    ? { a: { x: shape.x, y: shape.y }, b: { x: shape.x + SYMBOL_WIDTH, y: shape.y } }
-    : { a: { x: shape.x, y: shape.y }, b: { x: shape.x, y: shape.y + SYMBOL_WIDTH } };
+  const p1 = { x: shape.x, y: shape.y };
+  const p2 = horizontal
+    ? { x: shape.x + SYMBOL_WIDTH, y: shape.y }
+    : { x: shape.x, y: shape.y + SYMBOL_WIDTH };
+  // Un segmento de dos puntos tiene simetría de 180°: rotar 90° dos veces
+  // vuelve a los MISMOS dos puntos absolutos, nunca a una tercera
+  // orientación — por eso 180°/270° reusan el par de 0°/90° (sin
+  // residuo de coma flotante, revisión final). Pero SÍ hace falta
+  // intercambiar qué punto es "a" y cuál "b": para una resistencia
+  // (simétrica) no cambia nada visible, pero para la fuente DC la placa
+  // larga (+) siempre se dibuja junto a "a" — sin este intercambio, la
+  // polaridad quedaría fija sin importar cuánto se rotara (encontrado en
+  // revisión final: Rotar parecía no hacer nada cada segunda pulsación).
+  const flipped = shape.rotation === 180 || shape.rotation === 270;
+  return flipped ? { a: p2, b: p1 } : { a: p1, b: p2 };
 }
 
 function createCircuitNodeView() {
@@ -240,9 +252,44 @@ function createCircuitNodeView() {
       return wrap;
     }
 
+    /** Qué selección tiene armados los campos ahora mismo — `undefined`
+        antes del primer render (nunca coincide con nada, así que el
+        primer `renderFields()` siempre construye). Evita reconstruir el
+        DOM de los campos en cada tecla: `replace()` llama a `commit()`,
+        que dispara `update()` → `render()` → `renderFields()` por cada
+        evento `input` — reconstruir siempre (`fields.replaceChildren()`
+        incondicional) destruye el `<input>` que el usuario está
+        escribiendo y le hace perder el foco a la primera tecla
+        (encontrado en la revisión final de esta porción: con
+        `locator.fill()`, que pone el valor entero de una vez, las
+        pruebas nunca lo notaron). */
+    let fieldsForSelection: string | null | undefined;
+
     function renderFields() {
-      fields.replaceChildren();
       const shape = selectedShape();
+      // Nunca un botón que no hace nada (CLAUDE.md: "nada de funcionalidad
+      // decorativa o botones falsos") — mismo criterio que
+      // `deleteButton.disabled` en DiagramExtension.ts, extendido aquí a
+      // "Rotar" (que además no aplica a un cable, sin rotación propia).
+      deleteButton.disabled = !shape;
+      rotateButton.disabled = !shape || shape.kind === "wire";
+      const key = !shape ? null : shape.id;
+      if (key === fieldsForSelection) {
+        // Misma selección que ya tiene sus campos armados: solo refrescar
+        // los que NO tienen el foco (p. ej. X/Y tras un arrastre), para
+        // que escribir en Nombre/Valor nunca se interrumpa a sí mismo.
+        if (shape && shape.kind !== "wire") {
+          const inputs = fields.querySelectorAll<HTMLInputElement>(".circuit-field-input");
+          const [xInput, yInput, nameInput, valueInput] = inputs;
+          if (document.activeElement !== xInput) xInput.value = String(shape.x);
+          if (document.activeElement !== yInput) yInput.value = String(shape.y);
+          if (document.activeElement !== nameInput) nameInput.value = shape.name;
+          if (document.activeElement !== valueInput) valueInput.value = shape.valueExpr;
+        }
+        return;
+      }
+      fieldsForSelection = key;
+      fields.replaceChildren();
       if (!shape) {
         const hint = document.createElement("span");
         hint.className = "circuit-no-selection";
@@ -536,7 +583,12 @@ function createCircuitNodeView() {
       }
       const isSame =
         pendingWireFrom.componentId === componentId && pendingWireFrom.terminal === terminal;
-      if (!isSame) {
+      // Segunda línea de defensa (además de limpiar `pendingWireFrom` al
+      // borrar su componente, arriba): nunca confirmar un cable cuyo
+      // origen ya no exista, sin importar por qué camino haya quedado
+      // obsoleto.
+      const originStillExists = shapes.some((s) => s.id === pendingWireFrom!.componentId);
+      if (!isSame && originStillExists) {
         commit([
           ...shapes,
           { id: newId(), kind: "wire", from: pendingWireFrom, to: { componentId, terminal } },
@@ -604,6 +656,13 @@ function createCircuitNodeView() {
       );
       commit(remaining);
       setSelected(null);
+      // Si el componente borrado era el origen pendiente de un cable (modo
+      // "Cable" activo, un terminal ya marcado), ese origen deja de
+      // existir — sin esto, el próximo clic en OTRO terminal confirmaría
+      // un WireShape apuntando a un id ya borrado (encontrado en revisión
+      // final; mismo motivo que DiagramExtension.ts limpia
+      // pendingConnectFrom al borrar su forma de origen).
+      if (pendingWireFrom?.componentId === selected) pendingWireFrom = null;
       render();
     });
 
@@ -636,6 +695,9 @@ function createCircuitNodeView() {
         shapes = parseComponents(node.attrs.components);
         const selected = getSelected();
         if (selected && !shapes.some((s) => s.id === selected)) setSelected(null);
+        if (pendingWireFrom && !shapes.some((s) => s.id === pendingWireFrom!.componentId)) {
+          pendingWireFrom = null;
+        }
         render();
         return true;
       },
