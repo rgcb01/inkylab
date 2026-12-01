@@ -154,7 +154,6 @@ test("rejects malformed results and IPC failures", async () => {
   ).toEqual({ status: "invalid", error: { code: "engineUnavailable" } });
 });
 
-
 test("many graphs sharing a table use one validation per batch and never reuse edited rows", async () => {
   const resolved = resolveLinkedPlotSource(schema.node("doc", null, table()), reference);
   if (resolved.status !== "ready") throw new Error("Expected source");
