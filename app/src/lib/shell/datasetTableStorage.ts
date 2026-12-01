@@ -190,3 +190,41 @@ export function attachDataset(
   }
   return tr;
 }
+
+
+/** Update semantics only: preserve table, column identities and cell text.
+ * The caller must first validate the proposed configuration with Rust. */
+export function updateDatasetConfiguration(
+  state: EditorState,
+  tablePos: number,
+  expectedTable: PMNode,
+  metadata: DatasetMetadata,
+): Transaction | null {
+  const table = state.doc.nodeAt(tablePos);
+  if (!table || table !== expectedTable) return null;
+  const stored = readStoredDataset(table);
+  const proposed = parseDatasetMetadata(JSON.stringify(metadata));
+  if (stored.status !== "ready" || !proposed || proposed.id !== stored.metadata.id) {
+    return null;
+  }
+  const columns = stored.metadata.columns;
+  if (
+    proposed.columns.length !== columns.length ||
+    proposed.columns.some((column, index) => column.id !== columns[index].id)
+  ) {
+    return null;
+  }
+  const grid = plainGrid(table);
+  if (!grid || (proposed.firstRowHeader && grid.length < 2)) return null;
+
+  let matches = 0;
+  state.doc.descendants((node) => {
+    const raw: unknown = node.attrs.datasetMetadata;
+    if (typeof raw === "string" && parseDatasetMetadata(raw)?.id === proposed.id) matches++;
+  });
+  if (matches !== 1) return null;
+
+  const raw = JSON.stringify(proposed);
+  if (table.attrs.datasetMetadata === raw) return null;
+  return state.tr.setNodeMarkup(tablePos, undefined, { ...table.attrs, datasetMetadata: raw });
+}
