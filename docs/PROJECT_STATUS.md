@@ -400,10 +400,53 @@ desactivar el snapping, arrastrar desde el borde de una forma para crear
 un conector (hoy solo el botón + dos clics), restricciones, cotas con
 unidad real, más formas, integración con el inspector de propiedades.
 
-**Próximo rumbo**: con M08–M10 hechos, cinco porciones de M11 y cinco de
-M12 listas, sigue profundizar M11 (dispersión con regresión lineal)
-y/o M12 (restricciones, redimensionar con manijas) — el usuario pidió
-avanzar en ambos. Ver ROADMAP.md §Backlog ordenado.
+**M13 — Ingeniería eléctrica**: primera porción implementada (2026-12-01,
+ADR-0014) — "esquemático primero" (decisión del usuario): nuevo tipo de
+nodo `circuit` (`CircuitExtension.ts`), deliberadamente separado del
+`circuit` de M12 porque un componente de circuito tiene terminales FIJOS
+(offsets según tipo+rotación) en vez de formas libres conectadas centro a
+centro. Conjunto mínimo: resistencia y fuente (símbolo ANSI zigzag/placas)
+más cable; un cable nunca guarda sus propias coordenadas, siempre resuelve
+sus extremos en vivo desde la geometría actual del componente referenciado
+(mismo principio de "nunca una referencia obsoleta" que los conectores de
+M12). Rotación exacta en pasos de 90° con `terminalsOf()`, que explota la
+simetría de 180° de un segmento de dos terminales reutilizando el mismo
+par de puntos para {0°,180°} y {90°,270°} pero intercambiando cuál punto
+es "a"/"b" en los flipeados, para que la polaridad de la fuente
+efectivamente se invierta al rotar. El valor de cada componente
+(`"1 kΩ"`, `"5 V"`) es una variable real del documento: `documentSheet.ts`
+inyecta cada componente nombrado como un `SheetBlock` (`circuitComponentId`)
+evaluado por el mismo comando Rust `evaluate_sheet` que un cálculo
+ordinario, heredando gratis las reglas de alcance por capítulo/página de
+ADR-0007 — cero código Rust nuevo, cero cambio de esquema de archivo.
+Ribbon (pestaña Insertar → grupo "Contenido científico"), i18n ES/EN.
+18 pruebas E2E nuevas (`circuit.spec.ts`), suite completa 487/487.
+Revisión final con dos pasadas independientes de contexto fresco
+(convergentes): corrigió un bug Critical real (cada pulsación de teclado
+en un campo reconstruía todo el DOM de campos y perdía el foco — patrón
+"update→render→renderFields siempre `replaceChildren()`", invisible para
+Playwright porque `.fill()` no tipea carácter por carácter) y dos
+Important (la polaridad no se invertía al rotar 180°/270° porque
+`terminalsOf()` daba el mismo punto para 0°/180°; crear un cable dejaba
+un origen pendiente colgante si el componente de origen se borraba antes
+de completar la conexión). Verificado nativamente (WebView2 real, no
+mock): valores evaluados por el motor real ("R1 = 1 kΩ", "V1 = 5 V"),
+cable+rotación del M4, y — tras la corrección — rotación de la fuente en
+las 4 orientaciones (0°/90° comparten punto, como se espera; 180°/270°
+difieren, confirmando el fix de polaridad) y escritura real tecla por
+tecla sin perder foco (`"R1xyz"` completo). Ver
+`docs/screenshots/circuit-native-*.png`. Diferido deliberadamente: ruta
+de teclado completa para el esquemático (hoy solo mouse — mitigado
+parcialmente con botones deshabilitados cuando no aplican), hit-area del
+cable delgada en pruebas (solo afecta Playwright, no la app real), mensaje
+de error genérico para nombre inválido, sin límites de lienzo. Ver
+ADR-0014 §Verificado / §Pendiente.
+
+**Próximo rumbo**: con M08–M10 hechos, cinco porciones de M11, seis de
+M12 y la primera de M13 listas, sigue profundizar M13 (resolución de
+circuito: ley de Ohm, validación de topología) y/o accesibilidad por
+teclado del esquemático, y/o M11/M12 — a definir con el usuario. Ver
+ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 

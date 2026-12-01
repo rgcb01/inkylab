@@ -54,7 +54,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 | M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | **Hecho — M04, M05 y M06 cerrados** |
 | M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | **Hecho — M07, M08 y M09 cerrados** |
 | M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos, dataset de puntos propios, personalización y gráfico de barras hechos; dispersión con regresión pendiente); **M12 en progreso** (arquitectura, formas simples seleccionables, snapping a grilla/otras formas/ángulos y conectores hechos; restricciones pendientes) |
-| M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Pendiente |
+| M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Parcial — **M13 en progreso** (modelo esquemático: resistencia, fuente, cable con terminales fijos y valor real vía el motor de expresiones hechos; resolución de circuito pendiente) |
 | M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. | XL | Pendiente |
 | M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. | L | Pendiente |
 | M21–M23 | Extensiones, CLI/headless y multiplataforma. SDK y paquetes versionados. | L | Pendiente |
@@ -153,6 +153,20 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      desde el borde para crear un conector, restricciones, cotas con
      unidad real, más formas, integración con el inspector de propiedades
      (ver ADR-0011 §Pendiente).
+   - **M13**: ingeniería eléctrica. ~~Primera porción (modelo esquemático:
+     nodo `circuit` independiente de los diagramas de M12 por tener
+     terminales fijos en vez de formas libres; resistencia y fuente con
+     símbolo ANSI, rotación en pasos de 90°; cable entre terminales que
+     nunca guarda sus propias coordenadas, solo referencias que se
+     resuelven en cada render; el valor de cada componente es una
+     variable real del documento evaluada por el mismo motor
+     `evaluate_sheet` que los cálculos, heredando alcance por
+     capítulo/página sin cambio de esquema)~~ hecha (ADR-0014); pendiente:
+     resolución de circuito (ley de Ohm, validación de topología), ruta
+     de teclado completa para seleccionar un componente/crear un
+     cable/rotar (hoy solo mouse), más componentes, snapping de un
+     componente a otro, integración con el inspector de propiedades
+     (ver ADR-0014 §Pendiente).
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
    word" — cerrar los huecos de paridad con Word documentados en
