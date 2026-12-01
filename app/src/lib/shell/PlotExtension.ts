@@ -6,7 +6,7 @@ import { m, i18n } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import { collectDocumentSheet, type SheetBlock, type PlotNode } from "./documentSheet";
 import { plotResults, type PlotResult, type PlotSample } from "./plotResults.svelte";
-import { collectLinkedPlots, evaluateLinkedPlot } from "./linkedPlotEvaluation";
+import { collectLinkedPlots, evaluateLinkedPlots } from "./linkedPlotEvaluation";
 import { linkedDatasetChoices } from "./linkedPlotSource";
 
 /**
@@ -156,7 +156,7 @@ function plotPlugin(editor: Editor) {
           timer = undefined;
           if (view.isDestroyed || mine !== seq) return;
           const ordinary = plots.length ? evaluatePlots(calc, plots) : Promise.resolve([]);
-          const live = Promise.all(linked.map(evaluateLinkedPlot));
+          const live = evaluateLinkedPlots(linked);
           void Promise.all([ordinary, live]).then(([legacy, sources]) => {
             if (mine !== seq || view.isDestroyed) return;
             plotResults.set(editor, [...legacy, ...sources]);
