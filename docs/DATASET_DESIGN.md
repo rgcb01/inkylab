@@ -202,3 +202,16 @@ Tres pruebas de transacción cubren pérdida de marcas, sustitución
 de columnas y conflicto. No cambia el esquema 16. Falta comprobar
 la interacción de comandos reales de tabla, undo/redo, corte/movimiento
 y recuperación en la aplicación nativa.
+
+## M10.5c — historial científico (en revisión)
+
+La asociación inicial, edición de configuración y reparación estructural
+son transacciones atómicas con closeHistory para separarlas de la
+operación anterior. Undo/redo restaura el documento y sus identidades
+originales, no vuelve a generar UUID ni guarda resultados derivados.
+Las gráficas vinculadas recalculan a partir de la revisión restaurada.
+
+Dos pruebas de historial ProseMirror comparan documentos completos
+antes y después de undo/redo; se amplía la prueba E2E de gráfica
+vinculada para restaurar datos inválidos y volver al diagnóstico.
+La política de corte/movimiento y las pruebas nativas siguen pendientes.
