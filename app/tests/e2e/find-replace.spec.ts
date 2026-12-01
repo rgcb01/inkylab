@@ -205,11 +205,16 @@ test("ir a una coincidencia lejana desplaza la vista hasta ella", async ({ page 
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();
+  // `insertText` en vez de `type`: inserta cada línea de una vez (sin
+  // despachar una tecla por carácter) — con `type`, escribir 60 líneas de
+  // relleno carácter por carácter podía superar el timeout de 30s de la
+  // prueba bajo carga (confirmado con `--repeat-each`, encontrado al traer
+  // el trabajo de otra rama que amplió mucho la suite).
   for (let i = 0; i < 60; i++) {
-    await page.keyboard.type("línea de relleno");
+    await page.keyboard.insertText("línea de relleno");
     await page.keyboard.press("Enter");
   }
-  await page.keyboard.type("buscame aqui");
+  await page.keyboard.insertText("buscame aqui");
   const scrollContainer = page.locator(".app-shell-workspace");
   await scrollContainer.evaluate((el) => {
     el.scrollTop = 0;
