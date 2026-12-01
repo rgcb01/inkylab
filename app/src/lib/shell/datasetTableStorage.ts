@@ -191,7 +191,6 @@ export function attachDataset(
   return tr;
 }
 
-
 /** Update semantics only: preserve table, column identities and cell text.
  * The caller must first validate the proposed configuration with Rust. */
 export function updateDatasetConfiguration(
