@@ -606,6 +606,15 @@ test("una gráfica vinculada se actualiza al editar su tabla y no conserva muest
   await expect(points).toHaveCount(0);
   await expect(editor.locator(".plot-error")).toContainText("Coordenada ausente.");
   await expect(editor.locator(".plot-error")).toContainText("Fila 3");
+  await page.keyboard.press("Control+z");
+  await expect(points).toHaveCount(3);
+  await expect(editor.locator(".plot-error")).toBeHidden();
+  await expect(editor.locator(".plot-source-select")).toHaveValue(dataset);
+  await expect(editor.locator(".plot-x-column")).toHaveValue(x);
+  await expect(editor.locator(".plot-y-column")).toHaveValue(y);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(points).toHaveCount(0);
+  await expect(editor.locator(".plot-error")).toContainText("Coordenada ausente.");
 });
 
 test("esquema 15 conserva los puntos manuales al guardar en 16", async ({ page }) => {
