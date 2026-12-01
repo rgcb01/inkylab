@@ -8,6 +8,10 @@ export const es = {
   meta: { language: "Español", htmlLang: "es", intl: "es" },
 
   dataset: {
+    editConfiguration: "Editar configuración",
+    applyConfiguration: "Aplicar configuración",
+    cancelEdit: "Cancelar edición",
+    editHint: "Los cambios de unidad y tipo reinterpretan los datos sin modificar su texto.",
     title: "Dataset científico",
     attach: "Guardar configuración del dataset",
     storedHint: "Configuración guardada en el documento. Los datos se editan en la tabla.",
