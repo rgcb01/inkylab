@@ -796,7 +796,6 @@ test("Rotar y Eliminar componente están deshabilitados sin ninguna selección",
   await expect(blocks(page).getByRole("button", { name: "Eliminar componente" })).toBeEnabled();
 });
 
-
 test("una respuesta asíncrona del circuito conserva terminales y cables interactivos", async ({
   page,
 }) => {
@@ -817,11 +816,10 @@ test("una respuesta asíncrona del circuito conserva terminales y cables interac
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          typeof (window as unknown as Record<string, unknown>).__releaseCircuitSolve ===
-          "function",
-      ),
+      page.evaluate(() => {
+        const w = window as unknown as Record<string, unknown>;
+        return typeof w.__releaseCircuitSolve === "function";
+      }),
     )
     .toBe(true);
 
