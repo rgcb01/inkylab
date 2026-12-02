@@ -105,7 +105,9 @@ impl CircuitError {
     pub fn message(&self, lang: crate::expression::Lang) -> String {
         use crate::expression::Lang;
         match (lang, self) {
-            (Lang::Es, CircuitError::Open) => "Circuito abierto: algún terminal no está conectado".into(),
+            (Lang::Es, CircuitError::Open) => {
+                "Circuito abierto: algún terminal no está conectado".into()
+            }
             (Lang::En, CircuitError::Open) => "Open circuit: some terminal is not connected".into(),
             (Lang::Es, CircuitError::Short) => "Cortocircuito".into(),
             (Lang::En, CircuitError::Short) => "Short circuit".into(),
@@ -115,11 +117,11 @@ impl CircuitError {
             (Lang::En, CircuitError::MultipleSources) => {
                 "Not supported yet: more than one source".into()
             }
-            (Lang::Es, CircuitError::NoSource) => "Sin fuente: no hay corriente que calcular".into(),
-            (Lang::En, CircuitError::NoSource) => "No source: no current to compute".into(),
-            (Lang::Es, CircuitError::Parallel) => {
-                "No soportado todavía: rama en paralelo".into()
+            (Lang::Es, CircuitError::NoSource) => {
+                "Sin fuente: no hay corriente que calcular".into()
             }
+            (Lang::En, CircuitError::NoSource) => "No source: no current to compute".into(),
+            (Lang::Es, CircuitError::Parallel) => "No soportado todavía: rama en paralelo".into(),
             (Lang::En, CircuitError::Parallel) => "Not supported yet: parallel branch".into(),
             (Lang::Es, CircuitError::InvalidComponent(label, msg)) => format!("«{label}»: {msg}"),
             (Lang::En, CircuitError::InvalidComponent(label, msg)) => format!("'{label}': {msg}"),
@@ -138,9 +140,7 @@ impl CircuitError {
             (Lang::Es, CircuitError::Overflow) => {
                 "El resultado es demasiado grande para representarse".into()
             }
-            (Lang::En, CircuitError::Overflow) => {
-                "The result is too large to represent".into()
-            }
+            (Lang::En, CircuitError::Overflow) => "The result is too large to represent".into(),
             (Lang::Es, CircuitError::UndefinedComponent) => "no definido".into(),
             (Lang::En, CircuitError::UndefinedComponent) => "not defined".into(),
         }
@@ -214,7 +214,10 @@ pub fn solve_series(
                         ComponentKind::Resistor => "Ω",
                         ComponentKind::Source => "V",
                     };
-                    return Err(CircuitError::IncompatibleUnit(c.label.clone(), expected_symbol));
+                    return Err(CircuitError::IncompatibleUnit(
+                        c.label.clone(),
+                        expected_symbol,
+                    ));
                 }
                 // Una resistencia pasiva nunca es negativa — sin sentido
                 // físico, y calcularla igual produciría una corriente con
@@ -233,8 +236,14 @@ pub fn solve_series(
     // formen).
     let all_terminals = components.iter().flat_map(|c| {
         [
-            Terminal2 { component_id: c.id.clone(), terminal: TerminalSide::A },
-            Terminal2 { component_id: c.id.clone(), terminal: TerminalSide::B },
+            Terminal2 {
+                component_id: c.id.clone(),
+                terminal: TerminalSide::A,
+            },
+            Terminal2 {
+                component_id: c.id.clone(),
+                terminal: TerminalSide::B,
+            },
         ]
     });
     let mut uf = UnionFind::new(all_terminals);
@@ -246,8 +255,14 @@ pub fn solve_series(
     // un mismo componente lo puentea: cortocircuito, sin importar el resto
     // de la topología.
     for c in components {
-        let a = Terminal2 { component_id: c.id.clone(), terminal: TerminalSide::A };
-        let b = Terminal2 { component_id: c.id.clone(), terminal: TerminalSide::B };
+        let a = Terminal2 {
+            component_id: c.id.clone(),
+            terminal: TerminalSide::A,
+        };
+        let b = Terminal2 {
+            component_id: c.id.clone(),
+            terminal: TerminalSide::B,
+        };
         if uf.find(&a) == uf.find(&b) {
             return Err(CircuitError::Short);
         }
@@ -262,7 +277,10 @@ pub fn solve_series(
     let mut degree: HashMap<Terminal2, usize> = HashMap::new();
     for c in components {
         for side in [TerminalSide::A, TerminalSide::B] {
-            let key = Terminal2 { component_id: c.id.clone(), terminal: side };
+            let key = Terminal2 {
+                component_id: c.id.clone(),
+                terminal: side,
+            };
             let root = uf.find(&key);
             *degree.entry(root).or_insert(0) += 1;
         }
@@ -286,7 +304,10 @@ pub fn solve_series(
         let mut map: HashMap<Terminal2, Vec<String>> = HashMap::new();
         for c in components {
             for side in [TerminalSide::A, TerminalSide::B] {
-                let key = Terminal2 { component_id: c.id.clone(), terminal: side };
+                let key = Terminal2 {
+                    component_id: c.id.clone(),
+                    terminal: side,
+                };
                 let root = uf.find(&key);
                 map.entry(root).or_default().push(c.id.clone());
             }
@@ -298,7 +319,10 @@ pub fn solve_series(
             continue;
         }
         for side in [TerminalSide::A, TerminalSide::B] {
-            let key = Terminal2 { component_id: id.clone(), terminal: side };
+            let key = Terminal2 {
+                component_id: id.clone(),
+                terminal: side,
+            };
             let root = uf.find(&key);
             for neighbor in by_node.get(&root).into_iter().flatten() {
                 if !visited.contains(neighbor) {
@@ -360,10 +384,19 @@ pub fn solve_series(
             }
             ComponentKind::Source => None,
         };
-        solved.push((c.id.clone(), ComponentSolution { current, voltage_drop }));
+        solved.push((
+            c.id.clone(),
+            ComponentSolution {
+                current,
+                voltage_drop,
+            },
+        ));
     }
 
-    Ok(CircuitSolution { current, components: solved })
+    Ok(CircuitSolution {
+        current,
+        components: solved,
+    })
 }
 
 #[cfg(test)]
@@ -372,15 +405,29 @@ mod tests {
     use crate::units::unit;
 
     fn q(value: f64, symbol: &str) -> Quantity {
-        Quantity { value, dim: unit(symbol).unwrap().dim }
+        Quantity {
+            value,
+            dim: unit(symbol).unwrap().dim,
+        }
     }
     fn comp(id: &str, kind: ComponentKind, value: Quantity) -> SeriesComponent {
-        SeriesComponent { id: id.into(), kind, value: Ok(value), label: id.into() }
+        SeriesComponent {
+            id: id.into(),
+            kind,
+            value: Ok(value),
+            label: id.into(),
+        }
     }
     fn wire(from_id: &str, from_t: TerminalSide, to_id: &str, to_t: TerminalSide) -> SeriesWire {
         SeriesWire {
-            from: Terminal2 { component_id: from_id.into(), terminal: from_t },
-            to: Terminal2 { component_id: to_id.into(), terminal: to_t },
+            from: Terminal2 {
+                component_id: from_id.into(),
+                terminal: from_t,
+            },
+            to: Terminal2 {
+                component_id: to_id.into(),
+                terminal: to_t,
+            },
         }
     }
 
@@ -467,7 +514,10 @@ mod tests {
             wire("v1", TerminalSide::B, "v2", TerminalSide::A),
             wire("v2", TerminalSide::B, "v1", TerminalSide::A),
         ];
-        assert_eq!(solve_series(&components, &wires), Err(CircuitError::MultipleSources));
+        assert_eq!(
+            solve_series(&components, &wires),
+            Err(CircuitError::MultipleSources)
+        );
     }
 
     #[test]
@@ -480,7 +530,10 @@ mod tests {
             wire("r1", TerminalSide::B, "r2", TerminalSide::A),
             wire("r2", TerminalSide::B, "r1", TerminalSide::A),
         ];
-        assert_eq!(solve_series(&components, &wires), Err(CircuitError::NoSource));
+        assert_eq!(
+            solve_series(&components, &wires),
+            Err(CircuitError::NoSource)
+        );
     }
 
     #[test]
@@ -496,7 +549,10 @@ mod tests {
             wire("r1", TerminalSide::B, "v1", TerminalSide::B),
             wire("r2", TerminalSide::B, "v1", TerminalSide::B),
         ];
-        assert_eq!(solve_series(&components, &wires), Err(CircuitError::Parallel));
+        assert_eq!(
+            solve_series(&components, &wires),
+            Err(CircuitError::Parallel)
+        );
     }
 
     #[test]
@@ -587,6 +643,9 @@ mod tests {
             wire("r1", TerminalSide::B, "v1", TerminalSide::A),
             wire("v1", TerminalSide::B, "r1", TerminalSide::A),
         ];
-        assert_eq!(solve_series(&components, &wires), Err(CircuitError::Overflow));
+        assert_eq!(
+            solve_series(&components, &wires),
+            Err(CircuitError::Overflow)
+        );
     }
 }
