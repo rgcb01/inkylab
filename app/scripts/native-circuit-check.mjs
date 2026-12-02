@@ -113,6 +113,21 @@ await page.keyboard.press("End");
 await page.keyboard.type("xyz", { delay: 60 });
 out.nameAfterTyping = await nameField.inputValue();
 
+// Revisión final (M13, segunda porción, ADR-0014 §Pendiente): cerrar el
+// lazo con el cable que falta (fuente.b -> resistencia.a) y confirmar,
+// contra el núcleo REAL (no el mock de circuit.spec.ts), que la corriente
+// y la caída de tensión mostradas junto al esquemático son las de la ley
+// de Ohm de verdad (I = V / R), no un número de adorno. El modo "Cable"
+// sigue activo desde el primer wire de este script (nunca se desactivó),
+// así que los terminales siguen siendo clicables directamente.
+await clickTerminal(sourceId, "b");
+await clickTerminal(resistorId, "a");
+await page.waitForTimeout(500);
+out.seriesSolved = await circuit.locator(".circuit-result").allTextContents();
+out.diagnosticAfterClosing = await circuit.locator(".circuit-diagnostic").count();
+
+await slot.screenshot({ path: path.join(outDir, "circuit-native-solved.png") });
+
 // Cerrar sin guardar.
 await page.keyboard.press("Control+w");
 const dont = page.getByRole("button", { name: /^(No guardar|Don't save)$/ });
