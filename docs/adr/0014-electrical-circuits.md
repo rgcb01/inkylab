@@ -1,11 +1,12 @@
-# ADR-0014: Circuitos eléctricos — esquemático semántico (M13, primera porción)
+# ADR-0014: Circuitos eléctricos — esquemático semántico y resolución serie (M13)
 
 ## Estado
 
-Aceptada la arquitectura y la primera porción (2026-12-01): resistencia,
+Aceptada la arquitectura, la primera porción (2026-12-01: resistencia,
 fuente de tensión DC y cable, con terminales fijos, conectividad real y
-valor semántico con unidad — sin resolución de circuito todavía (ver
-"Pendiente").
+valor semántico con unidad) y la segunda porción (2026-12-01: resolución
+de circuito serie con ley de Ohm, ver "Segunda porción" abajo) — sin
+análisis nodal general ni más piezas todavía (ver "Pendiente").
 
 ## Contexto
 
@@ -185,17 +186,69 @@ sheet.rs); sin límites de lienzo (arrastrar o el desplazamiento de
 `shapes.length*20` al agregar puede sacar un componente del
 `viewBox` visible tras varias piezas).
 
-## Pendiente (fuera de esta porción)
+## Segunda porción: resolución de circuito serie (ley de Ohm)
+
+Implementada (2026-12-01) — plan completo en
+`docs/superpowers/plans/2026-12-01-circuit-series-ohm.md`. El usuario
+eligió esta dirección ("Resolución (Ohm)") frente a adelantar
+accesibilidad por teclado del esquemático, tras cerrar la primera
+porción.
+
+**Decisión**: cuando un bloque `circuit` forma una única malla serie
+cerrada (cada terminal conectado por exactamente un cable, exactamente
+una fuente, uno o más resistores), se calcula la corriente real del
+lazo (`I = V / R_total`) y la caída de tensión de cada resistencia
+(`V = I·R`) con el motor de unidades ya existente (`Quantity`/`Dim` de
+`units.rs`) — nunca reimplementado en TypeScript. Cualquier otra
+topología (circuito abierto, cortocircuito, más de una fuente, sin
+fuente, rama paralela, valor con unidad incompatible, o la propia
+definición de un componente con error) es un diagnóstico explícito y
+localizado, nunca un número silenciosamente incorrecto
+(`scientific-computing`). Análisis nodal general para topologías
+arbitrarias queda fuera, pendiente de la infraestructura de sistemas de
+ecuaciones de M15.
+
+Un circuito recién insertado (sin cables) nunca se manda a resolver —
+decisión del lado cliente (`circuitSolvePlugin`), no del núcleo: no hay
+ningún "intento" de lazo todavía, así que no debe aparecer ningún
+diagnóstico prematuro (CLAUDE.md, nada de avisos/botones falsos). El
+núcleo (`solve_series`) es total y siempre intenta resolver lo que
+recibe; es el cliente quien decide CUÁNDO vale la pena preguntarle.
+
+**Diseño**:
+- `crates/engineering-core/src/circuit.rs` (nuevo): `solve_series()`
+  pura — construye los "nodos eléctricos" uniendo terminales por cada
+  cable (union-find simple, sin crate externa); grado exactamente 2 en
+  todo nodo más conectividad total identifica una única malla serie
+  (grado > 2 es una rama paralela; grado < 2 o mallas desconectadas es
+  circuito abierto; un componente puenteado a sí mismo es corto).
+- Comando Tauri `solve_circuits` (`app/src-tauri/src/lib.rs`): mismo
+  patrón que `evaluate_plots` — re-evalúa `evaluate_sheet` una vez y lo
+  comparte entre todos los circuitos del lote. Cada componente se busca
+  por el mismo id calificado que ya usaba la porción anterior
+  (`circuitComponentId`, documentSheet.ts) — una sola fuente de verdad
+  para ese formato, nunca rearmado en Rust.
+- `documentSheet.ts`: `collectDocumentSheet` gana un tercer campo,
+  `circuits: CircuitRequest[]` (topología completa de cada bloque,
+  con o sin cables — filtrar por "tiene al menos un cable" es
+  responsabilidad de quien lo consume, no de esta función).
+- `CircuitExtension.ts`: `circuitSolvePlugin`, mismo patrón que
+  `plotPlugin` (debounce 150 ms); el resultado se guarda en
+  `circuitSolutions.svelte.ts` (nuevo store, mismo patrón que
+  `plotResults.svelte.ts`) y se pinta junto al esquemático — `I = ...`
+  bajo la fuente, `V = ...` bajo cada resistencia con caída, o un único
+  `.circuit-diagnostic` cuando la topología no es válida.
+
+## Pendiente (fuera de esta ADR hasta ahora)
 
 - Ruta de teclado para seleccionar un componente, crear un cable y
   rotar — hoy todo el esquemático es solo de mouse (ver "Verificado"
   arriba).
-- Resolución de circuito: ley de Ohm para el caso serie trivial como
-  primer paso; análisis nodal general queda para cuando exista la
-  infraestructura de sistemas de ecuaciones de M15 (Cómputo numérico) —
-  decidir explícitamente si se adelanta una versión mínima antes.
-- Validación de topología (circuito abierto, corto, terminal sin
-  conectar) — hoy no se verifica nada de esto.
+- Análisis nodal general para topologías con ramas paralelas o más de
+  una fuente — queda para cuando exista la infraestructura de sistemas
+  de ecuaciones de M15 (Cómputo numérico). La segunda porción ya
+  diagnostica esos casos explícitamente (no los calcula mal), solo no
+  los resuelve todavía.
 - Capacitor, inductor, fuente AC, tierra/referencia — piezas que faltan
   para el Ejemplo A completo (circuito RC).
 - Rotulado automático de nombres (R1, R2, … sin colisión) — hoy el
