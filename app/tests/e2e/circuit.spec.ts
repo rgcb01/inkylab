@@ -8,6 +8,10 @@ import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonT
     más, junto a los demás bloques del documento), nunca el álgebra real
     de unidades (eso ya está probado en units.rs/sheet.rs). */
 type SheetReq = { blocks: { id: string; source: string }[] };
+type SolveComponentReq = { id: string; kind: "resistor" | "source"; valueId: string };
+type SolveWireReq = { from: { componentId: string; terminal: "a" | "b" }; to: { componentId: string; terminal: "a" | "b" } };
+type SolveCircuitReq = { id: string; components: SolveComponentReq[]; wires: SolveWireReq[] };
+type SolveReq = { blocks: { id: string; source: string }[]; circuits: SolveCircuitReq[] };
 type MockResult = {
   value?: number;
   /** Número a mostrar en `unit` (p. ej. 1 para "1 kΩ") — por defecto
@@ -25,6 +29,7 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
     let next = 1;
     w.isTauri = true;
     w.__sheetRequests = [] as SheetReq[];
+    w.__solveRequests = [] as SolveReq[];
     w.__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
       transformCallback(cb: unknown) {
@@ -51,6 +56,61 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
               unit: r.unit ?? "",
               dimension: "1",
               error: r.error ?? null,
+            };
+          });
+        }
+        // Mock de `solve_circuits`: prueba el CABLEADO del lado cliente
+        // (manda la topología y los ids de valor correctos, y pinta lo
+        // que este mock devuelva), nunca el álgebra real de Ohm (eso ya
+        // está probado en circuit.rs/lib.rs del core — ver Tarea 1/2 del
+        // plan de esta porción). Ley de Ohm "de juguete" aquí: calcula
+        // con los mismos `results` ya usados para `evaluate_sheet`, y
+        // trata "menos cables que componentes" como circuito abierto —
+        // suficiente para los escenarios de prueba de este archivo, que
+        // siempre cablean un lazo completo o lo dejan a medias a propósito.
+        if (cmd === "solve_circuits") {
+          const req = args as unknown as SolveReq;
+          (w.__solveRequests as SolveReq[]).push(req);
+          const blockById = new Map(req.blocks.map((b) => [b.id, b]));
+          return req.circuits.map((c) => {
+            const valueOf = (componentId: string) => {
+              const comp = c.components.find((x) => x.id === componentId);
+              const block = comp && blockById.get(comp.valueId);
+              return block ? (results[block.source]?.value ?? 0) : 0;
+            };
+            if (c.wires.length < c.components.length) {
+              return {
+                id: c.id,
+                current: null,
+                currentDisplay: null,
+                currentUnit: null,
+                components: [],
+                error: "circuito abierto (mock)",
+              };
+            }
+            const source = c.components.find((comp) => comp.kind === "source");
+            const resistors = c.components.filter((comp) => comp.kind === "resistor");
+            const v = source ? valueOf(source.id) : 0;
+            const rTotal = resistors.reduce((sum, r) => sum + valueOf(r.id), 0);
+            const current = rTotal ? v / rTotal : 0;
+            return {
+              id: c.id,
+              current,
+              currentDisplay: current,
+              currentUnit: "A",
+              components: resistors.map((r) => {
+                const drop = current * valueOf(r.id);
+                return {
+                  id: r.id,
+                  current,
+                  currentDisplay: current,
+                  currentUnit: "A",
+                  voltageDrop: drop,
+                  voltageDropDisplay: drop,
+                  voltageDropUnit: "V",
+                };
+              }),
+              error: null,
             };
           });
         }
@@ -92,8 +152,8 @@ function insertCircuit(page: Page) {
     símbolo ya renderizado, así la prueba nunca necesita conocer el id
     generado de antemano. Solo existe un elemento `[data-terminal]` por
     terminal mientras el modo "Cable" está activo (ver CircuitExtension.ts). */
-async function clickTerminal(page: Page, shapeClass: string, terminal: "a" | "b") {
-  const componentId = await blocks(page).locator(shapeClass).first().getAttribute("data-shape-id");
+async function clickTerminal(page: Page, shapeClass: string, terminal: "a" | "b", index = 0) {
+  const componentId = await blocks(page).locator(shapeClass).nth(index).getAttribute("data-shape-id");
   const target = blocks(page).locator(
     `[data-component-id="${componentId}"][data-terminal="${terminal}"]`,
   );
@@ -341,6 +401,110 @@ test("dos componentes con el mismo nombre se mandan los dos a evaluar (diagnóst
       return req?.blocks.filter((b) => b.source === "R1 := 1 kΩ").length;
     })
     .toBe(2);
+});
+
+/**
+ * Resolución de circuito serie — ley de Ohm (M13, segunda porción, ver
+ * docs/adr/0014-electrical-circuits.md §Pendiente de la primera porción y
+ * docs/superpowers/plans/2026-12-01-circuit-series-ohm.md). El álgebra
+ * real (10 casos) vive en crates/engineering-core/src/circuit.rs; aquí
+ * solo se prueba que el cliente manda la topología correcta y pinta lo
+ * que el núcleo (mockeado) devuelve.
+ */
+
+test("un lazo serie cerrado muestra la corriente total y la caída de cada resistencia", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, displayValue: 1, unit: "kΩ", defines: "R1" },
+    "V1 := 5 V": { value: 5, displayValue: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(2);
+
+  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " })).toContainText("0.005");
+  await expect(blocks(page).locator(".circuit-result", { hasText: "V = " })).toContainText("5");
+  await expect(blocks(page).locator(".circuit-diagnostic")).toHaveCount(0);
+});
+
+test("un lazo abierto (un solo cable) muestra el diagnóstico, no un número", async ({ page }) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+
+  await expect(blocks(page).locator(".circuit-diagnostic")).toContainText("circuito abierto");
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(0);
+});
+
+test("un circuito recién insertado sin cables no se manda a resolver ni muestra diagnóstico", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  // Margen sobre el debounce de 150ms del plugin de resolución, para
+  // confirmar que de verdad nunca llega a invocar el comando.
+  await page.waitForTimeout(400);
+  await expect(blocks(page).locator(".circuit-diagnostic")).toHaveCount(0);
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(0);
+  const requests = await page.evaluate(() => (window as unknown as { __solveRequests: unknown[] }).__solveRequests);
+  expect(requests).toEqual([]);
+});
+
+test("agregar una segunda resistencia y cerrar el lazo refleja R_total en la corriente", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "R2 := 2 kΩ": { value: 2000, unit: "kΩ", defines: "R2" },
+    "V1 := 9 V": { value: 9, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-source").click({ force: true });
+  await blocks(page).getByLabel("Valor").fill("9 V");
+
+  await blocks(page).getByRole("button", { name: "Agregar resistencia" }).click();
+  await blocks(page).locator(".circuit-resistor").nth(1).click();
+  await blocks(page).getByLabel("Nombre").fill("R2");
+  await blocks(page).getByLabel("Valor").fill("2 kΩ");
+
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  // Cierra el lazo: R1.b–R2.a, R2.b–V1.a, V1.b–R1.a.
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-resistor", "a", 1);
+  await clickTerminal(page, ".circuit-resistor", "b", 1);
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a", 0);
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(3);
+
+  // I = 9V / (1kΩ + 2kΩ) = 0.003 A.
+  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " }).first()).toContainText("0.003");
 });
 
 test("sin violaciones de axe con un circuito insertado y un componente seleccionado", async ({

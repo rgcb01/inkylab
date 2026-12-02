@@ -1,9 +1,17 @@
-import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
+import { Node, mergeAttributes, type Editor, type NodeViewRendererProps } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { insertBlockAtom } from "./insertBlockAtom";
-import { m } from "../i18n/index.svelte";
+import { m, i18n } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
-import { circuitComponentId } from "./documentSheet";
-import { calculationResults, formatResult } from "./calculationResults.svelte";
+import {
+  circuitComponentId,
+  collectDocumentSheet,
+  type CircuitRequest,
+  type SheetBlock,
+} from "./documentSheet";
+import { calculationResults, formatResult, formatValue } from "./calculationResults.svelte";
+import { circuitSolutions, type CircuitSolution, type FormattedQuantity } from "./circuitSolutions.svelte";
 
 /**
  * Bloque de circuito eléctrico (M13, primera porción — ver
@@ -143,6 +151,138 @@ export function terminalsOf(shape: CircuitComponent): { a: { x: number; y: numbe
   // revisión final: Rotar parecía no hacer nada cada segunda pulsación).
   const flipped = shape.rotation === 180 || shape.rotation === 270;
   return flipped ? { a: p2, b: p1 } : { a: p1, b: p2 };
+}
+
+/** Mismo formato que `formatResult` (valor redondeado + unidad), pero para
+    un resultado ya formateado por `solve_circuits` (Rust) en vez de un
+    `CalcResult` del cálculo vivo. */
+function formatQuantity(q: FormattedQuantity): string {
+  return q.unit ? `${formatValue(q.displayValue)} ${q.unit}` : formatValue(q.displayValue);
+}
+
+/** Espera tras el último cambio antes de resolver — mismo valor y mismo
+    motivo que `DEBOUNCE_MS` en CalculationExtension.ts/PlotExtension.ts
+    (módulos independientes, no comparten la constante). */
+const SOLVE_DEBOUNCE_MS = 150;
+
+type ComponentSolutionDto = {
+  id: string;
+  current: number;
+  currentDisplay: number;
+  currentUnit: string;
+  voltageDrop: number | null;
+  voltageDropDisplay: number | null;
+  voltageDropUnit: string | null;
+};
+type CircuitResultDto = {
+  id: string;
+  current: number | null;
+  currentDisplay: number | null;
+  currentUnit: string | null;
+  components: ComponentSolutionDto[];
+  error: string | null;
+};
+
+function toSolution(dto: CircuitResultDto): CircuitSolution {
+  return {
+    id: dto.id,
+    current:
+      dto.current !== null && dto.currentDisplay !== null && dto.currentUnit !== null
+        ? { value: dto.current, displayValue: dto.currentDisplay, unit: dto.currentUnit }
+        : undefined,
+    components: dto.components.map((c) => ({
+      id: c.id,
+      current: { value: c.current, displayValue: c.currentDisplay, unit: c.currentUnit },
+      voltageDrop:
+        c.voltageDrop !== null && c.voltageDropDisplay !== null && c.voltageDropUnit !== null
+          ? { value: c.voltageDrop, displayValue: c.voltageDropDisplay, unit: c.voltageDropUnit }
+          : undefined,
+    })),
+    error: dto.error,
+  };
+}
+
+/** Resuelve (ley de Ohm, caso serie — ADR-0014 §Pendiente) los circuitos
+    del lote cuyos cables ya existen: un circuito sin cables todavía no es
+    un "intento" de lazo, así que nunca se manda a resolver ni muestra
+    diagnóstico (CLAUDE.md: nada de avisos prematuros). */
+async function evaluateCircuits(
+  blocks: SheetBlock[],
+  circuits: CircuitRequest[],
+): Promise<CircuitResultDto[]> {
+  if (!(typeof window !== "undefined" && isTauri())) {
+    return circuits.map((c) => ({
+      id: c.id,
+      current: null,
+      currentDisplay: null,
+      currentUnit: null,
+      components: [],
+      error: m.math.evaluationDesktopOnly,
+    }));
+  }
+  try {
+    return await invoke<CircuitResultDto[]>("solve_circuits", { blocks, circuits, locale: i18n.locale });
+  } catch (e) {
+    const error = String(e);
+    return circuits.map((c) => ({
+      id: c.id,
+      current: null,
+      currentDisplay: null,
+      currentUnit: null,
+      components: [],
+      error,
+    }));
+  }
+}
+
+/** Resuelve todos los circuitos del documento cuando cambian sus valores,
+    su topología (cables) o el idioma — mismo patrón que `plotPlugin` en
+    PlotExtension.ts, guardando en `circuitSolutions` en vez de
+    `plotResults`. */
+function circuitSolvePlugin(editor: Editor) {
+  return new Plugin({
+    key: new PluginKey("circuitSolve"),
+    view(view) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let lastSent = "";
+      let seq = 0;
+      const schedule = (delay = SOLVE_DEBOUNCE_MS, force = false) => {
+        if (view.isDestroyed) return;
+        const { calc, circuits } = collectDocumentSheet(view.state.doc, () => ({}));
+        // Solo los circuitos con al menos un cable son un intento real de
+        // lazo; el resto se limpia del store (si tenía un resultado
+        // anterior y perdió su último cable, no debe quedarse mostrando
+        // un diagnóstico/corriente ya obsoletos).
+        const wired = circuits.filter((c) => c.wires.length > 0);
+        const signature = JSON.stringify({ calc, wired, locale: i18n.locale });
+        if (!force && signature === lastSent) return;
+        lastSent = signature;
+        const mine = ++seq;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timer = undefined;
+          if (view.isDestroyed || mine !== seq) return;
+          const pending = wired.length ? evaluateCircuits(calc, wired) : Promise.resolve([]);
+          void pending.then((results) => {
+            if (mine !== seq || view.isDestroyed) return;
+            circuitSolutions.set(editor, results.map(toSolution));
+          });
+        }, delay);
+      };
+      schedule(0);
+      const offLocale = i18n.onChange(() => schedule(0, true));
+      return {
+        update(v, prev) {
+          if (v.state.doc !== prev.doc) schedule();
+        },
+        destroy() {
+          seq++;
+          if (timer) clearTimeout(timer);
+          offLocale();
+        },
+      };
+    },
+  });
 }
 
 function createCircuitNodeView() {
@@ -370,11 +510,47 @@ function createCircuitNodeView() {
       text.setAttribute("class", r.error ? "circuit-value circuit-value-error" : "circuit-value");
       text.textContent = r.error ?? `${shape.name} = ${formatResult(r)}`;
       svg.appendChild(text);
+
+      // Resultado de la resolución del lazo (segunda porción, ADR-0014
+      // §Pendiente): corriente total bajo la fuente, caída de tensión
+      // bajo cada resistencia — una segunda línea, nunca reemplaza la
+      // etiqueta de valor de arriba (esa sigue siendo la DEFINICIÓN del
+      // componente, esta es un RESULTADO calculado a partir de ella).
+      const solution = circuitSolutions.get(editor, node.attrs.id);
+      if (!solution || solution.error) return;
+      const extra =
+        shape.kind === "source"
+          ? solution.current && `I = ${formatQuantity(solution.current)}`
+          : (() => {
+              const drop = solution.components.find((c) => c.id === shape.id)?.voltageDrop;
+              return drop && `V = ${formatQuantity(drop)}`;
+            })();
+      if (!extra) return;
+      const extraText = document.createElementNS(svgNS, "text");
+      extraText.setAttribute("x", text.getAttribute("x")!);
+      extraText.setAttribute("y", String(Number(text.getAttribute("y")) + (vertical ? 14 : 16)));
+      extraText.setAttribute("class", "circuit-result");
+      extraText.textContent = extra;
+      svg.appendChild(extraText);
     }
 
     function renderShapes() {
       svg.replaceChildren();
       const currentSelection = getSelected();
+
+      // Diagnóstico de la resolución del lazo (segunda porción, ADR-0014
+      // §Pendiente): un único texto fijo, siempre que haya un error —
+      // nunca junto a un componente en particular, porque el problema es
+      // de la TOPOLOGÍA del circuito entero, no de uno solo.
+      const solution = circuitSolutions.get(editor, node.attrs.id);
+      if (solution?.error) {
+        const text = document.createElementNS(svgNS, "text");
+        text.setAttribute("x", "10");
+        text.setAttribute("y", "16");
+        text.setAttribute("class", "circuit-diagnostic");
+        text.textContent = solution.error;
+        svg.appendChild(text);
+      }
 
       for (const shape of shapes) {
         if (shape.kind === "wire") continue;
@@ -523,6 +699,10 @@ function createCircuitNodeView() {
     // la de los valores de este mismo circuito) — mismo patrón que
     // CalculationExtension.ts/mathNodeView.ts.
     const unsubscribeResults = calculationResults.subscribe(editor, renderShapes);
+    // Redibuja también cuando llega una resolución nueva del circuito
+    // (corriente del lazo, caída de cada resistencia, o un diagnóstico) —
+    // segunda porción, ADR-0014 §Pendiente.
+    const unsubscribeSolutions = circuitSolutions.subscribe(editor, renderShapes);
 
     let dragging:
       | {
@@ -703,6 +883,7 @@ function createCircuitNodeView() {
       },
       destroy() {
         unsubscribeResults();
+        unsubscribeSolutions();
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
       },
@@ -748,7 +929,7 @@ export const Circuit = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [uniqueIdPlugin(this.name)];
+    return [uniqueIdPlugin(this.name), circuitSolvePlugin(this.editor)];
   },
 
   addNodeView() {

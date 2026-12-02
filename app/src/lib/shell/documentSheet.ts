@@ -75,12 +75,31 @@ export const liveMathId = (id: string) => `math:${id}`;
 export const circuitComponentId = (circuitId: string, componentId: string) =>
   `circuit:${circuitId}:${componentId}`;
 
+/** Topología de un bloque `circuit` (M13, segunda porción, ADR-0014
+    §Pendiente: "ley de Ohm para el caso serie trivial") — los componentes
+    y cables tal cual están en el esquemático, para que
+    `solve_circuits` (Rust) decida si forman una malla serie válida.
+    `valueId` es el mismo id que ya recibe `calc` para ese componente
+    (`circuitComponentId`): el comando busca por esa cadena, nunca la
+    rearma (una sola fuente de verdad para ese formato). Se recoge
+    siempre, con o sin cables — quien decide si hay algo que resolver
+    (al menos un cable) es `circuitSolvePlugin`, no esta función. */
+export type CircuitRequest = {
+  id: string;
+  components: { id: string; kind: "resistor" | "source"; valueId: string }[];
+  wires: {
+    from: { componentId: string; terminal: "a" | "b" };
+    to: { componentId: string; terminal: "a" | "b" };
+  }[];
+};
+
 export function collectDocumentSheet(
   doc: PMNode,
   refsOf: (id: string) => Record<string, string>,
-): { calc: SheetBlock[]; plots: PlotNode[] } {
+): { calc: SheetBlock[]; plots: PlotNode[]; circuits: CircuitRequest[] } {
   const calc: SheetBlock[] = [];
   const plots: PlotNode[] = [];
+  const circuits: CircuitRequest[] = [];
   let scope = 0;
   let page = 0;
   let chapterTitle: string | undefined;
@@ -150,31 +169,48 @@ export function collectDocumentSheet(
     if (node.type.name === "circuit") {
       if (node.attrs.id) {
         const circuitId = node.attrs.id as string;
-        let components: unknown[] = [];
+        let raw: unknown[] = [];
         try {
           const parsed: unknown = JSON.parse(String(node.attrs.components ?? "[]"));
-          if (Array.isArray(parsed)) components = parsed;
+          if (Array.isArray(parsed)) raw = parsed;
         } catch {
-          components = [];
+          raw = [];
         }
-        for (const raw of components) {
-          const c = raw as { id?: string; kind?: string; name?: string; valueExpr?: string };
-          if (c.kind === "wire" || !c.id || !c.name) continue;
-          const id = circuitComponentId(circuitId, c.id);
+        const request: CircuitRequest = { id: circuitId, components: [], wires: [] };
+        for (const item of raw) {
+          const c = item as {
+            id?: string;
+            kind?: string;
+            name?: string;
+            valueExpr?: string;
+            from?: { componentId: string; terminal: "a" | "b" };
+            to?: { componentId: string; terminal: "a" | "b" };
+          };
+          if (c.kind === "wire") {
+            if (c.from && c.to) request.wires.push({ from: c.from, to: c.to });
+            continue;
+          }
+          if (!c.id) continue;
+          const valueId = circuitComponentId(circuitId, c.id);
+          if (c.kind === "resistor" || c.kind === "source") {
+            request.components.push({ id: c.id, kind: c.kind, valueId });
+          }
+          if (!c.name) continue;
           calc.push({
-            id,
+            id: valueId,
             source: `${c.name} := ${c.valueExpr ?? ""}`,
             scope,
             page,
             visibility: "public",
             chapterTitle,
-            refs: refsOf(id),
+            refs: refsOf(valueId),
           });
         }
+        circuits.push(request);
       }
       return false;
     }
     return true;
   });
-  return { calc, plots };
+  return { calc, plots, circuits };
 }

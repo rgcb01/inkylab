@@ -1213,6 +1213,20 @@
   .editor-slot :global(.circuit-value-error) {
     fill: var(--document-error-text);
   }
+  /* Resultado de resolver el lazo (segunda porción, ADR-0014 §Pendiente):
+     corriente/caída de tensión calculadas, nunca la definición del
+     componente — tono secundario para distinguirla de `.circuit-value`. */
+  .editor-slot :global(.circuit-result) {
+    font-family: var(--font-family-ui);
+    font-size: 10px;
+    fill: var(--document-text-secondary);
+  }
+  .editor-slot :global(.circuit-diagnostic) {
+    font-family: var(--font-family-ui);
+    font-size: 11px;
+    font-weight: 600;
+    fill: var(--document-error-text);
+  }
 
   .editor-slot :global(.plot-title-text) {
     fill: var(--document-text);
