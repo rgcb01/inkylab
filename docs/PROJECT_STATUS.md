@@ -6,6 +6,17 @@
 
 ## Milestone actual
 
+**M13 — ingeniería eléctrica, segunda porción implementada.** El
+esquemático y la resolución de una malla serie están en main; M11 y M12
+siguen abiertos funcionalmente (ver ROADMAP.md). El esquema permanece
+en 16. La comprobación nativa de la ley de Ohm está documentada en
+ADR-0014 y en el historial de M13. El CI de main 46796710384 se detuvo
+en rustfmt y Prettier; PR #29 aplica sus correcciones exactas de
+formato. No se considera restaurado CI hasta completar la nueva
+ejecución de Rust y frontend. No se modifica la lógica científica.
+
+### Cierre previo de M10
+
 **M10.5d — cierre de implementación M10: fusionado e integrado**
 (2026-11-30; PR #13–#28, 28 PRs en total desde B01, todos fusionados en
 `main`, CI verde en cada uno; último esquema integrado: 16). Esta rama
