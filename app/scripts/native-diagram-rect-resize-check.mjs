@@ -64,7 +64,10 @@ await page.mouse.move(seBox.x + seBox.width / 2, seBox.y + seBox.height / 2);
 await page.mouse.down();
 await page.mouse.move(seBox.x + 50, seBox.y + 30, { steps: 8 });
 await page.mouse.up();
-out.afterCornerResize = { width: await widthField.inputValue(), height: await heightField.inputValue() };
+out.afterCornerResize = {
+  width: await widthField.inputValue(),
+  height: await heightField.inputValue(),
+};
 
 await slot.screenshot({ path: path.join(outDir, "diagram-rect-resize-native-corner.png") });
 
