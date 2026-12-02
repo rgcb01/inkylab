@@ -442,11 +442,53 @@ cable delgada en pruebas (solo afecta Playwright, no la app real), mensaje
 de error genérico para nombre inválido, sin límites de lienzo. Ver
 ADR-0014 §Verificado / §Pendiente.
 
+**M13 — segunda porción** (2026-12-01, ADR-0014 §Segunda porción):
+resolución de circuito serie — ley de Ohm, elegida por el usuario frente
+a adelantar accesibilidad por teclado. Cuando un bloque `circuit` forma
+una única malla serie cerrada (cada terminal conectado por exactamente un
+cable, una fuente, uno o más resistores) se calcula la corriente real del
+lazo y la caída de cada resistencia con el motor de unidades ya existente
+(`Quantity`/`Dim`); nuevo módulo puro `engineering_core::circuit::solve_series`
+(union-find de terminales en "nodos eléctricos": grado 2 en todo nodo más
+conectividad total identifica una única malla serie) y comando Tauri
+`solve_circuits` (mismo patrón que `evaluate_plots`). Cualquier otra
+topología (abierta, corto, más de una fuente, sin fuente, rama paralela,
+unidad incompatible) es un diagnóstico explícito, nunca un número
+incorrecto en silencio. Un circuito sin cables nunca se manda a resolver
+(decisión del cliente, no del núcleo — nada de avisos prematuros).
+`circuitSolvePlugin` (mismo patrón que `plotPlugin`) + `circuitSolutions.svelte.ts`
+(mismo patrón que `plotResults.svelte.ts`); se pinta "I = ..." bajo la
+fuente y "V = ..." bajo cada resistencia con caída. 18 pruebas nuevas
+(10 en `circuit.rs`, 2 en `lib.rs`, 7 E2E — luego 13/5/25 tras el pase de
+correcciones), suite completa 498/498. Verificado nativamente contra el
+núcleo real: I = 5V/1kΩ = 5 mA, V = 5 V, exactamente la ley de Ohm
+calculada a mano (`circuit-native-solved.png`). Revisión final (agente de
+contexto fresco, Opus) encontró y se corrigieron cuatro hallazgos
+Important reales: diagnósticos que mostraban el UUID interno del
+componente y una dimensión en unidades base en vez del nombre y la unidad
+esperada (Ω/V); ningún resultado/diagnóstico llegaba a un lector de
+pantalla (ambos eran `<text>` dentro de un `<svg role="img">`, cuyos hijos
+son presentacionales — nueva región viva fuera del SVG); una resistencia
+negativa se calculaba sin aviso (nuevo diagnóstico `NegativeResistance`);
+y 3 de los 5 puntos de "Review Focus" del plan no tenían prueba de punta a
+punta (dos circuitos independientes; cambiar a un valor inválido en un
+lazo ya resuelto; borrar el cable que cierra el lazo) — las tres ya la
+tienen. Diferido deliberadamente: mensajes de diagnóstico poco
+específicos en un par de casos borde, `terminal`/`kind` inválidos en un
+JSON corrupto se interpretan en vez de rechazarse, resultado obsoleto
+visible unos ~150ms+IPC tras editar un valor, y un hallazgo nuevo (no del
+agente, encontrado al escribir las pruebas): en la posición por defecto
+(componentes en fila horizontal), el cable que cierra un lazo de dos
+vuelve colineal con el cuerpo de ambos componentes — un clic para
+reseleccionar uno después de cerrar el lazo puede resolver al cable en
+vez de al componente (mismo tipo de hueco que "cable difícil de clickear"
+de la primera porción). Ver ADR-0014 §Verificado (segunda porción).
+
 **Próximo rumbo**: con M08–M10 hechos, cinco porciones de M11, seis de
-M12 y la primera de M13 listas, sigue profundizar M13 (resolución de
-circuito: ley de Ohm, validación de topología) y/o accesibilidad por
-teclado del esquemático, y/o M11/M12 — a definir con el usuario. Ver
-ROADMAP.md §Backlog ordenado.
+M12 y dos de M13 listas, sigue profundizar M13 (análisis nodal general,
+más piezas — capacitor/inductor/fuente AC/tierra) y/o accesibilidad por
+teclado del esquemático (M12 y M13 comparten el mismo hueco) y/o M11/M12
+— a definir con el usuario. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
