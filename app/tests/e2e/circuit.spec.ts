@@ -183,8 +183,8 @@ async function clickTerminal(page: Page, shapeClass: string, terminal: "a" | "b"
   const target = blocks(page).locator(
     `[data-component-id="${componentId}"][data-terminal="${terminal}"]`,
   );
-  const box = (await target.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(target).toBeVisible();
+  await target.click();
 }
 
 test.use({ viewport: { width: 1600, height: 900 } });
