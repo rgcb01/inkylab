@@ -74,6 +74,11 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
         if (cmd === "solve_circuits") {
           const req = args as unknown as SolveReq;
           (w.__solveRequests as SolveReq[]).push(req);
+          if (w.__holdCircuitSolve) {
+            await new Promise<void>((resolve) => {
+              w.__releaseCircuitSolve = resolve;
+            });
+          }
           const blockById = new Map(req.blocks.map((b) => [b.id, b]));
           return req.circuits.map((c) => {
             // Resultado crudo (con su posible `error`) de un componente,
@@ -789,4 +794,58 @@ test("Rotar y Eliminar componente están deshabilitados sin ninguna selección",
   await blocks(page).locator(".circuit-resistor").click();
   await expect(blocks(page).getByRole("button", { name: "Rotar" })).toBeEnabled();
   await expect(blocks(page).getByRole("button", { name: "Eliminar componente" })).toBeEnabled();
+});
+
+
+test("una respuesta asíncrona del circuito conserva terminales y cables interactivos", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await page.evaluate(() => {
+    (window as unknown as Record<string, unknown>).__holdCircuitSolve = true;
+  });
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          typeof (window as unknown as Record<string, unknown>).__releaseCircuitSolve ===
+          "function",
+      ),
+    )
+    .toBe(true);
+
+  await page.evaluate(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__circuitTargets = Array.from(
+      document.querySelectorAll(
+        ".editor-slot.active .circuit-terminal, .editor-slot.active .circuit-wire",
+      ),
+    );
+    (w.__releaseCircuitSolve as () => void)();
+    w.__holdCircuitSolve = false;
+  });
+  await expect(blocks(page).locator(".circuit-diagnostic")).toContainText("circuito abierto");
+  expect(
+    await page.evaluate(() => {
+      const targets = (window as unknown as { __circuitTargets: Element[] }).__circuitTargets;
+      return targets.length === 5 && targets.every((target) => target.isConnected);
+    }),
+  ).toBe(true);
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(2);
+  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " })).toHaveText(
+    "I = 0.005 A",
+  );
 });
