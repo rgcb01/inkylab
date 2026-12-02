@@ -11,7 +11,11 @@ import {
   type SheetBlock,
 } from "./documentSheet";
 import { calculationResults, formatResult, formatValue } from "./calculationResults.svelte";
-import { circuitSolutions, type CircuitSolution, type FormattedQuantity } from "./circuitSolutions.svelte";
+import {
+  circuitSolutions,
+  type CircuitSolution,
+  type FormattedQuantity,
+} from "./circuitSolutions.svelte";
 
 /**
  * Bloque de circuito eléctrico (M13, primera porción — ver
@@ -134,7 +138,10 @@ function clientToSvg(
     Vectores unitarios exactos por múltiplo de 90° (nunca `Math.cos`/
     `Math.sin` crudos) para no guardar un residuo de coma flotante —
     mismo cuidado que ADR-0011 §Quinta porción. */
-export function terminalsOf(shape: CircuitComponent): { a: { x: number; y: number }; b: { x: number; y: number } } {
+export function terminalsOf(shape: CircuitComponent): {
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+} {
   const horizontal = shape.rotation === 0 || shape.rotation === 180;
   const p1 = { x: shape.x, y: shape.y };
   const p2 = horizontal
@@ -221,7 +228,11 @@ async function evaluateCircuits(
     }));
   }
   try {
-    return await invoke<CircuitResultDto[]>("solve_circuits", { blocks, circuits, locale: i18n.locale });
+    return await invoke<CircuitResultDto[]>("solve_circuits", {
+      blocks,
+      circuits,
+      locale: i18n.locale,
+    });
   } catch (e) {
     const error = String(e);
     return circuits.map((c) => ({
@@ -369,7 +380,11 @@ function createCircuitNodeView() {
 
     const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
 
-    function textField(label: string, value: string, onChange: (value: string) => void): HTMLElement {
+    function textField(
+      label: string,
+      value: string,
+      onChange: (value: string) => void,
+    ): HTMLElement {
       const wrap = document.createElement("label");
       wrap.className = "circuit-field";
       const span = document.createElement("span");
@@ -385,7 +400,11 @@ function createCircuitNodeView() {
       return wrap;
     }
 
-    function numberField(label: string, value: number, onChange: (value: number) => void): HTMLElement {
+    function numberField(
+      label: string,
+      value: number,
+      onChange: (value: number) => void,
+    ): HTMLElement {
       const wrap = document.createElement("label");
       wrap.className = "circuit-field";
       const span = document.createElement("span");
@@ -760,7 +779,8 @@ function createCircuitNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
+      const moved =
+        dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
       previewDrag(moved);
     };
 
@@ -769,7 +789,8 @@ function createCircuitNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
+      const moved =
+        dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;
@@ -859,7 +880,10 @@ function createCircuitNodeView() {
       const remaining = shapes.filter(
         (s) =>
           s.id !== selected &&
-          !(s.kind === "wire" && (s.from.componentId === selected || s.to.componentId === selected)),
+          !(
+            s.kind === "wire" &&
+            (s.from.componentId === selected || s.to.componentId === selected)
+          ),
       );
       commit(remaining);
       setSelected(null);
@@ -878,7 +902,15 @@ function createCircuitNodeView() {
       const id = newId();
       commit([
         ...shapes,
-        { id, kind: "resistor", x: 60 + offset, y: 60 + offset, rotation: 0, name: "", valueExpr: "" },
+        {
+          id,
+          kind: "resistor",
+          x: 60 + offset,
+          y: 60 + offset,
+          rotation: 0,
+          name: "",
+          valueExpr: "",
+        },
       ]);
       setSelected(id);
       render();
@@ -888,7 +920,15 @@ function createCircuitNodeView() {
       const id = newId();
       commit([
         ...shapes,
-        { id, kind: "source", x: 60 + offset, y: 60 + offset, rotation: 0, name: "", valueExpr: "" },
+        {
+          id,
+          kind: "source",
+          x: 60 + offset,
+          y: 60 + offset,
+          rotation: 0,
+          name: "",
+          valueExpr: "",
+        },
       ]);
       setSelected(id);
       render();
@@ -932,7 +972,9 @@ export const Circuit = Node.create({
       components: {
         default: "[]",
         parseHTML: (element: HTMLElement) => element.getAttribute("data-components") ?? "[]",
-        renderHTML: (attributes: { components: string }) => ({ "data-components": attributes.components }),
+        renderHTML: (attributes: { components: string }) => ({
+          "data-components": attributes.components,
+        }),
       },
     };
   },
