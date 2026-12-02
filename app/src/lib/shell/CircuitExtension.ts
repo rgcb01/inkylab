@@ -300,6 +300,7 @@ function createCircuitNodeView() {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
     let shapes = parseComponents(node.attrs.components);
+    let displayedShapes = shapes;
     const getSelected = () => selectionByCircuit.get(node.attrs.id) ?? null;
     const setSelected = (id: string | null) => selectionByCircuit.set(node.attrs.id, id);
 
@@ -351,6 +352,9 @@ function createCircuitNodeView() {
     svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", m.circuit.name);
+    const annotations = document.createElementNS(svgNS, "g");
+    annotations.setAttribute("class", "circuit-annotations");
+    annotations.setAttribute("pointer-events", "none");
 
     // Región viva para lectores de pantalla (segunda porción, ADR-0014,
     // revisión final): los hijos de un SVG con role="img" son
@@ -540,7 +544,7 @@ function createCircuitNodeView() {
       text.setAttribute("y", String(mid.y - (vertical ? 0 : 14)));
       text.setAttribute("class", r.error ? "circuit-value circuit-value-error" : "circuit-value");
       text.textContent = r.error ?? `${shape.name} = ${formatResult(r)}`;
-      svg.appendChild(text);
+      annotations.appendChild(text);
 
       // Resultado de la resolución del lazo (segunda porción, ADR-0014
       // §Pendiente): corriente total bajo la fuente, caída de tensión
@@ -562,12 +566,12 @@ function createCircuitNodeView() {
       extraText.setAttribute("y", String(Number(text.getAttribute("y")) + (vertical ? 14 : 16)));
       extraText.setAttribute("class", "circuit-result");
       extraText.textContent = extra;
-      svg.appendChild(extraText);
+      annotations.appendChild(extraText);
     }
 
-    function renderShapes() {
-      svg.replaceChildren();
-      const currentSelection = getSelected();
+    // Async engine results only refresh annotations, never replace interactive SVG targets.
+    function renderAnnotations() {
+      annotations.replaceChildren();
 
       // Diagnóstico de la resolución del lazo (segunda porción, ADR-0014
       // §Pendiente): un único texto fijo, siempre que haya un error —
@@ -580,13 +584,13 @@ function createCircuitNodeView() {
         text.setAttribute("y", "16");
         text.setAttribute("class", "circuit-diagnostic");
         text.textContent = solution.error;
-        svg.appendChild(text);
+        annotations.appendChild(text);
         liveRegion.textContent = solution.error;
       } else if (solution?.current) {
         const drops = solution.components
           .filter((c): c is typeof c & { voltageDrop: FormattedQuantity } => !!c.voltageDrop)
           .map((c) => {
-            const owner = shapes.find(
+            const owner = displayedShapes.find(
               (s): s is CircuitComponent => s.id === c.id && s.kind !== "wire",
             );
             const label = owner?.name || c.id;
@@ -598,6 +602,17 @@ function createCircuitNodeView() {
         liveRegion.textContent = "";
       }
 
+      for (const shape of displayedShapes) {
+        if (shape.kind === "wire") continue;
+        const { a, b } = terminalsOf(shape);
+        renderValueLabel(shape, a, b);
+      }
+    }
+
+    function renderShapes() {
+      displayedShapes = shapes;
+      svg.replaceChildren();
+      const currentSelection = getSelected();
       for (const shape of shapes) {
         if (shape.kind === "wire") continue;
         const selected = shape.id === currentSelection;
@@ -665,9 +680,9 @@ function createCircuitNodeView() {
           group.append(lead1, plate1, plate2, lead2);
           svg.appendChild(group);
         }
-
-        renderValueLabel(shape, a, b);
       }
+      svg.appendChild(annotations);
+      renderAnnotations();
 
       // Cables (segunda porción, ADR-0014 §Diseño): cada uno resuelve sus
       // dos puntos EN CADA RENDER desde la geometría actual del
@@ -744,11 +759,11 @@ function createCircuitNodeView() {
     // Redibuja cuando llega una evaluación nueva del documento (incluida
     // la de los valores de este mismo circuito) — mismo patrón que
     // CalculationExtension.ts/mathNodeView.ts.
-    const unsubscribeResults = calculationResults.subscribe(editor, renderShapes);
+    const unsubscribeResults = calculationResults.subscribe(editor, renderAnnotations);
     // Redibuja también cuando llega una resolución nueva del circuito
     // (corriente del lazo, caída de cada resistencia, o un diagnóstico) —
     // segunda porción, ADR-0014 §Pendiente.
-    const unsubscribeSolutions = circuitSolutions.subscribe(editor, renderShapes);
+    const unsubscribeSolutions = circuitSolutions.subscribe(editor, renderAnnotations);
 
     let dragging:
       | {
