@@ -239,6 +239,74 @@ recibe; es el cliente quien decide CUÁNDO vale la pena preguntarle.
   bajo la fuente, `V = ...` bajo cada resistencia con caída, o un único
   `.circuit-diagnostic` cuando la topología no es válida.
 
+### Verificado (segunda porción)
+
+- `circuit.rs`: 13/13 pruebas (las 10 originales más 3 de la revisión
+  final: dos mallas serie desconectadas en un mismo bloque, resistencia
+  negativa, corriente que desborda a infinito). `solve_circuits_tests`
+  (`lib.rs`): 5/5 (las 2 originales más 3 de la revisión: dos circuitos
+  independientes en un mismo lote, `value_id` ausente, diagnóstico en
+  inglés). Suite completa de Rust: 159/159 (`engineering-core`), 11/11
+  (`app`). `circuit.spec.ts`: 25/25 (18 de la primera porción más 7 de
+  esta). Suite completa de Playwright: 498/498.
+- Verificación nativa real (WebView2): cerrar el segundo cable del lazo
+  del script existente y leer el resultado contra el núcleo REAL —
+  `I = 5 mA`, `V = 5 V` (5V / 1kΩ), exactamente la ley de Ohm calculada a
+  mano. `docs/screenshots/circuit-native-solved.png`.
+- **Revisión final** (agente con contexto fresco, modelo Opus, sobre el
+  diff completo de la porción): confirmó la detección de topología
+  (union-find, grado de nodo, puenteo, conectividad) y la aritmética de
+  `Quantity`/`Dim` como correctas para todos los casos que probó a mano
+  (incluidos varios no cubiertos todavía por una prueba automatizada en
+  ese momento). Encontró y se corrigieron cuatro hallazgos Importantes
+  reales:
+  - Los diagnósticos mostraban el `id` interno del componente (un UUID)
+    y la dimensión real en unidades base SI (`kg·m²/(s³·A²)`) — ninguno
+    de los dos le dice nada a quien lee el mensaje. `SeriesComponent`
+    gana un campo `label` (el nombre visible, `R1`/`V1`..., con un
+    genérico "resistencia"/"fuente" si el componente todavía no tiene
+    nombre) que los diagnósticos usan en vez del `id`; `IncompatibleUnit`
+    ahora dice la unidad que SÍ se esperaba (Ω o V), no la real en
+    unidades base.
+  - Ningún lector de pantalla podía enterarse del resultado ni del
+    diagnóstico: ambos son `<text>` dentro de un `<svg role="img">`, cuyos
+    hijos son presentacionales. Nueva región viva
+    (`role="status" aria-live="polite"`, visualmente oculta) fuera del
+    SVG, actualizada en cada render con el mismo texto.
+  - Una resistencia con magnitud negativa se calculaba igual (corriente
+    con el signo volteado, sin ningún aviso) — nuevo diagnóstico
+    `NegativeResistance`, nunca un número.
+  - 3 de los 5 puntos de "Review Focus" del plan no tenían una prueba que
+    los ejecutara de punta a punta (dos circuitos independientes en un
+    mismo documento; cambiar a un valor inválido en un lazo ya resuelto;
+    borrar el cable que cierra el lazo) — las tres tienen prueba ahora
+    (Rust y/o E2E, según el caso).
+  - Además (Minor, corregido de paso por ser una línea): un resultado
+    (corriente o caída) que desborda a `f64::INFINITY` ahora es
+    diagnóstico (`Overflow`), nunca Infinity mostrado como si fuera un
+    número real; el "no definido" de un componente sin bloque de valor
+    ya no está escrito a mano en `lib.rs` (`CircuitError::UndefinedComponent`,
+    la misma fuente de verdad que el resto de los mensajes).
+- Diferidos deliberadamente (Minor de la revisión, ninguno bloqueante):
+  mensaje de "circuito abierto" poco específico para el caso de dos
+  mallas desconectadas entre sí (dice "un terminal no está conectado",
+  que no es exactamente lo que pasa); un cable puenteando un componente
+  DENTRO de un lazo mayor se diagnostica como corto aunque el resto del
+  lazo sería resoluble; `terminal`/`kind` inválidos en el JSON (archivo
+  corrupto) se interpretan silenciosamente en vez de rechazarse; el
+  resultado anterior queda visible unos ~150ms+IPC mientras llega uno
+  nuevo tras editar un valor (mismo comportamiento ya aceptado de
+  `plotPlugin`). **Hallazgo nuevo, también diferido** (encontrado al
+  escribir las pruebas de esta porción, no por el agente de revisión):
+  en la posición por defecto (R1 y V1 en fila horizontal), el cable que
+  cierra un lazo de dos vuelve en línea recta colineal con el cuerpo de
+  ambos componentes — un clic para reseleccionar uno de los dos después
+  de cerrar el lazo puede resolver al cable en vez de al componente.
+  Mismo tipo de hueco que "un cable es difícil de clickear por sí solo"
+  de la primera porción; una guía de enganche o una separación visual
+  mínima entre cable y componente lo resolvería, pero es una porción de
+  diagramación nueva, no de resolución.
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
 - Ruta de teclado para seleccionar un componente, crear un cable y

@@ -341,7 +341,19 @@ function createCircuitNodeView() {
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", m.circuit.name);
 
-    dom.append(toolbar, fields, svg);
+    // Región viva para lectores de pantalla (segunda porción, ADR-0014,
+    // revisión final): los hijos de un SVG con role="img" son
+    // presentacionales — ni el diagnóstico ni la corriente/caída
+    // calculadas (ambos `<text>` dentro del `<svg>`) llegaban nunca a un
+    // lector de pantalla. Visualmente oculta, nunca vacía sin motivo:
+    // se actualiza en cada render con el mismo texto que ve quien sí ve
+    // el esquemático.
+    const liveRegion = document.createElement("div");
+    liveRegion.className = "circuit-live-region";
+    liveRegion.setAttribute("role", "status");
+    liveRegion.setAttribute("aria-live", "polite");
+
+    dom.append(toolbar, fields, svg, liveRegion);
 
     const commit = (next: CircuitShape[]) => {
       shapes = next;
@@ -550,6 +562,21 @@ function createCircuitNodeView() {
         text.setAttribute("class", "circuit-diagnostic");
         text.textContent = solution.error;
         svg.appendChild(text);
+        liveRegion.textContent = solution.error;
+      } else if (solution?.current) {
+        const drops = solution.components
+          .filter((c): c is typeof c & { voltageDrop: FormattedQuantity } => !!c.voltageDrop)
+          .map((c) => {
+            const owner = shapes.find(
+              (s): s is CircuitComponent => s.id === c.id && s.kind !== "wire",
+            );
+            const label = owner?.name || c.id;
+            return `${label}: V = ${formatQuantity(c.voltageDrop)}`;
+          })
+          .join("; ");
+        liveRegion.textContent = `I = ${formatQuantity(solution.current)}${drops ? `; ${drops}` : ""}`;
+      } else {
+        liveRegion.textContent = "";
       }
 
       for (const shape of shapes) {

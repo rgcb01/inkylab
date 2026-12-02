@@ -1093,6 +1093,7 @@
      visuales que un diagrama (M12), prefijo propio porque es un bloque
      independiente. */
   .editor-slot :global(.circuit-block) {
+    position: relative;
     margin: 0.5em 0 0.75em 0;
     padding-left: var(--space-5);
   }
@@ -1226,6 +1227,18 @@
     font-size: 11px;
     font-weight: 600;
     fill: var(--document-error-text);
+  }
+  /* Mismo resultado/diagnóstico que .circuit-diagnostic/.circuit-result,
+     pero como texto real (no dentro del SVG, cuyos hijos un lector de
+     pantalla ignora bajo role="img") — visualmente oculto, solo para
+     tecnología de asistencia. Revisión final de esta porción. */
+  .editor-slot :global(.circuit-live-region) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .editor-slot :global(.plot-title-text) {

@@ -73,11 +73,19 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
           (w.__solveRequests as SolveReq[]).push(req);
           const blockById = new Map(req.blocks.map((b) => [b.id, b]));
           return req.circuits.map((c) => {
-            const valueOf = (componentId: string) => {
+            // Resultado crudo (con su posible `error`) de un componente,
+            // no solo su número — un valor inválido (sin bloque, o con
+            // `error`) nunca debe colarse como 0 silencioso (mismo
+            // criterio que `InvalidComponent` en el núcleo real).
+            const resultOf = (componentId: string) => {
               const comp = c.components.find((x) => x.id === componentId);
               const block = comp && blockById.get(comp.valueId);
-              return block ? (results[block.source]?.value ?? 0) : 0;
+              return block ? results[block.source] : undefined;
             };
+            const invalid = c.components.find((x) => {
+              const r = resultOf(x.id);
+              return !r || r.error || r.value === undefined;
+            });
             if (c.wires.length < c.components.length) {
               return {
                 id: c.id,
@@ -88,10 +96,20 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
                 error: "circuito abierto (mock)",
               };
             }
+            if (invalid) {
+              return {
+                id: c.id,
+                current: null,
+                currentDisplay: null,
+                currentUnit: null,
+                components: [],
+                error: `componente inválido (mock): ${invalid.id}`,
+              };
+            }
             const source = c.components.find((comp) => comp.kind === "source");
             const resistors = c.components.filter((comp) => comp.kind === "resistor");
-            const v = source ? valueOf(source.id) : 0;
-            const rTotal = resistors.reduce((sum, r) => sum + valueOf(r.id), 0);
+            const v = source ? (resultOf(source.id)?.value ?? 0) : 0;
+            const rTotal = resistors.reduce((sum, r) => sum + (resultOf(r.id)?.value ?? 0), 0);
             const current = rTotal ? v / rTotal : 0;
             return {
               id: c.id,
@@ -99,7 +117,7 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
               currentDisplay: current,
               currentUnit: "A",
               components: resistors.map((r) => {
-                const drop = current * valueOf(r.id);
+                const drop = current * (resultOf(r.id)?.value ?? 0);
                 return {
                   id: r.id,
                   current,
@@ -430,8 +448,8 @@ test("un lazo serie cerrado muestra la corriente total y la caída de cada resis
   await clickTerminal(page, ".circuit-resistor", "a");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(2);
 
-  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " })).toContainText("0.005");
-  await expect(blocks(page).locator(".circuit-result", { hasText: "V = " })).toContainText("5");
+  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " })).toHaveText("I = 0.005 A");
+  await expect(blocks(page).locator(".circuit-result", { hasText: "V = " })).toHaveText("V = 5 V");
   await expect(blocks(page).locator(".circuit-diagnostic")).toHaveCount(0);
 });
 
@@ -503,8 +521,127 @@ test("agregar una segunda resistencia y cerrar el lazo refleja R_total en la cor
   await clickTerminal(page, ".circuit-resistor", "a", 0);
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(3);
 
-  // I = 9V / (1kΩ + 2kΩ) = 0.003 A.
-  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " }).first()).toContainText("0.003");
+  // I = 9V / (1kΩ + 2kΩ) = 0.003 A; caída de R1 = 3V, de R2 = 6V — las
+  // DOS, no solo la corriente total (Review Focus, punto 3 del plan).
+  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " }).first()).toHaveText("I = 0.003 A");
+  await expect(blocks(page).locator(".circuit-result", { hasText: "V = " }).nth(0)).toHaveText("V = 3 V");
+  await expect(blocks(page).locator(".circuit-result", { hasText: "V = " }).nth(1)).toHaveText("V = 6 V");
+});
+
+test("dos bloques de circuito independientes resuelven cada uno su propia corriente", async ({
+  page,
+}) => {
+  // Revisión final (Review Focus del plan, punto 2): un documento con DOS
+  // bloques `circuit`, cada uno con su propia malla y sus propios
+  // valores — ninguno debe filtrarse al resultado del otro. Nombres
+  // DISTINTOS entre bloques (R2/V2 en el segundo) a propósito: dos
+  // definiciones públicas con el mismo nombre en el mismo alcance son
+  // "nombre duplicado" para el núcleo (ya probado aparte, más arriba en
+  // este archivo), un confundido real que no tiene que ver con lo que
+  // esta prueba quiere confirmar.
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+    "R2 := 4 kΩ": { value: 4000, unit: "kΩ", defines: "R2" },
+    "V2 := 8 V": { value: 8, unit: "V", defines: "V2" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-source", "a", 0);
+  await clickTerminal(page, ".circuit-source", "b", 0);
+  await clickTerminal(page, ".circuit-resistor", "a", 0);
+
+  await page.keyboard.press("Enter");
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-resistor").nth(1).click();
+  await blocks(page).getByLabel("Nombre").fill("R2");
+  await blocks(page).getByLabel("Valor").fill("4 kΩ");
+  await blocks(page).locator(".circuit-source").nth(1).click({ force: true });
+  await blocks(page).getByLabel("Nombre").fill("V2");
+  await blocks(page).getByLabel("Valor").fill("8 V");
+  await blocks(page).getByRole("button", { name: "Cable" }).nth(1).click();
+  await clickTerminal(page, ".circuit-resistor", "b", 1);
+  await clickTerminal(page, ".circuit-source", "a", 1);
+  await clickTerminal(page, ".circuit-source", "b", 1);
+  await clickTerminal(page, ".circuit-resistor", "a", 1);
+
+  // Bloque 1: I = 5V/1kΩ = 0.005 A. Bloque 2: I = 8V/4kΩ = 0.002 A.
+  await expect(
+    blocks(page).nth(0).locator(".circuit-result", { hasText: "I = " }),
+  ).toHaveText("I = 0.005 A");
+  await expect(
+    blocks(page).nth(1).locator(".circuit-result", { hasText: "I = " }),
+  ).toHaveText("I = 0.002 A");
+});
+
+test("un componente con valor inválido en un lazo cerrado muestra el diagnóstico, nunca un número", async ({
+  page,
+}) => {
+  // El valor inválido se escribe ANTES de cerrar el lazo a propósito: en
+  // la posición por defecto (R1 y V1 en fila, horizontales) el cable que
+  // cierra el lazo vuelve en línea recta por DEBAJO de los dos
+  // componentes, colineal con sus propios trazos — intentar reseleccionar
+  // uno de los dos con un clic después de cerrar el lazo es frágil (el
+  // clic puede resolver al cable, no al componente; nada que ver con lo
+  // que esta prueba quiere confirmar). El resultado que importa es el
+  // mismo: un componente inválido nunca deja ver un número, solo el
+  // diagnóstico.
+  await installCircuitSheetMock(page, {
+    "R1 := abc": { error: "no definida" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-resistor").click();
+  await blocks(page).getByLabel("Valor").fill("abc");
+  await expect(blocks(page).locator(".circuit-value-error")).toContainText("no definida");
+
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(2);
+
+  await expect(blocks(page).locator(".circuit-diagnostic")).toBeVisible();
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(0);
+});
+
+test("borrar el cable que cierra el lazo vuelve a mostrar el diagnóstico, sin corriente obsoleta", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(2);
+  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " })).toBeVisible();
+
+  // El modo "Cable" sigue activo (nunca se desactivó), pero clickear el
+  // TRAZO de un cable (no un terminal) lo selecciona como cualquier otra
+  // forma — "Eliminar componente" borra ESE cable y nada más.
+  await blocks(page).locator(".circuit-wire").first().click({ force: true });
+  await page.waitForTimeout(600); // separar del paso de deshacer anterior
+  await blocks(page).getByRole("button", { name: "Eliminar componente" }).click();
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+
+  await expect(blocks(page).locator(".circuit-diagnostic")).toBeVisible();
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(0);
 });
 
 test("sin violaciones de axe con un circuito insertado y un componente seleccionado", async ({

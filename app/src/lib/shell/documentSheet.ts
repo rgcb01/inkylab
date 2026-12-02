@@ -86,7 +86,7 @@ export const circuitComponentId = (circuitId: string, componentId: string) =>
     (al menos un cable) es `circuitSolvePlugin`, no esta función. */
 export type CircuitRequest = {
   id: string;
-  components: { id: string; kind: "resistor" | "source"; valueId: string }[];
+  components: { id: string; kind: "resistor" | "source"; valueId: string; name: string }[];
   wires: {
     from: { componentId: string; terminal: "a" | "b" };
     to: { componentId: string; terminal: "a" | "b" };
@@ -193,7 +193,7 @@ export function collectDocumentSheet(
           if (!c.id) continue;
           const valueId = circuitComponentId(circuitId, c.id);
           if (c.kind === "resistor" || c.kind === "source") {
-            request.components.push({ id: c.id, kind: c.kind, valueId });
+            request.components.push({ id: c.id, kind: c.kind, valueId, name: c.name ?? "" });
           }
           if (!c.name) continue;
           calc.push({

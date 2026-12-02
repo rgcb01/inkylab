@@ -39,6 +39,11 @@ pub struct SeriesComponent {
     pub id: String,
     pub kind: ComponentKind,
     pub value: Result<Quantity, String>,
+    /// Nombre para mostrar en un diagnóstico (`R1`, `V1`...) — nunca el
+    /// `id` interno (un UUID), que no significa nada para quien lee el
+    /// mensaje. Revisión final: un diagnóstico que muestra el UUID es
+    /// tan inútil como uno que no dice nada.
+    pub label: String,
 }
 
 #[derive(Debug, Clone)]
@@ -72,13 +77,28 @@ pub enum CircuitError {
     /// Un nodo eléctrico toca más de dos terminales: rama paralela, fuera
     /// de alcance de esta porción.
     Parallel,
-    /// La propia definición del componente (`id`) falló; `1` es el mensaje
-    /// ya localizado.
+    /// La propia definición del componente (`label`) falló; `1` es el
+    /// mensaje ya localizado (sin el nombre todavía — `message()` lo
+    /// antepone una sola vez).
     InvalidComponent(String, String),
-    /// El valor del componente (`id`) no tiene la dimensión esperada para
-    /// su tipo (Ω para una resistencia, V para una fuente); `1` es su
-    /// dimensión real, ya formateada (`Dim::to_string()`).
-    IncompatibleUnit(String, String),
+    /// El valor del componente (`label`) no tiene la dimensión esperada
+    /// para su tipo; `1` es la unidad que sí se esperaba ("Ω" o "V") —
+    /// mostrar la dimensión real en unidades base (`kg·m²/(s³·A²)`) no le
+    /// dice nada a quien no conoce el sistema SI (revisión final).
+    IncompatibleUnit(String, &'static str),
+    /// Una resistencia con magnitud negativa (`label`) — sin sentido
+    /// físico para un componente pasivo; nunca se calcula en silencio.
+    NegativeResistance(String),
+    /// El resultado (corriente o caída) desbordó a infinito — valores de
+    /// entrada válidos mas tan extremos que la división/multiplicación ya
+    /// no es representable en `f64`.
+    Overflow,
+    /// El componente no tiene ninguna definición de valor en el
+    /// documento (caso borde: el cliente manda su topología antes de que
+    /// exista el bloque de valor correspondiente). Mensaje bare, sin
+    /// nombre — quien construye el `SeriesComponent::value` a partir de
+    /// esto antepone el nombre una sola vez, igual que `InvalidComponent`.
+    UndefinedComponent,
 }
 
 impl CircuitError {
@@ -101,14 +121,28 @@ impl CircuitError {
                 "No soportado todavía: rama en paralelo".into()
             }
             (Lang::En, CircuitError::Parallel) => "Not supported yet: parallel branch".into(),
-            (Lang::Es, CircuitError::InvalidComponent(_, msg)) => msg.clone(),
-            (Lang::En, CircuitError::InvalidComponent(_, msg)) => msg.clone(),
-            (Lang::Es, CircuitError::IncompatibleUnit(id, dim)) => {
-                format!("«{id}» tiene una unidad incompatible ({dim})")
+            (Lang::Es, CircuitError::InvalidComponent(label, msg)) => format!("«{label}»: {msg}"),
+            (Lang::En, CircuitError::InvalidComponent(label, msg)) => format!("'{label}': {msg}"),
+            (Lang::Es, CircuitError::IncompatibleUnit(label, expected)) => {
+                format!("«{label}» debe estar en {expected}")
             }
-            (Lang::En, CircuitError::IncompatibleUnit(id, dim)) => {
-                format!("'{id}' has an incompatible unit ({dim})")
+            (Lang::En, CircuitError::IncompatibleUnit(label, expected)) => {
+                format!("'{label}' must be in {expected}")
             }
+            (Lang::Es, CircuitError::NegativeResistance(label)) => {
+                format!("«{label}» no puede ser negativa")
+            }
+            (Lang::En, CircuitError::NegativeResistance(label)) => {
+                format!("'{label}' cannot be negative")
+            }
+            (Lang::Es, CircuitError::Overflow) => {
+                "El resultado es demasiado grande para representarse".into()
+            }
+            (Lang::En, CircuitError::Overflow) => {
+                "The result is too large to represent".into()
+            }
+            (Lang::Es, CircuitError::UndefinedComponent) => "no definido".into(),
+            (Lang::En, CircuitError::UndefinedComponent) => "not defined".into(),
         }
     }
 }
@@ -169,14 +203,24 @@ pub fn solve_series(
     let volt_dim = crate::units::unit("V").expect("V registrada").dim;
     for c in components {
         match &c.value {
-            Err(msg) => return Err(CircuitError::InvalidComponent(c.id.clone(), msg.clone())),
+            Err(msg) => return Err(CircuitError::InvalidComponent(c.label.clone(), msg.clone())),
             Ok(q) => {
                 let expected = match c.kind {
                     ComponentKind::Resistor => ohm_dim,
                     ComponentKind::Source => volt_dim,
                 };
                 if q.dim != expected {
-                    return Err(CircuitError::IncompatibleUnit(c.id.clone(), q.dim.to_string()));
+                    let expected_symbol = match c.kind {
+                        ComponentKind::Resistor => "Ω",
+                        ComponentKind::Source => "V",
+                    };
+                    return Err(CircuitError::IncompatibleUnit(c.label.clone(), expected_symbol));
+                }
+                // Una resistencia pasiva nunca es negativa — sin sentido
+                // físico, y calcularla igual produciría una corriente con
+                // el signo volteado sin ningún aviso (revisión final).
+                if c.kind == ComponentKind::Resistor && q.value < 0.0 {
+                    return Err(CircuitError::NegativeResistance(c.label.clone()));
                 }
             }
         }
@@ -288,19 +332,31 @@ pub fn solve_series(
             .per(ohm_dim)
             .expect("V/Ω siempre da una dimensión válida"),
     };
+    // Entradas finitas (cada una ya lo es: expression.rs rechaza un
+    // componente no finito por su cuenta) pueden combinarse en un
+    // resultado que ya no lo es (valores extremos de verdad, no un bug de
+    // cálculo) — un diagnóstico, nunca Infinity mostrado como si fuera un
+    // número real (scientific-computing).
+    if !current.value.is_finite() {
+        return Err(CircuitError::Overflow);
+    }
 
     let mut solved = Vec::with_capacity(components.len());
     for c in components {
         let voltage_drop = match c.kind {
             ComponentKind::Resistor => {
                 let r = c.value.as_ref().expect("ya validado Ok arriba");
-                Some(Quantity {
+                let drop = Quantity {
                     value: current.value * r.value,
                     dim: current
                         .dim
                         .times(r.dim)
                         .expect("A·Ω siempre da una dimensión válida"),
-                })
+                };
+                if !drop.value.is_finite() {
+                    return Err(CircuitError::Overflow);
+                }
+                Some(drop)
             }
             ComponentKind::Source => None,
         };
@@ -319,7 +375,7 @@ mod tests {
         Quantity { value, dim: unit(symbol).unwrap().dim }
     }
     fn comp(id: &str, kind: ComponentKind, value: Quantity) -> SeriesComponent {
-        SeriesComponent { id: id.into(), kind, value: Ok(value) }
+        SeriesComponent { id: id.into(), kind, value: Ok(value), label: id.into() }
     }
     fn wire(from_id: &str, from_t: TerminalSide, to_id: &str, to_t: TerminalSide) -> SeriesWire {
         SeriesWire {
@@ -466,6 +522,7 @@ mod tests {
                 id: "r1".into(),
                 kind: ComponentKind::Resistor,
                 value: Err("nombre no definido".into()),
+                label: "r1".into(),
             },
             comp("v1", ComponentKind::Source, q(5.0, "V")),
         ];
@@ -480,5 +537,56 @@ mod tests {
             }
             other => panic!("se esperaba InvalidComponent, se obtuvo {other:?}"),
         }
+    }
+
+    #[test]
+    fn two_disconnected_series_loops_in_one_block_is_open_circuit() {
+        // r1+v1 forman un lazo serie válido por sí solos; r2+r3 forman
+        // OTRO lazo cerrado (grado 2 en todo nodo, igual que cualquier
+        // malla serie) pero sin fuente y sin ningún cable que lo conecte
+        // al primero — grado-2-en-todo-nodo no basta para "una sola
+        // malla", hace falta además la caminata de conectividad.
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+            comp("r2", ComponentKind::Resistor, q(500.0, "Ω")),
+            comp("r3", ComponentKind::Resistor, q(500.0, "Ω")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+            wire("r2", TerminalSide::A, "r3", TerminalSide::A),
+            wire("r2", TerminalSide::B, "r3", TerminalSide::B),
+        ];
+        assert_eq!(solve_series(&components, &wires), Err(CircuitError::Open));
+    }
+
+    #[test]
+    fn negative_resistance_is_diagnosed_not_computed_with_a_flipped_sign() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(-1000.0, "Ω")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        match solve_series(&components, &wires) {
+            Err(CircuitError::NegativeResistance(label)) => assert_eq!(label, "r1"),
+            other => panic!("se esperaba NegativeResistance, se obtuvo {other:?}"),
+        }
+    }
+
+    #[test]
+    fn overflowing_current_is_diagnosed_instead_of_shown_as_infinity() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1e-200, "Ω")),
+            comp("v1", ComponentKind::Source, q(1e200, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        assert_eq!(solve_series(&components, &wires), Err(CircuitError::Overflow));
     }
 }

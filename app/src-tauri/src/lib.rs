@@ -341,6 +341,13 @@ struct CircuitComponentDto {
     /// para ese formato, del lado que ya lo calculaba en la porción
     /// anterior; este comando solo busca por esa cadena, nunca la rearma.
     value_id: String,
+    /// Nombre del componente (`R1`, `V1`...), tal cual lo ve el usuario —
+    /// para los diagnósticos de `circuit::solve_series`, que nunca deben
+    /// mostrar `id` (un UUID sin significado para quien lee el mensaje;
+    /// hallazgo real de la revisión final de esta porción). Puede venir
+    /// vacío (un componente recién agregado, todavía sin nombrar).
+    #[serde(default)]
+    name: String,
 }
 
 #[derive(serde::Deserialize)]
@@ -404,7 +411,9 @@ fn solve_circuits(
     circuits: Vec<CircuitRequestDto>,
     locale: Option<String>,
 ) -> Vec<CircuitResultDto> {
-    use engineering_core::circuit::{ComponentKind, SeriesComponent, SeriesWire, Terminal2, solve_series};
+    use engineering_core::circuit::{
+        CircuitError, ComponentKind, SeriesComponent, SeriesWire, Terminal2, solve_series,
+    };
     use engineering_core::expression::Lang;
     use engineering_core::sheet::{SheetBlock, evaluate_sheet};
     use engineering_core::units::format;
@@ -447,12 +456,23 @@ fn solve_circuits(
                     };
                     let value = match by_id.get(c.value_id.as_str()) {
                         Some(r) => r.value.clone().map_err(|e| e.message(lang)),
-                        None => Err(match lang {
-                            Lang::Es => "no definido".to_string(),
-                            Lang::En => "not defined".to_string(),
-                        }),
+                        None => Err(CircuitError::UndefinedComponent.message(lang)),
                     };
-                    SeriesComponent { id: c.id.clone(), kind, value }
+                    let label = if c.name.trim().is_empty() {
+                        match kind {
+                            ComponentKind::Resistor => match lang {
+                                Lang::Es => "resistencia".to_string(),
+                                Lang::En => "resistor".to_string(),
+                            },
+                            ComponentKind::Source => match lang {
+                                Lang::Es => "fuente".to_string(),
+                                Lang::En => "source".to_string(),
+                            },
+                        }
+                    } else {
+                        c.name.clone()
+                    };
+                    SeriesComponent { id: c.id.clone(), kind, value, label }
                 })
                 .collect();
             let wires: Vec<SeriesWire> = req
@@ -542,30 +562,36 @@ mod solve_circuits_tests {
     fn term(component_id: &str, terminal: &str) -> TerminalRefDto {
         TerminalRefDto { component_id: component_id.into(), terminal: terminal.into() }
     }
+    fn component(id: &str, kind: &str, value_id: &str, name: &str) -> CircuitComponentDto {
+        CircuitComponentDto {
+            id: id.into(),
+            kind: kind.into(),
+            value_id: value_id.into(),
+            name: name.into(),
+        }
+    }
+    /// Lazo serie R1(1kΩ)+V1(5V) cerrado con dos cables, para un circuito
+    /// con el id dado — mismo circuito en cada lote, bajo un id distinto.
+    fn closed_loop_request(circuit_id: &str) -> (Vec<SheetBlockDto>, CircuitRequestDto) {
+        let r = format!("circuit:{circuit_id}:r1");
+        let v = format!("circuit:{circuit_id}:v1");
+        (
+            vec![block(&r, "R1 := 1 kΩ"), block(&v, "V1 := 5 V")],
+            CircuitRequestDto {
+                id: circuit_id.into(),
+                components: vec![component("r1", "resistor", &r, "R1"), component("v1", "source", &v, "V1")],
+                wires: vec![
+                    CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
+                    CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                ],
+            },
+        )
+    }
 
     #[test]
     fn a_closed_series_loop_reports_current_and_drop() {
-        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
-        let circuits = vec![CircuitRequestDto {
-            id: "c1".into(),
-            components: vec![
-                CircuitComponentDto {
-                    id: "r1".into(),
-                    kind: "resistor".into(),
-                    value_id: "circuit:c1:r1".into(),
-                },
-                CircuitComponentDto {
-                    id: "v1".into(),
-                    kind: "source".into(),
-                    value_id: "circuit:c1:v1".into(),
-                },
-            ],
-            wires: vec![
-                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
-            ],
-        }];
-        let got = solve_circuits(blocks, circuits, None);
+        let (blocks, circuit) = closed_loop_request("c1");
+        let got = solve_circuits(blocks, vec![circuit], None);
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].error, None);
         assert!((got[0].current.unwrap() - 0.005).abs() < 1e-9);
@@ -579,16 +605,8 @@ mod solve_circuits_tests {
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
             components: vec![
-                CircuitComponentDto {
-                    id: "r1".into(),
-                    kind: "resistor".into(),
-                    value_id: "circuit:c1:r1".into(),
-                },
-                CircuitComponentDto {
-                    id: "v1".into(),
-                    kind: "source".into(),
-                    value_id: "circuit:c1:v1".into(),
-                },
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+                component("v1", "source", "circuit:c1:v1", "V1"),
             ],
             wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
         }];
@@ -596,6 +614,72 @@ mod solve_circuits_tests {
         assert_eq!(got[0].current, None);
         assert!(got[0].components.is_empty());
         assert!(got[0].error.is_some());
+    }
+
+    #[test]
+    fn two_independent_circuits_in_one_batch_do_not_mix_values() {
+        // Revisión final (Review Focus del plan, punto 2): un lote con DOS
+        // circuitos, cada uno con sus propios bloques de valor — ninguno
+        // debe filtrarse al resultado del otro.
+        // Nombres DISTINTOS a los del circuito "a" (R2/V2, no R1/V1): dos
+        // definiciones públicas con el mismo nombre en el mismo alcance
+        // son "nombre duplicado" para `evaluate_sheet` (ADR-0007 §3, ya
+        // probado aparte en circuit.spec.ts) — un confundido real que no
+        // tiene nada que ver con lo que esta prueba quiere confirmar.
+        let (blocks_a, circuit_a) = closed_loop_request("a");
+        let blocks_b = vec![block("circuit:b:r1", "R2 := 2 kΩ"), block("circuit:b:v1", "V2 := 8 V")];
+        let circuit_b = CircuitRequestDto {
+            id: "b".into(),
+            components: vec![
+                component("r1", "resistor", "circuit:b:r1", "R2"),
+                component("v1", "source", "circuit:b:v1", "V2"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+            ],
+        };
+        let mut blocks = blocks_a;
+        blocks.extend(blocks_b);
+        let got = solve_circuits(blocks, vec![circuit_a, circuit_b], None);
+        assert_eq!(got.len(), 2);
+        let a = got.iter().find(|r| r.id == "a").unwrap();
+        let b = got.iter().find(|r| r.id == "b").unwrap();
+        assert!((a.current.unwrap() - 0.005).abs() < 1e-9); // 5V / 1kΩ
+        assert!((b.current.unwrap() - 0.004).abs() < 1e-9); // 8V / 2kΩ
+    }
+
+    #[test]
+    fn a_missing_value_id_is_reported_as_undefined_not_a_silent_zero() {
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("r1", "resistor", "circuit:c1:r1-que-no-existe", "R1"),
+                component("v1", "source", "circuit:c1:v1", "V1"),
+            ],
+            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+        }];
+        // Sin bloques: ningún `value_id` resuelve — el circuito ya está
+        // abierto (un solo cable), así que esto además confirma que un
+        // componente sin valor nunca hace `panic!` al construir la
+        // topología.
+        let got = solve_circuits(vec![], circuits, None);
+        assert!(got[0].error.is_some());
+    }
+
+    #[test]
+    fn locale_en_localizes_the_diagnostic() {
+        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+                component("v1", "source", "circuit:c1:v1", "V1"),
+            ],
+            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(got[0].error.as_deref(), Some("Open circuit: some terminal is not connected"));
     }
 }
 
