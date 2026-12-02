@@ -323,6 +323,282 @@ fn evaluate_plots(
         .collect()
 }
 
+// M13, segunda porción (ADR-0014 §Pendiente): resolución de circuito serie
+// (ley de Ohm). Mismo patrón que evaluate_plots: re-evalúa evaluate_sheet
+// una vez y lo comparte entre todos los circuitos del lote — la topología
+// (componentes/cables) es propia de cada circuito, pero el valor de cada
+// componente ya es una definición más del documento (porción anterior,
+// documentSheet.ts). Toda el álgebra (Ohm, topología serie/paralela) vive
+// en engineering_core::circuit, nunca aquí ni en TypeScript (ADR-0001).
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CircuitComponentDto {
+    id: String,
+    /// "resistor" | "source".
+    kind: String,
+    /// Id calificado del valor ya evaluado (`circuit:<circuitId>:<componentId>`,
+    /// documentSheet.ts::circuitComponentId) — una sola fuente de verdad
+    /// para ese formato, del lado que ya lo calculaba en la porción
+    /// anterior; este comando solo busca por esa cadena, nunca la rearma.
+    value_id: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalRefDto {
+    component_id: String,
+    /// "a" | "b"; cualquier otro valor se trata como "a" (el cliente nunca
+    /// manda otra cosa).
+    terminal: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CircuitWireDto {
+    from: TerminalRefDto,
+    to: TerminalRefDto,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CircuitRequestDto {
+    id: String,
+    components: Vec<CircuitComponentDto>,
+    wires: Vec<CircuitWireDto>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ComponentSolutionDto {
+    id: String,
+    current: f64,
+    current_display: f64,
+    current_unit: String,
+    voltage_drop: Option<f64>,
+    voltage_drop_display: Option<f64>,
+    voltage_drop_unit: Option<String>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CircuitResultDto {
+    id: String,
+    current: Option<f64>,
+    current_display: Option<f64>,
+    current_unit: Option<String>,
+    components: Vec<ComponentSolutionDto>,
+    error: Option<String>,
+}
+
+fn terminal_side(raw: &str) -> engineering_core::circuit::TerminalSide {
+    use engineering_core::circuit::TerminalSide;
+    match raw {
+        "b" => TerminalSide::B,
+        _ => TerminalSide::A,
+    }
+}
+
+#[tauri::command]
+fn solve_circuits(
+    blocks: Vec<SheetBlockDto>,
+    circuits: Vec<CircuitRequestDto>,
+    locale: Option<String>,
+) -> Vec<CircuitResultDto> {
+    use engineering_core::circuit::{ComponentKind, SeriesComponent, SeriesWire, Terminal2, solve_series};
+    use engineering_core::expression::Lang;
+    use engineering_core::sheet::{SheetBlock, evaluate_sheet};
+    use engineering_core::units::format;
+    use std::collections::HashMap;
+
+    let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
+    let sheet_blocks: Vec<SheetBlock> = blocks
+        .into_iter()
+        .map(|b| {
+            let mut block = SheetBlock::new(b.id, b.source)
+                .with_latex(b.latex)
+                .in_chapter(b.scope)
+                .in_page(b.page)
+                .with_refs(b.refs);
+            if let Some(title) = b.chapter_title {
+                block = block.with_chapter_title(title);
+            }
+            match b.visibility.as_str() {
+                "global" => block.global(),
+                "private" => block.private(),
+                _ => block,
+            }
+        })
+        .collect();
+    let results = evaluate_sheet(&sheet_blocks);
+    let by_id: HashMap<&str, &engineering_core::sheet::BlockResult> =
+        results.iter().map(|r| (r.id.as_str(), r)).collect();
+
+    circuits
+        .into_iter()
+        .map(|req| {
+            let components: Vec<SeriesComponent> = req
+                .components
+                .iter()
+                .map(|c| {
+                    let kind = if c.kind == "source" {
+                        ComponentKind::Source
+                    } else {
+                        ComponentKind::Resistor
+                    };
+                    let value = match by_id.get(c.value_id.as_str()) {
+                        Some(r) => r.value.clone().map_err(|e| e.message(lang)),
+                        None => Err(match lang {
+                            Lang::Es => "no definido".to_string(),
+                            Lang::En => "not defined".to_string(),
+                        }),
+                    };
+                    SeriesComponent { id: c.id.clone(), kind, value }
+                })
+                .collect();
+            let wires: Vec<SeriesWire> = req
+                .wires
+                .iter()
+                .map(|w| SeriesWire {
+                    from: Terminal2 {
+                        component_id: w.from.component_id.clone(),
+                        terminal: terminal_side(&w.from.terminal),
+                    },
+                    to: Terminal2 {
+                        component_id: w.to.component_id.clone(),
+                        terminal: terminal_side(&w.to.terminal),
+                    },
+                })
+                .collect();
+            match solve_series(&components, &wires) {
+                Ok(sol) => {
+                    let (current_display, current_unit) = format(sol.current);
+                    let components = sol
+                        .components
+                        .into_iter()
+                        .map(|(id, c)| {
+                            let (voltage_drop, voltage_drop_display, voltage_drop_unit) =
+                                match c.voltage_drop {
+                                    Some(v) => {
+                                        let (shown, unit) = format(v);
+                                        (Some(v.value), Some(shown), Some(unit))
+                                    }
+                                    None => (None, None, None),
+                                };
+                            ComponentSolutionDto {
+                                id,
+                                current: c.current.value,
+                                current_display: {
+                                    let (shown, _) = format(c.current);
+                                    shown
+                                },
+                                current_unit: {
+                                    let (_, unit) = format(c.current);
+                                    unit
+                                },
+                                voltage_drop,
+                                voltage_drop_display,
+                                voltage_drop_unit,
+                            }
+                        })
+                        .collect();
+                    CircuitResultDto {
+                        id: req.id,
+                        current: Some(sol.current.value),
+                        current_display: Some(current_display),
+                        current_unit: Some(current_unit),
+                        components,
+                        error: None,
+                    }
+                }
+                Err(e) => CircuitResultDto {
+                    id: req.id,
+                    current: None,
+                    current_display: None,
+                    current_unit: None,
+                    components: Vec::new(),
+                    error: Some(e.message(lang)),
+                },
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod solve_circuits_tests {
+    use super::*;
+
+    fn block(id: &str, source: &str) -> SheetBlockDto {
+        SheetBlockDto {
+            id: id.into(),
+            source: source.into(),
+            latex: false,
+            scope: 0,
+            page: 0,
+            visibility: "public".into(),
+            chapter_title: None,
+            refs: Default::default(),
+        }
+    }
+    fn term(component_id: &str, terminal: &str) -> TerminalRefDto {
+        TerminalRefDto { component_id: component_id.into(), terminal: terminal.into() }
+    }
+
+    #[test]
+    fn a_closed_series_loop_reports_current_and_drop() {
+        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                CircuitComponentDto {
+                    id: "r1".into(),
+                    kind: "resistor".into(),
+                    value_id: "circuit:c1:r1".into(),
+                },
+                CircuitComponentDto {
+                    id: "v1".into(),
+                    kind: "source".into(),
+                    value_id: "circuit:c1:v1".into(),
+                },
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, None);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].error, None);
+        assert!((got[0].current.unwrap() - 0.005).abs() < 1e-9);
+        let r1 = got[0].components.iter().find(|c| c.id == "r1").unwrap();
+        assert!((r1.voltage_drop.unwrap() - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn an_open_loop_reports_a_localized_diagnostic_not_a_number() {
+        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                CircuitComponentDto {
+                    id: "r1".into(),
+                    kind: "resistor".into(),
+                    value_id: "circuit:c1:r1".into(),
+                },
+                CircuitComponentDto {
+                    id: "v1".into(),
+                    kind: "source".into(),
+                    value_id: "circuit:c1:v1".into(),
+                },
+            ],
+            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+        }];
+        let got = solve_circuits(blocks, circuits, None);
+        assert_eq!(got[0].current, None);
+        assert!(got[0].components.is_empty());
+        assert!(got[0].error.is_some());
+    }
+}
+
 // M10.3b.1 — puente IPC del inspector de datasets. La interpretación
 // científica vive exclusivamente en engineering-core::dataset.
 #[derive(serde::Deserialize)]
@@ -697,6 +973,7 @@ pub fn run() {
             evaluate_sheet,
             validate_dataset,
             evaluate_plots,
+            solve_circuits,
             parse_math_latex,
             export_pdf
         ])
