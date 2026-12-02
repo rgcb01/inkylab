@@ -66,7 +66,9 @@ await circuit.getByRole("button", { name: "Cable" }).click();
 const resistorId = await circuit.locator(".circuit-resistor").getAttribute("data-shape-id");
 const sourceId = await circuit.locator(".circuit-source").getAttribute("data-shape-id");
 async function clickTerminal(componentId, terminal) {
-  const target = circuit.locator(`[data-component-id="${componentId}"][data-terminal="${terminal}"]`);
+  const target = circuit.locator(
+    `[data-component-id="${componentId}"][data-terminal="${terminal}"]`,
+  );
   const box = await target.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
@@ -91,7 +93,10 @@ await slot.screenshot({ path: path.join(outDir, "circuit-native-rotated.png") })
 // 180° debe diferir de 0° — antes del fix, terminalsOf() daba el mismo
 // punto en 0°/180°, así que la polaridad nunca se invertía.
 await circuit.locator(".circuit-source").click({ force: true });
-const wireX2Y2 = async () => ({ x2: await wire.getAttribute("x2"), y2: await wire.getAttribute("y2") });
+const wireX2Y2 = async () => ({
+  x2: await wire.getAttribute("x2"),
+  y2: await wire.getAttribute("y2"),
+});
 const rot0 = await wireX2Y2();
 await circuit.getByRole("button", { name: "Rotar" }).click();
 const rot90 = await wireX2Y2();
