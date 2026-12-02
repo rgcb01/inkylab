@@ -11,6 +11,7 @@
 /// anterior.
 pub const FILE_SCHEMA_VERSION: u32 = 16;
 
+pub mod circuit;
 pub mod contract;
 pub mod dataset;
 pub mod expression;
