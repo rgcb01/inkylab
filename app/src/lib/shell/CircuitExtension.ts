@@ -11,7 +11,11 @@ import {
   type SheetBlock,
 } from "./documentSheet";
 import { calculationResults, formatResult, formatValue } from "./calculationResults.svelte";
-import { circuitSolutions, type CircuitSolution, type FormattedQuantity } from "./circuitSolutions.svelte";
+import {
+  circuitSolutions,
+  type CircuitSolution,
+  type FormattedQuantity,
+} from "./circuitSolutions.svelte";
 
 /**
  * Bloque de circuito eléctrico (M13, primera porción — ver
@@ -134,7 +138,10 @@ function clientToSvg(
     Vectores unitarios exactos por múltiplo de 90° (nunca `Math.cos`/
     `Math.sin` crudos) para no guardar un residuo de coma flotante —
     mismo cuidado que ADR-0011 §Quinta porción. */
-export function terminalsOf(shape: CircuitComponent): { a: { x: number; y: number }; b: { x: number; y: number } } {
+export function terminalsOf(shape: CircuitComponent): {
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+} {
   const horizontal = shape.rotation === 0 || shape.rotation === 180;
   const p1 = { x: shape.x, y: shape.y };
   const p2 = horizontal
@@ -221,7 +228,11 @@ async function evaluateCircuits(
     }));
   }
   try {
-    return await invoke<CircuitResultDto[]>("solve_circuits", { blocks, circuits, locale: i18n.locale });
+    return await invoke<CircuitResultDto[]>("solve_circuits", {
+      blocks,
+      circuits,
+      locale: i18n.locale,
+    });
   } catch (e) {
     const error = String(e);
     return circuits.map((c) => ({
@@ -289,6 +300,7 @@ function createCircuitNodeView() {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
     let shapes = parseComponents(node.attrs.components);
+    let displayedShapes = shapes;
     const getSelected = () => selectionByCircuit.get(node.attrs.id) ?? null;
     const setSelected = (id: string | null) => selectionByCircuit.set(node.attrs.id, id);
 
@@ -340,6 +352,9 @@ function createCircuitNodeView() {
     svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", m.circuit.name);
+    const annotations = document.createElementNS(svgNS, "g");
+    annotations.setAttribute("class", "circuit-annotations");
+    annotations.setAttribute("pointer-events", "none");
 
     // Región viva para lectores de pantalla (segunda porción, ADR-0014,
     // revisión final): los hijos de un SVG con role="img" son
@@ -369,7 +384,11 @@ function createCircuitNodeView() {
 
     const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
 
-    function textField(label: string, value: string, onChange: (value: string) => void): HTMLElement {
+    function textField(
+      label: string,
+      value: string,
+      onChange: (value: string) => void,
+    ): HTMLElement {
       const wrap = document.createElement("label");
       wrap.className = "circuit-field";
       const span = document.createElement("span");
@@ -385,7 +404,11 @@ function createCircuitNodeView() {
       return wrap;
     }
 
-    function numberField(label: string, value: number, onChange: (value: number) => void): HTMLElement {
+    function numberField(
+      label: string,
+      value: number,
+      onChange: (value: number) => void,
+    ): HTMLElement {
       const wrap = document.createElement("label");
       wrap.className = "circuit-field";
       const span = document.createElement("span");
@@ -521,7 +544,7 @@ function createCircuitNodeView() {
       text.setAttribute("y", String(mid.y - (vertical ? 0 : 14)));
       text.setAttribute("class", r.error ? "circuit-value circuit-value-error" : "circuit-value");
       text.textContent = r.error ?? `${shape.name} = ${formatResult(r)}`;
-      svg.appendChild(text);
+      annotations.appendChild(text);
 
       // Resultado de la resolución del lazo (segunda porción, ADR-0014
       // §Pendiente): corriente total bajo la fuente, caída de tensión
@@ -543,12 +566,12 @@ function createCircuitNodeView() {
       extraText.setAttribute("y", String(Number(text.getAttribute("y")) + (vertical ? 14 : 16)));
       extraText.setAttribute("class", "circuit-result");
       extraText.textContent = extra;
-      svg.appendChild(extraText);
+      annotations.appendChild(extraText);
     }
 
-    function renderShapes() {
-      svg.replaceChildren();
-      const currentSelection = getSelected();
+    // Async engine results only refresh annotations, never replace interactive SVG targets.
+    function renderAnnotations() {
+      annotations.replaceChildren();
 
       // Diagnóstico de la resolución del lazo (segunda porción, ADR-0014
       // §Pendiente): un único texto fijo, siempre que haya un error —
@@ -561,13 +584,13 @@ function createCircuitNodeView() {
         text.setAttribute("y", "16");
         text.setAttribute("class", "circuit-diagnostic");
         text.textContent = solution.error;
-        svg.appendChild(text);
+        annotations.appendChild(text);
         liveRegion.textContent = solution.error;
       } else if (solution?.current) {
         const drops = solution.components
           .filter((c): c is typeof c & { voltageDrop: FormattedQuantity } => !!c.voltageDrop)
           .map((c) => {
-            const owner = shapes.find(
+            const owner = displayedShapes.find(
               (s): s is CircuitComponent => s.id === c.id && s.kind !== "wire",
             );
             const label = owner?.name || c.id;
@@ -579,6 +602,17 @@ function createCircuitNodeView() {
         liveRegion.textContent = "";
       }
 
+      for (const shape of displayedShapes) {
+        if (shape.kind === "wire") continue;
+        const { a, b } = terminalsOf(shape);
+        renderValueLabel(shape, a, b);
+      }
+    }
+
+    function renderShapes() {
+      displayedShapes = shapes;
+      svg.replaceChildren();
+      const currentSelection = getSelected();
       for (const shape of shapes) {
         if (shape.kind === "wire") continue;
         const selected = shape.id === currentSelection;
@@ -646,9 +680,9 @@ function createCircuitNodeView() {
           group.append(lead1, plate1, plate2, lead2);
           svg.appendChild(group);
         }
-
-        renderValueLabel(shape, a, b);
       }
+      svg.appendChild(annotations);
+      renderAnnotations();
 
       // Cables (segunda porción, ADR-0014 §Diseño): cada uno resuelve sus
       // dos puntos EN CADA RENDER desde la geometría actual del
@@ -725,11 +759,11 @@ function createCircuitNodeView() {
     // Redibuja cuando llega una evaluación nueva del documento (incluida
     // la de los valores de este mismo circuito) — mismo patrón que
     // CalculationExtension.ts/mathNodeView.ts.
-    const unsubscribeResults = calculationResults.subscribe(editor, renderShapes);
+    const unsubscribeResults = calculationResults.subscribe(editor, renderAnnotations);
     // Redibuja también cuando llega una resolución nueva del circuito
     // (corriente del lazo, caída de cada resistencia, o un diagnóstico) —
     // segunda porción, ADR-0014 §Pendiente.
-    const unsubscribeSolutions = circuitSolutions.subscribe(editor, renderShapes);
+    const unsubscribeSolutions = circuitSolutions.subscribe(editor, renderAnnotations);
 
     let dragging:
       | {
@@ -760,7 +794,8 @@ function createCircuitNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
+      const moved =
+        dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
       previewDrag(moved);
     };
 
@@ -769,7 +804,8 @@ function createCircuitNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
+      const moved =
+        dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;
@@ -859,7 +895,10 @@ function createCircuitNodeView() {
       const remaining = shapes.filter(
         (s) =>
           s.id !== selected &&
-          !(s.kind === "wire" && (s.from.componentId === selected || s.to.componentId === selected)),
+          !(
+            s.kind === "wire" &&
+            (s.from.componentId === selected || s.to.componentId === selected)
+          ),
       );
       commit(remaining);
       setSelected(null);
@@ -878,7 +917,15 @@ function createCircuitNodeView() {
       const id = newId();
       commit([
         ...shapes,
-        { id, kind: "resistor", x: 60 + offset, y: 60 + offset, rotation: 0, name: "", valueExpr: "" },
+        {
+          id,
+          kind: "resistor",
+          x: 60 + offset,
+          y: 60 + offset,
+          rotation: 0,
+          name: "",
+          valueExpr: "",
+        },
       ]);
       setSelected(id);
       render();
@@ -888,7 +935,15 @@ function createCircuitNodeView() {
       const id = newId();
       commit([
         ...shapes,
-        { id, kind: "source", x: 60 + offset, y: 60 + offset, rotation: 0, name: "", valueExpr: "" },
+        {
+          id,
+          kind: "source",
+          x: 60 + offset,
+          y: 60 + offset,
+          rotation: 0,
+          name: "",
+          valueExpr: "",
+        },
       ]);
       setSelected(id);
       render();
@@ -932,7 +987,9 @@ export const Circuit = Node.create({
       components: {
         default: "[]",
         parseHTML: (element: HTMLElement) => element.getAttribute("data-components") ?? "[]",
-        renderHTML: (attributes: { components: string }) => ({ "data-components": attributes.components }),
+        renderHTML: (attributes: { components: string }) => ({
+          "data-components": attributes.components,
+        }),
       },
     };
   },

@@ -537,17 +537,18 @@ function createDiagramNodeView() {
         otra forma); un borde ajusta su única coordenada libre solo con
         `snap()` (grilla) — no es un punto 2D contra otras formas, así que
         `snapAnchor` no aplica ahí (ver ADR-0011 §Sexta porción). */
-    function resizedShape(original: RectShape, handle: ResizeHandle, dx: number, dy: number): RectShape {
+    function resizedShape(
+      original: RectShape,
+      handle: ResizeHandle,
+      dx: number,
+      dy: number,
+    ): RectShape {
       const left = original.x;
       const top = original.y;
       const right = original.x + original.width;
       const bottom = original.y + original.height;
 
-      function fromCorner(
-        fixed: { x: number; y: number },
-        rawX: number,
-        rawY: number,
-      ): RectShape {
+      function fromCorner(fixed: { x: number; y: number }, rawX: number, rawY: number): RectShape {
         const anchor = snapAnchor(rawX, rawY, original.id);
         return {
           ...original,
@@ -831,7 +832,13 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = draggedResult(dragging.original, dragging.endpoint, dragging.resizeHandle, dx, dy);
+      const moved = draggedResult(
+        dragging.original,
+        dragging.endpoint,
+        dragging.resizeHandle,
+        dx,
+        dy,
+      );
       renderShapes(shapes.map((s) => (s.id === dragging!.id ? moved : s)));
     };
     const onMouseUp = (event: MouseEvent) => {
@@ -839,7 +846,13 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = draggedResult(dragging.original, dragging.endpoint, dragging.resizeHandle, dx, dy);
+      const moved = draggedResult(
+        dragging.original,
+        dragging.endpoint,
+        dragging.resizeHandle,
+        dx,
+        dy,
+      );
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;

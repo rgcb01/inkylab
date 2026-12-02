@@ -472,7 +472,12 @@ fn solve_circuits(
                     } else {
                         c.name.clone()
                     };
-                    SeriesComponent { id: c.id.clone(), kind, value, label }
+                    SeriesComponent {
+                        id: c.id.clone(),
+                        kind,
+                        value,
+                        label,
+                    }
                 })
                 .collect();
             let wires: Vec<SeriesWire> = req
@@ -560,7 +565,10 @@ mod solve_circuits_tests {
         }
     }
     fn term(component_id: &str, terminal: &str) -> TerminalRefDto {
-        TerminalRefDto { component_id: component_id.into(), terminal: terminal.into() }
+        TerminalRefDto {
+            component_id: component_id.into(),
+            terminal: terminal.into(),
+        }
     }
     fn component(id: &str, kind: &str, value_id: &str, name: &str) -> CircuitComponentDto {
         CircuitComponentDto {
@@ -579,10 +587,19 @@ mod solve_circuits_tests {
             vec![block(&r, "R1 := 1 kΩ"), block(&v, "V1 := 5 V")],
             CircuitRequestDto {
                 id: circuit_id.into(),
-                components: vec![component("r1", "resistor", &r, "R1"), component("v1", "source", &v, "V1")],
+                components: vec![
+                    component("r1", "resistor", &r, "R1"),
+                    component("v1", "source", &v, "V1"),
+                ],
                 wires: vec![
-                    CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
-                    CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                    CircuitWireDto {
+                        from: term("r1", "b"),
+                        to: term("v1", "a"),
+                    },
+                    CircuitWireDto {
+                        from: term("v1", "b"),
+                        to: term("r1", "a"),
+                    },
                 ],
             },
         )
@@ -601,14 +618,20 @@ mod solve_circuits_tests {
 
     #[test]
     fn an_open_loop_reports_a_localized_diagnostic_not_a_number() {
-        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let blocks = vec![
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
             components: vec![
                 component("r1", "resistor", "circuit:c1:r1", "R1"),
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
-            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+            wires: vec![CircuitWireDto {
+                from: term("r1", "b"),
+                to: term("v1", "a"),
+            }],
         }];
         let got = solve_circuits(blocks, circuits, None);
         assert_eq!(got[0].current, None);
@@ -627,7 +650,10 @@ mod solve_circuits_tests {
         // probado aparte en circuit.spec.ts) — un confundido real que no
         // tiene nada que ver con lo que esta prueba quiere confirmar.
         let (blocks_a, circuit_a) = closed_loop_request("a");
-        let blocks_b = vec![block("circuit:b:r1", "R2 := 2 kΩ"), block("circuit:b:v1", "V2 := 8 V")];
+        let blocks_b = vec![
+            block("circuit:b:r1", "R2 := 2 kΩ"),
+            block("circuit:b:v1", "V2 := 8 V"),
+        ];
         let circuit_b = CircuitRequestDto {
             id: "b".into(),
             components: vec![
@@ -635,8 +661,14 @@ mod solve_circuits_tests {
                 component("v1", "source", "circuit:b:v1", "V2"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                CircuitWireDto {
+                    from: term("r1", "b"),
+                    to: term("v1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("r1", "a"),
+                },
             ],
         };
         let mut blocks = blocks_a;
@@ -657,7 +689,10 @@ mod solve_circuits_tests {
                 component("r1", "resistor", "circuit:c1:r1-que-no-existe", "R1"),
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
-            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+            wires: vec![CircuitWireDto {
+                from: term("r1", "b"),
+                to: term("v1", "a"),
+            }],
         }];
         // Sin bloques: ningún `value_id` resuelve — el circuito ya está
         // abierto (un solo cable), así que esto además confirma que un
@@ -669,17 +704,26 @@ mod solve_circuits_tests {
 
     #[test]
     fn locale_en_localizes_the_diagnostic() {
-        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let blocks = vec![
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
             components: vec![
                 component("r1", "resistor", "circuit:c1:r1", "R1"),
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
-            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+            wires: vec![CircuitWireDto {
+                from: term("r1", "b"),
+                to: term("v1", "a"),
+            }],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
-        assert_eq!(got[0].error.as_deref(), Some("Open circuit: some terminal is not connected"));
+        assert_eq!(
+            got[0].error.as_deref(),
+            Some("Open circuit: some terminal is not connected")
+        );
     }
 }
 
