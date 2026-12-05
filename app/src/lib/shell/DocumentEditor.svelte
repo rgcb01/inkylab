@@ -1221,6 +1221,10 @@
   .editor-slot :global(.circuit-terminal-pending) {
     fill: var(--document-accent);
   }
+  .editor-slot :global(.circuit-terminal:focus-visible) {
+    stroke-width: 3;
+    outline: none;
+  }
   .editor-slot :global(.circuit-value) {
     font-family: var(--font-family-ui);
     font-size: 11px;

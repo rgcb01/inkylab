@@ -966,3 +966,40 @@ test("borrar el componente que tiene el foco de teclado no lanza un error", asyn
   await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("Enter sobre dos terminales enfocadas con teclado crea el cable, igual que dos clics", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
+  const sourceId = await blocks(page).locator(".circuit-source").getAttribute("data-shape-id");
+  await blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="b"]`).focus();
+  await page.keyboard.press("Enter");
+  await blocks(page).locator(`[data-component-id="${sourceId}"][data-terminal="a"]`).focus();
+  // Nombre de tecla de Playwright para la barra espaciadora es "Space";
+  // en el DOM, `event.key` de ese mismo evento es " " (así se compara en
+  // el handler de producción, según el spec de UI Events).
+  await page.keyboard.press("Space");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+});
+
+test("Enter dos veces sobre la misma terminal (teclado) cancela, no crea un cable consigo mismo", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
+  const terminal = blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="b"]`);
+  await terminal.focus();
+  await page.keyboard.press("Enter");
+  await terminal.focus();
+  await page.keyboard.press("Enter");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(0);
+});

@@ -646,6 +646,13 @@ function createCircuitNodeView() {
       const activeBefore = document.activeElement;
       const focusedShapeId =
         activeBefore?.closest?.("[data-shape-id][tabindex]")?.getAttribute("data-shape-id") ?? null;
+      const focusedTerminalEl = activeBefore?.closest?.("[data-terminal]") ?? null;
+      const focusedTerminalKey = focusedTerminalEl
+        ? {
+            componentId: focusedTerminalEl.getAttribute("data-component-id"),
+            terminal: focusedTerminalEl.getAttribute("data-terminal"),
+          }
+        : null;
 
       svg.replaceChildren();
       const currentSelection = getSelected();
@@ -828,6 +835,9 @@ function createCircuitNodeView() {
             );
             el.setAttribute("data-component-id", shape.id);
             el.setAttribute("data-terminal", terminal);
+            el.tabIndex = 0;
+            el.setAttribute("role", "button");
+            el.setAttribute("aria-label", m.circuit.terminalLabel(shapeAriaLabel(shape), terminal));
             svg.appendChild(el);
           }
         }
@@ -835,10 +845,16 @@ function createCircuitNodeView() {
 
       // Restaurar el foco (cuarta porción) — SIEMPRE al final, sea cual
       // sea el motivo de este render: si lo que estaba enfocado era una
-      // forma, su nuevo elemento (recién reconstruido) recupera el foco.
-      // Si el foco estaba en otro lado (p. ej. un botón de la barra), no
-      // hay nada que matchear aquí y se lo deja intacto.
-      if (focusedShapeId) {
+      // forma o una terminal, su nuevo elemento (recién reconstruido)
+      // recupera el foco. Si el foco estaba en otro lado (p. ej. un botón
+      // de la barra), no hay nada que matchear aquí y se lo deja intacto.
+      if (focusedTerminalKey) {
+        svg
+          .querySelector<SVGElement>(
+            `[data-component-id="${focusedTerminalKey.componentId}"][data-terminal="${focusedTerminalKey.terminal}"]`,
+          )
+          ?.focus();
+      } else if (focusedShapeId) {
         svg.querySelector<SVGElement>(`[data-shape-id="${focusedShapeId}"][tabindex]`)?.focus();
       }
     }
@@ -989,6 +1005,19 @@ function createCircuitNodeView() {
       setSelected(id);
       renderFields();
       renderShapes();
+    });
+
+    // Cuarta porción: Enter/Espacio sobre una terminal enfocada equivale
+    // a su clic — misma función que ya usa el mouse, cero lógica nueva.
+    svg.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const terminalTarget = (event.target as Element).closest("[data-terminal]");
+      if (!terminalTarget) return;
+      event.preventDefault();
+      handleTerminalClick(
+        terminalTarget.getAttribute("data-component-id")!,
+        terminalTarget.getAttribute("data-terminal") as Terminal,
+      );
     });
 
     addWireButton.addEventListener("click", () => {
