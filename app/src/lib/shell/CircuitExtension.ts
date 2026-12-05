@@ -625,15 +625,24 @@ function createCircuitNodeView() {
         referencia a un id que ya no exista. */
     function shapeAriaLabel(shape: CircuitComponent | WireShape): string {
       if (shape.kind !== "wire") {
+        // Índice ordinal (revisión final, cuarta porción): posición de
+        // ESTE componente entre los de su mismo tipo, 1-based — solo se
+        // usa cuando no tiene nombre propio (ver i18n/es.ts).
+        const index = shapes.filter((s): s is CircuitComponent => s.kind === shape.kind).indexOf(shape) + 1;
         return shape.kind === "resistor"
-          ? m.circuit.resistorLabel(shape.name)
-          : m.circuit.sourceLabel(shape.name);
+          ? m.circuit.resistorLabel(shape.name, index)
+          : m.circuit.sourceLabel(shape.name, index);
       }
       const owner = (ref: { componentId: string }) =>
         shapes.find((s): s is CircuitComponent => s.id === ref.componentId && s.kind !== "wire");
       const from = owner(shape.from);
       const to = owner(shape.to);
-      return m.circuit.wireAriaLabel(from ? shapeAriaLabel(from) : "?", to ? shapeAriaLabel(to) : "?");
+      return m.circuit.wireAriaLabel(
+        from ? shapeAriaLabel(from) : "?",
+        shape.from.terminal,
+        to ? shapeAriaLabel(to) : "?",
+        shape.to.terminal,
+      );
     }
 
     function renderShapes() {
@@ -642,8 +651,16 @@ function createCircuitNodeView() {
       // una forma la seleccionaría y en el mismo instante le robaría el
       // foco a <body>. Se deriva de `document.activeElement`, nunca de un
       // estado nuevo fuera del DOM: válido sea cual sea el motivo del
-      // render (selección propia, u otra cosa ajena al foco).
-      const activeBefore = document.activeElement;
+      // render (selección propia, u otra cosa ajena al foco). Acotado a
+      // ESTE `svg` (revisión final, hallazgo Importante de la revisión
+      // fresca): dos circuitos distintos pueden tener componentes con el
+      // mismo id (copiar y pegar un bloque entero duplica su JSON
+      // `components` tal cual — `uniqueIdPlugin` solo regenera el id del
+      // BLOQUE, nunca los de sus formas) — sin acotar, el render de OTRO
+      // circuito (disparado por una evaluación que no tiene nada que ver
+      // con el foco actual) podía encontrar ese mismo id en su propio
+      // `svg` y robarle el foco al circuito donde de verdad estaba.
+      const activeBefore = svg.contains(document.activeElement) ? document.activeElement : null;
       const focusedShapeId =
         activeBefore?.closest?.("[data-shape-id][tabindex]")?.getAttribute("data-shape-id") ?? null;
       const focusedTerminalEl = activeBefore?.closest?.("[data-terminal]") ?? null;
@@ -964,6 +981,19 @@ function createCircuitNodeView() {
     }
 
     svg.addEventListener("mousedown", (event) => {
+      // Revisión final, cuarta porción (hallazgo Crítico de la revisión
+      // fresca): un clic de mouse SIEMPRE tiene prioridad sobre un foco de
+      // teclado que haya quedado de antes. El cambio de foco por defecto
+      // de un mousedown corre DESPUÉS de este listener — sin este blur,
+      // `renderShapes()` (llamada más abajo por `setSelected`) todavía
+      // capturaba ese foco viejo como si siguiera vigente y lo restauraba
+      // al final, lo que disparaba `focusin` de nuevo y revertía la
+      // selección que el mouse acababa de elegir (o impedía deseleccionar
+      // al clicar una zona vacía: el `focusin` de la restauración volvía
+      // a seleccionar la forma vieja).
+      if (svg.contains(document.activeElement)) {
+        (document.activeElement as HTMLElement).blur();
+      }
       const terminalTarget = (event.target as Element).closest("[data-terminal]");
       if (wireMode && terminalTarget) {
         event.preventDefault();
@@ -1058,6 +1088,15 @@ function createCircuitNodeView() {
       // pendingConnectFrom al borrar su forma de origen).
       if (pendingWireFrom?.componentId === selected) pendingWireFrom = null;
       render();
+      // Revisión final, cuarta porción (hallazgo Importante de la
+      // revisión fresca): sin esto, un usuario 100% teclado que borra con
+      // Enter (en vez de clic, que deja el foco en el propio botón)
+      // perdía su posición — "Eliminar componente" se deshabilita al
+      // quedar sin selección y el navegador devuelve el foco a <body>.
+      // Prioriza la siguiente forma enfocable (más útil: seguir editando
+      // el esquemático), y si ya no queda ninguna, el primer botón de la
+      // barra (siempre habilitado).
+      (svg.querySelector<SVGElement>("[tabindex]") ?? addResistorButton).focus();
     });
 
     addResistorButton.addEventListener("click", () => {

@@ -552,13 +552,21 @@ export const es = {
     y: "Y",
     fieldName: "Nombre",
     fieldValue: "Valor",
-    resistorLabel: (name: string) => (name ? `Resistencia ${name}` : "Resistencia"),
-    sourceLabel: (name: string) => (name ? `Fuente ${name}` : "Fuente"),
+    // El índice ordinal (revisión final, cuarta porción: hallazgo
+    // Importante de la revisión fresca) solo se usa sin nombre propio —
+    // dos componentes del mismo tipo sin nombre colisionaban en el mismo
+    // aria-label ("Resistencia" a secas en ambos).
+    resistorLabel: (name: string, index: number) => (name ? `Resistencia ${name}` : `Resistencia ${index}`),
+    sourceLabel: (name: string, index: number) => (name ? `Fuente ${name}` : `Fuente ${index}`),
     // Nunca empieza con "Cable": colisionaría (coincidencia de
     // subcadena, no solo exacta) con el nombre accesible del botón
     // "Cable" (interruptor de modo) al buscarlo por rol — confirmado por
-    // una regresión real de axe/Playwright en la cuarta porción.
-    wireAriaLabel: (from: string, to: string) => `Conexión de ${from} a ${to}`,
+    // una regresión real de axe/Playwright en la cuarta porción. Incluye
+    // la terminal de cada extremo (revisión final: hallazgo Importante de
+    // la revisión fresca) — sin esto, los dos cables de un lazo cerrado
+    // entre los mismos dos componentes compartían el mismo aria-label.
+    wireAriaLabel: (from: string, fromTerminal: string, to: string, toTerminal: string) =>
+      `Conexión de ${from} (${fromTerminal}) a ${to} (${toTerminal})`,
     terminalLabel: (component: string, terminal: string) => `Terminal ${terminal} de ${component}`,
   },
 

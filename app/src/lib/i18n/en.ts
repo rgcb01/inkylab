@@ -543,12 +543,18 @@ export const en: Messages = {
     y: "Y",
     fieldName: "Name",
     fieldValue: "Value",
-    resistorLabel: (name: string) => (name ? `Resistor ${name}` : "Resistor"),
-    sourceLabel: (name: string) => (name ? `Source ${name}` : "Source"),
+    // The ordinal index is used only without a custom name — two
+    // components of the same kind with no name used to collide on the
+    // same bare aria-label ("Resistor" on both).
+    resistorLabel: (name: string, index: number) => (name ? `Resistor ${name}` : `Resistor ${index}`),
+    sourceLabel: (name: string, index: number) => (name ? `Source ${name}` : `Source ${index}`),
     // Never starts with "Wire": would collide (substring match, not just
     // exact) with the "Wire" mode-toggle button's accessible name when
-    // looked up by role.
-    wireAriaLabel: (from: string, to: string) => `Connection from ${from} to ${to}`,
+    // looked up by role. Includes each endpoint's terminal — without it,
+    // the two wires of a closed loop between the same two components
+    // shared the same aria-label.
+    wireAriaLabel: (from: string, fromTerminal: string, to: string, toTerminal: string) =>
+      `Connection from ${from} (${fromTerminal}) to ${to} (${toTerminal})`,
     terminalLabel: (component: string, terminal: string) => `Terminal ${terminal} of ${component}`,
   },
 

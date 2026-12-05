@@ -1201,9 +1201,15 @@
     stroke-width: 1.5;
     cursor: default;
   }
+  /* Revisión final, cuarta porción (hallazgo Importante de la revisión
+     fresca): un cable ya es `.circuit-selected` apenas se lo enfoca
+     (selección = foco), así que el único cambio que el foco agregaba por
+     sí solo era 0.5px de más de stroke-width — justo el "cambio apenas
+     perceptible" que la Global Constraint del plan prohíbe. Mismo anillo
+     de 2px que el resto de la app (ACCESSIBILITY.md), nunca solo grosor. */
   .editor-slot :global(.circuit-wire:focus-visible) {
-    stroke-width: 3;
-    outline: none;
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
   }
   .editor-slot :global(.circuit-tool-button-active) {
     background: var(--document-table-header-bg);
@@ -1221,9 +1227,11 @@
   .editor-slot :global(.circuit-terminal-pending) {
     fill: var(--document-accent);
   }
+  /* Mismo motivo que `.circuit-wire:focus-visible` arriba: 1.5px → 3px de
+     stroke-width solo era un cambio de grosor, no un anillo real. */
   .editor-slot :global(.circuit-terminal:focus-visible) {
-    stroke-width: 3;
-    outline: none;
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
   }
   .editor-slot :global(.circuit-value) {
     font-family: var(--font-family-ui);

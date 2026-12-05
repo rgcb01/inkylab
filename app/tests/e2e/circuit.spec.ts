@@ -950,8 +950,61 @@ test("un cable ya creado se puede seleccionar con teclado, igual que una resiste
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
-  await blocks(page).getByRole("button", { name: "Conexión de Resistencia R1 a Fuente V1" }).focus();
+  await blocks(page)
+    .getByRole("button", { name: "Conexión de Resistencia R1 (b) a Fuente V1 (a)" })
+    .focus();
   await expect(blocks(page).locator(".circuit-wire")).toHaveClass(/circuit-selected/);
+});
+
+// Revisión final, cuarta porción (hallazgo Importante de la revisión
+// fresca): sin la terminal en el label, los DOS cables de un lazo
+// cerrado entre los mismos dos componentes (o dos componentes sin
+// nombre del mismo tipo) terminaban con el mismo aria-label — invisible
+// para un lector de pantalla y ambiguo para `getByRole(..., {name})`.
+
+test("los dos cables de un lazo cerrado entre los mismos dos componentes tienen aria-label distinto", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  // El segundo cable empieza también por la resistencia (su terminal "a"
+  // restante) — mismo orden componente-a-componente que el primero
+  // (resistencia → fuente), que es justo el caso que colisionaba: sin la
+  // terminal en el label, ambos cables se llamaban igual.
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await clickTerminal(page, ".circuit-source", "b");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(2);
+  const labels = await blocks(page)
+    .locator(".circuit-wire")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  expect(new Set(labels).size).toBe(2);
+});
+
+test("una resistencia agregada sin nombre tiene un aria-label distinto de las demás (índice ordinal)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  // Dos SIN nombre (además de R1, que ya trae nombre): antes de este fix
+  // ambas se llamaban igual ("Resistencia" a secas), la colisión real que
+  // encontró la revisión fresca (una sola resistencia sin nombre junto a
+  // R1 ya tenía labels distintos por casualidad — "Resistencia R1" vs
+  // "Resistencia" — y no la habría cubierto).
+  await blocks(page).getByRole("button", { name: "Agregar resistencia" }).click();
+  await blocks(page).getByRole("button", { name: "Agregar resistencia" }).click();
+  const labels = await blocks(page)
+    .locator(".circuit-shape-hitarea")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  const resistorLabels = labels.filter((l) => l?.startsWith("Resistencia"));
+  expect(resistorLabels).toHaveLength(3);
+  expect(new Set(resistorLabels).size).toBe(3);
 });
 
 test("borrar el componente que tiene el foco de teclado no lanza un error", async ({ page }) => {
@@ -965,6 +1018,27 @@ test("borrar el componente que tiene el foco de teclado no lanza un error", asyn
   await blocks(page).getByRole("button", { name: "Eliminar componente" }).click();
   await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+// Revisión final, cuarta porción (hallazgo Importante de la revisión
+// fresca): "no lanza un error" no alcanza — un usuario 100% teclado que
+// borra con Enter (en vez de clic, que ya deja el foco en el propio
+// botón "Eliminar componente") perdía su posición: el botón se
+// deshabilita al quedar sin selección y el navegador lo devuelve a
+// <body>, sin ningún control usable con el foco.
+test("borrar el componente enfocado con teclado (Enter) deja el foco en un control usable, no en <body>", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  await blocks(page).getByRole("button", { name: "Eliminar componente" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(0);
+  const activeIsBody = await page.evaluate(() => document.activeElement === document.body);
+  expect(activeIsBody).toBe(false);
 });
 
 test("Enter sobre dos terminales enfocadas con teclado crea el cable, igual que dos clics", async ({
@@ -1033,4 +1107,43 @@ test("sin violaciones de axe con una forma seleccionada por teclado (no por clic
   await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
+// M13, cuarta porción, revisión final (ADR-0014 §Pendiente): el foco de
+// teclado dejado por una tabulación anterior NO debe pisar lo que el
+// mouse acaba de seleccionar — regresión real encontrada por la revisión
+// de contexto fresco (C1): `renderShapes()` restauraba el foco viejo
+// (R1) después de que el propio mousedown ya hubiera elegido otra forma
+// o deseleccionado, porque el foco del DOM todavía no se había movido en
+// el momento en que `renderShapes()` lo capturaba.
+
+test("clic con mouse en otra forma después de enfocarla por teclado cambia la selección de verdad", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  // `force: true`: mismo motivo que el resto de este archivo (p. ej. línea
+  // ~545) — un componente horizontal (rotación 0°) da una `<line>`/grupo
+  // geométricamente de altura casi nula, así que el chequeo de
+  // "visible" de Playwright nunca lo da por bueno sin forzar el clic.
+  await blocks(page).locator(".circuit-source").click({ force: true });
+  await expect(blocks(page).locator(".circuit-source")).toHaveClass(/circuit-selected/);
+  await expect(blocks(page).locator(".circuit-resistor")).not.toHaveClass(/circuit-selected/);
+  await expect(blocks(page).getByLabel("Nombre")).toHaveValue("V1");
+});
+
+test("clic con mouse en el lienzo vacío después de enfocar una forma por teclado la deselecciona", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  await blocks(page).locator(".circuit-canvas").click({ position: { x: 5, y: 5 } });
+  await expect(blocks(page).locator(".circuit-selected")).toHaveCount(0);
+  await expect(blocks(page).locator(".circuit-no-selection")).toBeVisible();
 });
