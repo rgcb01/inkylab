@@ -360,6 +360,42 @@ queda como posible mejora de prueba, no como deuda de diseño.
   `componentSnap: { x: "77", y: "83" }`, exactamente la terminal de la
   fuente, confirmado también visualmente (`circuit-native-snapped.png`:
   las dos terminales se tocan, sin separación).
+- **Revisión final** (agente de contexto fresco, Opus, sobre el diff
+  completo de esta porción): confirmó la geometría (exclusión del
+  propio componente y de los cables, elección determinista en empates,
+  elección correcta de terminal propia con cualquier rotación, caída a
+  la grilla sin nada cerca, `terminalPoint()` de los cables ya
+  conectados sigue resolviendo bien) y el rendimiento (O(4N) por
+  `mousemove`, insignificante) como correctos. Encontró y se
+  corrigieron dos hallazgos Importantes reales:
+  - La fórmula original (`x + (terminal_ajena − terminal_propia)`) no
+    cancelaba exacto en punto flotante para una `x` con decimales
+    (confirmado con un experimento en Node: 68.3 da
+    `76.99999999999999`, no `77`, bajo esa fórmula) — nunca ocurre con
+    deltas de arrastre enteros (de ahí que la prueba E2E original no lo
+    detectara), pero sí con una `x` fraccionaria real (zoom, DPI, o
+    directamente escrita en el campo). `snapComponentPosition()` ahora
+    calcula el resultado directo desde la terminal ajena, nunca sumando
+    y restando sobre un número ya fraccionario — mismo criterio que
+    `snapAnchor()` en M12.
+  - Dos terminales enganchadas exactas (el propio objetivo de esta
+    porción) quedaban imposibles de clickear para cablearlas: la manija
+    dibujada después tapaba del todo a la primera (un primer intento de
+    separarlas 4 unidades resultó insuficiente — el radio PINTADO real
+    de una manija es ~5.75, no 5, por su `stroke-width`). Corregido
+    separando 10 unidades, más del doble de ese radio. Verificado
+    también nativamente: `wireAfterSnap: 1`
+    (`circuit-native-snapped-wired.png`).
+  - De paso (Minor): `snapComponentPosition()` recibe el
+    `CircuitComponent` original en vez de construir un "resistor" falso
+    solo para calcular sus terminales.
+- Diferido deliberadamente (Minor de la revisión, no bloqueante):
+  cobertura de prueba más fina (deltas con decimales vía mouse real en
+  vez del campo directo, enganche específicamente por la terminal "a",
+  las cuatro rotaciones, empates exactos) — la corrección es
+  correcta por construcción (no depende de qué terminal/rotación
+  ganó), así que estas son pruebas adicionales de robustez, no deuda
+  de corrección.
 
 ## Pendiente (fuera de esta ADR hasta ahora)
 
