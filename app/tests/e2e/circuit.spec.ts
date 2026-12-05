@@ -908,3 +908,61 @@ test("Rotar y Eliminar componente están deshabilitados sin ninguna selección",
   await expect(blocks(page).getByRole("button", { name: "Rotar" })).toBeEnabled();
   await expect(blocks(page).getByRole("button", { name: "Eliminar componente" })).toBeEnabled();
 });
+
+// M13, cuarta porción (ADR-0014): accesibilidad por teclado del
+// esquemático — seleccionar una forma/cable y conectar un cable sin mouse.
+
+test("enfocar una forma con teclado la selecciona, igual que un clic, y el foco sobrevive al render que eso dispara", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  await expect(blocks(page).locator(".circuit-resistor")).toHaveClass(/circuit-selected/);
+  await expect(blocks(page).getByLabel("Nombre")).toHaveValue("R1");
+  // La propia selección dispara renderShapes() (reconstruye el SVG entero
+  // con replaceChildren()): sin restaurar el foco, quedaría en <body>.
+  const focusedLabel = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  expect(focusedLabel).toBe("Resistencia R1");
+});
+
+test("rotar un componente no le roba el foco al botón Rotar", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  const focusedIsRotate = await page.evaluate(() => document.activeElement?.textContent === "Rotar");
+  expect(focusedIsRotate).toBe(true);
+});
+
+test("un cable ya creado se puede seleccionar con teclado, igual que una resistencia", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+  await blocks(page).getByRole("button", { name: "Conexión de Resistencia R1 a Fuente V1" }).focus();
+  await expect(blocks(page).locator(".circuit-wire")).toHaveClass(/circuit-selected/);
+});
+
+test("borrar el componente que tiene el foco de teclado no lanza un error", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  await blocks(page).getByRole("button", { name: "Eliminar componente" }).click();
+  await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

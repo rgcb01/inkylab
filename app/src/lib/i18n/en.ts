@@ -543,6 +543,13 @@ export const en: Messages = {
     y: "Y",
     fieldName: "Name",
     fieldValue: "Value",
+    resistorLabel: (name: string) => (name ? `Resistor ${name}` : "Resistor"),
+    sourceLabel: (name: string) => (name ? `Source ${name}` : "Source"),
+    // Never starts with "Wire": would collide (substring match, not just
+    // exact) with the "Wire" mode-toggle button's accessible name when
+    // looked up by role.
+    wireAriaLabel: (from: string, to: string) => `Connection from ${from} to ${to}`,
+    terminalLabel: (component: string, terminal: string) => `Terminal ${terminal} of ${component}`,
   },
 
   chapter: {

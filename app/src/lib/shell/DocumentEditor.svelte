@@ -1185,10 +1185,25 @@
     pointer-events: stroke;
     cursor: move;
   }
+  /* Foco de teclado (M13, cuarta porción) — el hit-area es invisible por
+     defecto; enfocarlo debe dejar un indicador visible propio, nunca
+     solo el cambio sutil de grosor de `.circuit-selected` (regla del
+     proyecto: ningún estado solo con un cambio apenas perceptible),
+     mismo criterio de "anillo de foco" que el resto de la app. */
+  .editor-slot :global(.circuit-shape-hitarea:focus-visible) {
+    stroke: var(--document-accent);
+    stroke-width: 2px;
+    stroke-dasharray: 4 2;
+    outline: none;
+  }
   .editor-slot :global(.circuit-wire) {
     stroke: var(--document-accent);
     stroke-width: 1.5;
     cursor: default;
+  }
+  .editor-slot :global(.circuit-wire:focus-visible) {
+    stroke-width: 3;
+    outline: none;
   }
   .editor-slot :global(.circuit-tool-button-active) {
     background: var(--document-table-header-bg);

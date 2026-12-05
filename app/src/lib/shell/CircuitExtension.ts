@@ -396,15 +396,24 @@ function createCircuitNodeView() {
     const svg = document.createElementNS(svgNS, "svg") as SVGSVGElement;
     svg.setAttribute("class", "circuit-canvas");
     svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
-    svg.setAttribute("role", "img");
+    // Cuarta porción, ADR-0014 §Pendiente: `role="img"` (usado hasta la
+    // porción anterior) prohíbe descendientes enfocables — axe lo marca
+    // como "nested-interactive" apenas una forma/cable/terminal se vuelve
+    // tabulable. `role="group"` es el correcto para un contenedor con
+    // controles reales adentro (cada forma/cable/terminal ya lleva su
+    // propio `role="button"`). El texto puramente decorativo (valores,
+    // diagnóstico, los trazos visuales del resistor/fuente) se marca
+    // `aria-hidden="true"` elemento por elemento más abajo — sigue sin
+    // llegar a un lector de pantalla por esa vía, igual que antes.
+    svg.setAttribute("role", "group");
     svg.setAttribute("aria-label", m.circuit.name);
 
     // Región viva para lectores de pantalla (segunda porción, ADR-0014,
-    // revisión final): los hijos de un SVG con role="img" son
-    // presentacionales — ni el diagnóstico ni la corriente/caída
-    // calculadas (ambos `<text>` dentro del `<svg>`) llegaban nunca a un
-    // lector de pantalla. Visualmente oculta, nunca vacía sin motivo:
-    // se actualiza en cada render con el mismo texto que ve quien sí ve
+    // revisión final): el texto puramente decorativo (diagnóstico,
+    // corriente/caída calculadas) se marca `aria-hidden="true"` (ver
+    // arriba) y por eso nunca llega solo por estar en el SVG. Visualmente
+    // oculta, nunca vacía sin motivo: se actualiza en cada render con el
+    // mismo texto que ve quien sí ve
     // el esquemático.
     const liveRegion = document.createElement("div");
     liveRegion.className = "circuit-live-region";
@@ -578,6 +587,7 @@ function createCircuitNodeView() {
       text.setAttribute("x", String(mid.x + (vertical ? 10 : 0)));
       text.setAttribute("y", String(mid.y - (vertical ? 0 : 14)));
       text.setAttribute("class", r.error ? "circuit-value circuit-value-error" : "circuit-value");
+      text.setAttribute("aria-hidden", "true");
       text.textContent = r.error ?? `${shape.name} = ${formatResult(r)}`;
       svg.appendChild(text);
 
@@ -600,11 +610,43 @@ function createCircuitNodeView() {
       extraText.setAttribute("x", text.getAttribute("x")!);
       extraText.setAttribute("y", String(Number(text.getAttribute("y")) + (vertical ? 14 : 16)));
       extraText.setAttribute("class", "circuit-result");
+      extraText.setAttribute("aria-hidden", "true");
       extraText.textContent = extra;
       svg.appendChild(extraText);
     }
 
+    /** Nombre accesible de una forma (cuarta porción, ADR-0014
+        §Pendiente: accesibilidad por teclado) — usado como `aria-label`
+        de su blanco de foco/clic y, para una terminal, como parte del
+        label de ESA terminal (ver Tarea 2). El de un cable nunca es el
+        literal "Cable" a secas: colisionaría con el nombre accesible del
+        botón "Cable" (el interruptor de modo) ya existente. Resuelve sus
+        extremos contra `shapes` igual que `terminalPoint` — nunca una
+        referencia a un id que ya no exista. */
+    function shapeAriaLabel(shape: CircuitComponent | WireShape): string {
+      if (shape.kind !== "wire") {
+        return shape.kind === "resistor"
+          ? m.circuit.resistorLabel(shape.name)
+          : m.circuit.sourceLabel(shape.name);
+      }
+      const owner = (ref: { componentId: string }) =>
+        shapes.find((s): s is CircuitComponent => s.id === ref.componentId && s.kind !== "wire");
+      const from = owner(shape.from);
+      const to = owner(shape.to);
+      return m.circuit.wireAriaLabel(from ? shapeAriaLabel(from) : "?", to ? shapeAriaLabel(to) : "?");
+    }
+
     function renderShapes() {
+      // Foco antes de reconstruir (cuarta porción): `replaceChildren()`
+      // destruye cualquier elemento enfocado — sin esto, tabular hasta
+      // una forma la seleccionaría y en el mismo instante le robaría el
+      // foco a <body>. Se deriva de `document.activeElement`, nunca de un
+      // estado nuevo fuera del DOM: válido sea cual sea el motivo del
+      // render (selección propia, u otra cosa ajena al foco).
+      const activeBefore = document.activeElement;
+      const focusedShapeId =
+        activeBefore?.closest?.("[data-shape-id][tabindex]")?.getAttribute("data-shape-id") ?? null;
+
       svg.replaceChildren();
       const currentSelection = getSelected();
 
@@ -618,6 +660,7 @@ function createCircuitNodeView() {
         text.setAttribute("x", "10");
         text.setAttribute("y", "16");
         text.setAttribute("class", "circuit-diagnostic");
+        text.setAttribute("aria-hidden", "true");
         text.textContent = solution.error;
         svg.appendChild(text);
         liveRegion.textContent = solution.error;
@@ -652,6 +695,9 @@ function createCircuitNodeView() {
         hit.setAttribute("y2", String(b.y));
         hit.setAttribute("class", "circuit-shape-hitarea");
         hit.setAttribute("data-shape-id", shape.id);
+        hit.tabIndex = 0;
+        hit.setAttribute("role", "button");
+        hit.setAttribute("aria-label", shapeAriaLabel(shape));
         svg.appendChild(hit);
 
         if (shape.kind === "resistor") {
@@ -660,6 +706,7 @@ function createCircuitNodeView() {
           el.setAttribute("class", `circuit-resistor${extraClass}`);
           el.setAttribute("data-shape-id", shape.id);
           el.setAttribute("fill", "none");
+          el.setAttribute("aria-hidden", "true");
           svg.appendChild(el);
         } else {
           // Fuente de tensión DC: dos trazos paralelos de distinto largo
@@ -681,6 +728,7 @@ function createCircuitNodeView() {
           const group = document.createElementNS(svgNS, "g");
           group.setAttribute("class", `circuit-source${extraClass}`);
           group.setAttribute("data-shape-id", shape.id);
+          group.setAttribute("aria-hidden", "true");
           const lead1 = document.createElementNS(svgNS, "line");
           lead1.setAttribute("x1", String(a.x));
           lead1.setAttribute("y1", String(a.y));
@@ -726,6 +774,9 @@ function createCircuitNodeView() {
         el.setAttribute("y2", String(to.y));
         el.setAttribute("class", selected ? "circuit-wire circuit-selected" : "circuit-wire");
         el.setAttribute("data-shape-id", shape.id);
+        el.tabIndex = 0;
+        el.setAttribute("role", "button");
+        el.setAttribute("aria-label", shapeAriaLabel(shape));
         svg.appendChild(el);
       }
 
@@ -780,6 +831,15 @@ function createCircuitNodeView() {
             svg.appendChild(el);
           }
         }
+      }
+
+      // Restaurar el foco (cuarta porción) — SIEMPRE al final, sea cual
+      // sea el motivo de este render: si lo que estaba enfocado era una
+      // forma, su nuevo elemento (recién reconstruido) recupera el foco.
+      // Si el foco estaba en otro lado (p. ej. un botón de la barra), no
+      // hay nada que matchear aquí y se lo deja intacto.
+      if (focusedShapeId) {
+        svg.querySelector<SVGElement>(`[data-shape-id="${focusedShapeId}"][tabindex]`)?.focus();
       }
     }
 
@@ -913,6 +973,22 @@ function createCircuitNodeView() {
       };
       window.addEventListener("mousemove", onMouseMove);
       window.addEventListener("mouseup", onMouseUp);
+    });
+
+    // Cuarta porción, ADR-0014 §Pendiente: tabular hasta una forma la
+    // selecciona, igual que un mousedown sin arrastre — nunca inicia un
+    // arrastre (no hay gesto de teclado equivalente a mover el mouse). La
+    // guarda `id === getSelected()` es lo que evita una recursión
+    // infinita: `renderShapes()` vuelve a enfocar este mismo elemento al
+    // reconstruirlo (ver más arriba), lo que dispara este mismo
+    // `focusin` de nuevo — la segunda vuelta ya no tiene nada que hacer.
+    svg.addEventListener("focusin", (event) => {
+      const target = (event.target as Element).closest("[data-shape-id][tabindex]");
+      const id = target?.getAttribute("data-shape-id") ?? null;
+      if (!id || id === getSelected()) return;
+      setSelected(id);
+      renderFields();
+      renderShapes();
     });
 
     addWireButton.addEventListener("click", () => {

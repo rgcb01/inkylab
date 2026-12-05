@@ -552,6 +552,14 @@ export const es = {
     y: "Y",
     fieldName: "Nombre",
     fieldValue: "Valor",
+    resistorLabel: (name: string) => (name ? `Resistencia ${name}` : "Resistencia"),
+    sourceLabel: (name: string) => (name ? `Fuente ${name}` : "Fuente"),
+    // Nunca empieza con "Cable": colisionaría (coincidencia de
+    // subcadena, no solo exacta) con el nombre accesible del botón
+    // "Cable" (interruptor de modo) al buscarlo por rol — confirmado por
+    // una regresión real de axe/Playwright en la cuarta porción.
+    wireAriaLabel: (from: string, to: string) => `Conexión de ${from} a ${to}`,
+    terminalLabel: (component: string, terminal: string) => `Terminal ${terminal} de ${component}`,
   },
 
   chapter: {
