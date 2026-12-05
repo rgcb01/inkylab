@@ -128,6 +128,42 @@ out.diagnosticAfterClosing = await circuit.locator(".circuit-diagnostic").count(
 
 await slot.screenshot({ path: path.join(outDir, "circuit-native-solved.png") });
 
+// Revisión (M13, tercera porción, ADR-0014 §Pendiente): snapping entre
+// componentes — en un circuito NUEVO y aislado (para no alterar la
+// geometría ya verificada arriba). Mueve la fuente a una posición FUERA
+// de la grilla con sus campos X/Y (nunca pasan por snap()) y confirma
+// que arrastrar la resistencia cerca de esa terminal la engancha EXACTO
+// ahí contra el núcleo/DOM real — nunca el resultado de redondear a la
+// grilla, que no podría dar un valor fuera de múltiplos de 20.
+await page.keyboard.press("Enter");
+await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+await page.getByRole("tabpanel").getByRole("button", { name: "Circuito", exact: true }).click();
+const circuit2 = editor.locator(".circuit-block").last();
+await circuit2.locator(".circuit-resistor").waitFor();
+
+await circuit2.locator(".circuit-source").click({ force: true });
+await circuit2.getByLabel("X", { exact: true }).fill("177");
+await circuit2.getByLabel("Y", { exact: true }).fill("83");
+
+await circuit2.locator(".circuit-resistor").click({ force: true });
+const resistorXField = circuit2.getByLabel("X", { exact: true });
+const resistorYField = circuit2.getByLabel("Y", { exact: true });
+const canvasBox = await circuit2.locator(".circuit-canvas").boundingBox();
+const scaleX = canvasBox.width / 400;
+const scaleY = canvasBox.height / 240;
+const rBox = await circuit2.locator(".circuit-resistor").boundingBox();
+await page.mouse.move(rBox.x + rBox.width / 2, rBox.y + rBox.height / 2);
+await page.mouse.down();
+await page.mouse.move(
+  rBox.x + rBox.width / 2 + 12 * scaleX,
+  rBox.y + rBox.height / 2 - 1 * scaleY,
+  { steps: 5 },
+);
+await page.mouse.up();
+out.componentSnap = { x: await resistorXField.inputValue(), y: await resistorYField.inputValue() };
+
+await slot.screenshot({ path: path.join(outDir, "circuit-native-snapped.png") });
+
 // Cerrar sin guardar.
 await page.keyboard.press("Control+w");
 const dont = page.getByRole("button", { name: /^(No guardar|Don't save)$/ });
