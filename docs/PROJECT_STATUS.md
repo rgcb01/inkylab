@@ -484,11 +484,38 @@ reseleccionar uno después de cerrar el lazo puede resolver al cable en
 vez de al componente (mismo tipo de hueco que "cable difícil de clickear"
 de la primera porción). Ver ADR-0014 §Verificado (segunda porción).
 
+**M13 — tercera porción** (2026-12-04, ADR-0014 §Tercera porción):
+snapping entre componentes — decisión del usuario tras cerrar la
+segunda porción ("seguir sumando piezas al esquemático", empezando por
+la más barata de tres: snapping, más piezas pasivas, análisis nodal
+general). Al arrastrar un componente, si alguna de sus dos terminales
+cae a menos de `SNAP_RADIUS` (12, mismo valor que M12) de una terminal
+de OTRO componente, se engancha exacto ahí — gana sobre la grilla.
+`snapComponentPosition()` en `CircuitExtension.ts`, función pura que
+reusa `terminalsOf()`; mismo criterio que `snapAnchor()` en
+`DiagramExtension.ts` (M12 §Tercera porción). 1 prueba E2E nueva
+inicial, suite completa 495/495. Revisión final (agente de contexto
+fresco, Opus) encontró y se corrigieron dos hallazgos Important
+reales: residuo de coma flotante al enganchar por la terminal "b" para
+una posición con decimales (la fórmula original sumaba y restaba sobre
+un número ya fraccionario; ahora se calcula directo desde la terminal
+ajena); y dos terminales enganchadas exactas quedaban imposibles de
+clickear para cablearlas (la manija dibujada después tapaba del todo a
+la primera — un primer intento de separarlas 4 unidades resultó
+insuficiente, el radio pintado real de una manija es ~5.75 por su
+`stroke-width`, corregido separándolas 10). Ambos confirmados en rojo
+antes del fix y verificados también nativamente (WebView2 real):
+`componentSnap: {x:"77",y:"83"}` y, tras el fix pass,
+`wireAfterSnap: 1`. 2 pruebas E2E nuevas de regresión (28/28
+`circuit.spec.ts`, 497/497 suite completa). Ver ADR-0014 §Verificado
+(tercera porción).
+
 **Próximo rumbo**: con M08–M10 hechos, cinco porciones de M11, seis de
-M12 y dos de M13 listas, sigue profundizar M13 (análisis nodal general,
-más piezas — capacitor/inductor/fuente AC/tierra) y/o accesibilidad por
-teclado del esquemático (M12 y M13 comparten el mismo hueco) y/o M11/M12
-— a definir con el usuario. Ver ROADMAP.md §Backlog ordenado.
+M12 y tres de M13 listas, sigue profundizar M13 (análisis nodal
+general, más piezas — capacitor/inductor/fuente AC/tierra) y/o
+accesibilidad por teclado del esquemático (M12 y M13 comparten el
+mismo hueco) y/o M11/M12 — a definir con el usuario. Ver ROADMAP.md
+§Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 
