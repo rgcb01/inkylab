@@ -158,38 +158,56 @@ export function terminalsOf(shape: CircuitComponent): { a: { x: number; y: numbe
   return flipped ? { a: p2, b: p1 } : { a: p1, b: p2 };
 }
 
+/** Desplazamiento de cada terminal propia respecto al ancla `(x, y)` de
+    un componente con esta rotación — siempre `(0, 0)` o
+    `(±SYMBOL_WIDTH, 0)`/`(0, ±SYMBOL_WIDTH)`, nunca depende del propio
+    `x`/`y` (solo de la rotación). Reusa la misma regla de
+    intercambio a/b que `terminalsOf` para 180°/270°. */
+function terminalOffset(rotation: Rotation, terminal: Terminal): { x: number; y: number } {
+  const horizontal = rotation === 0 || rotation === 180;
+  const flipped = rotation === 180 || rotation === 270;
+  const own = horizontal ? { x: SYMBOL_WIDTH, y: 0 } : { x: 0, y: SYMBOL_WIDTH };
+  const isOwn = flipped ? terminal === "a" : terminal === "b";
+  return isOwn ? own : { x: 0, y: 0 };
+}
+
 /** Posición de arrastre ajustada (tercera porción, ADR-0014 §Pendiente):
-    si alguna de las DOS terminales que tendría el componente en `(x, y)`
-    con esta `rotation` cae a menos de `SNAP_RADIUS` de una terminal de
-    OTRO componente del mismo circuito (nunca un cable, que no tiene
-    terminales propias), engancha exacto ahí — gana sobre la grilla
-    dentro de su radio, mismo criterio que `snapAnchor` en
-    DiagramExtension.ts (M12). Sin ninguna terminal cerca, cae a la
-    grilla como antes. */
+    si alguna de las DOS terminales que tendría `original` en `(x, y)`
+    cae a menos de `SNAP_RADIUS` de una terminal de OTRO componente del
+    mismo circuito (nunca un cable, que no tiene terminales propias),
+    engancha exacto ahí — gana sobre la grilla dentro de su radio, mismo
+    criterio que `snapAnchor` en DiagramExtension.ts (M12). El resultado
+    se calcula SIEMPRE como la terminal ajena menos el desplazamiento
+    propio (nunca `x + (terminal_ajena - terminal_propia)`, que para una
+    `x` con decimales puede no cancelar exacto en punto flotante —
+    encontrado en la revisión final de esta porción: un componente
+    arrastrado con una posición no entera podía quedar guardado como
+    `76.99999999999999` en vez de `77`). Sin ninguna terminal cerca, cae
+    a la grilla como antes. */
 export function snapComponentPosition(
+  original: CircuitComponent,
   x: number,
   y: number,
-  rotation: Rotation,
   shapes: CircuitShape[],
-  excludeId: string,
 ): { x: number; y: number } {
-  const mine = terminalsOf({ id: excludeId, kind: "resistor", x, y, rotation, name: "", valueExpr: "" });
-  let best: { dx: number; dy: number } | undefined;
+  const mine = terminalsOf({ ...original, x, y });
+  let best: { target: { x: number; y: number }; offset: { x: number; y: number } } | undefined;
   let bestDist = SNAP_RADIUS;
   for (const other of shapes) {
-    if (other.kind === "wire" || other.id === excludeId) continue;
+    if (other.kind === "wire" || other.id === original.id) continue;
     const target = terminalsOf(other);
     for (const t of [target.a, target.b]) {
-      for (const m of [mine.a, mine.b]) {
+      for (const terminal of ["a", "b"] as const) {
+        const m = terminal === "a" ? mine.a : mine.b;
         const d = Math.hypot(t.x - m.x, t.y - m.y);
         if (d < bestDist) {
           bestDist = d;
-          best = { dx: t.x - m.x, dy: t.y - m.y };
+          best = { target: t, offset: terminalOffset(original.rotation, terminal) };
         }
       }
     }
   }
-  if (best) return { x: x + best.dx, y: y + best.dy };
+  if (best) return { x: best.target.x - best.offset.x, y: best.target.y - best.offset.y };
   return { x: snap(x), y: snap(y) };
 }
 
@@ -717,6 +735,16 @@ function createCircuitNodeView() {
       // quede tapado). Fuera de ese modo no hace falta que existan en el
       // DOM: un clic en un componente selecciona/arrastra como siempre.
       if (wireMode) {
+        // Dos terminales enganchadas entre sí (tercera porción) caen
+        // EXACTO en el mismo punto: sin este resguardo, la manija
+        // dibujada después taparía del todo a la primera y esa terminal
+        // quedaría imposible de clickear para cablearla — justo lo
+        // contrario de lo que el enganche quiere facilitar (revisión
+        // final de esta porción). Nunca cambia dónde resuelve el cable
+        // (`terminalPoint`/`terminalsOf`, geometría real): es solo la
+        // posición de la manija, para que las dos sigan siendo blanco de
+        // clic por separado.
+        const drawnAt: { x: number; y: number }[] = [];
         for (const shape of shapes) {
           if (shape.kind === "wire") continue;
           const { a, b } = terminalsOf(shape);
@@ -724,11 +752,24 @@ function createCircuitNodeView() {
             ["a", a],
             ["b", b],
           ] as const) {
+            const overlap = drawnAt.some((p) => Math.hypot(p.x - point.x, p.y - point.y) < 1);
+            // 10 unidades de separación: el radio PINTADO de una manija es
+            // 5 (el `r` del círculo) más la mitad de su `stroke-width`
+            // (1.5), ~5.75 — un nudge de solo 4 (revisión final: primer
+            // intento) deja el centro de cada una todavía DENTRO del
+            // círculo de la otra, así que un clic en cualquiera de los
+            // dos centros resolvía siempre a la misma (la de encima,
+            // según orden de pintado) y la de abajo seguía sin poder
+            // cablearse. 10 excede el doble del radio pintado: ninguna
+            // tapa a la otra ni siquiera parcialmente.
+            const cx = overlap ? point.x + 10 : point.x;
+            const cy = overlap ? point.y + 10 : point.y;
+            drawnAt.push({ x: cx, y: cy });
             const isPending =
               pendingWireFrom?.componentId === shape.id && pendingWireFrom.terminal === terminal;
             const el = document.createElementNS(svgNS, "circle");
-            el.setAttribute("cx", String(point.x));
-            el.setAttribute("cy", String(point.y));
+            el.setAttribute("cx", String(cx));
+            el.setAttribute("cy", String(cy));
             el.setAttribute("r", "5");
             el.setAttribute(
               "class",
@@ -780,13 +821,7 @@ function createCircuitNodeView() {
       | undefined;
 
     function draggedShape(original: CircuitComponent, dx: number, dy: number): CircuitComponent {
-      const snapped = snapComponentPosition(
-        original.x + dx,
-        original.y + dy,
-        original.rotation,
-        shapes,
-        original.id,
-      );
+      const snapped = snapComponentPosition(original, original.x + dx, original.y + dy, shapes);
       return { ...original, x: snapped.x, y: snapped.y };
     }
 

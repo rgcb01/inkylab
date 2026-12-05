@@ -292,6 +292,99 @@ test("arrastrar un componente lo engancha a la terminal de otro componente cerca
   await expect(yField).toHaveValue("83");
 });
 
+test("el enganche a otro componente no deja residuo de coma flotante en la posición final", async ({
+  page,
+}) => {
+  // Revisión final de esta porción: la fórmula original (`x + (terminal
+  // ajena − terminal propia)`) podía no cancelar exacto en punto
+  // flotante cuando `x` ya tenía decimales — confirmado en Node que
+  // 68.3 bajo esa fórmula da 76.99999999999999, no 77. El resultado
+  // correcto nunca debe depender de la X de arranque: se calcula
+  // directo desde la terminal ajena, nunca sumando y restando sobre un
+  // número ya fraccionario.
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+
+  await blocks(page).locator(".circuit-source").click({ force: true });
+  await blocks(page).getByLabel("X", { exact: true }).fill("177");
+  await blocks(page).getByLabel("Y", { exact: true }).fill("83");
+
+  await blocks(page).locator(".circuit-resistor").click();
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  await xField.fill("68.3");
+  // Quitarle el foco al campo ANTES de arrastrar, sin pasarlo a OTRO
+  // campo del propio componente (un `Tab` normal caería en Y, y
+  // `renderFields()` nunca pisa el valor mostrado de un campo que
+  // todavía tiene el foco — a propósito, para no interrumpir al usuario
+  // mientras escribe — así que el campo Y se quedaría mostrando su
+  // valor viejo aunque el dato ya esté bien actualizado). Un campo
+  // numérico que sigue enfocado, además, impide que el próximo
+  // `mousedown` sobre el lienzo dispare el arrastre: confirmado aparte
+  // que no es un defecto del producto, es una peculiaridad de
+  // Playwright con `fill()` + arrastre sintético inmediato — el resto
+  // de las pruebas de este archivo nunca lo nota porque siempre hay un
+  // clic a OTRO elemento (no un campo propio) de por medio.
+  await xField.evaluate((el) => (el as HTMLElement).blur());
+  const yField = blocks(page).getByLabel("Y", { exact: true });
+  await page.waitForTimeout(600);
+
+  // Arrastre mínimo (unos pocos píxeles reales): alcanza para que R1.b
+  // (168.3, 80) quede dentro del radio de enganche (12) de la terminal
+  // "a" de V1 (177, 83) sin alejarse de la X fraccionaria de arranque.
+  const box = (await blocks(page).locator(".circuit-resistor").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2, { steps: 2 });
+  await page.mouse.up();
+
+  await expect(xField).toHaveValue("77");
+  await expect(yField).toHaveValue("83");
+});
+
+test("dos componentes enganchados entre sí siguen siendo clicables para cablearlos", async ({
+  page,
+}) => {
+  // Revisión final de esta porción: la terminal "b" de R1 y la "a" de
+  // V1 pueden quedar exactamente en el mismo punto (enganche de esta
+  // porción) — sin separar sus manijas al pintarlas, la que se dibuja
+  // después tapaba del todo a la primera y esa terminal quedaba
+  // imposible de clickear para cablearla, justo lo contrario de lo que
+  // el enganche quiere facilitar.
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+
+  await blocks(page).locator(".circuit-resistor").click({ force: true });
+  await page.waitForTimeout(600);
+  const box = (await blocks(page).locator(".circuit-resistor").boundingBox())!;
+  const svgBox = (await blocks(page).locator(".circuit-canvas").boundingBox())!;
+  const scaleX = svgBox.width / 400;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  // R1 arranca en (60, 80); su terminal "b" (160, 80) debe terminar
+  // exacto sobre la "a" de V1 (240, 80): mover el ancla +80 en X.
+  await page.mouse.move(box.x + box.width / 2 + 80 * scaleX, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(blocks(page).getByLabel("X", { exact: true })).toHaveValue("140");
+
+  const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
+  const sourceId = await blocks(page).locator(".circuit-source").getAttribute("data-shape-id");
+  async function clickHandle(componentId: string, terminal: "a" | "b") {
+    const target = blocks(page).locator(
+      `[data-component-id="${componentId}"][data-terminal="${terminal}"]`,
+    );
+    const b = (await target.boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  }
+  await clickHandle(resistorId!, "b");
+  await clickHandle(sourceId!, "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+});
+
 test("Cable conecta dos terminales con dos clics, recortado en cada uno", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
