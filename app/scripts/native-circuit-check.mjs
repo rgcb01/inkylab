@@ -183,6 +183,31 @@ out.wireAfterSnap = await circuit2.locator(".circuit-wire").count();
 
 await slot.screenshot({ path: path.join(outDir, "circuit-native-snapped-wired.png") });
 
+// Revisión (M13, cuarta porción, ADR-0014 §Pendiente): accesibilidad por
+// teclado, contra la app nativa real (WebView2), un circuito nuevo y
+// aislado — sin un solo `page.mouse`. Enfocar la resistencia por su rol y
+// nombre accesible debe seleccionarla (igual que un clic) y el campo
+// Nombre debe reflejarlo; luego armar el modo "Cable" y conectar sus dos
+// terminales con Tab + Enter debe crear el cable, igual que dos clics.
+await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+await page.getByRole("tabpanel").getByRole("button", { name: "Circuito", exact: true }).click();
+const circuit3 = editor.locator(".circuit-block").last();
+await circuit3.locator(".circuit-resistor").waitFor();
+
+await circuit3.getByRole("button", { name: "Resistencia R1" }).focus();
+out.keyboardSelectedName = await circuit3.getByLabel("Nombre").inputValue();
+
+await circuit3.getByRole("button", { name: "Cable" }).click();
+const kbResistorId = await circuit3.locator(".circuit-resistor").getAttribute("data-shape-id");
+const kbSourceId = await circuit3.locator(".circuit-source").getAttribute("data-shape-id");
+await circuit3.locator(`[data-component-id="${kbResistorId}"][data-terminal="b"]`).focus();
+await page.keyboard.press("Enter");
+await circuit3.locator(`[data-component-id="${kbSourceId}"][data-terminal="a"]`).focus();
+await page.keyboard.press("Enter");
+out.wireByKeyboard = await circuit3.locator(".circuit-wire").count();
+
+await slot.screenshot({ path: path.join(outDir, "circuit-native-keyboard.png") });
+
 // Cerrar sin guardar.
 await page.keyboard.press("Control+w");
 const dont = page.getByRole("button", { name: /^(No guardar|Don't save)$/ });
