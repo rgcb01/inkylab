@@ -1003,3 +1003,34 @@ test("Enter dos veces sobre la misma terminal (teclado) cancela, no crea un cabl
   await page.keyboard.press("Enter");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(0);
 });
+
+test("flujo completo: seleccionar, armar el modo Cable y conectar dos terminales sin usar el mouse", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  await expect(blocks(page).getByLabel("Nombre")).toHaveValue("R1");
+  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
+  const sourceId = await blocks(page).locator(".circuit-source").getAttribute("data-shape-id");
+  await blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="b"]`).focus();
+  await page.keyboard.press("Enter");
+  await blocks(page).locator(`[data-component-id="${sourceId}"][data-terminal="a"]`).focus();
+  await page.keyboard.press("Enter");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+});
+
+test("sin violaciones de axe con una forma seleccionada por teclado (no por clic)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
