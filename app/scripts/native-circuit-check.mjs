@@ -164,6 +164,25 @@ out.componentSnap = { x: await resistorXField.inputValue(), y: await resistorYFi
 
 await slot.screenshot({ path: path.join(outDir, "circuit-native-snapped.png") });
 
+// Revisión final (fix pass, tercera porción): las dos terminales que
+// acaban de engancharse (R1.b y V1.a, ahora en el MISMO punto) deben
+// seguir siendo clicables por separado para cablearlas — antes del fix,
+// la manija dibujada después tapaba del todo a la primera.
+async function clickTerminalIn(container, componentId, terminal) {
+  const target = container.locator(`[data-component-id="${componentId}"][data-terminal="${terminal}"]`);
+  const box = await target.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+await circuit2.getByRole("button", { name: "Cable" }).click();
+await page.waitForTimeout(300);
+const snappedResistorId = await circuit2.locator(".circuit-resistor").getAttribute("data-shape-id");
+const snappedSourceId = await circuit2.locator(".circuit-source").getAttribute("data-shape-id");
+await clickTerminalIn(circuit2, snappedResistorId, "b");
+await clickTerminalIn(circuit2, snappedSourceId, "a");
+out.wireAfterSnap = await circuit2.locator(".circuit-wire").count();
+
+await slot.screenshot({ path: path.join(outDir, "circuit-native-snapped-wired.png") });
+
 // Cerrar sin guardar.
 await page.keyboard.press("Control+w");
 const dont = page.getByRole("button", { name: /^(No guardar|Don't save)$/ });
