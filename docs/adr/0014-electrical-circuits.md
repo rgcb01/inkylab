@@ -4,9 +4,11 @@
 
 Aceptada la arquitectura, la primera porción (2026-12-01: resistencia,
 fuente de tensión DC y cable, con terminales fijos, conectividad real y
-valor semántico con unidad) y la segunda porción (2026-12-01: resolución
-de circuito serie con ley de Ohm, ver "Segunda porción" abajo) — sin
-análisis nodal general ni más piezas todavía (ver "Pendiente").
+valor semántico con unidad), la segunda porción (2026-12-01: resolución
+de circuito serie con ley de Ohm, ver "Segunda porción" abajo) y la
+tercera porción (2026-12-04: snapping entre componentes, ver "Tercera
+porción" abajo) — sin análisis nodal general ni más piezas todavía (ver
+"Pendiente").
 
 ## Contexto
 
@@ -306,6 +308,58 @@ recibe; es el cliente quien decide CUÁNDO vale la pena preguntarle.
   de la primera porción; una guía de enganche o una separación visual
   mínima entre cable y componente lo resolvería, pero es una porción de
   diagramación nueva, no de resolución.
+
+## Tercera porción: snapping entre componentes
+
+Implementada (2026-12-04) — decisión del usuario tras cerrar la segunda
+porción: "seguir sumando piezas al esquemático", empezando por la más
+barata de las tres ofrecidas (snapping, más piezas pasivas, análisis
+nodal general).
+
+**Decisión**: al arrastrar un componente, si alguna de sus DOS terminales
+prospectivas cae a menos de `SNAP_RADIUS` (12, mismo valor que M12) de
+una terminal de OTRO componente del mismo circuito, se engancha exacto
+ahí — gana sobre la grilla dentro de su radio. Mismo criterio que
+`snapAnchor()` en `DiagramExtension.ts` (M12 §Tercera porción): alinear
+con algo que ya está en el esquemático es casi siempre más útil que la
+grilla, y es más fácil cablear dos componentes cuyas terminales ya
+coinciden exactamente.
+
+**Diseño**: `snapComponentPosition(x, y, rotation, shapes, excludeId)`
+en `CircuitExtension.ts` — función pura, exportada (testeable aparte de
+la `NodeView`), que calcula las dos terminales que tendría el componente
+arrastrado en `(x, y)` con esa rotación (reusando `terminalsOf`), las
+compara contra las terminales de todos los demás componentes (nunca un
+cable, que no tiene terminales propias) y devuelve la posición ajustada
+por la delta exacta hacia la terminal más cercana dentro del radio, o el
+resultado de `snap()` (grilla) si ninguna está cerca. `draggedShape()` la
+usa en vez de `snap()` directo.
+
+**Por qué una función pura separada** (en vez de otra rama inline dentro
+de `draggedShape`): permite escribir la prueba crítica de esta porción
+sin orquestar un arrastre completo — aunque, dado que la lógica es corta
+y ya estaba cableada con `draggedShape`, la prueba real que se escribió
+es E2E (ver "Verificado"), no una prueba unitaria aislada de la función;
+queda como posible mejora de prueba, no como deuda de diseño.
+
+### Verificado (tercera porción)
+
+- `circuit.spec.ts`: 26/26 (las 25 anteriores más 1 nueva). Suite
+  completa de Playwright: 495/495. Lint y `svelte-check` limpios.
+- La prueba nueva mueve la fuente a una posición FUERA de la grilla
+  (177, 83) con sus campos X/Y (que nunca pasan por `snap()`, solo el
+  arrastre lo hace) antes de arrastrar la resistencia cerca de esa
+  terminal — así, un resultado exacto ahí solo puede ser por el
+  enganche a otro componente, nunca por coincidir con la grilla por
+  casualidad (en la posición por defecto, ambos componentes ya están
+  sobre la grilla, así que esa coincidencia habría sido un falso
+  positivo real). Confirmada en rojo (sin la corrección, cae a (80, 80),
+  el resultado de la grilla) antes de implementar.
+- Verificación nativa real (WebView2): un segundo circuito, aislado del
+  primero, repite el mismo experimento contra la app real —
+  `componentSnap: { x: "77", y: "83" }`, exactamente la terminal de la
+  fuente, confirmado también visualmente (`circuit-native-snapped.png`:
+  las dos terminales se tocan, sin separación).
 
 ## Pendiente (fuera de esta ADR hasta ahora)
 
