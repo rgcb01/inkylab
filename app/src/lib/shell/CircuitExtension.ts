@@ -81,6 +81,11 @@ const VIEW_H = 240;
 const SYMBOL_WIDTH = 100;
 const GRID_SIZE = 20;
 const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
+/** Radio de enganche a la terminal de otro componente (tercera porción,
+    ADR-0014 §Pendiente) — mismo valor que `SNAP_RADIUS` en
+    DiagramExtension.ts (M12), por el mismo motivo: alinear con algo que
+    ya está en el esquemático es casi siempre más útil que la grilla. */
+const SNAP_RADIUS = 12;
 
 /** Formas por defecto al insertar: una resistencia y una fuente ya
     visibles, igual criterio que un diagrama trae un rectángulo y una
@@ -151,6 +156,41 @@ export function terminalsOf(shape: CircuitComponent): { a: { x: number; y: numbe
   // revisión final: Rotar parecía no hacer nada cada segunda pulsación).
   const flipped = shape.rotation === 180 || shape.rotation === 270;
   return flipped ? { a: p2, b: p1 } : { a: p1, b: p2 };
+}
+
+/** Posición de arrastre ajustada (tercera porción, ADR-0014 §Pendiente):
+    si alguna de las DOS terminales que tendría el componente en `(x, y)`
+    con esta `rotation` cae a menos de `SNAP_RADIUS` de una terminal de
+    OTRO componente del mismo circuito (nunca un cable, que no tiene
+    terminales propias), engancha exacto ahí — gana sobre la grilla
+    dentro de su radio, mismo criterio que `snapAnchor` en
+    DiagramExtension.ts (M12). Sin ninguna terminal cerca, cae a la
+    grilla como antes. */
+export function snapComponentPosition(
+  x: number,
+  y: number,
+  rotation: Rotation,
+  shapes: CircuitShape[],
+  excludeId: string,
+): { x: number; y: number } {
+  const mine = terminalsOf({ id: excludeId, kind: "resistor", x, y, rotation, name: "", valueExpr: "" });
+  let best: { dx: number; dy: number } | undefined;
+  let bestDist = SNAP_RADIUS;
+  for (const other of shapes) {
+    if (other.kind === "wire" || other.id === excludeId) continue;
+    const target = terminalsOf(other);
+    for (const t of [target.a, target.b]) {
+      for (const m of [mine.a, mine.b]) {
+        const d = Math.hypot(t.x - m.x, t.y - m.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { dx: t.x - m.x, dy: t.y - m.y };
+        }
+      }
+    }
+  }
+  if (best) return { x: x + best.dx, y: y + best.dy };
+  return { x: snap(x), y: snap(y) };
 }
 
 /** Mismo formato que `formatResult` (valor redondeado + unidad), pero para
@@ -740,7 +780,14 @@ function createCircuitNodeView() {
       | undefined;
 
     function draggedShape(original: CircuitComponent, dx: number, dy: number): CircuitComponent {
-      return { ...original, x: snap(original.x + dx), y: snap(original.y + dy) };
+      const snapped = snapComponentPosition(
+        original.x + dx,
+        original.y + dy,
+        original.rotation,
+        shapes,
+        original.id,
+      );
+      return { ...original, x: snapped.x, y: snapped.y };
     }
 
     /** Vista previa LOCAL del arrastre (sin tocar el documento todavía):

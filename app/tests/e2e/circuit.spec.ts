@@ -246,6 +246,52 @@ test("arrastrar un componente lo mueve y queda como UN solo paso de deshacer", a
   await expect(yField).toHaveValue(originalY);
 });
 
+test("arrastrar un componente lo engancha a la terminal de otro componente cercano, no a la grilla", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+
+  // Mover V1 a una posición FUERA de la grilla (177, 83) con los campos
+  // X/Y (que nunca pasan por `snap()`, solo el arrastre lo hace) — así,
+  // si R1 termina exactamente ahí, solo puede ser por engancharse a la
+  // terminal de V1, nunca por coincidir con la grilla (que redondea
+  // siempre a múltiplos de 20).
+  await blocks(page).locator(".circuit-source").click({ force: true });
+  const sourceXField = blocks(page).getByLabel("X", { exact: true });
+  const sourceYField = blocks(page).getByLabel("Y", { exact: true });
+  await sourceXField.fill("177");
+  await sourceYField.fill("83");
+
+  await blocks(page).locator(".circuit-resistor").click();
+  const xField = blocks(page).getByLabel("X", { exact: true });
+  const yField = blocks(page).getByLabel("Y", { exact: true });
+  await page.waitForTimeout(600);
+
+  // R1 (rotación 0°) sigue en (60, 80): su terminal "b" está en
+  // (x + 100, y). Arrastrar su ancla a (72, 79) deja esa terminal en
+  // (172, 79) — a ~6.4px de la terminal "a" de V1 (177, 83), dentro del
+  // radio de enganche (12): debe engancharse EXACTO a (77, 83), nunca
+  // al resultado de la grilla ((80, 80), bien distinto).
+  const svgBox = (await blocks(page).locator(".circuit-canvas").boundingBox())!;
+  const scaleX = svgBox.width / 400;
+  const scaleY = svgBox.height / 240;
+  const box = (await blocks(page).locator(".circuit-resistor").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    box.x + box.width / 2 + 12 * scaleX,
+    box.y + box.height / 2 + -1 * scaleY,
+    { steps: 5 },
+  );
+  await page.mouse.up();
+
+  await expect(xField).toHaveValue("77");
+  await expect(yField).toHaveValue("83");
+});
+
 test("Cable conecta dos terminales con dos clics, recortado en cada uno", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
