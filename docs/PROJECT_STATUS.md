@@ -510,12 +510,45 @@ antes del fix y verificados también nativamente (WebView2 real):
 `circuit.spec.ts`, 497/497 suite completa). Ver ADR-0014 §Verificado
 (tercera porción).
 
+**M13 — cuarta porción** (2026-12-05, ADR-0014 §Cuarta porción):
+accesibilidad por teclado del esquemático — decisión del usuario,
+consistente con la prioridad permanente de este proyecto de favorecer
+el trabajo visual/de editor sobre profundizar el cálculo, cerrando el
+hueco heredado desde la primera porción (alcance solo M13; el hueco
+análogo de M12 queda fuera a propósito). Cada forma (componente o
+cable) es un elemento con `tabindex`, recorrible con Tab/Mayús+Tab;
+Enter/Espacio sobre un terminal enfocado crea o cierra un cable, mismo
+gesto que un clic; foco por teclado y selección por mouse comparten el
+mismo estado. `aria-label` distingue formas sin nombre propio (índice
+ordinal) y cables de un mismo lazo cerrado (terminal de cada extremo).
+6 pruebas E2E nuevas (32/32 `circuit.spec.ts`, 510/510 suite completa).
+Verificado nativamente (WebView2 real): navegación y cableado 100% por
+teclado — `keyboardSelectedName: "R1"`, `wireByKeyboard: 1`
+(`circuit-native-keyboard.png`). Revisión final (agente de contexto
+fresco, Opus) encontró y se corrigieron un hallazgo Crítico y tres
+Important reales: un clic de mouse después de usar el teclado no
+cambiaba la selección de verdad (el foco viejo se restauraba tras
+`renderShapes()` porque el navegador mueve el foco al elemento clicado
+DESPUÉS del manejador de `mousedown` — corregido con un `blur()`
+explícito); el mismo `renderShapes()` también restauraba un foco que
+ya no pertenecía a este circuito (copiar/pegar un bloque `circuit`
+completo puede duplicar ids de forma, ya que `uniqueIdPlugin` solo
+regenera el id del bloque, no el JSON interno — corregido sin
+infraestructura de prueba nueva, ver Ruling en ADR-0014); borrar con
+Enter el componente enfocado dejaba el foco en `<body>` (el botón
+"Eliminar" se deshabilita sin selección, y un elemento deshabilitado no
+retiene el foco — corregido moviendo el foco a la siguiente forma o al
+primer botón de la barra); y dos formas del mismo tipo sin nombre, o
+dos cables de un mismo lazo cerrado, compartían el mismo `aria-label`
+(corregido con índice ordinal y terminal de cada extremo). Ver
+ADR-0014 §Verificado (cuarta porción).
+
 **Próximo rumbo**: con M08–M10 hechos, cinco porciones de M11, seis de
-M12 y tres de M13 listas, sigue profundizar M13 (análisis nodal
-general, más piezas — capacitor/inductor/fuente AC/tierra) y/o
-accesibilidad por teclado del esquemático (M12 y M13 comparten el
-mismo hueco) y/o M11/M12 — a definir con el usuario. Ver ROADMAP.md
-§Backlog ordenado.
+M12 y cuatro de M13 listas (incluida ya la accesibilidad por teclado
+del esquemático eléctrico), sigue profundizar M13 (análisis nodal
+general, más piezas — capacitor/inductor/fuente AC/tierra) y/o cerrar
+el mismo hueco de teclado en M12 y/o M11/M12 — a definir con el
+usuario. Ver ROADMAP.md §Backlog ordenado.
 
 ### M02B — hardening (esta sesión)
 

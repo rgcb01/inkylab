@@ -39,6 +39,15 @@ real y cómo se verifica.
 - **1.4.1 Uso del color**: ningún estado se comunica solo con color
   ("No encontrado" lleva icono y texto; "sin guardar", texto).
 - **Movimiento reducido**: `prefers-reduced-motion` anula transiciones.
+- **Esquemático de circuitos (M13)**: cada forma (componente o cable) es
+  un elemento con `tabindex`, recorrible con Tab/Mayús+Tab; Enter/Espacio
+  sobre un terminal enfocado crea o cierra un cable, mismo gesto que un
+  clic. Foco por teclado y selección por mouse comparten el mismo
+  estado — nunca se desincronizan entre sí. `aria-label` distingue
+  componentes sin nombre propio (índice ordinal) y cables de un mismo
+  lazo cerrado (terminal de cada extremo). Verificado con teclado puro en
+  Playwright y en la app nativa real (WebView2), ver ADR-0014 §Cuarta
+  porción.
 
 ## Limitaciones conocidas
 

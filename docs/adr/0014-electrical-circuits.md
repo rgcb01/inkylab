@@ -5,10 +5,11 @@
 Aceptada la arquitectura, la primera porción (2026-12-01: resistencia,
 fuente de tensión DC y cable, con terminales fijos, conectividad real y
 valor semántico con unidad), la segunda porción (2026-12-01: resolución
-de circuito serie con ley de Ohm, ver "Segunda porción" abajo) y la
+de circuito serie con ley de Ohm, ver "Segunda porción" abajo), la
 tercera porción (2026-12-04: snapping entre componentes, ver "Tercera
-porción" abajo) — sin análisis nodal general ni más piezas todavía (ver
-"Pendiente").
+porción" abajo) y la cuarta porción (2026-12-05: accesibilidad por
+teclado, ver "Cuarta porción" abajo) — sin análisis nodal general ni más
+piezas todavía (ver "Pendiente").
 
 ## Contexto
 
@@ -397,11 +398,91 @@ queda como posible mejora de prueba, no como deuda de diseño.
   ganó), así que estas son pruebas adicionales de robustez, no deuda
   de corrección.
 
+## Cuarta porción: accesibilidad por teclado
+
+Implementada (2026-12-05) — decisión del usuario, consistente con la
+prioridad permanente de este proyecto de favorecer el trabajo visual/de
+editor sobre profundizar el cálculo: cerrar el hueco de teclado del
+esquemático (heredado desde la primera porción, ver "Verificado"
+arriba) en vez de avanzar análisis nodal o piezas nuevas. Diseño y plan
+completos en
+`docs/superpowers/specs/2026-12-04-circuit-keyboard-accessibility-design.md`
+y `docs/superpowers/plans/2026-12-04-circuit-keyboard-accessibility.md`.
+Alcance: solo M13 (el hueco análogo de M12 queda fuera, deliberadamente).
+
+**Decisión**: cada forma (componente o cable) es ahora un elemento SVG
+real con `tabindex`, foco visible y manejador de teclado — Tab/Mayús+Tab
+recorren las formas en orden de creación, Enter/Espacio sobre un
+terminal enfocado inicia o cierra un cable (mismo gesto que hoy hace un
+clic), igual que la ruta de teclado ya existente para mover/rotar un
+componente seleccionado. `aria-label` describe cada forma (tipo + nombre
+o índice ordinal si no tiene nombre; para un cable, ambos extremos con
+su terminal) para que un lector de pantalla distinga formas que de otro
+modo compartirían el mismo nombre visible.
+
+**Diseño**: el foco por teclado y la selección por mouse comparten el
+mismo estado de "forma seleccionada" (`setSelected`), nunca dos fuentes
+de verdad paralelas — seleccionar con mouse mueve el foco a esa forma, y
+enfocar con teclado selecciona. `shapeAriaLabel()` (nuevo, en
+`CircuitExtension.ts`) calcula la etiqueta de cada forma a partir del
+estado actual del circuito (nunca un texto hardcodeado), incluyendo un
+índice ordinal (posición entre las formas del mismo tipo, 1-based)
+cuando el componente no tiene nombre propio, y la terminal de cada
+extremo para un cable.
+
+**Verificado (cuarta porción)**:
+
+- `circuit.spec.ts`: 32/32 (las 26 anteriores más 6 nuevas de teclado).
+  Suite completa de Playwright: 505/505 antes de la revisión final.
+- Verificación nativa real (WebView2): un tercer circuito aislado,
+  navegado y cableado 100% por teclado (Tab hasta la resistencia, Enter
+  sobre su terminal, Tab hasta la terminal de la fuente, Enter) —
+  `keyboardSelectedName: "R1"`, `wireByKeyboard: 1`, confirmado también
+  visualmente (`circuit-native-keyboard.png`: resistencia seleccionada y
+  cableada a la fuente, inspector mostrando "Nombre R1").
+- **Revisión final** (agente de contexto fresco, Opus, sobre el diff
+  completo de la porción): confirmó la navegación por teclado, el
+  manejo de foco y los `aria-label` como correctos para los casos que
+  probó a mano. Encontró y se corrigieron un hallazgo Crítico y tres
+  Importantes reales:
+  - **Crítico**: un clic de mouse después de haber usado el teclado no
+    cambiaba la selección de verdad — `renderShapes()` capturaba el
+    foco viejo (que el navegador todavía no había movido al elemento
+    clicado, porque ese movimiento de foco por defecto corre DESPUÉS
+    del manejador de `mousedown`) y lo restauraba al final, lo que
+    disparaba `focusin` de nuevo y revertía lo que el mouse acababa de
+    elegir. Corregido con un `blur()` explícito al principio del
+    manejador de `mousedown` cuando el foco actual está dentro del SVG.
+  - **Importante**: `renderShapes()` restauraba el foco también cuando
+    `document.activeElement` ya no pertenecía a ESTE circuito (caso
+    reproducible por copiar/pegar un bloque `circuit` completo — el
+    `uniqueIdPlugin` solo regenera el id del bloque, no los ids dentro
+    del JSON de `components`, así que dos circuitos pueden compartir
+    ids de forma tras un copy/paste). Corregido ignorando un
+    `activeElement` fuera del propio `svg`. *Ruling*: se aplicó la
+    corrección sin construir infraestructura de prueba nueva para
+    reproducir el escenario completo de copy/paste (requeriría un hook
+    de prueba exclusivo en el editor) — es una mejora defensiva de
+    costo cero, y el riesgo de estar equivocado es bajo (en el peor
+    caso, el comportamiento vuelve a ser el de antes de este fix).
+  - **Importante**: borrar con Enter el componente enfocado dejaba el
+    foco en `<body>` — al no quedar selección, el propio botón
+    "Eliminar componente" se deshabilita, y un elemento deshabilitado no
+    puede retener el foco. Corregido moviendo el foco a la siguiente
+    forma enfocable, o al primer botón de la barra si no queda ninguna.
+  - **Importante**: dos componentes del mismo tipo sin nombre propio (o
+    dos cables de un mismo lazo cerrado) compartían el mismo
+    `aria-label` exacto. Corregido con el índice ordinal y, para
+    cables, la terminal de cada extremo (ver "Diseño" arriba).
+- Diferido deliberadamente (Minor de la revisión, no bloqueante):
+  cobertura de prueba más fina para combinaciones de rotación/orden de
+  Tab, y `getByRole` sin `exact: true` en algunas pruebas nuevas (riesgo
+  de coincidencia ambigua si se agregan más formas con nombres que
+  comparten prefijo) — ninguno afecta la corrección del comportamiento
+  verificado.
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
-- Ruta de teclado para seleccionar un componente, crear un cable y
-  rotar — hoy todo el esquemático es solo de mouse (ver "Verificado"
-  arriba).
 - Análisis nodal general para topologías con ramas paralelas o más de
   una fuente — queda para cuando exista la infraestructura de sistemas
   de ecuaciones de M15 (Cómputo numérico). La segunda porción ya
