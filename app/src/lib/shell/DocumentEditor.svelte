@@ -1130,7 +1130,8 @@
   .editor-slot :global(.circuit-source),
   .editor-slot :global(.circuit-capacitor),
   .editor-slot :global(.circuit-inductor),
-  .editor-slot :global(.circuit-ac-source) {
+  .editor-slot :global(.circuit-ac-source),
+  .editor-slot :global(.circuit-ground) {
     stroke: var(--document-accent);
     stroke-width: 1.5;
     cursor: move;

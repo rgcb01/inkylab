@@ -547,6 +547,7 @@ export const en: Messages = {
     addCapacitor: "Add capacitor",
     addInductor: "Add inductor",
     addAcSource: "Add AC source",
+    addGround: "Add ground",
     addWire: "Wire",
     rotate: "Rotate",
     delete: "Delete component",
@@ -564,6 +565,10 @@ export const en: Messages = {
     capacitorLabel: (name: string, index: number) => (name ? `Capacitor ${name}` : `Capacitor ${index}`),
     inductorLabel: (name: string, index: number) => (name ? `Inductor ${name}` : `Inductor ${index}`),
     acSourceLabel: (name: string, index: number) => (name ? `AC source ${name}` : `AC source ${index}`),
+    // No name parameter (unlike the others): ground never has one of its
+    // own (tenth porción, ADR-0014 §Diseño) — only the ordinal index tells
+    // several of them apart.
+    groundLabel: (index: number) => `Ground ${index}`,
     // Never starts with "Wire": would collide (substring match, not just
     // exact) with the "Wire" mode-toggle button's accessible name when
     // looked up by role. Includes each endpoint's terminal — without it,

@@ -113,6 +113,27 @@ export type AcSourceShape = {
   valueExpr: string;
 };
 
+/** Tierra/referencia (M13, décima porción, ADR-0014 §Diseño): UNA sola
+    terminal (en `(x, y)`, símbolo IEEE 315 de tres barras decrecientes
+    dibujado hacia donde apunte `rotation`) — a diferencia de toda otra
+    pieza, no es una cantidad física, nunca lleva nombre ni valor propio y
+    por eso nunca entra a `solve_circuits` (ver documentSheet.ts: su `kind`
+    deliberadamente no está en la lista de kinds que arma `components`).
+    Mantiene `name`/`valueExpr` igual que las demás para no forzar un caso
+    especial en `addComponent` ni en el tipo `CircuitComponent` en general:
+    siempre vacíos, nunca mostrados ni evaluados (ver `renderFields`,
+    `renderValueLabel`, y el propio filtro de documentSheet.ts, que ya
+    salta un `name` vacío por otro motivo). */
+export type GroundShape = {
+  id: string;
+  kind: "ground";
+  x: number;
+  y: number;
+  rotation: Rotation;
+  name: string;
+  valueExpr: string;
+};
+
 export type Terminal = "a" | "b";
 
 /** Cable (segunda porción, ADR-0014 §Diseño): referencia dos terminales
@@ -132,7 +153,8 @@ export type CircuitComponent =
   | SourceShape
   | CapacitorShape
   | InductorShape
-  | AcSourceShape;
+  | AcSourceShape
+  | GroundShape;
 export type CircuitShape = CircuitComponent | WireShape;
 
 const VIEW_W = 400;
@@ -154,6 +176,35 @@ const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
     DiagramExtension.ts (M12), por el mismo motivo: alinear con algo que
     ya está en el esquemático es casi siempre más útil que la grilla. */
 const SNAP_RADIUS = 12;
+/** Largo del tramo (tierra → barras) del símbolo de tierra, unidades del
+    diagrama — nunca una terminal (ver `terminalsOf`), solo dónde dibujar
+    las barras y hasta dónde llega su área de clic (décima porción). */
+const GROUND_STEM_LENGTH = 20;
+
+/** Cuántas terminales REALES (clickeables/cableables, no un duplicado
+    geométrico) tiene un componente — 1 para tierra, 2 para todo lo demás.
+    Decide si el modo "Cable" (`render()`) ofrece una segunda terminal "b"
+    propia o no (décima porción, ADR-0014 §Diseño). */
+function terminalCount(kind: CircuitComponentKind): 1 | 2 {
+  return kind === "ground" ? 1 : 2;
+}
+
+/** Extremo VISUAL (no una terminal) del símbolo de tierra: desde su única
+    terminal real en `(x, y)`, a `GROUND_STEM_LENGTH` de distancia hacia
+    donde apunte `rotation` — mismo mapeo de dirección por rotación que el
+    resto del esquemático (0°/90°/180°/270°), reusado aquí solo para
+    orientar el dibujo, nunca la conectividad. */
+function groundSymbolEnd(shape: GroundShape): { x: number; y: number } {
+  const dir =
+    shape.rotation === 0
+      ? { x: 0, y: 1 }
+      : shape.rotation === 90
+        ? { x: 1, y: 0 }
+        : shape.rotation === 180
+          ? { x: 0, y: -1 }
+          : { x: -1, y: 0 };
+  return { x: shape.x + dir.x * GROUND_STEM_LENGTH, y: shape.y + dir.y * GROUND_STEM_LENGTH };
+}
 
 /** Formas por defecto al insertar: una resistencia y una fuente ya
     visibles, igual criterio que un diagrama trae un rectángulo y una
@@ -208,6 +259,18 @@ function clientToSvg(
     `Math.sin` crudos) para no guardar un residuo de coma flotante —
     mismo cuidado que ADR-0011 §Quinta porción. */
 export function terminalsOf(shape: CircuitComponent): { a: { x: number; y: number }; b: { x: number; y: number } } {
+  // Tierra (décima porción): UNA sola terminal real, en `(x, y)` — "b" es
+  // un duplicado exacto de "a", nunca un segundo punto real (ver
+  // `GROUND_STEM_LENGTH`/`groundSymbolEnd` para el otro extremo VISUAL del
+  // símbolo, que no es una terminal). Cualquier código genérico que
+  // itere ["a","b"] sobre dos componentes distintos sigue funcionando
+  // (compara el mismo punto dos veces, nunca uno equivocado); lo que SÍ
+  // necesita conocer `terminalCount` es cualquier UI que ofrezca "b" como
+  // blanco de clic/foco propio (ver el modo "Cable" en `render()`).
+  if (shape.kind === "ground") {
+    const p = { x: shape.x, y: shape.y };
+    return { a: p, b: p };
+  }
   const horizontal = shape.rotation === 0 || shape.rotation === 180;
   const p1 = { x: shape.x, y: shape.y };
   const p2 = horizontal
@@ -540,8 +603,12 @@ function createCircuitNodeView() {
           const [xInput, yInput, nameInput, valueInput] = inputs;
           if (document.activeElement !== xInput) xInput.value = String(shape.x);
           if (document.activeElement !== yInput) yInput.value = String(shape.y);
-          if (document.activeElement !== nameInput) nameInput.value = shape.name;
-          if (document.activeElement !== valueInput) valueInput.value = shape.valueExpr;
+          // Tierra (décima porción): solo X/Y existen (ver más abajo) —
+          // nunca nombre ni valor, sin segundo par de `<input>` que leer.
+          if (shape.kind !== "ground") {
+            if (document.activeElement !== nameInput) nameInput.value = shape.name;
+            if (document.activeElement !== valueInput) valueInput.value = shape.valueExpr;
+          }
         }
         return;
       }
@@ -566,9 +633,17 @@ function createCircuitNodeView() {
       fields.append(
         numberField(m.circuit.x, shape.x, (x) => replace({ x })),
         numberField(m.circuit.y, shape.y, (y) => replace({ y })),
-        textField(m.circuit.fieldName, shape.name, (name) => replace({ name })),
-        textField(m.circuit.fieldValue, shape.valueExpr, (valueExpr) => replace({ valueExpr })),
       );
+      // Tierra (décima porción, ADR-0014 §Diseño): nunca nombre ni valor —
+      // no es una cantidad física, mostrar esos campos para algo que no
+      // tiene ninguno sería la funcionalidad decorativa que el proyecto
+      // prohíbe.
+      if (shape.kind !== "ground") {
+        fields.append(
+          textField(m.circuit.fieldName, shape.name, (name) => replace({ name })),
+          textField(m.circuit.fieldValue, shape.valueExpr, (valueExpr) => replace({ valueExpr })),
+        );
+      }
     }
 
     /** Símbolo de dos placas paralelas perpendiculares a la línea entre
@@ -747,6 +822,52 @@ function createCircuitNodeView() {
       return group;
     }
 
+    /** Símbolo de tierra/referencia (décima porción, IEEE 315/ANSI Y32.2):
+        un tramo desde la única terminal real (`point`) hasta `end`
+        (`groundSymbolEnd`), seguido de tres barras perpendiculares de
+        largo decreciente — la convención estándar de tierra, a diferencia
+        de cualquier otro símbolo de este archivo, que son todos de dos
+        terminales. */
+    function groundSymbol(
+      point: { x: number; y: number },
+      end: { x: number; y: number },
+      className: string,
+      shapeId: string,
+    ): SVGGElement {
+      const dx = end.x - point.x;
+      const dy = end.y - point.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const px = -uy;
+      const py = ux;
+      const group = document.createElementNS(svgNS, "g");
+      group.setAttribute("class", className);
+      group.setAttribute("data-shape-id", shapeId);
+      group.setAttribute("aria-hidden", "true");
+      const stem = document.createElementNS(svgNS, "line");
+      stem.setAttribute("x1", String(point.x));
+      stem.setAttribute("y1", String(point.y));
+      stem.setAttribute("x2", String(end.x));
+      stem.setAttribute("y2", String(end.y));
+      group.append(stem);
+      const bars = [
+        { offset: 0, half: 10 },
+        { offset: 5, half: 6 },
+        { offset: 10, half: 3 },
+      ];
+      for (const { offset, half } of bars) {
+        const c = { x: end.x + ux * offset, y: end.y + uy * offset };
+        const bar = document.createElementNS(svgNS, "line");
+        bar.setAttribute("x1", String(c.x - px * half));
+        bar.setAttribute("y1", String(c.y - py * half));
+        bar.setAttribute("x2", String(c.x + px * half));
+        bar.setAttribute("y2", String(c.y + py * half));
+        group.append(bar);
+      }
+      return group;
+    }
+
     /** Etiqueta con el nombre y el valor evaluado de un componente
         (tercera porción, ADR-0014 §Diseño): el valor es una variable
         real del documento (`name := valueExpr`, inyectada por
@@ -820,7 +941,10 @@ function createCircuitNodeView() {
               ? m.circuit.capacitorLabel(shape.name, index)
               : shape.kind === "inductor"
                 ? m.circuit.inductorLabel(shape.name, index)
-                : m.circuit.acSourceLabel(shape.name, index);
+                : shape.kind === "acSource"
+                  ? m.circuit.acSourceLabel(shape.name, index)
+                  // Tierra (décima porción): nunca tiene nombre propio.
+                  : m.circuit.groundLabel(index);
       }
       const owner = (ref: { componentId: string }) =>
         shapes.find((s): s is CircuitComponent => s.id === ref.componentId && s.kind !== "wire");
@@ -898,14 +1022,19 @@ function createCircuitNodeView() {
         const selected = shape.id === currentSelection;
         const { a, b } = terminalsOf(shape);
         const extraClass = selected ? " circuit-selected" : "";
+        // Tierra (décima porción): "b" es un duplicado de "a" (sin
+        // segunda terminal real, ver `terminalsOf`) — el área de clic debe
+        // cubrir el símbolo DIBUJADO (tramo + barras), nunca un segmento
+        // de longitud cero.
+        const hitEnd = shape.kind === "ground" ? groundSymbolEnd(shape) : b;
 
         // Área de clic invisible más ancha que el trazo real, mismo
         // motivo que `diagram-shape-hitarea` en DiagramExtension.ts.
         const hit = document.createElementNS(svgNS, "line");
         hit.setAttribute("x1", String(a.x));
         hit.setAttribute("y1", String(a.y));
-        hit.setAttribute("x2", String(b.x));
-        hit.setAttribute("y2", String(b.y));
+        hit.setAttribute("x2", String(hitEnd.x));
+        hit.setAttribute("y2", String(hitEnd.y));
         hit.setAttribute("class", "circuit-shape-hitarea");
         hit.setAttribute("data-shape-id", shape.id);
         hit.tabIndex = 0;
@@ -947,12 +1076,19 @@ function createCircuitNodeView() {
           el.setAttribute("fill", "none");
           el.setAttribute("aria-hidden", "true");
           svg.appendChild(el);
-        } else {
+        } else if (shape.kind === "acSource") {
           // Fuente AC (octava porción): círculo + onda senoidal — mismo
           // símbolo en IEEE 315/ANSI Y32.2 y en IEC, a diferencia del
           // inductor (la única forma de esta porción donde ambos
           // estándares coinciden).
           svg.appendChild(acSourceSymbol(a, b, `circuit-ac-source${extraClass}`, shape.id));
+        } else {
+          // Tierra (décima porción): única pieza de UNA terminal — "b" es
+          // el duplicado de `terminalsOf`, nunca el otro extremo real del
+          // símbolo (ver `groundSymbolEnd`/`hitEnd` más arriba).
+          svg.appendChild(
+            groundSymbol(a, groundSymbolEnd(shape), `circuit-ground${extraClass}`, shape.id),
+          );
         }
 
         renderValueLabel(shape, a, b);
@@ -1036,10 +1172,12 @@ function createCircuitNodeView() {
         for (const shape of shapes) {
           if (shape.kind === "wire") continue;
           const { a, b } = terminalsOf(shape);
-          for (const [terminal, point] of [
-            ["a", a],
-            ["b", b],
-          ] as const) {
+          // Tierra (décima porción): UNA sola terminal real — nunca
+          // ofrece una "b" para cablear ni para el orden de Tab (sería un
+          // blanco fantasma en el mismo punto, ver `terminalCount`).
+          const terminalEntries: readonly [Terminal, { x: number; y: number }][] =
+            terminalCount(shape.kind) === 1 ? [["a", a]] : [["a", a], ["b", b]];
+          for (const [terminal, point] of terminalEntries) {
             const overlap = drawnAt.some((p) => Math.hypot(p.x - point.x, p.y - point.y) < 1);
             // 10 unidades de separación: el radio PINTADO de una manija es
             // 5 (el `r` del círculo) más la mitad de su `stroke-width`

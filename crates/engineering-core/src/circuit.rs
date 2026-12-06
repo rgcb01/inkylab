@@ -684,4 +684,32 @@ mod tests {
         ];
         assert_eq!(solve_series(&components, &wires), Err(CircuitError::AcSource));
     }
+
+    /// Tierra/referencia (M13, décima porción, ADR-0014 §Diseño): una sola
+    /// terminal, sin magnitud — nunca un `SeriesComponent` (documentSheet.ts
+    /// no la incluye en `components`), pero su cable SÍ llega hasta acá en
+    /// `wires` si el esquemático la conectó a un nodo real. Pin de este
+    /// invariante al nivel más bajo: un cable cuyo extremo referencia un
+    /// `component_id` ausente de `components` (ni UnionFind ni el chequeo de
+    /// grado lo tratan como "circuito abierto") no debe cambiar NADA del
+    /// resultado frente al mismo lazo sin ese cable de más.
+    #[test]
+    fn a_wire_to_a_component_outside_the_list_never_changes_the_solution() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let base_wires = vec![
+            wire("r1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        let baseline = solve_series(&components, &base_wires).expect("circuito serie válido");
+
+        let mut with_ground = base_wires.clone();
+        with_ground.push(wire("r1", TerminalSide::B, "gnd1", TerminalSide::A));
+        let with_ground_sol =
+            solve_series(&components, &with_ground).expect("la tierra no abre el circuito");
+
+        assert_eq!(baseline, with_ground_sol);
+    }
 }

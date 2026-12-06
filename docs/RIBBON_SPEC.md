@@ -106,7 +106,7 @@ español).
 | | Eliminar (8) | Desplegable: fila, columna, tabla |
 | **Ecuación** (E, contextual) | Presentación (10) | En línea, En bloque (alternan; convierten la ecuación actual) |
 | | Estructuras, Cálculo infinitesimal, Álgebra lineal, Símbolos | Las mismas galerías que Matemáticas, sobre la ecuación actual |
-| **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC |
+| **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC, tierra |
 | | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |
 | **Diagrama** (G, contextual) | Insertar (10) | Agregar rectángulo, Agregar línea |
 | | Edición (9) | Conectar (alterna el modo "Conectar"), Eliminar forma |

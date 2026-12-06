@@ -480,6 +480,7 @@ export function ribbonTabs(): TabSpec[] {
             { command: "circuit.addCapacitor" },
             { command: "circuit.addInductor" },
             { command: "circuit.addAcSource" },
+            { command: "circuit.addGround" },
           ],
         },
         {

@@ -556,6 +556,7 @@ export const es = {
     addCapacitor: "Agregar capacitor",
     addInductor: "Agregar inductor",
     addAcSource: "Agregar fuente AC",
+    addGround: "Agregar tierra",
     addWire: "Cable",
     rotate: "Rotar",
     delete: "Eliminar componente",
@@ -574,6 +575,10 @@ export const es = {
     capacitorLabel: (name: string, index: number) => (name ? `Capacitor ${name}` : `Capacitor ${index}`),
     inductorLabel: (name: string, index: number) => (name ? `Inductor ${name}` : `Inductor ${index}`),
     acSourceLabel: (name: string, index: number) => (name ? `Fuente AC ${name}` : `Fuente AC ${index}`),
+    // Sin parámetro de nombre (a diferencia de las demás): la tierra nunca
+    // tiene uno propio (décima porción, ADR-0014 §Diseño) — solo distingue
+    // entre varias por el índice ordinal.
+    groundLabel: (index: number) => `Tierra ${index}`,
     // Nunca empieza con "Cable": colisionaría (coincidencia de
     // subcadena, no solo exacta) con el nombre accesible del botón
     // "Cable" (interruptor de modo) al buscarlo por rol — confirmado por

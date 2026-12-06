@@ -3992,7 +3992,7 @@ desactivar snapping, conectores arrastrables desde el borde,
 restricciones explícitas, cotas con unidad real, integración con el
 inspector de propiedades.
 
-## M13: ingeniería eléctrica — primera a novena porción (esta sesión, ADR-0014)
+## M13: ingeniería eléctrica — primera a décima porción (esta sesión, ADR-0014)
 
 Primer registro de M13 en este archivo (las sesiones de M13 hasta ahora
 reportaron solo en ADR-0014, nunca aquí — hueco de documentación cerrado
@@ -4047,10 +4047,23 @@ con esta entrada). El usuario eligió **esquemático primero**
   verificación nativa real (WebView2) de las 3 piezas pasivas nuevas, los
   puntos de unión y el refactor de cinta, con capturas en
   `docs/screenshots/circuit-native-*.png` y `diagram-*-native-*.png`.
+- **Décima porción** (2026-12-06): tierra/referencia — última pieza
+  pendiente para el Ejemplo A completo (circuito RC) de
+  PRODUCT_VISION.md. Única pieza con **una sola terminal** (sin nombre ni
+  valor, no es una cantidad física); excluida de `solve_circuits` sin
+  ningún cambio en Rust (ya no está en la lista blanca de `kind`s de
+  `documentSheet.ts`), con un test en `circuit.rs` que pin-ea que un cable
+  a un componente ausente de la lista nunca cambia la solución. Símbolo
+  IEEE 315/ANSI Y32.2. Hallazgo real de esta porción (no del producto):
+  el helper de prueba `clickTerminal()` solo consultaba `boundingBox()`
+  una vez, ya flakeaba bajo carga para piezas anteriores — corregido con
+  reintento, benefició a toda prueba que lo usa. Verificado:
+  `circuit.spec.ts` 63/63, `circuit.rs` 17/17, `cargo test --workspace`
+  163/163, suite Playwright completa 529/529. Detalle completo en
+  ADR-0014 §Décima porción.
 - **Pendiente**: análisis nodal general (depende de M15), resolución real
   de capacitor/inductor/fuente AC en un lazo (dominio de
-  frecuencia/fasores), tierra/referencia (última pieza para el Ejemplo A
-  de PRODUCT_VISION.md), rotulado automático de nombres, integración con
+  frecuencia/fasores), rotulado automático de nombres, integración con
   el inspector de propiedades — ver ADR-0014 §Pendiente para el detalle
   completo.
 
@@ -4082,8 +4095,8 @@ detalle de cada una.
 
 **Addendum al 2026-12-06**: el resumen de arriba quedó fijado al
 2026-11-30 — desde entonces, el trabajo activo es **M13 (ingeniería
-eléctrica)**, nueve porciones hechas (ver "M13: ingeniería eléctrica —
-primera a novena porción" más abajo y ADR-0014; §Milestone actual arriba
+eléctrica)**, diez porciones hechas (ver "M13: ingeniería eléctrica —
+primera a décima porción" más abajo y ADR-0014; §Milestone actual arriba
 del todo sigue sin actualizarse para reflejar esto).
 
 **Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,

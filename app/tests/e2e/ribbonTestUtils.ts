@@ -73,6 +73,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Agregar capacitor": { tab: CIRCUIT_TAB, group: "Insertar" },
   "Agregar inductor": { tab: CIRCUIT_TAB, group: "Insertar" },
   "Agregar fuente AC": { tab: CIRCUIT_TAB, group: "Insertar" },
+  "Agregar tierra": { tab: CIRCUIT_TAB, group: "Insertar" },
   Cable: { tab: CIRCUIT_TAB, group: "Edición" },
   Rotar: { tab: CIRCUIT_TAB, group: "Edición" },
   "Eliminar componente": { tab: CIRCUIT_TAB, group: "Edición" },

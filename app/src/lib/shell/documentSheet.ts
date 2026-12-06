@@ -197,6 +197,14 @@ export function collectDocumentSheet(
           }
           if (!c.id) continue;
           const valueId = circuitComponentId(circuitId, c.id);
+          // "ground" (M13, décima porción, ADR-0014 §Diseño) deliberadamente
+          // NO está en esta lista: no es una cantidad física y no debe
+          // entrar a `solve_circuits` como un `SeriesComponent` más — su
+          // cable, si lo tiene, sigue viajando en `request.wires` más abajo
+          // (el `kind === "wire"` de arriba no distingue a qué está
+          // conectado), y eso solo marca el nodo sin romper el chequeo de
+          // "cada terminal real tiene grado 2" del lazo (ver
+          // circuit.rs::a_wire_to_a_component_outside_the_list_never_changes_the_solution).
           if (
             c.kind === "resistor" ||
             c.kind === "source" ||

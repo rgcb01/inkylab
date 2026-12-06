@@ -8,12 +8,12 @@ valor semántico con unidad), la segunda porción (2026-12-01: resolución
 de circuito serie con ley de Ohm, ver "Segunda porción" abajo), la
 tercera porción (2026-12-04: snapping entre componentes, ver "Tercera
 porción" abajo), la cuarta porción (2026-12-05: accesibilidad por
-teclado, ver "Cuarta porción" abajo) y la quinta a novena porción
+teclado, ver "Cuarta porción" abajo), la quinta a novena porción
 (2026-12-05/06: puntos de unión, capacitor, inductor, fuente AC y
 comandos de circuito/diagrama movidos a la cinta, ver "Quinta a novena
-porción" abajo) — sin análisis nodal general, resolución de capacitor/
-inductor/fuente AC en un lazo ni tierra/referencia todavía (ver
-"Pendiente").
+porción" abajo) y la décima porción (2026-12-06: tierra/referencia, ver
+"Décima porción" abajo) — sin análisis nodal general ni resolución de
+capacitor/inductor/fuente AC en un lazo todavía (ver "Pendiente").
 
 ## Contexto
 
@@ -560,6 +560,56 @@ plan en `docs/superpowers/plans/`).
   los puntos de unión y el refactor de cinta, con capturas en
   `docs/screenshots/circuit-native-*.png` y `diagram-*-native-*.png`.
 
+## Décima porción: tierra/referencia
+
+Implementada (2026-12-06) — última pieza pendiente para el circuito RC
+completo del Ejemplo A de PRODUCT_VISION.md. A diferencia de toda otra
+pieza de este esquemático, tiene **una sola terminal** y **ni nombre ni
+valor propio**: no es una cantidad física como R/C/L/V, sino un marcador
+de referencia (0V) sobre un nodo ya existente.
+
+- **Modelo**: `GroundShape` (`CircuitExtension.ts`) — `{id, kind:
+  "ground", x, y, rotation, name: "", valueExpr: ""}`. Mantiene `name`/
+  `valueExpr` (siempre vacíos) en vez de un tipo sin esos campos, para no
+  forzar un caso especial en `addComponent`/`CircuitComponent` en
+  general; sí se especializan `renderFields()` (solo X/Y, nunca Nombre/
+  Valor — mostrar esos campos para algo sin valor sería la funcionalidad
+  decorativa que CLAUDE.md prohíbe) y `shapeAriaLabel()` (`m.circuit.
+  groundLabel(index)`, nunca un nombre propio).
+- **Símbolo**: `groundSymbol()` — un tramo corto (`GROUND_STEM_LENGTH`,
+  dirección según `rotation`) desde la terminal hasta tres barras
+  horizontales de largo decreciente (IEEE 315/ANSI Y32.2). `terminalsOf`
+  devuelve `{a: p, b: p}` (el mismo punto dos veces) para que el código
+  genérico de dos terminales (snapping de arrastre, hit-area) siga
+  funcionando sin casos especiales; una nueva función `terminalCount(kind)`
+  (1 para tierra, 2 para todo lo demás) sí distingue en el ÚNICO lugar
+  donde "b" sería un blanco de clic/foco fantasma: el modo "Cable" nunca
+  ofrece una segunda terminal propia para la tierra.
+- **Exclusión del solver, sin ningún cambio en Rust**: `documentSheet.ts`
+  ya armaba `request.components` a partir de una lista explícita de
+  `kind`s conocidos (resistor/source/capacitor/inductor/acSource) —
+  "ground" deliberadamente nunca se agregó a esa lista, así que nunca
+  llega a `solve_circuits` como un `SeriesComponent` más. Su cable, si lo
+  tiene, SÍ viaja en `request.wires` (esa recolección es independiente de
+  a qué está conectado) y solo une ese nodo en el union-find de
+  `solve_series` — sin aportar terminales propias al chequeo de "cada
+  nodo real tiene grado 2", nunca lo abre. Pin de este invariante al nivel
+  del core: `circuit.rs::a_wire_to_a_component_outside_the_list_never_changes_the_solution`
+  (un cable a un `component_id` ausente de `components` no cambia el
+  resultado frente al mismo lazo sin ese cable).
+- **Verificado**: `circuit.spec.ts` 63/63 (3 pruebas nuevas: una sola
+  terminal real sin Nombre/Valor, cableada a un lazo válido sin cambiar la
+  corriente ni aparecer en `solve_circuits`, y axe sin violaciones con
+  tierra seleccionada), `circuit.rs` 17/17. Hallazgo real de esta porción,
+  no del producto: `clickTerminal()` (helper de prueba) solo consultaba
+  `boundingBox()` una vez — bajo los 8 workers de Playwright, el solve
+  asíncrono *debounced* de un cable anterior reconstruye el SVG entero
+  (`replaceChildren`) y podía dejar la siguiente terminal sin blanco un
+  instante; ya flaqueaba para capacitor/inductor antes de esta porción
+  (confirmado en el baseline limpio). Corregido con una espera que
+  reintenta hasta encontrar la terminal, beneficiando a toda prueba que ya
+  usaba ese helper.
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
 - Análisis nodal general para topologías con ramas paralelas o más de
@@ -571,8 +621,6 @@ plan en `docs/superpowers/plans/`).
   diagnóstico explícito "no soportado", nunca un número incorrecto) —
   requiere análisis en el dominio de la frecuencia/fasores, fuera de
   alcance de `solve_series`.
-- Tierra/referencia — última pieza pendiente para el Ejemplo A completo
-  (circuito RC) de PRODUCT_VISION.md.
 - Rotulado automático de nombres (R1, R2, … sin colisión) — hoy el
   nombre se escribe a mano.
 - Guía visual al enganchar un cable a un terminal (como el Pendiente ya

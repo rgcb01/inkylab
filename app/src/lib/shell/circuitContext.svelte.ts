@@ -16,7 +16,13 @@ import { activeEditorState } from "./activeEditorState.svelte";
  * acción por defecto del evento, nunca su despacho/burbujeo).
  */
 
-export type CircuitComponentKind = "resistor" | "source" | "capacitor" | "inductor" | "acSource";
+export type CircuitComponentKind =
+  | "resistor"
+  | "source"
+  | "capacitor"
+  | "inductor"
+  | "acSource"
+  | "ground";
 
 export type CircuitHandle = {
   addComponent(kind: CircuitComponentKind): void;

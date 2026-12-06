@@ -687,6 +687,7 @@ export function registerAppCommands() {
   circuitComponentCommand("circuit.addCapacitor", () => m.circuit.addCapacitor, "capacitor");
   circuitComponentCommand("circuit.addInductor", () => m.circuit.addInductor, "inductor");
   circuitComponentCommand("circuit.addAcSource", () => m.circuit.addAcSource, "acSource");
+  circuitComponentCommand("circuit.addGround", () => m.circuit.addGround, "ground");
 
   commandRegistry.register({
     id: "circuit.toggleWire",

@@ -192,7 +192,21 @@ async function clickTerminal(page: Page, shapeClass: string, terminal: "a" | "b"
   const target = blocks(page).locator(
     `[data-component-id="${componentId}"][data-terminal="${terminal}"]`,
   );
-  const box = (await target.boundingBox())!;
+  // Reintenta la lectura del cuadro, nunca una sola consulta (hallazgo
+  // real, no nuevo de esta porción — ya flaqueaba para capacitor/inductor
+  // bajo carga de los 8 workers de Playwright): el solve asíncrono
+  // debounced de un cable anterior reconstruye el SVG entero
+  // (`replaceChildren`) más de una vez seguida, así que incluso
+  // `waitFor({state:"visible"})` seguido de UNA sola `boundingBox()` puede
+  // caer justo en el instante en que ya se destruyó pero todavía no se
+  // reconstruyó. Sondea hasta 2s, igual que el resto de la app espera un
+  // estado asíncrono (nunca un `waitForTimeout` fijo).
+  let box: { x: number; y: number; width: number; height: number } | null = null;
+  const deadline = Date.now() + 2000;
+  while (!box && Date.now() < deadline) {
+    box = await target.boundingBox();
+  }
+  if (!box) throw new Error(`Terminal no encontrada: ${shapeClass} ${terminal}`);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
@@ -808,6 +822,18 @@ test("sin violaciones de axe con un circuito insertado y un componente seleccion
   await editor(page).click();
   await insertCircuit(page);
   await blocks(page).locator(".circuit-resistor").click();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
+test("sin violaciones de axe con una tierra seleccionada (panel de campos sin Nombre/Valor)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar tierra", "Insertar");
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
@@ -1586,6 +1612,93 @@ test("una fuente AC cableada en un lazo manda su kind real al solver, nunca como
   const acSource = last.circuits[0].components.find((c) => c.kind === "acSource");
   expect(acSource).toBeTruthy();
   expect(last.circuits[0].components.some((c) => c.kind === "source")).toBe(false);
+});
+
+/**
+ * Tierra/referencia (M13, décima porción, ADR-0014 §Diseño): a diferencia
+ * de las demás piezas, tiene UNA sola terminal (símbolo IEEE 315 de tres
+ * barras decrecientes) y ni nombre ni valor propio — no es una cantidad
+ * física como R/C/L/V, así que nunca entra a `solve_circuits`
+ * (documentSheet.ts simplemente no la agrega a `components`; ya probado al
+ * nivel del core en circuit.rs::a_wire_to_a_component_outside_the_list_never_changes_the_solution).
+ * Su cable, si lo tiene, SÍ viaja en `wires` — marca el nodo sin romper el
+ * chequeo de "cada terminal real tiene grado 2" del lazo.
+ */
+
+test("Agregar tierra dibuja un símbolo de una sola terminal, sin nombre ni valor", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar tierra", "Insertar");
+  await expect(blocks(page).locator(".circuit-ground")).toHaveCount(1);
+  await expect(blocks(page).locator(".circuit-ground")).toHaveClass(/circuit-selected/);
+
+  // Solo X/Y — nunca "Nombre"/"Valor" (ground no tiene ninguno de los dos).
+  await expect(blocks(page).getByLabel("Nombre")).toHaveCount(0);
+  await expect(blocks(page).getByLabel("Valor")).toHaveCount(0);
+
+  // En modo "Cable" existe UNA sola terminal clickeable para la tierra
+  // (terminal "a"), nunca una "b" fantasma.
+  await clickRibbonCommand(page, "Cable", "Edición");
+  const groundId = await blocks(page).locator(".circuit-ground").getAttribute("data-shape-id");
+  await expect(
+    blocks(page).locator(`[data-component-id="${groundId}"][data-terminal="a"]`),
+  ).toHaveCount(1);
+  await expect(
+    blocks(page).locator(`[data-component-id="${groundId}"][data-terminal="b"]`),
+  ).toHaveCount(0);
+});
+
+test("una tierra cableada a un lazo válido no cambia la corriente ni se manda al solver, solo su cable", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page); // R1 := 1 kΩ, V1 := 5 V por defecto
+
+  await clickRibbonCommand(page, "Agregar tierra", "Insertar");
+  await clickRibbonCommand(page, "Cable", "Edición");
+  // La tierra se cablea PRIMERO (mismo nodo que va a unir R1-b/V1-a) y el
+  // lazo R1-V1 se cierra con el ÚLTIMO clic — nunca al revés: un clic de
+  // más DESPUÉS de cerrar un lazo válido corre contra el solve asíncrono
+  // debounced (150ms) de esa misma acción, que reconstruye el SVG entero
+  // (`replaceChildren`) y puede dejar `clickTerminal` sin blanco un
+  // instante (hallazgo real de esta porción, no del producto: ninguna
+  // otra prueba de este archivo clickea una terminal DESPUÉS de cerrar el
+  // lazo).
+  await clickTerminal(page, ".circuit-ground", "a");
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(3);
+
+  // I = 5V / 1kΩ = 5 mA, exactamente igual que sin la tierra (porción 2) —
+  // dos resultados (fuente + resistencia), nunca uno para la tierra.
+  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " })).toHaveText("I = 0.005 A");
+  await expect(blocks(page).locator(".circuit-result", { hasText: "V = " })).toHaveText("V = 5 V");
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(2);
+
+  const requests = await page.evaluate(
+    () => (window as unknown as { __solveRequests: SolveReq[] }).__solveRequests,
+  );
+  const last = requests.at(-1)!;
+  // I = 5V / 1kΩ = 5 mA, exactamente igual que sin la tierra (porción 2).
+  expect(last.circuits[0]).toBeTruthy();
+  expect(
+    last.circuits[0].components.some((c) => (c.kind as string) === "ground"),
+  ).toBe(false);
+  expect(last.circuits[0].components).toHaveLength(2);
+  expect(last.circuits[0].wires).toHaveLength(3);
 });
 
 test("un cuarto componente agregado por botón (segunda fila de la grilla) queda completo dentro del lienzo", async ({

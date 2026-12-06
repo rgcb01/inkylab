@@ -181,10 +181,15 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      `solve_series` — diagnóstico explícito, nunca un número incorrecto;
      comandos de circuito/diagrama movidos de su barra inline a dos
      pestañas contextuales nuevas de la cinta, "Circuito" y "Diagrama",
-     mismo patrón que Tabla/Ecuación)~~ hechas (ADR-0014); pendiente:
-     análisis nodal general (depende de la infraestructura de sistemas
-     de ecuaciones de M15), resolución real de capacitor/inductor/fuente
-     AC en un lazo, tierra/referencia, integración con el inspector de
+     mismo patrón que Tabla/Ecuación)~~ y ~~décima porción (tierra/
+     referencia: una sola terminal, sin nombre ni valor propio, excluida
+     de `solve_circuits` sin cambios en Rust — ya no está en la lista
+     blanca de `kind`s que arma `documentSheet.ts`; símbolo IEEE 315/
+     ANSI Y32.2 — última pieza para el Ejemplo A completo de
+     PRODUCT_VISION.md)~~ hechas (ADR-0014); pendiente: análisis nodal
+     general (depende de la infraestructura de sistemas de ecuaciones de
+     M15), resolución real de capacitor/inductor/fuente AC en un lazo,
+     rotulado automático de nombres, integración con el inspector de
      propiedades (ver ADR-0014 §Pendiente).
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
