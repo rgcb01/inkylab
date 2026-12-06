@@ -942,29 +942,6 @@
     margin: 0.5em 0 0.75em 0;
     padding-left: var(--space-5);
   }
-  .editor-slot :global(.diagram-toolbar) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
-  }
-  .editor-slot :global(.diagram-tool-button) {
-    background: transparent;
-    border: 1px solid var(--document-rule);
-    border-radius: var(--radius-sm);
-    padding: 2px var(--space-2);
-    color: var(--document-text);
-    font-family: var(--font-family-ui);
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-  }
-  .editor-slot :global(.diagram-tool-button:hover:not(:disabled)) {
-    border-color: var(--document-accent);
-  }
-  .editor-slot :global(.diagram-tool-button:disabled) {
-    color: var(--document-text-secondary);
-    cursor: not-allowed;
-  }
   .editor-slot :global(.diagram-fields) {
     display: flex;
     flex-wrap: wrap;
@@ -1041,11 +1018,6 @@
     cursor: move;
   }
   /* Conectores (M12, cuarta porción, ADR-0011) */
-  .editor-slot :global(.diagram-tool-button-active) {
-    background: var(--document-table-header-bg);
-    border-color: var(--document-accent);
-    color: var(--document-accent);
-  }
   .editor-slot :global(.diagram-shape-pending) {
     stroke: var(--document-accent);
     stroke-width: 2.5;
@@ -1097,29 +1069,6 @@
     margin: 0.5em 0 0.75em 0;
     padding-left: var(--space-5);
   }
-  .editor-slot :global(.circuit-toolbar) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
-  }
-  .editor-slot :global(.circuit-tool-button) {
-    background: transparent;
-    border: 1px solid var(--document-rule);
-    border-radius: var(--radius-sm);
-    padding: 2px var(--space-2);
-    color: var(--document-text);
-    font-family: var(--font-family-ui);
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-  }
-  .editor-slot :global(.circuit-tool-button:hover:not(:disabled)) {
-    border-color: var(--document-accent);
-  }
-  .editor-slot :global(.circuit-tool-button:disabled) {
-    color: var(--document-text-secondary);
-    cursor: not-allowed;
-  }
   .editor-slot :global(.circuit-fields) {
     display: flex;
     flex-wrap: wrap;
@@ -1169,8 +1118,19 @@
     max-width: 400px;
     height: auto;
   }
+  /* `svg.tabIndex = -1` (CircuitExtension.ts) lo vuelve blanco de foco
+     programático real cuando se borra el último componente — no solo
+     teórico, como el resto de elementos enfocables del esquemático
+     necesita su propio anillo, nunca quedar sin ninguno. */
+  .editor-slot :global(.circuit-canvas:focus-visible) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
+  }
   .editor-slot :global(.circuit-resistor),
-  .editor-slot :global(.circuit-source) {
+  .editor-slot :global(.circuit-source),
+  .editor-slot :global(.circuit-capacitor),
+  .editor-slot :global(.circuit-inductor),
+  .editor-slot :global(.circuit-ac-source) {
     stroke: var(--document-accent);
     stroke-width: 1.5;
     cursor: move;
@@ -1211,11 +1171,6 @@
     outline: 2px solid var(--document-accent);
     outline-offset: 2px;
   }
-  .editor-slot :global(.circuit-tool-button-active) {
-    background: var(--document-table-header-bg);
-    border-color: var(--document-accent);
-    color: var(--document-accent);
-  }
   /* Terminales (M13, segunda porción) — visibles solo con el modo
      "Cable" activo. */
   .editor-slot :global(.circuit-terminal) {
@@ -1232,6 +1187,12 @@
   .editor-slot :global(.circuit-terminal:focus-visible) {
     outline: 2px solid var(--document-accent);
     outline-offset: 2px;
+  }
+  /* Punto de unión (M13, quinta porción) — decorativo (aria-hidden),
+     misma tinta que el resto del esquemático, radio menor que la manija
+     de terminal (r=5) para no confundir los dos elementos. */
+  .editor-slot :global(.circuit-junction-dot) {
+    fill: var(--document-accent);
   }
   .editor-slot :global(.circuit-value) {
     font-family: var(--font-family-ui);

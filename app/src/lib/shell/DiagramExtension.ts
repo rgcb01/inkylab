@@ -2,6 +2,14 @@ import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core"
 import { insertBlockAtom } from "./insertBlockAtom";
 import { m } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
+import { activeEditorState } from "./activeEditorState.svelte";
+import {
+  registerDiagramHandle,
+  unregisterDiagramHandle,
+  markPendingDiagramActivation,
+  consumePendingDiagramActivation,
+  type DiagramHandle,
+} from "./diagramContext.svelte";
 
 /**
  * Bloque de diagrama vectorial (M12 — ADR-0011): formas geométricas simples
@@ -163,32 +171,6 @@ function createDiagramNodeView() {
     const dom = document.createElement("div");
     dom.className = "diagram-block";
 
-    const toolbar = document.createElement("div");
-    toolbar.className = "diagram-toolbar";
-
-    const addRectButton = document.createElement("button");
-    addRectButton.type = "button";
-    addRectButton.className = "diagram-tool-button";
-    addRectButton.textContent = m.diagram.addRectangle;
-
-    const addLineButton = document.createElement("button");
-    addLineButton.type = "button";
-    addLineButton.className = "diagram-tool-button";
-    addLineButton.textContent = m.diagram.addLine;
-
-    const connectButton = document.createElement("button");
-    connectButton.type = "button";
-    connectButton.className = "diagram-tool-button";
-    connectButton.textContent = m.diagram.connect;
-    connectButton.setAttribute("aria-pressed", "false");
-
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.className = "diagram-tool-button";
-    deleteButton.textContent = m.diagram.delete;
-
-    toolbar.append(addRectButton, addLineButton, connectButton, deleteButton);
-
     const fields = document.createElement("div");
     fields.className = "diagram-fields";
 
@@ -198,7 +180,7 @@ function createDiagramNodeView() {
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", m.diagram.name);
 
-    dom.append(toolbar, fields, svg);
+    dom.append(fields, svg);
 
     const commit = (next: DiagramShape[]) => {
       shapes = next;
@@ -245,10 +227,8 @@ function createDiagramNodeView() {
         hint.className = "diagram-no-selection";
         hint.textContent = m.diagram.noSelection;
         fields.append(hint);
-        deleteButton.disabled = true;
         return;
       }
-      deleteButton.disabled = false;
       const replace = (patch: Partial<DiagramShape>) =>
         commit(shapes.map((s) => (s.id === shape.id ? ({ ...s, ...patch } as DiagramShape) : s)));
       if (shape.kind === "rect") {
@@ -446,6 +426,12 @@ function createDiagramNodeView() {
     const render = () => {
       renderShapes();
       renderFields();
+      // Igual motivo que CircuitExtension.ts: la pestaña contextual
+      // "Diagrama" reevalúa sus comandos cuando cambia
+      // `activeEditorState.version`, el único gancho que Svelte tiene para
+      // estado que nunca pasa por una transacción de ProseMirror (modo
+      // "Conectar", selección dentro del lienzo).
+      activeEditorState.bumpVersion();
     };
     render();
 
@@ -770,8 +756,7 @@ function createDiagramNodeView() {
     function setConnectMode(active: boolean) {
       connectMode = active;
       pendingConnectFrom = null;
-      connectButton.setAttribute("aria-pressed", String(active));
-      connectButton.classList.toggle("diagram-tool-button-active", active);
+      activeEditorState.bumpVersion();
     }
 
     /** Un clic en el lienzo mientras el modo "Conectar" está activo. Un
@@ -887,12 +872,12 @@ function createDiagramNodeView() {
       window.addEventListener("mouseup", onMouseUp);
     });
 
-    connectButton.addEventListener("click", () => {
+    function toggleConnectMode() {
       setConnectMode(!connectMode);
       renderShapes();
-    });
+    }
 
-    addRectButton.addEventListener("click", () => {
+    function addRect() {
       const offset = shapes.length * 20;
       const id = newId();
       commit([
@@ -901,8 +886,9 @@ function createDiagramNodeView() {
       ]);
       setSelected(id);
       render();
-    });
-    addLineButton.addEventListener("click", () => {
+    }
+
+    function addLine() {
       const offset = shapes.length * 20;
       const id = newId();
       commit([
@@ -911,15 +897,33 @@ function createDiagramNodeView() {
       ]);
       setSelected(id);
       render();
-    });
-    deleteButton.addEventListener("click", () => {
+    }
+
+    function deleteSelected() {
       const selected = getSelected();
       if (!selected) return;
       if (selected === pendingConnectFrom) pendingConnectFrom = null;
       commit(withoutShape(shapes, selected));
       setSelected(null);
       render();
-    });
+    }
+
+    // Puente hacia la pestaña contextual "Diagrama" del ribbon — mismo
+    // patrón que CircuitExtension.ts/circuitContext.svelte.ts.
+    const handle: DiagramHandle = {
+      addRect,
+      addLine,
+      get connectMode() {
+        return connectMode;
+      },
+      toggleConnectMode,
+      get canDelete() {
+        return !!getSelected();
+      },
+      deleteSelected,
+    };
+    registerDiagramHandle(dom, handle);
+    consumePendingDiagramActivation(node.attrs.id, handle);
 
     return {
       dom,
@@ -938,6 +942,7 @@ function createDiagramNodeView() {
       destroy() {
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
+        unregisterDiagramHandle(dom, handle);
       },
       stopEvent: () => true,
     };
@@ -975,11 +980,14 @@ export const Diagram = Node.create({
       // Ver insertBlockAtom.ts: no se usa `commands.insertContent` a
       // propósito (bug real de NodeSelection ya encontrado con Calculation,
       // MathBlock y Plot para esta misma familia de nodo).
-      insertDiagram: () => (props) =>
-        insertBlockAtom(this.name, {
+      insertDiagram: () => (props) => {
+        const id = newId();
+        markPendingDiagramActivation(id);
+        return insertBlockAtom(this.name, {
           shapes: JSON.stringify(defaultShapes()),
-          id: newId(),
-        })(props),
+          id,
+        })(props);
+      },
     };
   },
 

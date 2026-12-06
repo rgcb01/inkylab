@@ -12,6 +12,15 @@ import {
 } from "./documentSheet";
 import { calculationResults, formatResult, formatValue } from "./calculationResults.svelte";
 import { circuitSolutions, type CircuitSolution, type FormattedQuantity } from "./circuitSolutions.svelte";
+import { activeEditorState } from "./activeEditorState.svelte";
+import {
+  registerCircuitHandle,
+  unregisterCircuitHandle,
+  markPendingCircuitActivation,
+  consumePendingCircuitActivation,
+  type CircuitHandle,
+  type CircuitComponentKind,
+} from "./circuitContext.svelte";
 
 /**
  * Bloque de circuito eléctrico (M13, primera porción — ver
@@ -56,6 +65,54 @@ export type SourceShape = {
   valueExpr: string;
 };
 
+/** Capacitor (M13, sexta porción, ADR-0014 §Diseño): mismo modelo de dos
+    terminales fijas que una resistencia — pasivo, sin polaridad fija en
+    el símbolo (dos placas de igual largo, a diferencia de la fuente DC).
+    Deliberadamente sin resolución en `solve_circuits` todavía: un lazo
+    con capacitor es un diagnóstico explícito, nunca un número de Ohm
+    silenciosamente incorrecto (ADR-0014 §Pendiente, scientific-computing). */
+export type CapacitorShape = {
+  id: string;
+  kind: "capacitor";
+  x: number;
+  y: number;
+  rotation: Rotation;
+  name: string;
+  valueExpr: string;
+};
+
+/** Inductor (M13, séptima porción, ADR-0014 §Diseño): mismo modelo de dos
+    terminales fijas que resistencia/capacitor — pasivo, símbolo de bobina
+    (ANSI, mismo sistema que el zigzag de la resistencia). Igual que el
+    capacitor, deliberadamente sin resolución en `solve_circuits`: un lazo
+    con inductor es un diagnóstico explícito, nunca un número de Ohm
+    silenciosamente incorrecto. */
+export type InductorShape = {
+  id: string;
+  kind: "inductor";
+  x: number;
+  y: number;
+  rotation: Rotation;
+  name: string;
+  valueExpr: string;
+};
+
+/** Fuente de tensión AC (M13, octava porción, ADR-0014 §Diseño): mismo
+    modelo de dos terminales fijas que la fuente DC — símbolo círculo +
+    onda senoidal (IEEE 315 / ANSI Y32.2, idéntico al IEC para esta
+    forma en particular). Deliberadamente sin resolución en
+    `solve_circuits`: el solver asume una magnitud DC escalar, nunca una
+    amplitud/frecuencia AC tratada como si fuera DC (scientific-computing). */
+export type AcSourceShape = {
+  id: string;
+  kind: "acSource";
+  x: number;
+  y: number;
+  rotation: Rotation;
+  name: string;
+  valueExpr: string;
+};
+
 export type Terminal = "a" | "b";
 
 /** Cable (segunda porción, ADR-0014 §Diseño): referencia dos terminales
@@ -70,11 +127,22 @@ export type WireShape = {
   to: { componentId: string; terminal: Terminal };
 };
 
-export type CircuitComponent = ResistorShape | SourceShape;
+export type CircuitComponent =
+  | ResistorShape
+  | SourceShape
+  | CapacitorShape
+  | InductorShape
+  | AcSourceShape;
 export type CircuitShape = CircuitComponent | WireShape;
 
 const VIEW_W = 400;
-const VIEW_H = 240;
+// 240 alcanzaba justo para la fila de los 2 componentes por defecto (y=80)
+// más la primera fila de extras (y=180, ver nextComponentPosition): un
+// cuarto extra cae en la SEGUNDA fila (y=240), exactamente en el borde
+// inferior — se recortaba a la mitad (hallazgo real de code review, nunca
+// visto en los scripts de verificación porque ninguno agregó más de 3
+// extras). 360 deja margen para varias filas más.
+const VIEW_H = 360;
 /** Tamaño del cuerpo de un componente de dos terminales (unidades del
     diagrama): sus terminales están en `(x, y)` y, según la rotación, a
     esta distancia de ahí en línea recta — ver `terminalsOf`. */
@@ -359,37 +427,6 @@ function createCircuitNodeView() {
     const dom = document.createElement("div");
     dom.className = "circuit-block";
 
-    const toolbar = document.createElement("div");
-    toolbar.className = "circuit-toolbar";
-
-    const addResistorButton = document.createElement("button");
-    addResistorButton.type = "button";
-    addResistorButton.className = "circuit-tool-button";
-    addResistorButton.textContent = m.circuit.addResistor;
-
-    const addSourceButton = document.createElement("button");
-    addSourceButton.type = "button";
-    addSourceButton.className = "circuit-tool-button";
-    addSourceButton.textContent = m.circuit.addSource;
-
-    const addWireButton = document.createElement("button");
-    addWireButton.type = "button";
-    addWireButton.className = "circuit-tool-button";
-    addWireButton.textContent = m.circuit.addWire;
-    addWireButton.setAttribute("aria-pressed", "false");
-
-    const rotateButton = document.createElement("button");
-    rotateButton.type = "button";
-    rotateButton.className = "circuit-tool-button";
-    rotateButton.textContent = m.circuit.rotate;
-
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.className = "circuit-tool-button";
-    deleteButton.textContent = m.circuit.delete;
-
-    toolbar.append(addResistorButton, addSourceButton, addWireButton, rotateButton, deleteButton);
-
     const fields = document.createElement("div");
     fields.className = "circuit-fields";
 
@@ -407,6 +444,13 @@ function createCircuitNodeView() {
     // llegar a un lector de pantalla por esa vía, igual que antes.
     svg.setAttribute("role", "group");
     svg.setAttribute("aria-label", m.circuit.name);
+    // Blanco de foco de reserva (revisión de la pestaña contextual real,
+    // ADR-0014): nunca parte del orden normal de Tab (-1), solo destino
+    // programático de `.focus()` cuando no queda ninguna forma enfocable
+    // tras borrar, o cuando se deselecciona clicando el lienzo vacío — así
+    // el foco se queda DENTRO del bloque (y el circuito sigue siendo "el
+    // actual" para circuitContext) en vez de perderse en `<body>`.
+    svg.tabIndex = -1;
 
     // Región viva para lectores de pantalla (segunda porción, ADR-0014,
     // revisión final): el texto puramente decorativo (diagnóstico,
@@ -420,7 +464,7 @@ function createCircuitNodeView() {
     liveRegion.setAttribute("role", "status");
     liveRegion.setAttribute("aria-live", "polite");
 
-    dom.append(toolbar, fields, svg, liveRegion);
+    dom.append(fields, svg, liveRegion);
 
     const commit = (next: CircuitShape[]) => {
       shapes = next;
@@ -486,12 +530,6 @@ function createCircuitNodeView() {
 
     function renderFields() {
       const shape = selectedShape();
-      // Nunca un botón que no hace nada (CLAUDE.md: "nada de funcionalidad
-      // decorativa o botones falsos") — mismo criterio que
-      // `deleteButton.disabled` en DiagramExtension.ts, extendido aquí a
-      // "Rotar" (que además no aplica a un cable, sin rotación propia).
-      deleteButton.disabled = !shape;
-      rotateButton.disabled = !shape || shape.kind === "wire";
       const key = !shape ? null : shape.id;
       if (key === fieldsForSelection) {
         // Misma selección que ya tiene sus campos armados: solo refrescar
@@ -533,6 +571,58 @@ function createCircuitNodeView() {
       );
     }
 
+    /** Símbolo de dos placas paralelas perpendiculares a la línea entre
+        terminales, en su punto medio (ANSI/IEEE 315) — compartido por la
+        fuente DC y el capacitor (sexta porción): solo cambia el largo de
+        cada placa (`plate1Half`/`plate2Half`), igual para capacitor,
+        distinto para fuente (marca su polaridad). */
+    function twoPlateSymbol(
+      a: { x: number; y: number },
+      b: { x: number; y: number },
+      className: string,
+      shapeId: string,
+      plate1Half: number,
+      plate2Half: number,
+    ): SVGGElement {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const px = -uy;
+      const py = ux;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const gap = 6;
+      const p1 = { x: mid.x - ux * gap, y: mid.y - uy * gap };
+      const p2 = { x: mid.x + ux * gap, y: mid.y + uy * gap };
+      const group = document.createElementNS(svgNS, "g");
+      group.setAttribute("class", className);
+      group.setAttribute("data-shape-id", shapeId);
+      group.setAttribute("aria-hidden", "true");
+      const lead1 = document.createElementNS(svgNS, "line");
+      lead1.setAttribute("x1", String(a.x));
+      lead1.setAttribute("y1", String(a.y));
+      lead1.setAttribute("x2", String(p1.x));
+      lead1.setAttribute("y2", String(p1.y));
+      const plate1 = document.createElementNS(svgNS, "line");
+      plate1.setAttribute("x1", String(p1.x - px * plate1Half));
+      plate1.setAttribute("y1", String(p1.y - py * plate1Half));
+      plate1.setAttribute("x2", String(p1.x + px * plate1Half));
+      plate1.setAttribute("y2", String(p1.y + py * plate1Half));
+      const plate2 = document.createElementNS(svgNS, "line");
+      plate2.setAttribute("x1", String(p2.x - px * plate2Half));
+      plate2.setAttribute("y1", String(p2.y - py * plate2Half));
+      plate2.setAttribute("x2", String(p2.x + px * plate2Half));
+      plate2.setAttribute("y2", String(p2.y + py * plate2Half));
+      const lead2 = document.createElementNS(svgNS, "line");
+      lead2.setAttribute("x1", String(p2.x));
+      lead2.setAttribute("y1", String(p2.y));
+      lead2.setAttribute("x2", String(b.x));
+      lead2.setAttribute("y2", String(b.y));
+      group.append(lead1, plate1, plate2, lead2);
+      return group;
+    }
+
     /** Camino en zigzag de una resistencia (ANSI, ya decidido en
         docs/SCIENTIFIC_VISUAL_LANGUAGE.md): 6 picos entre los dos
         tercios centrales del cuerpo, tramos rectos en los extremos para
@@ -562,6 +652,99 @@ function createCircuitNodeView() {
       const end = { x: a.x + ux * (leadLen + zigLen), y: a.y + uy * (leadLen + zigLen) };
       d += ` L ${end.x} ${end.y} L ${b.x} ${b.y}`;
       return d;
+    }
+
+    /** Camino de bobina de un inductor (ANSI/IEEE 315, séptima porción):
+        4 semicírculos consecutivos del mismo radio entre los dos tercios
+        centrales del cuerpo, tramos rectos en los extremos — mismas
+        proporciones que `resistorPath` (60% del cuerpo, terminales
+        libres de curvas). Cada arco va de un extremo exacto al
+        siguiente con radio = mitad de ese tramo, así que el flag
+        "large-arc" no importa (ambas mitades del círculo son
+        semicírculos de 180°): el flag "sweep" fijo en 1 es lo único que
+        decide el lado, y al ser el mismo en los 4 arcos da la silueta
+        de una bobina real, nunca un zigzag con curvas. */
+    function inductorPath(a: { x: number; y: number }, b: { x: number; y: number }): string {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const coilLen = len * 0.6;
+      const leadLen = (len - coilLen) / 2;
+      const loops = 4;
+      const loopWidth = coilLen / loops;
+      const r = loopWidth / 2;
+      const start = { x: a.x + ux * leadLen, y: a.y + uy * leadLen };
+      let d = `M ${a.x} ${a.y} L ${start.x} ${start.y}`;
+      for (let i = 1; i <= loops; i++) {
+        const t = leadLen + loopWidth * i;
+        const p = { x: a.x + ux * t, y: a.y + uy * t };
+        d += ` A ${r} ${r} 0 1 1 ${p.x} ${p.y}`;
+      }
+      d += ` L ${b.x} ${b.y}`;
+      return d;
+    }
+
+    /** Símbolo de fuente AC (octava porción, ANSI/IEC — las dos
+        coinciden en esta forma): dos tramos rectos desde cada terminal
+        hasta un círculo centrado en el punto medio, con una onda
+        senoidal (dos medias curvas opuestas, construidas con dos curvas
+        Bézier cúbicas) dibujada adentro — nunca una ilustración aparte,
+        siempre resuelta desde los mismos `a`/`b` reales que cualquier
+        otro componente de dos terminales. */
+    function acSourceSymbol(
+      a: { x: number; y: number },
+      b: { x: number; y: number },
+      className: string,
+      shapeId: string,
+    ): SVGGElement {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const px = -uy;
+      const py = ux;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const radius = 14;
+      const p1 = { x: mid.x - ux * radius, y: mid.y - uy * radius };
+      const p2 = { x: mid.x + ux * radius, y: mid.y + uy * radius };
+      const group = document.createElementNS(svgNS, "g");
+      group.setAttribute("class", className);
+      group.setAttribute("data-shape-id", shapeId);
+      group.setAttribute("aria-hidden", "true");
+      const lead1 = document.createElementNS(svgNS, "line");
+      lead1.setAttribute("x1", String(a.x));
+      lead1.setAttribute("y1", String(a.y));
+      lead1.setAttribute("x2", String(p1.x));
+      lead1.setAttribute("y2", String(p1.y));
+      const circle = document.createElementNS(svgNS, "circle");
+      circle.setAttribute("cx", String(mid.x));
+      circle.setAttribute("cy", String(mid.y));
+      circle.setAttribute("r", String(radius));
+      circle.setAttribute("fill", "none");
+      const wStart = { x: mid.x - ux * radius * 0.6, y: mid.y - uy * radius * 0.6 };
+      const wEnd = { x: mid.x + ux * radius * 0.6, y: mid.y + uy * radius * 0.6 };
+      const amp = radius * 0.5;
+      const c1 = { x: wStart.x + ux * radius * 0.3 + px * amp, y: wStart.y + uy * radius * 0.3 + py * amp };
+      const c2 = { x: mid.x - ux * radius * 0.3 + px * amp, y: mid.y - uy * radius * 0.3 + py * amp };
+      const c3 = { x: mid.x + ux * radius * 0.3 - px * amp, y: mid.y + uy * radius * 0.3 - py * amp };
+      const c4 = { x: wEnd.x - ux * radius * 0.3 - px * amp, y: wEnd.y - uy * radius * 0.3 - py * amp };
+      const wave = document.createElementNS(svgNS, "path");
+      wave.setAttribute(
+        "d",
+        `M ${wStart.x} ${wStart.y} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${mid.x} ${mid.y} ` +
+          `C ${c3.x} ${c3.y} ${c4.x} ${c4.y} ${wEnd.x} ${wEnd.y}`,
+      );
+      wave.setAttribute("fill", "none");
+      const lead2 = document.createElementNS(svgNS, "line");
+      lead2.setAttribute("x1", String(p2.x));
+      lead2.setAttribute("y1", String(p2.y));
+      lead2.setAttribute("x2", String(b.x));
+      lead2.setAttribute("y2", String(b.y));
+      group.append(lead1, circle, wave, lead2);
+      return group;
     }
 
     /** Etiqueta con el nombre y el valor evaluado de un componente
@@ -631,7 +814,13 @@ function createCircuitNodeView() {
         const index = shapes.filter((s): s is CircuitComponent => s.kind === shape.kind).indexOf(shape) + 1;
         return shape.kind === "resistor"
           ? m.circuit.resistorLabel(shape.name, index)
-          : m.circuit.sourceLabel(shape.name, index);
+          : shape.kind === "source"
+            ? m.circuit.sourceLabel(shape.name, index)
+            : shape.kind === "capacitor"
+              ? m.circuit.capacitorLabel(shape.name, index)
+              : shape.kind === "inductor"
+                ? m.circuit.inductorLabel(shape.name, index)
+                : m.circuit.acSourceLabel(shape.name, index);
       }
       const owner = (ref: { componentId: string }) =>
         shapes.find((s): s is CircuitComponent => s.id === ref.componentId && s.kind !== "wire");
@@ -732,52 +921,76 @@ function createCircuitNodeView() {
           el.setAttribute("fill", "none");
           el.setAttribute("aria-hidden", "true");
           svg.appendChild(el);
+        } else if (shape.kind === "source") {
+          // Fuente de tensión DC: placas de distinto largo (+ más larga,
+          // − más corta) — la única de las dos formas de dos placas con
+          // polaridad fija (ver `terminalsOf`: la placa larga siempre
+          // junto a "a").
+          svg.appendChild(
+            twoPlateSymbol(a, b, `circuit-source${extraClass}`, shape.id, 14, 7),
+          );
+        } else if (shape.kind === "capacitor") {
+          // Capacitor (sexta porción): dos placas de IGUAL largo — mismo
+          // símbolo que la fuente DC sin la asimetría que marca
+          // polaridad (IEEE 315 / ANSI Y32.2: el capacitor no polarizado
+          // no distingue terminales).
+          svg.appendChild(
+            twoPlateSymbol(a, b, `circuit-capacitor${extraClass}`, shape.id, 10, 10),
+          );
+        } else if (shape.kind === "inductor") {
+          // Inductor (séptima porción): bobina (ANSI, mismo sistema que
+          // el zigzag de la resistencia).
+          const el = document.createElementNS(svgNS, "path");
+          el.setAttribute("d", inductorPath(a, b));
+          el.setAttribute("class", `circuit-inductor${extraClass}`);
+          el.setAttribute("data-shape-id", shape.id);
+          el.setAttribute("fill", "none");
+          el.setAttribute("aria-hidden", "true");
+          svg.appendChild(el);
         } else {
-          // Fuente de tensión DC: dos trazos paralelos de distinto largo
-          // (+ más largo, − más corto), perpendiculares a la línea entre
-          // terminales, en su punto medio.
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const len = Math.hypot(dx, dy) || 1;
-          const ux = dx / len;
-          const uy = dy / len;
-          const px = -uy;
-          const py = ux;
-          const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-          const gap = 6;
-          const longHalf = 14;
-          const shortHalf = 7;
-          const p1 = { x: mid.x - ux * gap, y: mid.y - uy * gap };
-          const p2 = { x: mid.x + ux * gap, y: mid.y + uy * gap };
-          const group = document.createElementNS(svgNS, "g");
-          group.setAttribute("class", `circuit-source${extraClass}`);
-          group.setAttribute("data-shape-id", shape.id);
-          group.setAttribute("aria-hidden", "true");
-          const lead1 = document.createElementNS(svgNS, "line");
-          lead1.setAttribute("x1", String(a.x));
-          lead1.setAttribute("y1", String(a.y));
-          lead1.setAttribute("x2", String(p1.x));
-          lead1.setAttribute("y2", String(p1.y));
-          const plate1 = document.createElementNS(svgNS, "line");
-          plate1.setAttribute("x1", String(p1.x - px * longHalf));
-          plate1.setAttribute("y1", String(p1.y - py * longHalf));
-          plate1.setAttribute("x2", String(p1.x + px * longHalf));
-          plate1.setAttribute("y2", String(p1.y + py * longHalf));
-          const plate2 = document.createElementNS(svgNS, "line");
-          plate2.setAttribute("x1", String(p2.x - px * shortHalf));
-          plate2.setAttribute("y1", String(p2.y - py * shortHalf));
-          plate2.setAttribute("x2", String(p2.x + px * shortHalf));
-          plate2.setAttribute("y2", String(p2.y + py * shortHalf));
-          const lead2 = document.createElementNS(svgNS, "line");
-          lead2.setAttribute("x1", String(p2.x));
-          lead2.setAttribute("y1", String(p2.y));
-          lead2.setAttribute("x2", String(b.x));
-          lead2.setAttribute("y2", String(b.y));
-          group.append(lead1, plate1, plate2, lead2);
-          svg.appendChild(group);
+          // Fuente AC (octava porción): círculo + onda senoidal — mismo
+          // símbolo en IEEE 315/ANSI Y32.2 y en IEC, a diferencia del
+          // inductor (la única forma de esta porción donde ambos
+          // estándares coinciden).
+          svg.appendChild(acSourceSymbol(a, b, `circuit-ac-source${extraClass}`, shape.id));
         }
 
         renderValueLabel(shape, a, b);
+      }
+
+      // Puntos de unión (quinta porción, ADR-0014 §Diseño): dos o más
+      // cables que comparten una terminal son una rama en paralelo ya
+      // mecánicamente posible hoy, pero sin este punto el trazo no
+      // distingue eso de dos cables que solo se cruzan en pantalla — la
+      // convención IEEE 315 / ANSI Y32.2 resuelve esa ambigüedad con un
+      // punto relleno donde se juntan 3+ conductores. Se dibuja ANTES de
+      // los cables para que el trazo quede por encima, igual que un
+      // esquemático real. Puramente derivado: cuenta referencias
+      // `{componentId, terminal}` entre los `from`/`to` de cada cable, sin
+      // guardar nada nuevo en el modelo.
+      const terminalRefCounts = new Map<string, number>();
+      for (const shape of shapes) {
+        if (shape.kind !== "wire") continue;
+        for (const ref of [shape.from, shape.to]) {
+          if (!terminalPoint(ref)) continue;
+          const key = `${ref.componentId}:${ref.terminal}`;
+          terminalRefCounts.set(key, (terminalRefCounts.get(key) ?? 0) + 1);
+        }
+      }
+      for (const [key, count] of terminalRefCounts) {
+        if (count < 2) continue;
+        const sep = key.lastIndexOf(":");
+        const componentId = key.slice(0, sep);
+        const terminal = key.slice(sep + 1) as Terminal;
+        const point = terminalPoint({ componentId, terminal });
+        if (!point) continue;
+        const dot = document.createElementNS(svgNS, "circle");
+        dot.setAttribute("cx", String(point.x));
+        dot.setAttribute("cy", String(point.y));
+        dot.setAttribute("r", "3");
+        dot.setAttribute("class", "circuit-junction-dot");
+        dot.setAttribute("aria-hidden", "true");
+        svg.appendChild(dot);
       }
 
       // Cables (segunda porción, ADR-0014 §Diseño): cada uno resuelve sus
@@ -894,6 +1107,14 @@ function createCircuitNodeView() {
     const render = () => {
       renderShapes();
       renderFields();
+      // La pestaña contextual "Circuito" (ribbonLayout.ts) lee
+      // `circuitContext.active.{wireMode,canRotate,canDelete}` a través de
+      // comandos cuyo `isEnabled`/`checked` Svelte solo reevalúa cuando
+      // `activeEditorState.version` cambia — igual mecanismo genérico que
+      // ya usa `format.bold` para la selección de texto, reusado aquí para
+      // estado que nunca pasa por una transacción de ProseMirror (modo
+      // "Cable", selección dentro del lienzo).
+      activeEditorState.bumpVersion();
     };
     render();
     // Redibuja cuando llega una evaluación nueva del documento (incluida
@@ -1050,23 +1271,22 @@ function createCircuitNodeView() {
       );
     });
 
-    addWireButton.addEventListener("click", () => {
+    function toggleWireMode() {
       wireMode = !wireMode;
       pendingWireFrom = null;
-      addWireButton.setAttribute("aria-pressed", String(wireMode));
-      addWireButton.classList.toggle("circuit-tool-button-active", wireMode);
       renderShapes();
-    });
+      activeEditorState.bumpVersion();
+    }
 
-    rotateButton.addEventListener("click", () => {
+    function rotateSelected() {
       const shape = selectedShape();
       if (!shape || shape.kind === "wire") return;
       const next: Rotation = ((shape.rotation + 90) % 360) as Rotation;
       commit(shapes.map((s) => (s.id === shape.id ? { ...s, rotation: next } : s)));
       render();
-    });
+    }
 
-    deleteButton.addEventListener("click", () => {
+    function deleteSelected() {
       const selected = getSelected();
       if (!selected) return;
       // Cascada (mismo criterio que M12 §Cuarta porción con conectores):
@@ -1090,35 +1310,75 @@ function createCircuitNodeView() {
       render();
       // Revisión final, cuarta porción (hallazgo Importante de la
       // revisión fresca): sin esto, un usuario 100% teclado que borra con
-      // Enter (en vez de clic, que deja el foco en el propio botón)
-      // perdía su posición — "Eliminar componente" se deshabilita al
+      // Enter perdía su posición — "Eliminar componente" se deshabilita al
       // quedar sin selección y el navegador devuelve el foco a <body>.
       // Prioriza la siguiente forma enfocable (más útil: seguir editando
-      // el esquemático), y si ya no queda ninguna, el primer botón de la
-      // barra (siempre habilitado).
-      (svg.querySelector<SVGElement>("[tabindex]") ?? addResistorButton).focus();
-    });
+      // el esquemático), y si ya no queda ninguna, el propio lienzo
+      // (revisión de la pestaña contextual real: ya no hay un botón
+      // propio del bloque al que caer — `svg.tabIndex = -1` lo deja como
+      // blanco de foco programático válido, sin entrar al orden de Tab).
+      (svg.querySelector<SVGElement>("[tabindex]") ?? svg).focus();
+    }
 
-    addResistorButton.addEventListener("click", () => {
-      const offset = shapes.length * 20;
+    /** Dónde cae un componente nuevo agregado por botón (revisión visual
+        real, sexta a octava porción: el viejo desplazamiento diagonal
+        `shapes.length * 20` dejaba el tercer/cuarto componente agregado
+        literalmente ENCIMA de los anteriores — invisible en los tests,
+        que nunca miran una captura real, pero evidente apenas se agregan
+        3+ tipos distintos). Los dos componentes por defecto ya ocupan la
+        fila `y=80`; cualquier agregado va a una fila aparte (`y=180`), en
+        columnas de 120 unidades (100 de ancho de símbolo + 20 de margen)
+        — nunca se superpone entre sí ni con los dos por defecto. Cuenta
+        solo componentes (nunca cables, que no ocupan posición propia). */
+    function nextComponentPosition(): { x: number; y: number } {
+      const extraIndex = Math.max(
+        0,
+        shapes.filter((s) => s.kind !== "wire").length - 2,
+      );
+      const col = extraIndex % 3;
+      const row = Math.floor(extraIndex / 3);
+      return { x: 60 + col * 120, y: 180 + row * 60 };
+    }
+
+    function addComponent(kind: CircuitComponentKind) {
+      const { x, y } = nextComponentPosition();
       const id = newId();
-      commit([
-        ...shapes,
-        { id, kind: "resistor", x: 60 + offset, y: 60 + offset, rotation: 0, name: "", valueExpr: "" },
-      ]);
+      commit([...shapes, { id, kind, x, y, rotation: 0, name: "", valueExpr: "" }]);
       setSelected(id);
       render();
-    });
-    addSourceButton.addEventListener("click", () => {
-      const offset = shapes.length * 20;
-      const id = newId();
-      commit([
-        ...shapes,
-        { id, kind: "source", x: 60 + offset, y: 60 + offset, rotation: 0, name: "", valueExpr: "" },
-      ]);
-      setSelected(id);
-      render();
-    });
+      // Hallazgo real (no del refactor de ribbon): si un borrado previo
+      // dejó el foco del navegador en OTRA forma dentro de este mismo
+      // `svg`, `renderShapes()` restaura ese foco viejo por id al
+      // reconstruir el DOM (abajo) — eso dispara el `focusin` del propio
+      // `svg`, que selecciona lo que tenga el foco cuando no coincide con
+      // `getSelected()`, revirtiendo esta misma selección que acabamos de
+      // fijar. Mover el foco real a la forma recién agregada evita que la
+      // próxima restauración tenga algo distinto que restaurar.
+      svg.querySelector<SVGElement>(`[data-shape-id="${id}"][tabindex]`)?.focus();
+    }
+
+    // Puente hacia la pestaña contextual "Circuito" del ribbon
+    // (ribbonLayout.ts/appCommands.ts vía circuitContext.svelte.ts) — ver
+    // la cabecera de ese módulo para por qué el lienzo necesita su propio
+    // registro en vez del `focusin` global que le basta a una ecuación.
+    const handle: CircuitHandle = {
+      addComponent,
+      get wireMode() {
+        return wireMode;
+      },
+      toggleWireMode,
+      get canRotate() {
+        const shape = selectedShape();
+        return !!shape && shape.kind !== "wire";
+      },
+      rotateSelected,
+      get canDelete() {
+        return !!getSelected();
+      },
+      deleteSelected,
+    };
+    registerCircuitHandle(dom, handle);
+    consumePendingCircuitActivation(node.attrs.id, handle);
 
     return {
       dom,
@@ -1139,6 +1399,7 @@ function createCircuitNodeView() {
         unsubscribeSolutions();
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
+        unregisterCircuitHandle(dom, handle);
       },
       stopEvent: () => true,
     };
@@ -1173,11 +1434,18 @@ export const Circuit = Node.create({
 
   addCommands() {
     return {
-      insertCircuit: () => (props) =>
-        insertBlockAtom(this.name, {
+      insertCircuit: () => (props) => {
+        // Un circuito recién insertado es el actual desde ya (igual
+        // criterio que una ecuación nueva en mathContext.svelte.ts): sin
+        // esto, "Agregar resistencia" no tendría dónde aparecer hasta el
+        // primer clic manual dentro del lienzo recién creado.
+        const id = newId();
+        markPendingCircuitActivation(id);
+        return insertBlockAtom(this.name, {
           components: JSON.stringify(defaultComponents()),
-          id: newId(),
-        })(props),
+          id,
+        })(props);
+      },
     };
   },
 

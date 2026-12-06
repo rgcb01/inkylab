@@ -95,6 +95,8 @@ import HashIcon from "phosphor-svelte/lib/HashIcon";
 import PrinterIcon from "phosphor-svelte/lib/PrinterIcon";
 import FilePdfIcon from "phosphor-svelte/lib/FilePdfIcon";
 import ChartLineIcon from "phosphor-svelte/lib/ChartLineIcon";
+import PlusCircleIcon from "phosphor-svelte/lib/PlusCircleIcon";
+import SquareIcon from "phosphor-svelte/lib/SquareIcon";
 
 export type IconComponent = Component<IconComponentProps>;
 
@@ -154,6 +156,17 @@ export const iconRegistry = {
   columnRight: ColumnsPlusRightIcon,
   mergeCells: SquaresFourIcon,
   splitCell: SquareSplitHorizontalIcon,
+  // Circuito / diagrama (pestañas contextuales): sin glifo propio para un
+  // componente de ingeniería específico (prohibido — ver cabecera de este
+  // archivo), así que estos cinco botones de "Agregar X" comparten un
+  // icono genérico de "agregar"; el texto siempre visible del botón es lo
+  // que distingue cada uno, igual criterio que una galería sin icono
+  // propio por fila en Fluent 2.
+  addComponent: PlusCircleIcon,
+  addRect: SquareIcon,
+  addLine: MinusIcon,
+  connect: LinkIcon,
+  rotate: DeviceRotateIcon,
   // Vista / shell
   toggleNavigationPane: SidebarSimpleIcon,
   toggleInspector: SidebarSimpleIcon,

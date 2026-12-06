@@ -7,9 +7,13 @@ fuente de tensión DC y cable, con terminales fijos, conectividad real y
 valor semántico con unidad), la segunda porción (2026-12-01: resolución
 de circuito serie con ley de Ohm, ver "Segunda porción" abajo), la
 tercera porción (2026-12-04: snapping entre componentes, ver "Tercera
-porción" abajo) y la cuarta porción (2026-12-05: accesibilidad por
-teclado, ver "Cuarta porción" abajo) — sin análisis nodal general ni más
-piezas todavía (ver "Pendiente").
+porción" abajo), la cuarta porción (2026-12-05: accesibilidad por
+teclado, ver "Cuarta porción" abajo) y la quinta a novena porción
+(2026-12-05/06: puntos de unión, capacitor, inductor, fuente AC y
+comandos de circuito/diagrama movidos a la cinta, ver "Quinta a novena
+porción" abajo) — sin análisis nodal general, resolución de capacitor/
+inductor/fuente AC en un lazo ni tierra/referencia todavía (ver
+"Pendiente").
 
 ## Contexto
 
@@ -481,6 +485,81 @@ extremo para un cable.
   comparten prefijo) — ninguno afecta la corrección del comportamiento
   verificado.
 
+## Quinta a novena porción: puntos de unión, piezas pasivas, fuente AC y comandos en la cinta
+
+Implementadas (2026-12-05/06) — una sola entrada para las cinco, en vez de
+un cierre de porción propio por cada pieza chica (prioridad permanente del
+usuario de menos ritual cuando el trabajo se hace en lote; el diseño
+corto de la quinta porción sí quedó escrito aparte, antes del lote:
+`docs/superpowers/specs/2026-12-05-circuit-junction-dots-design.md` y su
+plan en `docs/superpowers/plans/`).
+
+- **Quinta porción — puntos de unión**: dos o más cables que comparten
+  una terminal (rama en paralelo, ya mecánicamente posible desde la
+  segunda porción) ahora dibujan un punto relleno ahí (IEEE 315 / ANSI
+  Y32.2), antes del trazo de los cables para que el cable quede encima.
+  Puramente derivado de `renderShapes()` — cuenta referencias
+  `{componentId, terminal}` entre los `from`/`to` de cada cable, sin
+  guardar nada nuevo en el modelo; decorativo (`aria-hidden`), nunca
+  seleccionable.
+- **Sexta/séptima/octava porción — capacitor, inductor, fuente AC**:
+  mismo modelo de dos terminales fijas que resistencia/fuente DC
+  (`CircuitExtension.ts`), símbolo propio por tipo (dos placas iguales;
+  bobina ANSI; círculo + onda senoidal IEEE/IEC). Deliberadamente sin
+  resolución en `solve_circuits`: `ComponentKind::Capacitor/Inductor/
+  AcSource` en Rust (`circuit.rs`) hace que `solve_series` devuelva un
+  `CircuitError` explícito ("No soportado todavía: …") apenas uno
+  participa en el lazo, revisado ANTES que cualquier otro chequeo de
+  topología — nunca un número en Ohm silenciosamente incorrecto a partir
+  de un valor en faradios/henrios/voltios AC (scientific-computing).
+- **Novena porción — comandos de circuito/diagrama en la cinta**: cada
+  bloque de circuito/diagrama tenía su propia barra de botones inline
+  (`.circuit-toolbar`/equivalente de diagrama) desde M12/M13 — una
+  segunda superficie de comandos fuera de la cinta, inconsistente con
+  Tabla/Ecuación (professional-desktop-ui, RIBBON_SPEC.md §4) y con la
+  regla de que los comandos de la cinta nunca roban el foco al pulsarlos
+  con mouse (esa barra inline sí lo hacía). Se la reemplazó por dos
+  pestañas contextuales nuevas, "Circuito" y "Diagrama" (RIBBON_SPEC.md
+  §3–§4), con `circuitContext.svelte.ts`/`diagramContext.svelte.ts`
+  (nuevos, mismo criterio que `mathContext.svelte.ts`: deciden sobre qué
+  instancia actúan los comandos cuando hay más de un circuito/diagrama).
+  Los comandos `circuit.*`/`diagram.*` se registraron en el
+  `commandRegistry` por primera vez (antes eran manejadores de DOM
+  propios del bloque, nunca alcanzables desde la paleta de comandos ni
+  los menús).
+- **Revisión final (lote completo, agente de contexto fresco)**: 8
+  ángulos en paralelo sobre el diff completo del lote; 4 hallazgos
+  Importantes confirmados y corregidos, cada uno con su propia prueba
+  RED→GREEN:
+  - Los comandos `circuit.*`/`diagram.*`, al registrarse en el
+    `commandRegistry` por primera vez, aparecían siempre en la paleta de
+    comandos (sin `isAvailable`) y no-opeaban en silencio si se
+    ejecutaban sin un circuito/diagrama actual. Corregido con
+    `isAvailable: () => !!circuitContext.active` (y el equivalente de
+    diagrama) en cada uno.
+  - `nextComponentPosition()` ubicaba el cuarto componente agregado por
+    botón exactamente en el borde inferior del `viewBox` (`y = 240 =
+    VIEW_H`) — se recortaba a la mitad. Corregido subiendo `VIEW_H` a
+    360 (margen para varias filas más de la grilla de 3 columnas).
+  - `clearIfOutside` (circuitContext.svelte.ts/diagramContext.svelte.ts)
+    corría solo en `mousedown` — a propósito, para no desactivar con el
+    `focusin` puramente programático que Tiptap dispara al
+    contenteditable principal como efecto colateral de CUALQUIER
+    comando. Pero eso significaba que un Tab de teclado genuino, que
+    tampoco trae `mousedown`, nunca desactivaba — la pestaña contextual
+    quedaba pegada. Corregido: el `focusin` ahora también desactiva,
+    salvo que su `target` sea exactamente la raíz `.tiptap` (la única
+    firma real del refoco programático de Tiptap; un Tab real deja el
+    foco en un elemento concreto, nunca en esa raíz).
+  - `.circuit-canvas` no tenía su propio anillo de `:focus-visible`,
+    aunque `svg.tabIndex = -1` ya lo vuelve blanco de foco real cuando se
+    borra el último componente (cuarta porción). Corregido con el mismo
+    anillo de 2px que el resto del esquemático.
+- **Verificado**: `circuit.spec.ts` 57/57, `diagram.spec.ts` 48/48 (105
+  juntas). Verificación nativa real (WebView2) de las 4 piezas nuevas,
+  los puntos de unión y el refactor de cinta, con capturas en
+  `docs/screenshots/circuit-native-*.png` y `diagram-*-native-*.png`.
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
 - Análisis nodal general para topologías con ramas paralelas o más de
@@ -488,8 +567,12 @@ extremo para un cable.
   de ecuaciones de M15 (Cómputo numérico). La segunda porción ya
   diagnostica esos casos explícitamente (no los calcula mal), solo no
   los resuelve todavía.
-- Capacitor, inductor, fuente AC, tierra/referencia — piezas que faltan
-  para el Ejemplo A completo (circuito RC).
+- Resolución real de capacitor/inductor/fuente AC en un lazo (hoy
+  diagnóstico explícito "no soportado", nunca un número incorrecto) —
+  requiere análisis en el dominio de la frecuencia/fasores, fuera de
+  alcance de `solve_series`.
+- Tierra/referencia — última pieza pendiente para el Ejemplo A completo
+  (circuito RC) de PRODUCT_VISION.md.
 - Rotulado automático de nombres (R1, R2, … sin colisión) — hoy el
   nombre se escribe a mano.
 - Guía visual al enganchar un cable a un terminal (como el Pendiente ya

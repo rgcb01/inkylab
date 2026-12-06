@@ -297,6 +297,8 @@ export const es = {
     zoomMin: (n: number) => `Zoom mínimo (${n} %)`,
     pageBreakPlace: "Solo entre párrafos: no dentro de listas, tablas ni citas",
     notInTable: "El cursor no está en una tabla",
+    notInCircuit: "Seleccioná primero un bloque de circuito",
+    notInDiagram: "Seleccioná primero un bloque de diagrama",
     notWithSelection: "No se puede con la selección actual",
     notHere: "No se puede en esta posición",
     noPageNumbers: "El documento no tiene números de página",
@@ -359,6 +361,8 @@ export const es = {
       view: "V",
       table: "T",
       equation: "E",
+      circuit: "C",
+      diagram: "G",
     },
     tabs: {
       home: "Inicio",
@@ -369,9 +373,15 @@ export const es = {
       table: "Tabla",
       equation: "Ecuación",
     },
-    contexts: { table: "Herramientas de tabla", equation: "Herramientas de ecuación" },
+    contexts: {
+      table: "Herramientas de tabla",
+      equation: "Herramientas de ecuación",
+      circuit: "Herramientas de circuito",
+      diagram: "Herramientas de diagrama",
+    },
     groups: {
       clipboard: "Portapapeles",
+      insert: "Insertar",
       undo: "Deshacer",
       font: "Fuente",
       paragraph: "Párrafo",
@@ -543,6 +553,9 @@ export const es = {
     name: "Circuito",
     addResistor: "Agregar resistencia",
     addSource: "Agregar fuente",
+    addCapacitor: "Agregar capacitor",
+    addInductor: "Agregar inductor",
+    addAcSource: "Agregar fuente AC",
     addWire: "Cable",
     rotate: "Rotar",
     delete: "Eliminar componente",
@@ -558,6 +571,9 @@ export const es = {
     // aria-label ("Resistencia" a secas en ambos).
     resistorLabel: (name: string, index: number) => (name ? `Resistencia ${name}` : `Resistencia ${index}`),
     sourceLabel: (name: string, index: number) => (name ? `Fuente ${name}` : `Fuente ${index}`),
+    capacitorLabel: (name: string, index: number) => (name ? `Capacitor ${name}` : `Capacitor ${index}`),
+    inductorLabel: (name: string, index: number) => (name ? `Inductor ${name}` : `Inductor ${index}`),
+    acSourceLabel: (name: string, index: number) => (name ? `Fuente AC ${name}` : `Fuente AC ${index}`),
     // Nunca empieza con "Cable": colisionaría (coincidencia de
     // subcadena, no solo exacta) con el nombre accesible del botón
     // "Cable" (interruptor de modo) al buscarlo por rol — confirmado por

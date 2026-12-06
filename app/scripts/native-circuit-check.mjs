@@ -53,6 +53,18 @@ await page.getByRole("tabpanel").getByRole("button", { name: "Circuito", exact: 
 const circuit = editor.locator(".circuit-block").last();
 await circuit.locator(".circuit-resistor").waitFor();
 
+// Comandos de edición de circuito (Cable, Rotar, Agregar...): viven en la
+// pestaña contextual "Herramientas de circuito Circuito" de la cinta
+// desde el refactor de M13 que los sacó de la barra inline del bloque —
+// nunca se activa sola (aparece con la forma enfocada, pero el usuario
+// elige cuándo mirarla), así que hay que seleccionarla antes del primer
+// comando de cada bloque nuevo.
+async function circuitCommand(name) {
+  const tab = page.getByRole("tab", { name: "Herramientas de circuito Circuito" });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();
+}
+
 // Esperar a que la primera evaluación real (núcleo nativo, no mock)
 // llegue y se pinte junto a los símbolos.
 await page.waitForTimeout(1000);
@@ -62,7 +74,7 @@ await slot.screenshot({ path: path.join(outDir, "circuit-native-inserted.png") }
 
 // Conectar un cable entre la resistencia y la fuente (terminal "b" de la
 // resistencia con terminal "a" de la fuente).
-await circuit.getByRole("button", { name: "Cable" }).click();
+await circuitCommand("Cable");
 const resistorId = await circuit.locator(".circuit-resistor").getAttribute("data-shape-id");
 const sourceId = await circuit.locator(".circuit-source").getAttribute("data-shape-id");
 async function clickTerminal(componentId, terminal) {
@@ -79,7 +91,7 @@ await slot.screenshot({ path: path.join(outDir, "circuit-native-wired.png") });
 // Rotar la resistencia 90° y confirmar que el cable la sigue (sin
 // romper nada visualmente).
 await circuit.locator(".circuit-resistor").click({ force: true });
-await circuit.getByRole("button", { name: "Rotar" }).click();
+await circuitCommand("Rotar");
 await page.waitForTimeout(300);
 const wire = circuit.locator(".circuit-wire");
 out.afterRotate = { x1: await wire.getAttribute("x1"), y1: await wire.getAttribute("y1") };
@@ -93,11 +105,11 @@ await slot.screenshot({ path: path.join(outDir, "circuit-native-rotated.png") })
 await circuit.locator(".circuit-source").click({ force: true });
 const wireX2Y2 = async () => ({ x2: await wire.getAttribute("x2"), y2: await wire.getAttribute("y2") });
 const rot0 = await wireX2Y2();
-await circuit.getByRole("button", { name: "Rotar" }).click();
+await circuitCommand("Rotar");
 const rot90 = await wireX2Y2();
-await circuit.getByRole("button", { name: "Rotar" }).click();
+await circuitCommand("Rotar");
 const rot180 = await wireX2Y2();
-await circuit.getByRole("button", { name: "Rotar" }).click();
+await circuitCommand("Rotar");
 const rot270 = await wireX2Y2();
 out.sourceRotation = { rot0, rot90, rot180, rot270 };
 
@@ -173,7 +185,7 @@ async function clickTerminalIn(container, componentId, terminal) {
   const box = await target.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
-await circuit2.getByRole("button", { name: "Cable" }).click();
+await circuitCommand("Cable");
 await page.waitForTimeout(300);
 const snappedResistorId = await circuit2.locator(".circuit-resistor").getAttribute("data-shape-id");
 const snappedSourceId = await circuit2.locator(".circuit-source").getAttribute("data-shape-id");
@@ -197,7 +209,7 @@ await circuit3.locator(".circuit-resistor").waitFor();
 await circuit3.getByRole("button", { name: "Resistencia R1" }).focus();
 out.keyboardSelectedName = await circuit3.getByLabel("Nombre").inputValue();
 
-await circuit3.getByRole("button", { name: "Cable" }).click();
+await circuitCommand("Cable");
 const kbResistorId = await circuit3.locator(".circuit-resistor").getAttribute("data-shape-id");
 const kbSourceId = await circuit3.locator(".circuit-source").getAttribute("data-shape-id");
 await circuit3.locator(`[data-component-id="${kbResistorId}"][data-terminal="b"]`).focus();
@@ -207,6 +219,57 @@ await page.keyboard.press("Enter");
 out.wireByKeyboard = await circuit3.locator(".circuit-wire").count();
 
 await slot.screenshot({ path: path.join(outDir, "circuit-native-keyboard.png") });
+
+// Revisión (M13, quinta a octava porción, ADR-0014 §Diseño): capacitor,
+// inductor, fuente AC y punto de unión, contra la app nativa real y el
+// solver REAL (no el mock de circuit.spec.ts, que deliberadamente nunca
+// prueba el álgebra/los mensajes reales de Rust).
+await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+await page.getByRole("tabpanel").getByRole("button", { name: "Circuito", exact: true }).click();
+const circuit4 = editor.locator(".circuit-block").last();
+await circuit4.locator(".circuit-resistor").waitFor();
+
+await circuitCommand("Agregar capacitor");
+await circuitCommand("Agregar inductor");
+await circuitCommand("Agregar fuente AC");
+out.newComponentSymbols = {
+  resistor: await circuit4.locator(".circuit-resistor").count(),
+  source: await circuit4.locator(".circuit-source").count(),
+  capacitor: await circuit4.locator(".circuit-capacitor").count(),
+  inductor: await circuit4.locator(".circuit-inductor").count(),
+  acSource: await circuit4.locator(".circuit-ac-source").count(),
+};
+
+await slot.screenshot({ path: path.join(outDir, "circuit-native-new-components.png") });
+
+// Punto de unión: dos cables a la MISMA terminal de V1 (una desde R1, otra
+// desde el inductor) deben dibujar un solo punto de unión real.
+await circuitCommand("Cable");
+const c4ResistorId = await circuit4.locator(".circuit-resistor").getAttribute("data-shape-id");
+const c4SourceId = await circuit4.locator(".circuit-source").getAttribute("data-shape-id");
+const c4InductorId = await circuit4.locator(".circuit-inductor").getAttribute("data-shape-id");
+await clickTerminalIn(circuit4, c4ResistorId, "b");
+await clickTerminalIn(circuit4, c4SourceId, "a");
+await clickTerminalIn(circuit4, c4InductorId, "b");
+await clickTerminalIn(circuit4, c4SourceId, "a");
+out.junctionDotCount = await circuit4.locator(".circuit-junction-dot").count();
+out.wireCountAtJunction = await circuit4.locator(".circuit-wire").count();
+
+await slot.screenshot({ path: path.join(outDir, "circuit-native-junction-dot.png") });
+
+// Mensaje REAL (núcleo Rust, no mock) al cerrar un lazo que incluye un
+// capacitor: diagnóstico explícito, nunca un número de Ohm calculado con
+// su valor en faradios como si fuera una resistencia.
+await circuit4.locator(".circuit-capacitor").click({ force: true });
+await circuit4.getByLabel("Nombre").fill("C1");
+await circuit4.getByLabel("Valor").fill("10 µF");
+const c4CapacitorId = await circuit4.locator(".circuit-capacitor").getAttribute("data-shape-id");
+await clickTerminalIn(circuit4, c4CapacitorId, "b");
+await clickTerminalIn(circuit4, c4ResistorId, "a");
+await page.waitForTimeout(500);
+out.capacitorDiagnostic = await circuit4.locator(".circuit-diagnostic").allTextContents();
+
+await slot.screenshot({ path: path.join(outDir, "circuit-native-capacitor-diagnostic.png") });
 
 // Cerrar sin guardar.
 await page.keyboard.press("Control+w");

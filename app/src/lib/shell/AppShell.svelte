@@ -19,6 +19,8 @@
   import { toMenuItem, toPaletteCommands } from "./commandAdapters";
   import { ribbonTabs as ribbonTabSpecs, buildRibbonGroups } from "./ribbonLayout";
   import { mathContext, trackMathContext } from "./mathContext.svelte";
+  import { circuitContext, trackCircuitContext } from "./circuitContext.svelte";
+  import { diagramContext, trackDiagramContext } from "./diagramContext.svelte";
   import { ribbonPrefs } from "./ribbonPrefs.svelte";
   import { startAutosave, stopAutosave } from "./autosave";
   import { recoverUnsavedDocuments } from "./crashRecovery";
@@ -82,9 +84,13 @@
     return activeEditorState.editor?.isActive("table") ?? false;
   });
   const inEquation = $derived(!!mathContext.field);
+  const inCircuit = $derived(!!circuitContext.active);
+  const inDiagram = $derived(!!diagramContext.active);
   const contextualVisible: Record<string, () => boolean> = {
     table: () => inTable,
     equation: () => inEquation,
+    circuit: () => inCircuit,
+    diagram: () => inDiagram,
   };
   const ribbonTabs = $derived(
     ribbonTabSpecs()
@@ -118,6 +124,8 @@
     "view.ribbon.collapsed",
   ].map((id) => toMenuItem(commandRegistry.get(id)!));
   $effect(() => trackMathContext());
+  $effect(() => trackCircuitContext());
+  $effect(() => trackDiagramContext());
 
   // Título de ventana nativa estilo Windows: "Documento — Scientific Ink".
   // El icono de la barra de título nativa ya es la pluma (icon.ico) y la

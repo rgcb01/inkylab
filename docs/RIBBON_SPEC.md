@@ -18,7 +18,7 @@ propia (Scientific Editorial: papel, tinta, petróleo).
 |---|---|
 | Barra de título | La nativa de Windows (pluma + "Documento • — Scientific Ink"). Ver §9, desviación. |
 | Tira de pestañas (32 px) | Pestaña **Archivo** (acento sólido, abre la vista Archivo), pestañas `role="tab"`, barra de acceso rápido, botón de opciones de presentación. |
-| Pestañas contextuales | Tabla, Ecuación (§4). |
+| Pestañas contextuales | Tabla, Ecuación, Circuito, Diagrama (§4). |
 | Grupos | Comandos arriba, rótulo de 11 px abajo, todos a la misma altura; sin cajas: un filete vertical de 1 px entre grupos. |
 | Desborde | Cada grupo: completo → compacto → plegado en un menú (§6). |
 | Presentación | Clásica, simplificada, contraída (§5). |
@@ -88,7 +88,7 @@ español).
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
 | | Texto (6) | Línea horizontal |
-| | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama |
+| | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Quitar) |
 | Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado |
 | | Saltos (8) | Salto de página, Página nueva |
@@ -106,6 +106,10 @@ español).
 | | Eliminar (8) | Desplegable: fila, columna, tabla |
 | **Ecuación** (E, contextual) | Presentación (10) | En línea, En bloque (alternan; convierten la ecuación actual) |
 | | Estructuras, Cálculo infinitesimal, Álgebra lineal, Símbolos | Las mismas galerías que Matemáticas, sobre la ecuación actual |
+| **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC |
+| | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |
+| **Diagrama** (G, contextual) | Insertar (10) | Agregar rectángulo, Agregar línea |
+| | Edición (9) | Conectar (alterna el modo "Conectar"), Eliminar forma |
 
 Nuevo, Abrir, Guardar, Guardar como y Cerrar **no** están en Inicio:
 viven en la vista Archivo (pestaña Archivo), en la barra de acceso rápido
@@ -127,19 +131,26 @@ estática (§8), no un icono.
 |---|---|---|
 | Tabla | el cursor está en una tabla | "Herramientas de tabla" |
 | Ecuación | hay una ecuación "actual" (`mathContext.svelte.ts`) | "Herramientas de ecuación" |
+| Circuito | hay un circuito "actual" (`circuitContext.svelte.ts`) | "Herramientas de circuito" |
+| Diagrama | hay un diagrama "actual" (`diagramContext.svelte.ts`) | "Herramientas de diagrama" |
 
 Reglas:
 
 - **Activación**: nunca se activan solas. Aparecen al final de la tira
   (rótulo de 10 px encima, texto petróleo, leve tinte petróleo) sin
   cambiar la pestaña que el usuario tiene delante.
-- **Persistencia**: la ecuación actual es la última que tuvo el foco, y
-  sigue siéndolo mientras el foco esté en la cinta o en sus menús (el
-  usuario va a usar un comando sobre ella). Una ecuación recién insertada
-  o convertida es la actual desde el primer instante.
+- **Persistencia**: el objeto actual (ecuación, circuito o diagrama) es el
+  último que tuvo el foco, y sigue siéndolo mientras el foco esté en la
+  cinta o en sus menús (el usuario va a usar un comando sobre él). Un
+  objeto recién insertado o convertido es el actual desde el primer
+  instante. Circuito y Diagrama, al no recibir el foco por defecto del
+  navegador (sus lienzos previenen el `mousedown` para implementar
+  arrastre a mano), rastrean el objeto actual con `mousedown` además de
+  `focusin` (ver cabecera de `circuitContext.svelte.ts`).
 - **Descarte**: desaparecen cuando su objeto deja de ser el actual (foco o
-  cursor en otro sitio, objeto borrado). Si estaba activa, la cinta vuelve
-  a Inicio.
+  cursor en otro sitio — incluido un Tab de teclado sin mouse, nunca solo
+  mientras el foco pasa por la cinta — u objeto borrado). Si estaba
+  activa, la cinta vuelve a Inicio.
 
 ## 5. Presentaciones
 

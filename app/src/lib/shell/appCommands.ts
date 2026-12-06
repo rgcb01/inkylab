@@ -44,6 +44,8 @@ import {
 } from "./pageFormat";
 import "./PageStartExtension";
 import { mathContext, setCurrentMathField } from "./mathContext.svelte";
+import { circuitContext, type CircuitComponentKind } from "./circuitContext.svelte";
+import { diagramContext } from "./diagramContext.svelte";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
 import {
@@ -660,6 +662,106 @@ export function registerAppCommands() {
     icon: "circuit",
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertCircuit().run(),
+  });
+
+  // Herramientas de circuito (pestaña contextual "Circuito"): actúan sobre
+  // el circuito "actual" (circuitContext.svelte.ts), nunca sobre
+  // `activeEditorState.editor` directamente — el lienzo es un NodeView con
+  // su propio estado (formas, modo "Cable"), no contenido de ProseMirror.
+  const circuitComponentCommand = (
+    id: string,
+    label: () => string,
+    kind: CircuitComponentKind,
+  ) =>
+    commandRegistry.register({
+      id,
+      label,
+      icon: "addComponent",
+      isAvailable: () => !!circuitContext.active,
+      isEnabled: () => !!circuitContext.active,
+      disabledReason: () => (circuitContext.active ? undefined : m.reason.notInCircuit),
+      execute: () => circuitContext.active?.addComponent(kind),
+    });
+  circuitComponentCommand("circuit.addResistor", () => m.circuit.addResistor, "resistor");
+  circuitComponentCommand("circuit.addSource", () => m.circuit.addSource, "source");
+  circuitComponentCommand("circuit.addCapacitor", () => m.circuit.addCapacitor, "capacitor");
+  circuitComponentCommand("circuit.addInductor", () => m.circuit.addInductor, "inductor");
+  circuitComponentCommand("circuit.addAcSource", () => m.circuit.addAcSource, "acSource");
+
+  commandRegistry.register({
+    id: "circuit.toggleWire",
+    label: () => m.circuit.addWire,
+    icon: "connect",
+    isAvailable: () => !!circuitContext.active,
+    isEnabled: () => !!circuitContext.active,
+    disabledReason: () => (circuitContext.active ? undefined : m.reason.notInCircuit),
+    checked: () => circuitContext.active?.wireMode ?? false,
+    execute: () => circuitContext.active?.toggleWireMode(),
+  });
+
+  commandRegistry.register({
+    id: "circuit.rotate",
+    label: () => m.circuit.rotate,
+    icon: "rotate",
+    isAvailable: () => !!circuitContext.active,
+    isEnabled: () => circuitContext.active?.canRotate ?? false,
+    disabledReason: () =>
+      circuitContext.active ? m.reason.notWithSelection : m.reason.notInCircuit,
+    execute: () => circuitContext.active?.rotateSelected(),
+  });
+
+  commandRegistry.register({
+    id: "circuit.delete",
+    label: () => m.circuit.delete,
+    icon: "delete",
+    isAvailable: () => !!circuitContext.active,
+    isEnabled: () => circuitContext.active?.canDelete ?? false,
+    disabledReason: () =>
+      circuitContext.active ? m.reason.notWithSelection : m.reason.notInCircuit,
+    execute: () => circuitContext.active?.deleteSelected(),
+  });
+
+  // Herramientas de diagrama (pestaña contextual "Diagrama"), mismo criterio.
+  commandRegistry.register({
+    id: "diagram.addRect",
+    label: () => m.diagram.addRectangle,
+    icon: "addRect",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => !!diagramContext.active,
+    disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
+    execute: () => diagramContext.active?.addRect(),
+  });
+
+  commandRegistry.register({
+    id: "diagram.addLine",
+    label: () => m.diagram.addLine,
+    icon: "addLine",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => !!diagramContext.active,
+    disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
+    execute: () => diagramContext.active?.addLine(),
+  });
+
+  commandRegistry.register({
+    id: "diagram.toggleConnect",
+    label: () => m.diagram.connect,
+    icon: "connect",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => !!diagramContext.active,
+    disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
+    checked: () => diagramContext.active?.connectMode ?? false,
+    execute: () => diagramContext.active?.toggleConnectMode(),
+  });
+
+  commandRegistry.register({
+    id: "diagram.delete",
+    label: () => m.diagram.delete,
+    icon: "delete",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canDelete ?? false,
+    disabledReason: () =>
+      diagramContext.active ? m.reason.notWithSelection : m.reason.notInDiagram,
+    execute: () => diagramContext.active?.deleteSelected(),
   });
 
   registerRibbonRefinementCommands();

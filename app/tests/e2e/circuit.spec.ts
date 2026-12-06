@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
+import { newDocument, clickRibbonCommand, ribbonCommandLocator, CIRCUIT_TAB } from "./ribbonTestUtils";
 
 /** Mismo patrón que table-formulas.spec.ts/calculation-sheet.spec.ts: un
     mock de `evaluate_sheet` clave-por-fuente-exacta — prueba el cableado
@@ -8,7 +8,11 @@ import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonT
     más, junto a los demás bloques del documento), nunca el álgebra real
     de unidades (eso ya está probado en units.rs/sheet.rs). */
 type SheetReq = { blocks: { id: string; source: string }[] };
-type SolveComponentReq = { id: string; kind: "resistor" | "source"; valueId: string };
+type SolveComponentReq = {
+  id: string;
+  kind: "resistor" | "source" | "capacitor" | "inductor" | "acSource";
+  valueId: string;
+};
 type SolveWireReq = { from: { componentId: string; terminal: "a" | "b" }; to: { componentId: string; terminal: "a" | "b" } };
 type SolveCircuitReq = { id: string; components: SolveComponentReq[]; wires: SolveWireReq[] };
 type SolveReq = { blocks: { id: string; source: string }[]; circuits: SolveCircuitReq[] };
@@ -161,8 +165,21 @@ async function addCalc(page: Page, source: string) {
 const editor = (page: Page) => page.locator(".editor-slot.active .tiptap");
 const blocks = (page: Page) => editor(page).locator(".circuit-block");
 
-function insertCircuit(page: Page) {
-  return clickRibbonCommand(page, "Circuito", "Contenido científico");
+async function insertCircuit(page: Page) {
+  await clickRibbonCommand(page, "Circuito", "Contenido científico");
+  // El comando `insertCircuit` encadena `.focus()` (mismo patrón que
+  // insertCalculation/insertPlot/insertDiagram): Tiptap aplica ESE foco
+  // programático en el siguiente `requestAnimationFrame`, nunca
+  // sincrónico. Un usuario real jamás alcanza a interactuar de nuevo en
+  // ese margen (milisegundos), pero una prueba SÍ puede — sin esperarlo
+  // aquí, ese foco diferido quedaba pendiente y podía disparar en medio
+  // de una interacción de prueba completamente distinta más adelante
+  // (encontrado con "rotar un componente no le roba el foco al botón
+  // Rotar": el foco diferido de ESTA inserción aterrizaba durante el
+  // clic a "Rotar", robándoselo — no un defecto de `rotateSelected()`).
+  await page.evaluate(
+    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+  );
 }
 
 /** Clic en un terminal de un componente por su CLASE (`.circuit-resistor`
@@ -277,7 +294,7 @@ test("arrastrar un componente lo engancha a la terminal de otro componente cerca
   // al resultado de la grilla ((80, 80), bien distinto).
   const svgBox = (await blocks(page).locator(".circuit-canvas").boundingBox())!;
   const scaleX = svgBox.width / 400;
-  const scaleY = svgBox.height / 240;
+  const scaleY = svgBox.height / 360;
   const box = (await blocks(page).locator(".circuit-resistor").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -356,7 +373,7 @@ test("dos componentes enganchados entre sí siguen siendo clicables para cablear
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
 
   await blocks(page).locator(".circuit-resistor").click({ force: true });
   await page.waitForTimeout(600);
@@ -390,7 +407,7 @@ test("Cable conecta dos terminales con dos clics, recortado en cada uno", async 
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
@@ -401,7 +418,7 @@ test("Cable: clic en el mismo terminal dos veces no crea nada", async ({ page })
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-resistor", "b");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(0);
@@ -412,7 +429,7 @@ test("mover un componente con un cable enganchado mueve el cable con él", async
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   const wire = blocks(page).locator(".circuit-wire");
@@ -447,12 +464,12 @@ test("Rotar gira el componente seleccionado 90° y mueve el cable al lado nuevo"
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
 
   await blocks(page).locator(".circuit-resistor").click();
-  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  await clickRibbonCommand(page, "Rotar", "Edición");
 
   // Tras rotar 90°, el terminal "b" de la resistencia (x=60,y=80,
   // horizontal) pasa a (60, 180) — vertical hacia abajo, sin residuo de
@@ -469,7 +486,7 @@ test("borrar un componente borra también su cable, en un solo paso de deshacer"
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
@@ -479,7 +496,7 @@ test("borrar un componente borra también su cable, en un solo paso de deshacer"
   // archivo: separar del paso de deshacer anterior (crear el cable),
   // para que UN Ctrl+Z revierta solo el borrado.
   await page.waitForTimeout(600);
-  await blocks(page).getByRole("button", { name: "Eliminar componente" }).click();
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
   await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(0);
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(0);
 
@@ -580,7 +597,7 @@ test("un lazo serie cerrado muestra la corriente total y la caída de cada resis
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   await clickTerminal(page, ".circuit-source", "b");
@@ -601,7 +618,7 @@ test("un lazo abierto (un solo cable) muestra el diagnóstico, no un número", a
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
@@ -645,12 +662,12 @@ test("agregar una segunda resistencia y cerrar el lazo refleja R_total en la cor
   await blocks(page).locator(".circuit-source").click({ force: true });
   await blocks(page).getByLabel("Valor").fill("9 V");
 
-  await blocks(page).getByRole("button", { name: "Agregar resistencia" }).click();
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
   await blocks(page).locator(".circuit-resistor").nth(1).click();
   await blocks(page).getByLabel("Nombre").fill("R2");
   await blocks(page).getByLabel("Valor").fill("2 kΩ");
 
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   // Cierra el lazo: R1.b–R2.a, R2.b–V1.a, V1.b–R1.a.
   await clickTerminal(page, ".circuit-resistor", "b", 0);
   await clickTerminal(page, ".circuit-resistor", "a", 1);
@@ -688,7 +705,7 @@ test("dos bloques de circuito independientes resuelven cada uno su propia corrie
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b", 0);
   await clickTerminal(page, ".circuit-source", "a", 0);
   await clickTerminal(page, ".circuit-source", "b", 0);
@@ -702,7 +719,7 @@ test("dos bloques de circuito independientes resuelven cada uno su propia corrie
   await blocks(page).locator(".circuit-source").nth(1).click({ force: true });
   await blocks(page).getByLabel("Nombre").fill("V2");
   await blocks(page).getByLabel("Valor").fill("8 V");
-  await blocks(page).getByRole("button", { name: "Cable" }).nth(1).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b", 1);
   await clickTerminal(page, ".circuit-source", "a", 1);
   await clickTerminal(page, ".circuit-source", "b", 1);
@@ -741,7 +758,7 @@ test("un componente con valor inválido en un lazo cerrado muestra el diagnósti
   await blocks(page).getByLabel("Valor").fill("abc");
   await expect(blocks(page).locator(".circuit-value-error")).toContainText("no definida");
 
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   await clickTerminal(page, ".circuit-source", "b");
@@ -763,7 +780,7 @@ test("borrar el cable que cierra el lazo vuelve a mostrar el diagnóstico, sin c
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   await clickTerminal(page, ".circuit-source", "b");
@@ -776,7 +793,7 @@ test("borrar el cable que cierra el lazo vuelve a mostrar el diagnóstico, sin c
   // forma — "Eliminar componente" borra ESE cable y nada más.
   await blocks(page).locator(".circuit-wire").first().click({ force: true });
   await page.waitForTimeout(600); // separar del paso de deshacer anterior
-  await blocks(page).getByRole("button", { name: "Eliminar componente" }).click();
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
 
   await expect(blocks(page).locator(".circuit-diagnostic")).toBeVisible();
@@ -832,10 +849,10 @@ test("rotar 180°/270° invierte la polaridad de la fuente, no solo 90°", async
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   const wire = blocks(page).locator(".circuit-wire");
   const read = async () => ({ x2: await wire.getAttribute("x2"), y2: await wire.getAttribute("y2") });
 
@@ -848,13 +865,13 @@ test("rotar 180°/270° invierte la polaridad de la fuente, no solo 90°", async
   // donde empieza el cable, que queda encima).
   await blocks(page).locator(".circuit-source line").first().click({ force: true });
   const rot0 = await read();
-  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  await clickRibbonCommand(page, "Rotar", "Edición");
   const rot90 = await read();
-  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  await clickRibbonCommand(page, "Rotar", "Edición");
   const rot180 = await read();
-  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  await clickRibbonCommand(page, "Rotar", "Edición");
   const rot270 = await read();
-  await blocks(page).getByRole("button", { name: "Rotar" }).click();
+  await clickRibbonCommand(page, "Rotar", "Edición");
   const rot360 = await read();
 
   // El terminal "a" (al que sigue el cable) es el punto de anclaje
@@ -877,13 +894,13 @@ test("borrar el origen pendiente de un cable nunca confirma un cable colgante", 
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   // Seleccionar la MISMA resistencia (en modo Cable, un clic fuera de un
   // terminal selecciona como siempre) y borrarla con el origen todavía
   // pendiente.
   await blocks(page).locator(".circuit-resistor").click();
-  await blocks(page).getByRole("button", { name: "Eliminar componente" }).click();
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
   await clickTerminal(page, ".circuit-source", "a");
 
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(0);
@@ -901,12 +918,41 @@ test("Rotar y Eliminar componente están deshabilitados sin ninguna selección",
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await expect(blocks(page).getByRole("button", { name: "Rotar" })).toBeDisabled();
-  await expect(blocks(page).getByRole("button", { name: "Eliminar componente" })).toBeDisabled();
+  await expect(await ribbonCommandLocator(page, "Rotar", "Edición")).toBeDisabled();
+  await expect(await ribbonCommandLocator(page, "Eliminar componente", "Edición")).toBeDisabled();
 
   await blocks(page).locator(".circuit-resistor").click();
-  await expect(blocks(page).getByRole("button", { name: "Rotar" })).toBeEnabled();
-  await expect(blocks(page).getByRole("button", { name: "Eliminar componente" })).toBeEnabled();
+  await expect(await ribbonCommandLocator(page, "Rotar", "Edición")).toBeEnabled();
+  await expect(await ribbonCommandLocator(page, "Eliminar componente", "Edición")).toBeEnabled();
+});
+
+test("borrar los dos componentes por defecto con teclado devuelve el foco al propio lienzo, con su propio anillo", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+
+  // Mismo patrón 100% teclado que el resto de esta sección: enfocar +
+  // Enter, nunca un clic de mouse (que ya deja el foco en otro lado y no
+  // prueba el `:focus-visible` real del navegador).
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  await (await ribbonCommandLocator(page, "Eliminar componente", "Edición")).focus();
+  await page.keyboard.press("Enter");
+  // Sin R1, el foco cae en V1 (siguiente forma enfocable) — lo selecciona
+  // (ver comentario de `deleteSelected` en CircuitExtension.ts).
+  await expect(blocks(page).locator(".circuit-source")).toHaveClass(/circuit-selected/);
+
+  await (await ribbonCommandLocator(page, "Eliminar componente", "Edición")).focus();
+  await page.keyboard.press("Enter");
+
+  // Sin ninguna forma, el foco cae en el propio `<svg>` (`svg.tabIndex =
+  // -1`) — necesita su propio anillo, no solo los de forma/cable/terminal.
+  const canvas = blocks(page).locator(".circuit-canvas");
+  await expect(canvas).toHaveCount(1);
+  await expect(canvas).toBeFocused();
+  await expect(canvas).toHaveCSS("outline-style", "solid");
 });
 
 // M13, cuarta porción (ADR-0014): accesibilidad por teclado del
@@ -928,15 +974,31 @@ test("enfocar una forma con teclado la selecciona, igual que un clic, y el foco 
   expect(focusedLabel).toBe("Resistencia R1");
 });
 
-test("rotar un componente no le roba el foco al botón Rotar", async ({ page }) => {
+test("rotar un componente no le roba el foco a la forma seleccionada", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
+  // La pestaña contextual "Circuito" aparece al enfocar una forma pero
+  // nunca se activa sola (RIBBON_SPEC.md §Pestañas contextuales) — se
+  // activa aquí, ANTES de enfocar la resistencia, para que el clic de
+  // pestaña (navegación ARIA tab, que sí puede tomar el foco) no quede
+  // dentro de la acción bajo prueba. Si quedara ahí, el foco observado
+  // al final reflejaría ESE clic de pestaña, no lo que hace "Rotar".
+  await page.getByRole("tab", { name: CIRCUIT_TAB }).click();
   await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
-  await blocks(page).getByRole("button", { name: "Rotar" }).click();
-  const focusedIsRotate = await page.evaluate(() => document.activeElement?.textContent === "Rotar");
-  expect(focusedIsRotate).toBe(true);
+  await clickRibbonCommand(page, "Rotar", "Edición");
+  // Los comandos de la cinta no le roban el foco al documento al
+  // pulsarlos con el ratón (CollapsibleRibbon.svelte, onContentMouseDown
+  // — mismo principio que Office aplicado también al foco de una forma
+  // de circuito, no solo al cursor de texto): rotar debe dejar el foco
+  // donde estaba, en la resistencia, nunca en el botón "Rotar" ni en
+  // ningún otro lugar que una restauración de foco del render pudiera
+  // robarle.
+  const focusedResistor = await page.evaluate(
+    () => document.activeElement?.getAttribute("aria-label") === "Resistencia R1",
+  );
+  expect(focusedResistor).toBe(true);
 });
 
 test("un cable ya creado se puede seleccionar con teclado, igual que una resistencia", async ({
@@ -946,7 +1008,7 @@ test("un cable ya creado se puede seleccionar con teclado, igual que una resiste
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
@@ -969,7 +1031,7 @@ test("los dos cables de un lazo cerrado entre los mismos dos componentes tienen 
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-source", "a");
   // El segundo cable empieza también por la resistencia (su terminal "a"
@@ -997,8 +1059,8 @@ test("una resistencia agregada sin nombre tiene un aria-label distinto de las de
   // encontró la revisión fresca (una sola resistencia sin nombre junto a
   // R1 ya tenía labels distintos por casualidad — "Resistencia R1" vs
   // "Resistencia" — y no la habría cubierto).
-  await blocks(page).getByRole("button", { name: "Agregar resistencia" }).click();
-  await blocks(page).getByRole("button", { name: "Agregar resistencia" }).click();
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
   const labels = await blocks(page)
     .locator(".circuit-shape-hitarea")
     .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
@@ -1015,7 +1077,7 @@ test("borrar el componente que tiene el foco de teclado no lanza un error", asyn
   await editor(page).click();
   await insertCircuit(page);
   await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
-  await blocks(page).getByRole("button", { name: "Eliminar componente" }).click();
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
   await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -1034,7 +1096,7 @@ test("borrar el componente enfocado con teclado (Enter) deja el foco en un contr
   await editor(page).click();
   await insertCircuit(page);
   await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
-  await blocks(page).getByRole("button", { name: "Eliminar componente" }).focus();
+  await (await ribbonCommandLocator(page, "Eliminar componente", "Edición")).focus();
   await page.keyboard.press("Enter");
   await expect(blocks(page).locator(".circuit-resistor")).toHaveCount(0);
   const activeIsBody = await page.evaluate(() => document.activeElement === document.body);
@@ -1048,7 +1110,7 @@ test("Enter sobre dos terminales enfocadas con teclado crea el cable, igual que 
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
   const sourceId = await blocks(page).locator(".circuit-source").getAttribute("data-shape-id");
   await blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="b"]`).focus();
@@ -1068,7 +1130,7 @@ test("Enter dos veces sobre la misma terminal (teclado) cancela, no crea un cabl
   await newDocument(page);
   await editor(page).click();
   await insertCircuit(page);
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
   const terminal = blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="b"]`);
   await terminal.focus();
@@ -1087,7 +1149,7 @@ test("flujo completo: seleccionar, armar el modo Cable y conectar dos terminales
   await insertCircuit(page);
   await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
   await expect(blocks(page).getByLabel("Nombre")).toHaveValue("R1");
-  await blocks(page).getByRole("button", { name: "Cable" }).click();
+  await clickRibbonCommand(page, "Cable", "Edición");
   const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
   const sourceId = await blocks(page).locator(".circuit-source").getAttribute("data-shape-id");
   await blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="b"]`).focus();
@@ -1146,4 +1208,406 @@ test("clic con mouse en el lienzo vacío después de enfocar una forma por tecla
   await blocks(page).locator(".circuit-canvas").click({ position: { x: 5, y: 5 } });
   await expect(blocks(page).locator(".circuit-selected")).toHaveCount(0);
   await expect(blocks(page).locator(".circuit-no-selection")).toBeVisible();
+});
+
+// Revisión final, quinta porción (hallazgo Importante de la revisión
+// fresca): `clearIfOutside` (circuitContext.svelte.ts) solo corre en
+// `mousedown` — a propósito, para no desactivar con el `focusin`
+// puramente programático que Tiptap dispara al contenteditable principal
+// como efecto colateral de CUALQUIER comando. Pero eso significa que un
+// Tab de teclado genuino, que tampoco trae `mousedown`, nunca desactivaba
+// — la pestaña "Circuito" quedaba pegada aunque el foco real ya estuviera
+// en otra parte de la página, nunca en el circuito ni en la cinta.
+test("Tab de teclado fuera del circuito (sin mouse) oculta su pestaña contextual", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).getByRole("button", { name: "Resistencia R1" }).focus();
+  await expect(page.getByRole("tab", { name: CIRCUIT_TAB })).toHaveCount(1);
+
+  // Un control fuera del circuito Y fuera de la cinta: el mismo `focusin`
+  // puramente programático que un Tab real produciría, sin ningún
+  // `mousedown` que lo acompañe.
+  await page.evaluate(() => {
+    const probe = document.createElement("button");
+    probe.id = "__focus_probe";
+    probe.textContent = "probe";
+    document.body.appendChild(probe);
+  });
+  await page.locator("#__focus_probe").focus();
+
+  await expect(page.getByRole("tab", { name: CIRCUIT_TAB })).toHaveCount(0);
+});
+
+/**
+ * Punto de unión (M13, quinta porción) — docs/adr/0014-electrical-circuits.md:
+ * una terminal referenciada por 2+ cables (rama en paralelo, ya mecánicamente
+ * posible desde la segunda porción) dibuja un punto relleno (IEEE 315 / ANSI
+ * Y32.2), para distinguir visualmente esa unión real de dos cables que solo
+ * se cruzan en pantalla sin compartir terminal.
+ */
+
+test("una terminal con dos cables dibuja un punto de unión; con uno solo no dibuja nada", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await clickRibbonCommand(page, "Cable", "Edición");
+
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+  await expect(blocks(page).locator(".circuit-junction-dot")).toHaveCount(0);
+
+  await clickTerminal(page, ".circuit-resistor", "a", 1);
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(2);
+  await expect(blocks(page).locator(".circuit-junction-dot")).toHaveCount(1);
+});
+
+test("borrar uno de los dos cables de una unión hace desaparecer su punto", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-resistor", "a", 1);
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-junction-dot")).toHaveCount(1);
+
+  await blocks(page).locator(".circuit-wire").first().click({ force: true });
+  await page.waitForTimeout(600);
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+  await expect(blocks(page).locator(".circuit-junction-dot")).toHaveCount(0);
+});
+
+test("borrar el componente en el otro extremo de un cable de la unión también borra el punto", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-resistor", "a", 1);
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-junction-dot")).toHaveCount(1);
+
+  await blocks(page).locator(".circuit-resistor").nth(1).click({ force: true });
+  await page.waitForTimeout(600);
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+  await expect(blocks(page).locator(".circuit-junction-dot")).toHaveCount(0);
+});
+
+test("rotar un componente que participa en una unión mueve el punto con él", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await clickRibbonCommand(page, "Cable", "Edición");
+  // Dos cables desde la MISMA terminal "b" de R1 (a V1.a y a R2.a): la
+  // unión queda en R1.b — R1 nace en (x=60,y=80), así que su terminal "b"
+  // horizontal (rotación 0°) es (160,80); tras rotar 90° pasa a (60,180),
+  // el mismo par ya probado en "Rotar gira el componente seleccionado
+  // 90°...", reusado aquí para que esta prueba sea determinista.
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-resistor", "a", 1);
+  const dot = blocks(page).locator(".circuit-junction-dot");
+  await expect(dot).toHaveCount(1);
+  expect(await dot.getAttribute("cx")).toBe("160");
+  expect(await dot.getAttribute("cy")).toBe("80");
+
+  await blocks(page).locator(".circuit-resistor").nth(0).click({ force: true });
+  await clickRibbonCommand(page, "Rotar", "Edición");
+
+  expect(await dot.getAttribute("cx")).toBe("60");
+  expect(await dot.getAttribute("cy")).toBe("180");
+});
+
+/**
+ * Capacitor (M13, sexta porción) — docs/adr/0014-electrical-circuits.md:
+ * componente pasivo de dos terminales como la resistencia (símbolo de dos
+ * placas IEEE 315 / ANSI Y32.2, sin polaridad), seleccionable/nombrable/
+ * cableable/rotable igual que los demás. Deliberadamente SIN resolución de
+ * lazo: `solve_circuits` (Rust, ya probado en circuit.rs/lib.rs) diagnostica
+ * "no soportado" en vez de calcular con su valor en faradios como si fuera
+ * una resistencia — esta prueba solo confirma que el CLIENTE manda su
+ * `kind` de verdad, nunca el álgebra.
+ */
+
+test("Agregar capacitor dibuja un capacitor seleccionable, nombrable y con valor propio", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar capacitor", "Insertar");
+  await expect(blocks(page).locator(".circuit-capacitor")).toHaveCount(1);
+  await expect(blocks(page).locator(".circuit-capacitor")).toHaveClass(/circuit-selected/);
+
+  await blocks(page).getByLabel("Nombre").fill("C1");
+  await blocks(page).getByLabel("Valor").fill("10 µF");
+  await expect(blocks(page).getByLabel("Nombre")).toHaveValue("C1");
+  await expect(blocks(page).getByLabel("Valor")).toHaveValue("10 µF");
+});
+
+test("un capacitor se cablea y rota igual que una resistencia", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar capacitor", "Insertar");
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-capacitor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+
+  await blocks(page).locator(".circuit-capacitor").click({ force: true });
+  await clickRibbonCommand(page, "Rotar", "Edición");
+  // `terminalsOf` es genérico para cualquier CircuitComponent de dos
+  // terminales: `nextComponentPosition()` ubica el primer componente
+  // agregado por botón en (60, 180, rotación 0°) — fila aparte de R1/V1
+  // (en y=80), para no superponerse. Terminal "b" nace en (160, 180);
+  // tras rotar 90°, (60, 280).
+  const wire = blocks(page).locator(".circuit-wire");
+  expect(await wire.getAttribute("x1")).toBe("60");
+  expect(await wire.getAttribute("y1")).toBe("280");
+});
+
+test("un capacitor cableado en un lazo manda su kind real al solver, nunca como resistencia", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "C1 := 10 µF": { value: 1e-5, unit: "µF", defines: "C1" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-resistor").click({ force: true });
+  await page.waitForTimeout(600);
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
+  await clickRibbonCommand(page, "Agregar capacitor", "Insertar");
+  await blocks(page).getByLabel("Nombre").fill("C1");
+  await blocks(page).getByLabel("Valor").fill("10 µF");
+
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-capacitor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-capacitor", "a");
+
+  // Espera a que el viaje completo (evaluate_sheet + solve_circuits,
+  // debounce de 150ms) haya ocurrido al menos una vez, en vez de un
+  // `waitForTimeout` fijo — mismo criterio que el resto de este archivo.
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(1);
+
+  const requests = await page.evaluate(
+    () => (window as unknown as { __solveRequests: SolveReq[] }).__solveRequests,
+  );
+  const last = requests.at(-1)!;
+  const capacitor = last.circuits[0].components.find((c) => c.kind === "capacitor");
+  expect(capacitor).toBeTruthy();
+  expect(last.circuits[0].components.some((c) => c.kind === "resistor")).toBe(false);
+});
+
+/**
+ * Inductor (M13, séptima porción) — mismo motivo y mismo alcance que el
+ * capacitor: componente pasivo de dos terminales con símbolo de bobina
+ * (ANSI/IEEE 315), sin resolución de lazo (diagnóstico "no soportado" ya
+ * probado en circuit.rs/lib.rs).
+ */
+
+test("Agregar inductor dibuja un inductor seleccionable, nombrable y con valor propio", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar inductor", "Insertar");
+  await expect(blocks(page).locator(".circuit-inductor")).toHaveCount(1);
+  await expect(blocks(page).locator(".circuit-inductor")).toHaveClass(/circuit-selected/);
+
+  await blocks(page).getByLabel("Nombre").fill("L1");
+  await blocks(page).getByLabel("Valor").fill("10 mH");
+  await expect(blocks(page).getByLabel("Nombre")).toHaveValue("L1");
+  await expect(blocks(page).getByLabel("Valor")).toHaveValue("10 mH");
+});
+
+test("un inductor se cablea y rota igual que una resistencia", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar inductor", "Insertar");
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-inductor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+
+  await blocks(page).locator(".circuit-inductor").click({ force: true });
+  await clickRibbonCommand(page, "Rotar", "Edición");
+  // Mismo motivo que el capacitor: (60, 180) → terminal "b" en (160, 180);
+  // tras rotar 90°, (60, 280).
+  const wire = blocks(page).locator(".circuit-wire");
+  expect(await wire.getAttribute("x1")).toBe("60");
+  expect(await wire.getAttribute("y1")).toBe("280");
+});
+
+test("un inductor cableado en un lazo manda su kind real al solver, nunca como resistencia", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "L1 := 10 mH": { value: 0.01, unit: "mH", defines: "L1" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-resistor").click({ force: true });
+  await page.waitForTimeout(600);
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
+  await clickRibbonCommand(page, "Agregar inductor", "Insertar");
+  await blocks(page).getByLabel("Nombre").fill("L1");
+  await blocks(page).getByLabel("Valor").fill("10 mH");
+
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-inductor", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-inductor", "a");
+
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(1);
+
+  const requests = await page.evaluate(
+    () => (window as unknown as { __solveRequests: SolveReq[] }).__solveRequests,
+  );
+  const last = requests.at(-1)!;
+  const inductor = last.circuits[0].components.find((c) => c.kind === "inductor");
+  expect(inductor).toBeTruthy();
+  expect(last.circuits[0].components.some((c) => c.kind === "resistor")).toBe(false);
+});
+
+/**
+ * Fuente AC (M13, octava porción) — mismo motivo y mismo alcance que el
+ * capacitor/inductor: símbolo círculo + onda senoidal (IEEE 315/ANSI Y32.2,
+ * idéntico en IEC), sin resolución de lazo (diagnóstico "no soportado" ya
+ * probado en circuit.rs/lib.rs — el solver asume una magnitud DC escalar).
+ */
+
+test("Agregar fuente AC dibuja una fuente AC seleccionable, nombrable y con valor propio", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar fuente AC", "Insertar");
+  await expect(blocks(page).locator(".circuit-ac-source")).toHaveCount(1);
+  await expect(blocks(page).locator(".circuit-ac-source")).toHaveClass(/circuit-selected/);
+
+  await blocks(page).getByLabel("Nombre").fill("V2");
+  await blocks(page).getByLabel("Valor").fill("12 V");
+  await expect(blocks(page).getByLabel("Nombre")).toHaveValue("V2");
+  await expect(blocks(page).getByLabel("Valor")).toHaveValue("12 V");
+});
+
+test("una fuente AC se cablea y rota igual que una resistencia", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar fuente AC", "Insertar");
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-ac-source", "b");
+  await clickTerminal(page, ".circuit-source", "a");
+  await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
+
+  await blocks(page).locator(".circuit-ac-source").click({ force: true });
+  await clickRibbonCommand(page, "Rotar", "Edición");
+  // Mismo motivo que el capacitor/inductor: (60, 180) → terminal "b" en
+  // (160, 180); tras rotar 90°, (60, 280).
+  const wire = blocks(page).locator(".circuit-wire");
+  expect(await wire.getAttribute("x1")).toBe("60");
+  expect(await wire.getAttribute("y1")).toBe("280");
+});
+
+test("una fuente AC cableada en un lazo manda su kind real al solver, nunca como fuente DC", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "V2 := 12 V": { value: 12, unit: "V", defines: "V2" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-source").click({ force: true });
+  await page.waitForTimeout(600);
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
+  await clickRibbonCommand(page, "Agregar fuente AC", "Insertar");
+  await blocks(page).getByLabel("Nombre").fill("V2");
+  await blocks(page).getByLabel("Valor").fill("12 V");
+
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-ac-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-ac-source", "a");
+
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(1);
+
+  const requests = await page.evaluate(
+    () => (window as unknown as { __solveRequests: SolveReq[] }).__solveRequests,
+  );
+  const last = requests.at(-1)!;
+  const acSource = last.circuits[0].components.find((c) => c.kind === "acSource");
+  expect(acSource).toBeTruthy();
+  expect(last.circuits[0].components.some((c) => c.kind === "source")).toBe(false);
+});
+
+test("un cuarto componente agregado por botón (segunda fila de la grilla) queda completo dentro del lienzo", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  // `nextComponentPosition()` reparte los extras en columnas de 3; el
+  // CUARTO extra (R1/V1 por defecto no cuentan) es el primero de la
+  // segunda fila (`row = 1`) — el que reveló el recorte contra el borde
+  // inferior del viewBox (ver hallazgo del code review de esta porción).
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  // R1 (el resistor por defecto) + los 4 extras agregados arriba.
+  const resistors = blocks(page).locator(".circuit-resistor");
+  await expect(resistors).toHaveCount(5);
+
+  const canvasBox = (await blocks(page).locator(".circuit-canvas").boundingBox())!;
+  const fourthBox = (await resistors.last().boundingBox())!;
+  expect(fourthBox.y + fourthBox.height).toBeLessThanOrEqual(canvasBox.y + canvasBox.height + 1);
 });

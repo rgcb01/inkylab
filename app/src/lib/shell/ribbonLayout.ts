@@ -464,6 +464,56 @@ export function ribbonTabs(): TabSpec[] {
         ...notationGroups(),
       ],
     },
+    {
+      id: "circuit",
+      label: m.circuit.name,
+      keytip: m.ribbon.keytips.circuit,
+      contextLabel: m.ribbon.contexts.circuit,
+      groups: [
+        {
+          id: "circuit-insert",
+          label: m.ribbon.groups.insert,
+          priority: 10,
+          items: [
+            { command: "circuit.addResistor" },
+            { command: "circuit.addSource" },
+            { command: "circuit.addCapacitor" },
+            { command: "circuit.addInductor" },
+            { command: "circuit.addAcSource" },
+          ],
+        },
+        {
+          id: "circuit-editing",
+          label: m.ribbon.groups.editing,
+          priority: 9,
+          items: [
+            { command: "circuit.toggleWire" },
+            { command: "circuit.rotate" },
+            { command: "circuit.delete" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "diagram",
+      label: m.diagram.name,
+      keytip: m.ribbon.keytips.diagram,
+      contextLabel: m.ribbon.contexts.diagram,
+      groups: [
+        {
+          id: "diagram-insert",
+          label: m.ribbon.groups.insert,
+          priority: 10,
+          items: [{ command: "diagram.addRect" }, { command: "diagram.addLine" }],
+        },
+        {
+          id: "diagram-editing",
+          label: m.ribbon.groups.editing,
+          priority: 9,
+          items: [{ command: "diagram.toggleConnect" }, { command: "diagram.delete" }],
+        },
+      ],
+    },
   ];
 }
 

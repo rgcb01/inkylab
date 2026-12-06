@@ -17,6 +17,21 @@ use std::collections::HashMap;
 pub enum ComponentKind {
     Resistor,
     Source,
+    /// Sexta porción, ADR-0014 §Pendiente: el tipo ya existe para que el
+    /// esquemático lo dibuje y cablee, pero `solve_series` lo rechaza
+    /// explícitamente (`CircuitError::Capacitor`) — un lazo con capacitor
+    /// no es la malla puramente resistiva que esta función resuelve, y
+    /// tratarlo como una resistencia de valor en faradios daría un número
+    /// con unidad incorrecta sin ningún aviso (scientific-computing).
+    Capacitor,
+    /// Séptima porción — mismo motivo que `Capacitor`:
+    /// `CircuitError::Inductor` explícito, nunca un Ohm calculado con un
+    /// valor en henrios.
+    Inductor,
+    /// Octava porción — mismo motivo: `solve_series` asume una magnitud
+    /// DC escalar; una fuente AC necesita amplitud/frecuencia/fase, fuera
+    /// de alcance de esta función.
+    AcSource,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -99,6 +114,18 @@ pub enum CircuitError {
     /// nombre — quien construye el `SeriesComponent::value` a partir de
     /// esto antepone el nombre una sola vez, igual que `InvalidComponent`.
     UndefinedComponent,
+    /// Un capacitor participa en el lazo (sexta porción, ADR-0014
+    /// §Pendiente) — diagnóstico explícito, nunca un número de Ohm
+    /// silenciosamente incorrecto; se revisa ANTES que cualquier otro
+    /// chequeo de topología, porque "no soportado" es más específico que
+    /// "circuito abierto" aunque el lazo también esté incompleto.
+    Capacitor,
+    /// Un inductor participa en el lazo (séptima porción) — mismo motivo
+    /// y mismo orden de chequeo que `Capacitor`.
+    Inductor,
+    /// Una fuente AC participa en el lazo (octava porción) — mismo
+    /// motivo y mismo orden de chequeo que `Capacitor`/`Inductor`.
+    AcSource,
 }
 
 impl CircuitError {
@@ -143,6 +170,12 @@ impl CircuitError {
             }
             (Lang::Es, CircuitError::UndefinedComponent) => "no definido".into(),
             (Lang::En, CircuitError::UndefinedComponent) => "not defined".into(),
+            (Lang::Es, CircuitError::Capacitor) => "No soportado todavía: capacitor".into(),
+            (Lang::En, CircuitError::Capacitor) => "Not supported yet: capacitor".into(),
+            (Lang::Es, CircuitError::Inductor) => "No soportado todavía: inductor".into(),
+            (Lang::En, CircuitError::Inductor) => "Not supported yet: inductor".into(),
+            (Lang::Es, CircuitError::AcSource) => "No soportado todavía: fuente AC".into(),
+            (Lang::En, CircuitError::AcSource) => "Not supported yet: AC source".into(),
         }
     }
 }
@@ -188,6 +221,18 @@ pub fn solve_series(
     components: &[SeriesComponent],
     wires: &[SeriesWire],
 ) -> Result<CircuitSolution, CircuitError> {
+    // Revisado antes que cualquier otro chequeo (ver doc de
+    // `CircuitError::Capacitor`): el resto de esta función asume una
+    // malla puramente resistiva.
+    if components.iter().any(|c| c.kind == ComponentKind::Capacitor) {
+        return Err(CircuitError::Capacitor);
+    }
+    if components.iter().any(|c| c.kind == ComponentKind::Inductor) {
+        return Err(CircuitError::Inductor);
+    }
+    if components.iter().any(|c| c.kind == ComponentKind::AcSource) {
+        return Err(CircuitError::AcSource);
+    }
     let sources = components
         .iter()
         .filter(|c| c.kind == ComponentKind::Source)
@@ -208,11 +253,19 @@ pub fn solve_series(
                 let expected = match c.kind {
                     ComponentKind::Resistor => ohm_dim,
                     ComponentKind::Source => volt_dim,
+                    // Ya se descartó arriba: ningún `Capacitor`/`Inductor`
+                    // llega vivo hasta aquí.
+                    ComponentKind::Capacitor => unreachable!("capacitor ya descartado arriba"),
+                    ComponentKind::Inductor => unreachable!("inductor ya descartado arriba"),
+                    ComponentKind::AcSource => unreachable!("fuente AC ya descartada arriba"),
                 };
                 if q.dim != expected {
                     let expected_symbol = match c.kind {
                         ComponentKind::Resistor => "Ω",
                         ComponentKind::Source => "V",
+                        ComponentKind::Capacitor => unreachable!("capacitor ya descartado arriba"),
+                        ComponentKind::Inductor => unreachable!("inductor ya descartado arriba"),
+                        ComponentKind::AcSource => unreachable!("fuente AC ya descartada arriba"),
                     };
                     return Err(CircuitError::IncompatibleUnit(c.label.clone(), expected_symbol));
                 }
@@ -359,6 +412,9 @@ pub fn solve_series(
                 Some(drop)
             }
             ComponentKind::Source => None,
+            ComponentKind::Capacitor => unreachable!("capacitor ya descartado arriba"),
+            ComponentKind::Inductor => unreachable!("inductor ya descartado arriba"),
+            ComponentKind::AcSource => unreachable!("fuente AC ya descartada arriba"),
         };
         solved.push((c.id.clone(), ComponentSolution { current, voltage_drop }));
     }
@@ -588,5 +644,44 @@ mod tests {
             wire("v1", TerminalSide::B, "r1", TerminalSide::A),
         ];
         assert_eq!(solve_series(&components, &wires), Err(CircuitError::Overflow));
+    }
+
+    #[test]
+    fn a_capacitor_in_the_loop_is_an_explicit_diagnostic_not_a_wrong_ohm_result() {
+        let components = vec![
+            comp("c1", ComponentKind::Capacitor, q(10e-6, "F")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("c1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "c1", TerminalSide::A),
+        ];
+        assert_eq!(solve_series(&components, &wires), Err(CircuitError::Capacitor));
+    }
+
+    #[test]
+    fn an_inductor_in_the_loop_is_an_explicit_diagnostic_not_a_wrong_ohm_result() {
+        let components = vec![
+            comp("l1", ComponentKind::Inductor, q(10e-3, "H")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("l1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "l1", TerminalSide::A),
+        ];
+        assert_eq!(solve_series(&components, &wires), Err(CircuitError::Inductor));
+    }
+
+    #[test]
+    fn an_ac_source_in_the_loop_is_an_explicit_diagnostic_not_treated_as_dc() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("v1", ComponentKind::AcSource, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        assert_eq!(solve_series(&components, &wires), Err(CircuitError::AcSource));
     }
 }

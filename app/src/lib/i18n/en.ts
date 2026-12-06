@@ -290,6 +290,8 @@ export const en: Messages = {
     zoomMin: (n: number) => `Minimum zoom (${n}%)`,
     pageBreakPlace: "Only between paragraphs: not inside lists, tables or quotes",
     notInTable: "The cursor is not in a table",
+    notInCircuit: "Select a circuit block first",
+    notInDiagram: "Select a diagram block first",
     notWithSelection: "Not possible with the current selection",
     notHere: "Not possible at this position",
     noPageNumbers: "The document has no page numbers",
@@ -350,6 +352,8 @@ export const en: Messages = {
       view: "W",
       table: "T",
       equation: "E",
+      circuit: "C",
+      diagram: "D",
     },
     tabs: {
       home: "Home",
@@ -360,9 +364,15 @@ export const en: Messages = {
       table: "Table",
       equation: "Equation",
     },
-    contexts: { table: "Table tools", equation: "Equation tools" },
+    contexts: {
+      table: "Table tools",
+      equation: "Equation tools",
+      circuit: "Circuit tools",
+      diagram: "Diagram tools",
+    },
     groups: {
       clipboard: "Clipboard",
+      insert: "Insert",
       undo: "Undo",
       font: "Font",
       paragraph: "Paragraph",
@@ -534,6 +544,9 @@ export const en: Messages = {
     name: "Circuit",
     addResistor: "Add resistor",
     addSource: "Add source",
+    addCapacitor: "Add capacitor",
+    addInductor: "Add inductor",
+    addAcSource: "Add AC source",
     addWire: "Wire",
     rotate: "Rotate",
     delete: "Delete component",
@@ -548,6 +561,9 @@ export const en: Messages = {
     // same bare aria-label ("Resistor" on both).
     resistorLabel: (name: string, index: number) => (name ? `Resistor ${name}` : `Resistor ${index}`),
     sourceLabel: (name: string, index: number) => (name ? `Source ${name}` : `Source ${index}`),
+    capacitorLabel: (name: string, index: number) => (name ? `Capacitor ${name}` : `Capacitor ${index}`),
+    inductorLabel: (name: string, index: number) => (name ? `Inductor ${name}` : `Inductor ${index}`),
+    acSourceLabel: (name: string, index: number) => (name ? `AC source ${name}` : `AC source ${index}`),
     // Never starts with "Wire": would collide (substring match, not just
     // exact) with the "Wire" mode-toggle button's accessible name when
     // looked up by role. Includes each endpoint's terminal — without it,

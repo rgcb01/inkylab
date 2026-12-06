@@ -20,6 +20,8 @@ import { expect, type Page } from "@playwright/test";
 
 /** Nombre accesible de la pestaña contextual (rótulo + etiqueta). */
 export const TABLE_TAB = "Herramientas de tabla Tabla";
+export const CIRCUIT_TAB = "Herramientas de circuito Circuito";
+export const DIAGRAM_TAB = "Herramientas de diagrama Diagrama";
 
 function menuItem(page: Page, name: string) {
   return page
@@ -66,6 +68,18 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Salto de página": { tab: "Insertar", group: "Páginas" },
   "Combinar celdas": { tab: TABLE_TAB, group: "Combinar" },
   "Dividir celda": { tab: TABLE_TAB, group: "Combinar" },
+  "Agregar resistencia": { tab: CIRCUIT_TAB, group: "Insertar" },
+  "Agregar fuente": { tab: CIRCUIT_TAB, group: "Insertar" },
+  "Agregar capacitor": { tab: CIRCUIT_TAB, group: "Insertar" },
+  "Agregar inductor": { tab: CIRCUIT_TAB, group: "Insertar" },
+  "Agregar fuente AC": { tab: CIRCUIT_TAB, group: "Insertar" },
+  Cable: { tab: CIRCUIT_TAB, group: "Edición" },
+  Rotar: { tab: CIRCUIT_TAB, group: "Edición" },
+  "Eliminar componente": { tab: CIRCUIT_TAB, group: "Edición" },
+  "Agregar rectángulo": { tab: DIAGRAM_TAB, group: "Insertar" },
+  "Agregar línea": { tab: DIAGRAM_TAB, group: "Insertar" },
+  Conectar: { tab: DIAGRAM_TAB, group: "Edición" },
+  "Eliminar forma": { tab: DIAGRAM_TAB, group: "Edición" },
   "Título 1": { tab: "Inicio", group: "Estilos" },
   "Título 2": { tab: "Inicio", group: "Estilos" },
   "Título 3": { tab: "Inicio", group: "Estilos" },

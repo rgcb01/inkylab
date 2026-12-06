@@ -53,7 +53,18 @@ await panel()
 const diagram = editor.locator(".diagram-block").last();
 await diagram.locator("rect.diagram-shape").first().waitFor();
 
-await diagram.getByRole("button", { name: /^(Agregar línea|Add line)$/ }).click();
+// Comandos de edición de diagrama: viven en la pestaña contextual
+// "Herramientas de diagrama" de la cinta desde el refactor de M13 que
+// los sacó de la barra inline del bloque — nunca se activa sola.
+async function diagramCommand(name) {
+  const tab = page.getByRole("tab", {
+    name: /^(Herramientas de diagrama Diagrama|Diagram tools Diagram)$/,
+  });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await panel().getByRole("button", { name, exact: true }).click();
+}
+
+await diagramCommand(/^(Agregar línea|Add line)$/);
 const line = diagram.locator("line.diagram-shape");
 const field = (i) => diagram.locator(".diagram-field-input").nth(i);
 out.initial = {

@@ -58,8 +58,19 @@ await rect1.waitFor();
 // Alto/Height, en ese orden.
 const field = (i) => diagram.locator(".diagram-field-input").nth(i);
 
+// Comandos de edición de diagrama: viven en la pestaña contextual
+// "Herramientas de diagrama" de la cinta desde el refactor de M13 que
+// los sacó de la barra inline del bloque — nunca se activa sola.
+async function diagramCommand(name) {
+  const tab = page.getByRole("tab", {
+    name: /^(Herramientas de diagrama Diagrama|Diagram tools Diagram)$/,
+  });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await panel().getByRole("button", { name, exact: true }).click();
+}
+
 // Segunda forma, lejos de la primera (sin superponerse en pantalla).
-await diagram.getByRole("button", { name: /^(Agregar rectángulo|Add rectangle)$/ }).click();
+await diagramCommand(/^(Agregar rectángulo|Add rectangle)$/);
 await field(0).fill("300");
 await field(1).fill("40");
 await field(2).fill("160");
@@ -68,9 +79,15 @@ const rect2 = diagram.locator("rect.diagram-shape").nth(1);
 
 // "Conectar" + dos clics: crea un conector recortado en el borde de cada
 // forma, no de centro a centro.
-await diagram.getByRole("button", { name: /^(Conectar|Connect)$/, exact: true }).click();
+await diagramCommand(/^(Conectar|Connect)$/);
 await rect1.click({ position: { x: 5, y: 5 } });
-await rect2.click({ position: { x: 5, y: 5 } });
+// Centro, no la esquina (5,5): rect2 sigue SELECCIONADA desde "Agregar
+// rectángulo" (entrar al modo Conectar no cambia `selected`, solo limpia
+// el origen pendiente — ver setConnectMode en DiagramExtension.ts), así
+// que su propia manija de redimensionar "nw" se dibuja justo sobre esa
+// esquina y Playwright se niega a hacer clic ahí (bloquea el clic si el
+// elemento real que recibiría el puntero no es el que se pidió).
+await rect2.click();
 const connector = diagram.locator("line.diagram-connector");
 out.connectorCountAfterConnect = await connector.count();
 out.connectorAttrsAfterConnect = {
@@ -104,8 +121,11 @@ out.connectorAttrsAfterDrag = {
 await slot.screenshot({ path: path.join(outDir, "diagram-connector-native-after-drag.png") });
 
 // Eliminar la forma conectada (rect1): el conector se borra también.
-await rect1.click({ position: { x: 5, y: 5 } });
-await diagram.getByRole("button", { name: /^(Eliminar forma|Delete shape)$/ }).click();
+// Centro, no la esquina: el arrastre de arriba la dejó seleccionada
+// (mismo motivo que el clic a rect2 más arriba), con su propia manija
+// sobre esa esquina.
+await rect1.click();
+await diagramCommand(/^(Eliminar forma|Delete shape)$/);
 out.connectorCountAfterDeleteShape = await connector.count();
 out.rectCountAfterDeleteShape = await diagram.locator("rect.diagram-shape").count();
 

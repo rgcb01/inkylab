@@ -334,7 +334,7 @@ fn evaluate_plots(
 #[serde(rename_all = "camelCase")]
 struct CircuitComponentDto {
     id: String,
-    /// "resistor" | "source".
+    /// "resistor" | "source" | "capacitor" | "inductor" | "acSource".
     kind: String,
     /// Id calificado del valor ya evaluado (`circuit:<circuitId>:<componentId>`,
     /// documentSheet.ts::circuitComponentId) — una sola fuente de verdad
@@ -449,10 +449,24 @@ fn solve_circuits(
                 .components
                 .iter()
                 .map(|c| {
-                    let kind = if c.kind == "source" {
-                        ComponentKind::Source
-                    } else {
-                        ComponentKind::Resistor
+                    // Nunca un default silencioso (revisión de la sexta
+                    // porción: un "capacitor" sin mapear caía antes en
+                    // `Resistor` sin ningún aviso — exactamente el tipo de
+                    // resultado "silenciosamente incorrecto" que
+                    // scientific-computing prohíbe). Cualquier cadena que
+                    // no sea una de las tres conocidas es un error interno
+                    // del propio cliente (TypeScript nunca manda otra
+                    // cosa), no una entrada de usuario — mapear a
+                    // `Resistor` como última opción documentada sigue
+                    // siendo mejor que un panic por un valor que no debería
+                    // llegar nunca, pero ya no es el camino para
+                    // "capacitor".
+                    let kind = match c.kind.as_str() {
+                        "source" => ComponentKind::Source,
+                        "capacitor" => ComponentKind::Capacitor,
+                        "inductor" => ComponentKind::Inductor,
+                        "acSource" => ComponentKind::AcSource,
+                        _ => ComponentKind::Resistor,
                     };
                     let value = match by_id.get(c.value_id.as_str()) {
                         Some(r) => r.value.clone().map_err(|e| e.message(lang)),
@@ -467,6 +481,18 @@ fn solve_circuits(
                             ComponentKind::Source => match lang {
                                 Lang::Es => "fuente".to_string(),
                                 Lang::En => "source".to_string(),
+                            },
+                            ComponentKind::Capacitor => match lang {
+                                Lang::Es => "capacitor".to_string(),
+                                Lang::En => "capacitor".to_string(),
+                            },
+                            ComponentKind::Inductor => match lang {
+                                Lang::Es => "inductor".to_string(),
+                                Lang::En => "inductor".to_string(),
+                            },
+                            ComponentKind::AcSource => match lang {
+                                Lang::Es => "fuente AC".to_string(),
+                                Lang::En => "AC source".to_string(),
                             },
                         }
                     } else {
@@ -680,6 +706,71 @@ mod solve_circuits_tests {
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
         assert_eq!(got[0].error.as_deref(), Some("Open circuit: some terminal is not connected"));
+    }
+
+    #[test]
+    fn a_capacitor_component_kind_maps_through_and_is_diagnosed_not_defaulted_to_resistor() {
+        // Revisión de la sexta porción: antes de este cambio, un `kind`
+        // distinto de "source" caía SIEMPRE en `ComponentKind::Resistor`
+        // — un capacitor (valor en faradios) se habría tratado como una
+        // resistencia del mismo valor numérico, un resultado
+        // silenciosamente incorrecto. Confirma que llega como capacitor
+        // de verdad (el diagnóstico es el de `CircuitError::Capacitor`,
+        // no "incompatible unit" como daría tratarlo cual resistencia en
+        // faradios).
+        let blocks = vec![block("circuit:c1:c1", "C1 := 10 µF"), block("circuit:c1:v1", "V1 := 5 V")];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("c1", "capacitor", "circuit:c1:c1", "C1"),
+                component("v1", "source", "circuit:c1:v1", "V1"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("c1", "b"), to: term("v1", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("c1", "a") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(got[0].current, None);
+        assert_eq!(got[0].error.as_deref(), Some("Not supported yet: capacitor"));
+    }
+
+    #[test]
+    fn an_inductor_component_kind_maps_through_and_is_diagnosed_not_defaulted_to_resistor() {
+        let blocks = vec![block("circuit:c1:l1", "L1 := 10 mH"), block("circuit:c1:v1", "V1 := 5 V")];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("l1", "inductor", "circuit:c1:l1", "L1"),
+                component("v1", "source", "circuit:c1:v1", "V1"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("l1", "b"), to: term("v1", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("l1", "a") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(got[0].current, None);
+        assert_eq!(got[0].error.as_deref(), Some("Not supported yet: inductor"));
+    }
+
+    #[test]
+    fn an_ac_source_component_kind_maps_through_and_is_diagnosed_not_treated_as_dc() {
+        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+                component("v1", "acSource", "circuit:c1:v1", "V1"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(got[0].current, None);
+        assert_eq!(got[0].error.as_deref(), Some("Not supported yet: AC source"));
     }
 }
 

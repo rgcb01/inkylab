@@ -58,6 +58,19 @@ const rect = diagram.locator("rect.diagram-shape").first();
 await rect.waitFor();
 out.initialRectCount = await diagram.locator("rect.diagram-shape").count();
 
+// Comandos de edición de diagrama (Agregar rectángulo/línea, Eliminar
+// forma, Conectar): viven en la pestaña contextual "Herramientas de
+// diagrama" de la cinta desde el refactor de M13 que los sacó de la
+// barra inline del bloque — nunca se activa sola, hay que seleccionarla
+// antes del primer comando.
+async function diagramCommand(name) {
+  const tab = page.getByRole("tab", {
+    name: /^(Herramientas de diagrama Diagrama|Diagram tools Diagram)$/,
+  });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await panel().getByRole("button", { name, exact: true }).click();
+}
+
 // Campos por posición, no por `aria-label` (bilingüe, ADR-0009: esta app
 // puede estar en inglés o español según la sesión) — para un rectángulo:
 // X, Y, Ancho/Width, Alto/Height, en ese orden.
@@ -105,7 +118,7 @@ out.gridDotCount = await diagram.locator(".diagram-canvas pattern .diagram-grid-
 // debe enganchar a esa esquina exacta, no a la grilla (400, 200 ya es
 // múltiplo de 20 en X pero no en... usamos 403, 197 para que NINGÚN eje
 // caiga justo en la grilla).
-await diagram.getByRole("button", { name: /^(Agregar rectángulo|Add rectangle)$/ }).click();
+await diagramCommand(/^(Agregar rectángulo|Add rectangle)$/);
 await field(0).fill("403");
 await field(1).fill("197");
 await field(2).fill("40");
@@ -129,12 +142,12 @@ out.widthAttrAfterFieldEdit = await rect.getAttribute("width");
 await slot.screenshot({ path: path.join(outDir, "diagram-native.png") });
 
 // Agregar línea y eliminar forma.
-await diagram.getByRole("button", { name: /^(Agregar línea|Add line)$/ }).click();
+await diagramCommand(/^(Agregar línea|Add line)$/);
 out.lineCount = await diagram.locator("line.diagram-shape").count();
 out.lineSelected = /diagram-shape-selected/.test(
   (await diagram.locator("line.diagram-shape").getAttribute("class")) ?? "",
 );
-await diagram.getByRole("button", { name: /^(Eliminar forma|Delete shape)$/ }).click();
+await diagramCommand(/^(Eliminar forma|Delete shape)$/);
 out.lineCountAfterDelete = await diagram.locator("line.diagram-shape").count();
 
 // Cerrar sin guardar.

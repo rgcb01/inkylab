@@ -1,0 +1,98 @@
+import { activeEditorState } from "./activeEditorState.svelte";
+
+/**
+ * Diagrama "actual" — mismo criterio y mismo motivo que
+ * circuitContext.svelte.ts (su cabecera explica por qué `mousedown` además
+ * de `focusin`).
+ */
+
+export type DiagramHandle = {
+  addRect(): void;
+  addLine(): void;
+  readonly connectMode: boolean;
+  toggleConnectMode(): void;
+  readonly canDelete: boolean;
+  deleteSelected(): void;
+};
+
+const handlesByRoot = new WeakMap<Element, DiagramHandle>();
+
+let active = $state<DiagramHandle | null>(null);
+
+export const diagramContext = {
+  get active(): DiagramHandle | null {
+    void activeEditorState.version;
+    return active;
+  },
+};
+
+export function registerDiagramHandle(root: Element, handle: DiagramHandle): void {
+  handlesByRoot.set(root, handle);
+}
+
+export function unregisterDiagramHandle(root: Element, handle: DiagramHandle): void {
+  handlesByRoot.delete(root);
+  if (active === handle) active = null;
+}
+
+let pendingActivationId: string | null = null;
+
+export function markPendingDiagramActivation(id: string): void {
+  pendingActivationId = id;
+}
+
+export function consumePendingDiagramActivation(id: string, handle: DiagramHandle): void {
+  if (pendingActivationId !== id) return;
+  pendingActivationId = null;
+  active = handle;
+}
+
+/** Ver circuitContext.svelte.ts para por qué `focusin` solo activa y
+    nunca desactiva (solo `mousedown`, que un `focus()` programático de
+    Tiptap nunca dispara, lo hace), y para por qué esto usa
+    `composedPath()` en vez de `target.closest()` en vivo: un `mousedown`
+    sobre una forma dispara, en el mismo despacho, un re-render síncrono
+    que desconecta el nodo que fue el target original. */
+function elementInPath(event: Event, selector: string): Element | null {
+  for (const node of event.composedPath()) {
+    if (node instanceof Element && node.matches(selector)) return node;
+  }
+  return null;
+}
+
+function activateIfInside(event: Event): void {
+  const block = elementInPath(event, ".diagram-block");
+  if (block) active = handlesByRoot.get(block) ?? null;
+}
+
+function isOutsideDiagramUi(event: Event): boolean {
+  return !elementInPath(event, ".diagram-block") && !elementInPath(event, ".ribbon");
+}
+
+function clearIfOutside(event: Event): void {
+  if (isOutsideDiagramUi(event)) active = null;
+}
+
+/** Ver circuitContext.svelte.ts: mismo motivo exacto — un `focusin` fuera
+    del bloque y de la cinta SÍ desactiva, salvo que apunte a la raíz
+    `.tiptap` (el refoco programático de Tiptap, nunca un Tab real). */
+function isTiptapRootRefocus(event: Event): boolean {
+  return event.target instanceof Element && event.target.classList.contains("tiptap");
+}
+
+export function trackDiagramContext(): () => void {
+  const onFocusIn = (e: FocusEvent) => {
+    activateIfInside(e);
+    if (isOutsideDiagramUi(e) && !isTiptapRootRefocus(e)) active = null;
+  };
+  const onMouseDown = (e: MouseEvent) => {
+    activateIfInside(e);
+    clearIfOutside(e);
+  };
+  document.addEventListener("focusin", onFocusIn);
+  document.addEventListener("mousedown", onMouseDown);
+  return () => {
+    document.removeEventListener("focusin", onFocusIn);
+    document.removeEventListener("mousedown", onMouseDown);
+  };
+}

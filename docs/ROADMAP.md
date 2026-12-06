@@ -171,15 +171,21 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      incorrecto)~~ y ~~tercera porción (snapping entre componentes: al
      arrastrar uno, se engancha exacto a la terminal de otro cercano
      dentro de un radio, ganando sobre la grilla — mismo criterio que
-     M12)~~ y ~~cuarta porción (accesibilidad por teclado: cada forma es
+     M12)~~, ~~cuarta porción (accesibilidad por teclado: cada forma es
      recorrible con Tab/Mayús+Tab, Enter/Espacio sobre un terminal
      enfocado crea o cierra un cable, foco por teclado y selección por
      mouse comparten el mismo estado — mismo hueco que M12 todavía deja
-     pendiente)~~ hechas (ADR-0014); pendiente: análisis nodal general
-     (depende de la infraestructura de sistemas de ecuaciones de M15),
-     más componentes (capacitor, inductor, fuente AC, tierra),
-     integración con el inspector de propiedades (ver ADR-0014
-     §Pendiente).
+     pendiente)~~ y ~~quinta a novena porción (punto de unión IEEE 315
+     donde 3+ cables comparten terminal; capacitor, inductor y fuente AC
+     con el mismo modelo de dos terminales, sin resolución en
+     `solve_series` — diagnóstico explícito, nunca un número incorrecto;
+     comandos de circuito/diagrama movidos de su barra inline a dos
+     pestañas contextuales nuevas de la cinta, "Circuito" y "Diagrama",
+     mismo patrón que Tabla/Ecuación)~~ hechas (ADR-0014); pendiente:
+     análisis nodal general (depende de la infraestructura de sistemas
+     de ecuaciones de M15), resolución real de capacitor/inductor/fuente
+     AC en un lazo, tierra/referencia, integración con el inspector de
+     propiedades (ver ADR-0014 §Pendiente).
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
    word" — cerrar los huecos de paridad con Word documentados en

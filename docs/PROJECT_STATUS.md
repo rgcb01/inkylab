@@ -3992,6 +3992,68 @@ desactivar snapping, conectores arrastrables desde el borde,
 restricciones explícitas, cotas con unidad real, integración con el
 inspector de propiedades.
 
+## M13: ingeniería eléctrica — primera a novena porción (esta sesión, ADR-0014)
+
+Primer registro de M13 en este archivo (las sesiones de M13 hasta ahora
+reportaron solo en ADR-0014, nunca aquí — hueco de documentación cerrado
+con esta entrada). El usuario eligió **esquemático primero**
+(2026-11-30/12-01) frente a cálculo-sin-esquemático o los dos juntos.
+
+- **Primera porción** (2026-12-01): nodo `circuit` nuevo (familia de
+  `diagram`/`plot`/`calculation`), con terminales FIJOS (a diferencia de
+  las formas libres de `diagram` de M12) — resistencia y fuente DC,
+  símbolo ANSI, rotación en pasos de 90°, cable entre terminales sin
+  coordenadas propias (solo referencias resueltas en cada render), valor
+  de cada componente como variable real evaluada por `evaluate_sheet`.
+- **Segunda porción** (2026-12-01): `solve_series()` en
+  `engineering_core::circuit` (unión-find de terminales) resuelve la ley
+  de Ohm cuando el esquemático es una única malla serie con exactamente
+  una fuente; cualquier otra topología es diagnóstico explícito, nunca un
+  número incorrecto.
+- **Tercera porción** (2026-12-04): snapping entre componentes — arrastrar
+  uno lo engancha exacto a la terminal de otro cercano, ganando sobre la
+  grilla.
+- **Cuarta porción** (2026-12-05): accesibilidad por teclado completa del
+  esquemático — Tab/Mayús+Tab recorre las formas, Enter/Espacio sobre un
+  terminal enfocado crea/cierra un cable, foco de teclado y selección de
+  mouse comparten el mismo estado. Revisión final corrigió 1 Crítico y 3
+  Importantes reales (ver ADR-0014 §Cuarta porción).
+- **Quinta a novena porción** (2026-12-05/06, lote único — menos ritual
+  por porción chica): puntos de unión IEEE 315 donde 3+ cables comparten
+  terminal; capacitor, inductor y fuente AC con el mismo modelo de dos
+  terminales (deliberadamente sin resolución en `solve_series` —
+  diagnóstico explícito "no soportado todavía", nunca un número con
+  unidad incorrecta); los comandos `circuit.*`/`diagram.*` salieron de su
+  barra de botones inline (una segunda superficie de comandos fuera de la
+  cinta) a dos pestañas contextuales nuevas, "Circuito" y "Diagrama"
+  (mismo patrón que Tabla/Ecuación, `circuitContext.svelte.ts`/
+  `diagramContext.svelte.ts` nuevos). Revisión final (8 ángulos en
+  paralelo sobre el diff completo) corrigió 4 Importantes: comandos de
+  circuito/diagrama no-opeaban en silencio desde la paleta sin un
+  circuito/diagrama actual (faltaba `isAvailable`); el 4° componente
+  agregado por botón se recortaba contra el borde del `viewBox`; un Tab
+  de teclado genuino fuera del circuito/diagrama nunca ocultaba su
+  pestaña contextual (solo `mousedown` desactivaba, a propósito, para no
+  confundirse con el refoco programático de Tiptap — corregido
+  distinguiendo por `target` exacto); `.circuit-canvas` no tenía su
+  propio anillo de `:focus-visible` pese a ser blanco de foco real al
+  borrar el último componente. Detalle completo de las cinco porciones y
+  los cuatro hallazgos en ADR-0014 §Quinta a novena porción.
+- **Verificado** (lote completo, 2026-12-06): `circuit.spec.ts` 57/57,
+  `diagram.spec.ts` 48/48; suite Playwright completa 523/526 (las 3
+  fallas son `table-clipboard.spec.ts`, confirmadas preexistentes y no
+  relacionadas con M13 — fallan igual en el commit `57cdb25`, antes de
+  esta rama, con `--workers=1`); `svelte-check` limpio (0 errores);
+  verificación nativa real (WebView2) de las 3 piezas pasivas nuevas, los
+  puntos de unión y el refactor de cinta, con capturas en
+  `docs/screenshots/circuit-native-*.png` y `diagram-*-native-*.png`.
+- **Pendiente**: análisis nodal general (depende de M15), resolución real
+  de capacitor/inductor/fuente AC en un lazo (dominio de
+  frecuencia/fasores), tierra/referencia (última pieza para el Ejemplo A
+  de PRODUCT_VISION.md), rotulado automático de nombres, integración con
+  el inspector de propiedades — ver ADR-0014 §Pendiente para el detalle
+  completo.
+
 ## Cómo reanudar
 
 1. Leer `CLAUDE.md`.
@@ -4017,6 +4079,12 @@ aparte, con revisión final que corrigió 6 hallazgos Importantes. M11
 porciones hechas (la sexta, redimensionar un rectángulo con manijas,
 también esta sesión) — ver sus secciones propias más abajo para el
 detalle de cada una.
+
+**Addendum al 2026-12-06**: el resumen de arriba quedó fijado al
+2026-11-30 — desde entonces, el trabajo activo es **M13 (ingeniería
+eléctrica)**, nueve porciones hechas (ver "M13: ingeniería eléctrica —
+primera a novena porción" más abajo y ADR-0014; §Milestone actual arriba
+del todo sigue sin actualizarse para reflejar esto).
 
 **Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,
 DATASET_DESIGN.md y RIBBON_SPEC.md §9 para el detalle completo): validación
