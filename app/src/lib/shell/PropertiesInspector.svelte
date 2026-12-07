@@ -153,7 +153,9 @@
     void activeEditorState.version;
     return circuitContext.active?.selected ?? null;
   });
-  function setCircuitField(patch: Partial<{ x: number; y: number; name: string; valueExpr: string }>) {
+  function setCircuitField(
+    patch: Partial<{ x: number; y: number; name: string; valueExpr: string; freqExpr: string }>,
+  ) {
     circuitContext.active?.setSelectedField(patch);
   }
   const storedDataset = $derived.by((): StoredDataset => {
@@ -478,6 +480,16 @@
                 bind:value={() => comp.valueExpr, (v) => setCircuitField({ valueExpr: v })}
               />
             </PropertyField>
+            {#if comp.kind === "acSource"}
+              <PropertyField label={m.circuit.fieldFrequency} for="inspector-circuit-freq">
+                <TextInput
+                  id="inspector-circuit-freq"
+                  compact
+                  ariaLabel={m.circuit.fieldFrequency}
+                  bind:value={() => comp.freqExpr, (v) => setCircuitField({ freqExpr: v })}
+                />
+              </PropertyField>
+            {/if}
           {/if}
         {/if}
       </InspectorSection>

@@ -348,6 +348,13 @@ struct CircuitComponentDto {
     /// vacío (un componente recién agregado, todavía sin nombrar).
     #[serde(default)]
     name: String,
+    /// Id calificado de la frecuencia de la fuente AC
+    /// (`documentSheet.ts::circuitFrequencyId`) — `None` para cualquier
+    /// otro `kind`, incluida la fuente DC (décima-segunda porción,
+    /// ADR-0014 §Pendiente). Nunca inferido del `value_id`: es un valor
+    /// propio, con su propia unidad (Hz), no una convención posicional.
+    #[serde(default)]
+    freq_value_id: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -381,9 +388,15 @@ struct ComponentSolutionDto {
     current: f64,
     current_display: f64,
     current_unit: String,
+    /// Fase de la corriente en grados — `None` para un lazo DC
+    /// (`solve_series`), `Some` para un lazo con fuente AC
+    /// (`solve_series_ac`, décima-segunda porción). La fuente AC es la
+    /// referencia (0°); todo lo demás se muestra relativo a ella.
+    current_phase_deg: Option<f64>,
     voltage_drop: Option<f64>,
     voltage_drop_display: Option<f64>,
     voltage_drop_unit: Option<String>,
+    voltage_drop_phase_deg: Option<f64>,
 }
 
 #[derive(serde::Serialize)]
@@ -393,6 +406,7 @@ struct CircuitResultDto {
     current: Option<f64>,
     current_display: Option<f64>,
     current_unit: Option<String>,
+    current_phase_deg: Option<f64>,
     components: Vec<ComponentSolutionDto>,
     error: Option<String>,
 }
@@ -412,7 +426,8 @@ fn solve_circuits(
     locale: Option<String>,
 ) -> Vec<CircuitResultDto> {
     use engineering_core::circuit::{
-        CircuitError, ComponentKind, SeriesComponent, SeriesWire, Terminal2, solve_series,
+        CircuitError, ComponentKind, PhasorQuantity, SeriesComponent, SeriesWire, Terminal2,
+        solve_series, solve_series_ac,
     };
     use engineering_core::expression::Lang;
     use engineering_core::sheet::{SheetBlock, evaluate_sheet};
@@ -498,7 +513,20 @@ fn solve_circuits(
                     } else {
                         c.name.clone()
                     };
-                    SeriesComponent { id: c.id.clone(), kind, value, label }
+                    // Solo la fuente AC lleva frecuencia propia
+                    // (décima-segunda porción) — `None` para cualquier
+                    // otro `kind`, nunca un valor inferido.
+                    let frequency = match (kind, &c.freq_value_id) {
+                        (ComponentKind::AcSource, Some(freq_id)) => Some(match by_id.get(freq_id.as_str()) {
+                            Some(r) => r.value.clone().map_err(|e| e.message(lang)),
+                            None => Err(CircuitError::UndefinedComponent.message(lang)),
+                        }),
+                        (ComponentKind::AcSource, None) => {
+                            Some(Err(CircuitError::UndefinedComponent.message(lang)))
+                        }
+                        _ => None,
+                    };
+                    SeriesComponent { id: c.id.clone(), kind, value, label, frequency }
                 })
                 .collect();
             let wires: Vec<SeriesWire> = req
@@ -515,55 +543,130 @@ fn solve_circuits(
                     },
                 })
                 .collect();
-            match solve_series(&components, &wires) {
-                Ok(sol) => {
-                    let (current_display, current_unit) = format(sol.current);
-                    let components = sol
-                        .components
-                        .into_iter()
-                        .map(|(id, c)| {
-                            let (voltage_drop, voltage_drop_display, voltage_drop_unit) =
-                                match c.voltage_drop {
-                                    Some(v) => {
-                                        let (shown, unit) = format(v);
-                                        (Some(v.value), Some(shown), Some(unit))
-                                    }
-                                    None => (None, None, None),
-                                };
-                            ComponentSolutionDto {
-                                id,
-                                current: c.current.value,
-                                current_display: {
-                                    let (shown, _) = format(c.current);
-                                    shown
-                                },
-                                current_unit: {
-                                    let (_, unit) = format(c.current);
-                                    unit
-                                },
-                                voltage_drop,
-                                voltage_drop_display,
-                                voltage_drop_unit,
-                            }
-                        })
-                        .collect();
-                    CircuitResultDto {
-                        id: req.id,
-                        current: Some(sol.current.value),
-                        current_display: Some(current_display),
-                        current_unit: Some(current_unit),
-                        components,
-                        error: None,
+            // Décima-segunda porción: cualquier fuente AC en el lazo manda
+            // al solver fasorial (`solve_series_ac`), nunca al DC —
+            // `solve_series` queda intacto para el resto, incluido el
+            // diagnóstico "no soportado" cuando hay capacitor/inductor
+            // pero NINGUNA fuente AC (ver doc de `solve_series_ac`).
+            let is_ac = components.iter().any(|c| c.kind == ComponentKind::AcSource);
+            // `phasor` convierte una `PhasorQuantity` a la misma terna
+            // (valor SI, valor mostrado, unidad) que ya usaba `Quantity`
+            // vía `format()` — reutilizado sin cambios: `format()` solo
+            // mira la magnitud para elegir una unidad legible, nunca la
+            // fase (ADR-0014 §Pendiente).
+            let phasor = |p: PhasorQuantity| {
+                let (shown, unit) = format(engineering_core::units::Quantity {
+                    value: p.magnitude,
+                    dim: p.dim,
+                });
+                (p.magnitude, shown, unit, p.phase_deg)
+            };
+            if is_ac {
+                match solve_series_ac(&components, &wires) {
+                    Ok(sol) => {
+                        let (current, current_display, current_unit, current_phase_deg) =
+                            phasor(sol.current);
+                        let components = sol
+                            .components
+                            .into_iter()
+                            .map(|(id, c)| {
+                                let (c_val, c_disp, c_unit, c_phase) = phasor(c.current);
+                                let (voltage_drop, voltage_drop_display, voltage_drop_unit, voltage_drop_phase_deg) =
+                                    match c.voltage_drop {
+                                        Some(v) => {
+                                            let (val, disp, unit, phase) = phasor(v);
+                                            (Some(val), Some(disp), Some(unit), Some(phase))
+                                        }
+                                        None => (None, None, None, None),
+                                    };
+                                ComponentSolutionDto {
+                                    id,
+                                    current: c_val,
+                                    current_display: c_disp,
+                                    current_unit: c_unit,
+                                    current_phase_deg: Some(c_phase),
+                                    voltage_drop,
+                                    voltage_drop_display,
+                                    voltage_drop_unit,
+                                    voltage_drop_phase_deg,
+                                }
+                            })
+                            .collect();
+                        CircuitResultDto {
+                            id: req.id,
+                            current: Some(current),
+                            current_display: Some(current_display),
+                            current_unit: Some(current_unit),
+                            current_phase_deg: Some(current_phase_deg),
+                            components,
+                            error: None,
+                        }
                     }
+                    Err(e) => CircuitResultDto {
+                        id: req.id,
+                        current: None,
+                        current_display: None,
+                        current_unit: None,
+                        current_phase_deg: None,
+                        components: Vec::new(),
+                        error: Some(e.message(lang)),
+                    },
                 }
-                Err(e) => CircuitResultDto {
-                    id: req.id,
-                    current: None,
-                    current_display: None,
-                    current_unit: None,
-                    components: Vec::new(),
-                    error: Some(e.message(lang)),
-                },
+            } else {
+                match solve_series(&components, &wires) {
+                    Ok(sol) => {
+                        let (current_display, current_unit) = format(sol.current);
+                        let components = sol
+                            .components
+                            .into_iter()
+                            .map(|(id, c)| {
+                                let (voltage_drop, voltage_drop_display, voltage_drop_unit) =
+                                    match c.voltage_drop {
+                                        Some(v) => {
+                                            let (shown, unit) = format(v);
+                                            (Some(v.value), Some(shown), Some(unit))
+                                        }
+                                        None => (None, None, None),
+                                    };
+                                ComponentSolutionDto {
+                                    id,
+                                    current: c.current.value,
+                                    current_display: {
+                                        let (shown, _) = format(c.current);
+                                        shown
+                                    },
+                                    current_unit: {
+                                        let (_, unit) = format(c.current);
+                                        unit
+                                    },
+                                    current_phase_deg: None,
+                                    voltage_drop,
+                                    voltage_drop_display,
+                                    voltage_drop_unit,
+                                    voltage_drop_phase_deg: None,
+                                }
+                            })
+                            .collect();
+                        CircuitResultDto {
+                            id: req.id,
+                            current: Some(sol.current.value),
+                            current_display: Some(current_display),
+                            current_unit: Some(current_unit),
+                            current_phase_deg: None,
+                            components,
+                            error: None,
+                        }
+                    }
+                    Err(e) => CircuitResultDto {
+                        id: req.id,
+                        current: None,
+                        current_display: None,
+                        current_unit: None,
+                        current_phase_deg: None,
+                        components: Vec::new(),
+                        error: Some(e.message(lang)),
+                    },
+                }
             }
         })
         .collect()
@@ -594,6 +697,21 @@ mod solve_circuits_tests {
             kind: kind.into(),
             value_id: value_id.into(),
             name: name.into(),
+            freq_value_id: None,
+        }
+    }
+    fn ac_component(
+        id: &str,
+        value_id: &str,
+        freq_value_id: &str,
+        name: &str,
+    ) -> CircuitComponentDto {
+        CircuitComponentDto {
+            id: id.into(),
+            kind: "acSource".into(),
+            value_id: value_id.into(),
+            name: name.into(),
+            freq_value_id: Some(freq_value_id.into()),
         }
     }
     /// Lazo serie R1(1kΩ)+V1(5V) cerrado con dos cables, para un circuito
@@ -754,8 +872,44 @@ mod solve_circuits_tests {
         assert_eq!(got[0].error.as_deref(), Some("Not supported yet: inductor"));
     }
 
+    /// Décima-segunda porción, ADR-0014 §Pendiente: a diferencia de
+    /// capacitor/inductor (que siguen "no soportado" porque nunca hay una
+    /// fuente AC junto a ellos en esos dos tests), una fuente AC real —
+    /// con su frecuencia resuelta — SÍ se resuelve, vía `solve_series_ac`
+    /// (`is_ac` detecta el `kind` y despacha), con fase 0° (es la
+    /// referencia) para una carga puramente resistiva.
     #[test]
-    fn an_ac_source_component_kind_maps_through_and_is_diagnosed_not_treated_as_dc() {
+    fn an_ac_source_with_resistor_resolves_through_the_phasor_solver() {
+        let blocks = vec![
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+            block("circuit:c1:v1-freq", "V1_f := 60 Hz"),
+        ];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+                ac_component("v1", "circuit:c1:v1", "circuit:c1:v1-freq", "V1"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(got[0].error, None);
+        assert!((got[0].current.unwrap() - 0.005).abs() < 1e-9);
+        assert!(got[0].current_phase_deg.unwrap().abs() < 1e-9);
+        let r1 = got[0].components.iter().find(|c| c.id == "r1").unwrap();
+        assert!((r1.voltage_drop.unwrap() - 5.0).abs() < 1e-9);
+        assert!(r1.voltage_drop_phase_deg.unwrap().abs() < 1e-9);
+    }
+
+    /// Sin `freqValueId` (un cliente que todavía no manda la frecuencia,
+    /// o la manda a un id que no resuelve) — nunca se trata como DC, se
+    /// diagnostica igual que cualquier otro valor no definido.
+    #[test]
+    fn an_ac_source_without_its_frequency_value_is_diagnosed_not_treated_as_dc() {
         let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
@@ -770,7 +924,7 @@ mod solve_circuits_tests {
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
         assert_eq!(got[0].current, None);
-        assert_eq!(got[0].error.as_deref(), Some("Not supported yet: AC source"));
+        assert!(got[0].error.is_some());
     }
 }
 

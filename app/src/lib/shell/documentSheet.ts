@@ -75,6 +75,15 @@ export const liveMathId = (id: string) => `math:${id}`;
 export const circuitComponentId = (circuitId: string, componentId: string) =>
   `circuit:${circuitId}:${componentId}`;
 
+/** Id estable de la FRECUENCIA de una fuente AC (M13, décima-segunda
+    porción, ADR-0014 §Pendiente "resolución real de capacitor/inductor/
+    fuente AC") — un segundo valor propio, nunca inferido de `valueId`
+    (que ya es la amplitud): misma unicidad por `circuitId`/`componentId`
+    que `circuitComponentId`, solo que en otro espacio de ids para no
+    colisionar con él. Solo se genera para `kind === "acSource"`. */
+export const circuitFrequencyId = (circuitId: string, componentId: string) =>
+  `circuit-freq:${circuitId}:${componentId}`;
+
 /** Topología de un bloque `circuit` (M13, segunda porción, ADR-0014
     §Pendiente: "ley de Ohm para el caso serie trivial") — los componentes
     y cables tal cual están en el esquemático, para que
@@ -90,6 +99,9 @@ export type CircuitRequest = {
     id: string;
     kind: "resistor" | "source" | "capacitor" | "inductor" | "acSource";
     valueId: string;
+    /** Solo presente para `kind === "acSource"` (décima-segunda porción)
+        — ver `circuitFrequencyId`. */
+    freqValueId?: string;
     name: string;
   }[];
   wires: {
@@ -188,6 +200,7 @@ export function collectDocumentSheet(
             kind?: string;
             name?: string;
             valueExpr?: string;
+            freqExpr?: string;
             from?: { componentId: string; terminal: "a" | "b" };
             to?: { componentId: string; terminal: "a" | "b" };
           };
@@ -197,6 +210,7 @@ export function collectDocumentSheet(
           }
           if (!c.id) continue;
           const valueId = circuitComponentId(circuitId, c.id);
+          const freqValueId = c.kind === "acSource" ? circuitFrequencyId(circuitId, c.id) : undefined;
           // "ground" (M13, décima porción, ADR-0014 §Diseño) deliberadamente
           // NO está en esta lista: no es una cantidad física y no debe
           // entrar a `solve_circuits` como un `SeriesComponent` más — su
@@ -212,7 +226,7 @@ export function collectDocumentSheet(
             c.kind === "inductor" ||
             c.kind === "acSource"
           ) {
-            request.components.push({ id: c.id, kind: c.kind, valueId, name: c.name ?? "" });
+            request.components.push({ id: c.id, kind: c.kind, valueId, freqValueId, name: c.name ?? "" });
           }
           if (!c.name) continue;
           calc.push({
@@ -224,6 +238,21 @@ export function collectDocumentSheet(
             chapterTitle,
             refs: refsOf(valueId),
           });
+          if (freqValueId) {
+            // Nombre de la definición con sufijo `_f` para que nunca
+            // colisione con el de la propia amplitud (`V1` ya existe) ni
+            // con otro nombre del documento — nunca se muestra, solo
+            // identifica esta definición ante `evaluate_sheet`.
+            calc.push({
+              id: freqValueId,
+              source: `${c.name}_f := ${c.freqExpr ?? ""}`,
+              scope,
+              page,
+              visibility: "public",
+              chapterTitle,
+              refs: refsOf(freqValueId),
+            });
+          }
         }
         circuits.push(request);
       }

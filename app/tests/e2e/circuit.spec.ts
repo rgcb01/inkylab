@@ -12,6 +12,7 @@ type SolveComponentReq = {
   id: string;
   kind: "resistor" | "source" | "capacitor" | "inductor" | "acSource";
   valueId: string;
+  freqValueId?: string;
 };
 type SolveWireReq = { from: { componentId: string; terminal: "a" | "b" }; to: { componentId: string; terminal: "a" | "b" } };
 type SolveCircuitReq = { id: string; components: SolveComponentReq[]; wires: SolveWireReq[] };
@@ -110,7 +111,14 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
                 error: `componente inválido (mock): ${invalid.id}`,
               };
             }
-            const source = c.components.find((comp) => comp.kind === "source");
+            const source = c.components.find((comp) => comp.kind === "source" || comp.kind === "acSource");
+            // Fase 0° "de juguete" (igual de simplificado que el resto de
+            // este mock): solo para un lazo puramente resistivo con
+            // fuente AC, suficiente para probar que la fase viaja por el
+            // cableado del lado cliente hasta mostrarse — el álgebra
+            // fasorial real (ángulos distintos de 0° con capacitor/
+            // inductor) ya está probada en circuit.rs/lib.rs.
+            const isAc = source?.kind === "acSource";
             const resistors = c.components.filter((comp) => comp.kind === "resistor");
             const v = source ? (resultOf(source.id)?.value ?? 0) : 0;
             const rTotal = resistors.reduce((sum, r) => sum + (resultOf(r.id)?.value ?? 0), 0);
@@ -120,6 +128,7 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
               current,
               currentDisplay: current,
               currentUnit: "A",
+              currentPhaseDeg: isAc ? 0 : null,
               components: resistors.map((r) => {
                 const drop = current * (resultOf(r.id)?.value ?? 0);
                 return {
@@ -127,9 +136,11 @@ async function installCircuitSheetMock(page: Page, results: Record<string, MockR
                   current,
                   currentDisplay: current,
                   currentUnit: "A",
+                  currentPhaseDeg: isAc ? 0 : null,
                   voltageDrop: drop,
                   voltageDropDisplay: drop,
                   voltageDropUnit: "V",
+                  voltageDropPhaseDeg: isAc ? 0 : null,
                 };
               }),
               error: null,
@@ -826,6 +837,22 @@ test("sin violaciones de axe con un circuito insertado y un componente seleccion
   await editor(page).click();
   await insertCircuit(page);
   await blocks(page).locator(".circuit-resistor").click();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
+/** Décima-segunda porción: el campo Frecuencia (único que solo aparece
+    para `acSource`, nunca para los demás tipos) necesita su propia
+    pasada de axe — mismo componente `PropertyField`/`TextInput` que
+    Nombre/Valor, pero nunca antes renderizado con este `label`. */
+test("sin violaciones de axe con una fuente AC seleccionada (campo Frecuencia visible)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar fuente AC", "Insertar");
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 });
@@ -1610,7 +1637,10 @@ test("una fuente AC cableada en un lazo manda su kind real al solver, nunca como
   await clickTerminal(page, ".circuit-resistor", "b");
   await clickTerminal(page, ".circuit-ac-source", "a");
 
-  await expect(blocks(page).locator(".circuit-result")).toHaveCount(1);
+  // Dos etiquetas (décima-segunda porción: la fuente AC, igual que la
+  // DC, ahora SÍ muestra su propia "I = ..." — antes de esta porción,
+  // la fuente AC nunca se resolvía, así que nunca tenía una).
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(2);
 
   const requests = await page.evaluate(
     () => (window as unknown as { __solveRequests: SolveReq[] }).__solveRequests,
@@ -1619,6 +1649,108 @@ test("una fuente AC cableada en un lazo manda su kind real al solver, nunca como
   const acSource = last.circuits[0].components.find((c) => c.kind === "acSource");
   expect(acSource).toBeTruthy();
   expect(last.circuits[0].components.some((c) => c.kind === "source")).toBe(false);
+});
+
+/** Décima-segunda porción, ADR-0014 §Pendiente "resolución real de
+    capacitor/inductor/fuente AC": el Inspector solo muestra Frecuencia
+    para la fuente AC — ni para la fuente DC (misma letra de rotulado,
+    pero sin frecuencia propia) ni para una pieza pasiva. */
+test("el Inspector muestra el campo Frecuencia solo para la fuente AC", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+
+  await blocks(page).locator(".circuit-source").click({ force: true });
+  await expect(inspector(page).getByLabel("Frecuencia")).toHaveCount(0);
+
+  await clickRibbonCommand(page, "Agregar fuente AC", "Insertar");
+  await expect(inspector(page).getByLabel("Frecuencia")).toHaveCount(1);
+
+  await clickRibbonCommand(page, "Agregar capacitor", "Insertar");
+  await expect(inspector(page).getByLabel("Frecuencia")).toHaveCount(0);
+});
+
+/** La frecuencia viaja como un valor propio del lazo (`freqValueId`),
+    resuelto por `evaluate_sheet` igual que cualquier otra definición —
+    nunca mezclada con la amplitud (`valueId`) ni inferida de ella. Mock
+    de `solve_circuits` (prueba el cableado del lado cliente, nunca el
+    álgebra fasorial real — eso ya está probado en circuit.rs/lib.rs). */
+test("una fuente AC manda su frecuencia como un valor propio del lazo, nunca mezclada con la amplitud", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, unit: "kΩ", defines: "R1" },
+    "V2 := 12 V": { value: 12, unit: "V", defines: "V2" },
+    "V2_f := 60 Hz": { value: 60, unit: "Hz", defines: "V2_f" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-source").click({ force: true });
+  await page.waitForTimeout(600);
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
+  await clickRibbonCommand(page, "Agregar fuente AC", "Insertar");
+  await inspector(page).getByLabel("Nombre").fill("V2");
+  await inspector(page).getByLabel("Valor").fill("12 V");
+  await inspector(page).getByLabel("Frecuencia").fill("60 Hz");
+
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-ac-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-ac-source", "a");
+
+  await expect(blocks(page).locator(".circuit-result")).toHaveCount(2);
+
+  const requests = await page.evaluate(
+    () => (window as unknown as { __solveRequests: SolveReq[] }).__solveRequests,
+  );
+  const last = requests.at(-1)!;
+  const acSource = last.circuits[0].components.find((c) => c.kind === "acSource");
+  expect(acSource?.freqValueId).toBeTruthy();
+  expect(acSource?.freqValueId).not.toBe(acSource?.valueId);
+  const freqBlock = last.blocks.find((b) => b.id === acSource?.freqValueId);
+  expect(freqBlock?.source).toBe("V2_f := 60 Hz");
+});
+
+/** El bloque muestra la fase (notación "∠", décima-segunda porción)
+    cuando el lazo tiene fuente AC — nunca para un lazo DC, donde
+    `currentPhaseDeg`/`voltageDropPhaseDeg` vienen `null` (ver mock de
+    `solve_circuits` arriba, rama `isAc`). */
+test("un lazo con fuente AC muestra la fase de la corriente y de la caída, un lazo DC nunca", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, displayValue: 1, unit: "kΩ", defines: "R1" },
+    "V2 := 12 V": { value: 12, displayValue: 12, unit: "V", defines: "V2" },
+    "V2_f := 60 Hz": { value: 60, unit: "Hz", defines: "V2_f" },
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-source").click({ force: true });
+  await page.waitForTimeout(600);
+  await clickRibbonCommand(page, "Eliminar componente", "Edición");
+  await clickRibbonCommand(page, "Agregar fuente AC", "Insertar");
+  await inspector(page).getByLabel("Nombre").fill("V2");
+  await inspector(page).getByLabel("Valor").fill("12 V");
+  await inspector(page).getByLabel("Frecuencia").fill("60 Hz");
+
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-ac-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "a");
+  await clickTerminal(page, ".circuit-resistor", "b");
+  await clickTerminal(page, ".circuit-ac-source", "a");
+
+  await expect(blocks(page).locator(".circuit-result", { hasText: "I = " })).toHaveText(
+    "I = 0.012 A ∠ 0°",
+  );
+  await expect(blocks(page).locator(".circuit-result", { hasText: "V = " })).toHaveText(
+    "V = 12 V ∠ 0°",
+  );
 });
 
 /**

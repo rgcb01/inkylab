@@ -556,6 +556,10 @@ export const en: Messages = {
     y: "Y",
     fieldName: "Name",
     fieldValue: "Value",
+    // Only shown for the AC source (twelfth porción, ADR-0014 §Pendiente
+    // "real resolution of capacitor/inductor/AC source") — frequency is
+    // a second value of its own, never part of `fieldValue`.
+    fieldFrequency: "Frequency",
     // Title for the global Inspector's section for the shape selected
     // inside a circuit (eleventh porción, ADR-0014 §Pendiente
     // "inspector integration") — same purpose as `m.inspector.kinds`,

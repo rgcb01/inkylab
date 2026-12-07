@@ -191,11 +191,17 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      sin colisión con nombres ya en uso; e integración con el Inspector
      global — Nombre/Valor/X/Y de la forma seleccionada se editan en
      `PropertiesInspector.svelte`, nunca más en una franja propia dentro
-     del bloque, mismo criterio que tabla/imagen/cálculo)~~ hechas
-     (ADR-0014); pendiente: análisis nodal general (depende de la
-     infraestructura de sistemas de ecuaciones de M15), resolución real
-     de capacitor/inductor/fuente AC en un lazo, guía visual al enganchar
-     un cable (ver ADR-0014 §Pendiente).
+     del bloque, mismo criterio que tabla/imagen/cálculo)~~ y
+     ~~décima-segunda porción (resolución real de capacitor/inductor/
+     fuente AC en un lazo — análisis fasorial, `solve_series_ac` nuevo y
+     separado de `solve_series`; la fuente AC gana un campo propio
+     "Frecuencia"; impedancia compleja por tipo, suma en serie,
+     resultado mostrado como magnitud ∠ fase; solo cuando la única
+     fuente del lazo es AC)~~ hechas (ADR-0014); pendiente: análisis
+     nodal general (depende de la infraestructura de sistemas de
+     ecuaciones de M15), resolución de estado estable DC con
+     capacitor/inductor presente (sin fuente AC), guía visual al
+     enganchar un cable (ver ADR-0014 §Pendiente).
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
    word" — cerrar los huecos de paridad con Word documentados en

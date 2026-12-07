@@ -12,11 +12,12 @@ teclado, ver "Cuarta porción" abajo), la quinta a novena porción
 (2026-12-05/06: puntos de unión, capacitor, inductor, fuente AC y
 comandos de circuito/diagrama movidos a la cinta, ver "Quinta a novena
 porción" abajo) y la décima porción (2026-12-06: tierra/referencia, ver
-"Décima porción" abajo) y la décima-primera porción (2026-12-06:
+"Décima porción" abajo), la décima-primera porción (2026-12-06:
 rotulado automático e integración con el Inspector global, ver
-"Décima-primera porción" abajo) — sin análisis nodal general ni
-resolución de capacitor/inductor/fuente AC en un lazo todavía (ver
-"Pendiente").
+"Décima-primera porción" abajo) y la décima-segunda porción (2026-12-06:
+resolución real de capacitor/inductor/fuente AC en un lazo mediante
+análisis fasorial, ver "Décima-segunda porción" abajo) — sin análisis
+nodal general todavía (ver "Pendiente").
 
 ## Contexto
 
@@ -671,6 +672,92 @@ porción futura de M12 lo reutilice sin rediseño.
   163/163 (sin cambios en Rust — ninguna de las dos piezas lo necesita),
   `svelte-check` 0 errores, suite Playwright completa 531/531.
 
+## Décima-segunda porción: resolución real de capacitor/inductor/fuente AC en un lazo
+
+Implementada (2026-12-06) — última pieza pendiente de ADR-0014 sobre
+`solve_series`: antes de esta porción, cualquier capacitor, inductor o
+fuente AC en el lazo era un diagnóstico explícito "no soportado todavía"
+(sexta a octava porción); ahora, un lazo cuya única fuente es una fuente
+AC se resuelve de verdad mediante análisis fasorial.
+
+- **Modelo**: la fuente AC gana un segundo campo propio, "Frecuencia"
+  (Hz) — nunca inferido de la amplitud ni compartido con ella, mismo
+  principio de `scientific-computing` que cualquier otra magnitud física
+  con su propia unidad explícita. Se evalúa como una definición
+  independiente del documento (`${nombre}_f := ${freqExpr}`,
+  `documentSheet.ts::circuitFrequencyId`), igual que la amplitud. Solo
+  visible en el Inspector para `kind === "acSource"`.
+- **Álgebra (Rust, `circuit.rs`)**: `solve_series_ac`, función nueva y
+  separada de `solve_series` (nunca una rama especial dentro de ella) —
+  la corriente y la impedancia son cantidades complejas, no un `f64` con
+  signo, así que necesitan su propio tipo (`PhasorQuantity`:
+  magnitud + fase en grados + dimensión) y su propia aritmética
+  (`Complex`, struct chica a mano con `add`/`mul`/`div`/`from_polar`/
+  `magnitude`/`phase` — sin crate externa, mismo criterio que
+  `UnionFind`). Impedancia por tipo: `Z_R = R`, `Z_L = jωL`,
+  `Z_C = -j/(ωC)` (`ω = 2πf`), suma en serie (el orden de las piezas no
+  importa: KVL en un lazo serie es una suma, no depende del camino,
+  igual que `r_total` en `solve_series`). Corriente `I = V/Z_total`, con
+  la fuente AC como referencia de fase (0°) — nunca un valor que el
+  usuario fije: un solo fasor de referencia no tiene fase "propia" que
+  importe, solo las fases relativas a él.
+  - **Refactor previo** (comportamiento idéntico, sin cambios de
+    tests): la validación de topología de `solve_series` (unión de
+    terminales, chequeo de grado, caminata de conectividad) se extrajo a
+    `validate_single_loop_topology()`, reutilizada por ambas funciones —
+    la forma de la malla no depende de si sus componentes son
+    resistivos o reactivos.
+  - **Alcance deliberado**: solo cuando la ÚNICA fuente del lazo es la
+    fuente AC. Una fuente DC junto con capacitor/inductor (sin ninguna
+    fuente AC) sigue siendo "no soportado" — esa mezcla es análisis de
+    estado estable DC (el capacitor bloquea DC, el inductor es un cable
+    ideal), un cálculo distinto del fasorial, fuera de alcance de esta
+    porción. Una fuente AC junto con una fuente DC (dos fuentes) cae en
+    el diagnóstico `MultipleSources` ya existente, sin ningún caso
+    nuevo.
+  - **Guardas explícitas** (`scientific-computing`: nunca `NaN`/
+    `Infinity` en silencio): frecuencia cero o negativa
+    (`NonPositiveFrequency` — `1/(ωC)` con `ω=0` divide por cero, y una
+    fuente "alterna" a frecuencia nula no es alterna), capacitancia cero
+    o negativa (`NonPositiveCapacitance` — mismo motivo que la
+    frecuencia, además de no tener sentido físico negativa),
+    inductancia negativa (`NegativeInductance` — a diferencia del
+    capacitor, `L = 0` no rompe ningún cálculo, el inductor se comporta
+    como un cable ideal, así que solo se rechaza el signo, no el cero).
+    Impedancia total con magnitud compleja cero (`Short`, generalización
+    de `r_total == 0.0`) y corriente/caída no finita (`Overflow`) se
+    reutilizan sin cambios de significado.
+- **Tauri (`lib.rs`)**: `solve_circuits` despacha a `solve_series_ac` en
+  vez de `solve_series` cuando CUALQUIER componente del lazo es
+  `acSource` — nunca al revés, y `solve_series` queda intacto (sus 15
+  tests no se tocaron). Los DTOs de salida (`ComponentSolutionDto`/
+  `CircuitResultDto`) ganan `currentPhaseDeg`/`voltageDropPhaseDeg`
+  (`Option<f64>`): `None` para un lazo DC, `Some` para uno con fuente AC
+  — la magnitud sigue pasando por el mismo `format()` ya existente (solo
+  mira la magnitud para elegir una unidad legible, nunca la fase).
+- **UI**: la notación de fase ("∠", estándar de ingeniería eléctrica) se
+  agrega en `formatQuantity()` cuando el resultado trae `phaseDeg`,
+  nunca como una segunda línea ni una unidad de ángulo distinta.
+  **Hallazgo real de esta porción** (no visto hasta escribir las
+  pruebas, no del diseño): la etiqueta inline "I = …" bajo el
+  esquemático solo se dibujaba para `shape.kind === "source"` — la
+  fuente AC, al no haber sido nunca resoluble antes, había quedado
+  afuera de ese chequeo; corregido para incluir `"acSource"` también
+  (`renderValueLabel` en `CircuitExtension.ts`). Dos pruebas
+  preexistentes que asumían un solo `.circuit-result` para un lazo con
+  fuente AC (consecuencia exacta de ese bug) se actualizaron a dos,
+  igual que el lazo DC equivalente.
+- **Verificado**: `circuit.rs` 29/29 (14 pruebas nuevas: resistor/
+  inductor/capacitor puros con fórmulas de fase conocidas — 0°/-90°/90°
+  independientes del `Complex` interno —, triángulo 3-4-5 con ángulo por
+  `atan2`, cada guarda de signo/cero, fuente AC + DC → `MultipleSources`,
+  cortocircuito/abierto/tierra reutilizando la topología compartida),
+  `cargo test --workspace` 175/175, `svelte-check` 0 errores,
+  `circuit.spec.ts` 66/66 (6 pruebas nuevas: visibilidad del campo
+  Frecuencia, `freqValueId` como valor propio nunca mezclado con la
+  amplitud, fase mostrada en pantalla, axe con la fuente AC seleccionada,
+  más las 2 correcciones de conteo), suite Playwright completa 535/535.
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
 - Análisis nodal general para topologías con ramas paralelas o más de
@@ -678,10 +765,11 @@ porción futura de M12 lo reutilice sin rediseño.
   de ecuaciones de M15 (Cómputo numérico). La segunda porción ya
   diagnostica esos casos explícitamente (no los calcula mal), solo no
   los resuelve todavía.
-- Resolución real de capacitor/inductor/fuente AC en un lazo (hoy
-  diagnóstico explícito "no soportado", nunca un número incorrecto) —
-  requiere análisis en el dominio de la frecuencia/fasores, fuera de
-  alcance de `solve_series`.
+- Resolución de estado estable DC con capacitor/inductor presente (sin
+  ninguna fuente AC) — hoy sigue siendo diagnóstico explícito "no
+  soportado", nunca un número incorrecto; es un cálculo distinto del
+  análisis fasorial de la décima-segunda porción (capacitor como
+  circuito abierto, inductor como cable ideal en el límite t→∞).
 - Guía visual al enganchar un cable a un terminal (como el Pendiente ya
   anotado para M12).
 - Serialización estable a través de versiones de esquema (cuando el

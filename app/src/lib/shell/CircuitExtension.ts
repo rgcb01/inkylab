@@ -53,6 +53,7 @@ export type ResistorShape = {
   rotation: Rotation;
   name: string;
   valueExpr: string;
+  freqExpr: string;
 };
 
 export type SourceShape = {
@@ -63,6 +64,7 @@ export type SourceShape = {
   rotation: Rotation;
   name: string;
   valueExpr: string;
+  freqExpr: string;
 };
 
 /** Capacitor (M13, sexta porción, ADR-0014 §Diseño): mismo modelo de dos
@@ -79,6 +81,7 @@ export type CapacitorShape = {
   rotation: Rotation;
   name: string;
   valueExpr: string;
+  freqExpr: string;
 };
 
 /** Inductor (M13, séptima porción, ADR-0014 §Diseño): mismo modelo de dos
@@ -95,14 +98,19 @@ export type InductorShape = {
   rotation: Rotation;
   name: string;
   valueExpr: string;
+  freqExpr: string;
 };
 
 /** Fuente de tensión AC (M13, octava porción, ADR-0014 §Diseño): mismo
     modelo de dos terminales fijas que la fuente DC — símbolo círculo +
     onda senoidal (IEEE 315 / ANSI Y32.2, idéntico al IEC para esta
-    forma en particular). Deliberadamente sin resolución en
-    `solve_circuits`: el solver asume una magnitud DC escalar, nunca una
-    amplitud/frecuencia AC tratada como si fuera DC (scientific-computing). */
+    forma en particular). `valueExpr` es la amplitud (igual que la fuente
+    DC); `freqExpr` (décima-segunda porción, ADR-0014 §Pendiente) es un
+    segundo valor propio — la frecuencia, en Hz — sin el cual
+    `solve_series_ac` (Rust) no tiene con qué construir la reactancia de
+    un capacitor/inductor en el lazo. Ambos se evalúan como definiciones
+    independientes del documento (`documentSheet.ts`), nunca una
+    convención implícita dentro de un solo campo de texto. */
 export type AcSourceShape = {
   id: string;
   kind: "acSource";
@@ -111,6 +119,7 @@ export type AcSourceShape = {
   rotation: Rotation;
   name: string;
   valueExpr: string;
+  freqExpr: string;
 };
 
 /** Tierra/referencia (M13, décima porción, ADR-0014 §Diseño): UNA sola
@@ -132,6 +141,7 @@ export type GroundShape = {
   rotation: Rotation;
   name: string;
   valueExpr: string;
+  freqExpr: string;
 };
 
 export type Terminal = "a" | "b";
@@ -238,8 +248,8 @@ function groundSymbolEnd(shape: GroundShape): { x: number; y: number } {
     gráfica trae `sin(x)`. */
 function defaultComponents(): CircuitComponent[] {
   return [
-    { id: newId(), kind: "resistor", x: 60, y: 80, rotation: 0, name: "R1", valueExpr: "1 kΩ" },
-    { id: newId(), kind: "source", x: 240, y: 80, rotation: 0, name: "V1", valueExpr: "5 V" },
+    { id: newId(), kind: "resistor", x: 60, y: 80, rotation: 0, name: "R1", valueExpr: "1 kΩ", freqExpr: "" },
+    { id: newId(), kind: "source", x: 240, y: 80, rotation: 0, name: "V1", valueExpr: "5 V", freqExpr: "" },
   ];
 }
 
@@ -371,9 +381,13 @@ export function snapComponentPosition(
 
 /** Mismo formato que `formatResult` (valor redondeado + unidad), pero para
     un resultado ya formateado por `solve_circuits` (Rust) en vez de un
-    `CalcResult` del cálculo vivo. */
+    `CalcResult` del cálculo vivo. Con `phaseDeg` (lazo con fuente AC,
+    décima-segunda porción): agrega el ángulo de fase con la notación
+    estándar de ingeniería ("∠"), nunca una segunda línea ni una unidad
+    de ángulo distinta — el signo ya indica atraso/adelanto. */
 function formatQuantity(q: FormattedQuantity): string {
-  return q.unit ? `${formatValue(q.displayValue)} ${q.unit}` : formatValue(q.displayValue);
+  const magnitude = q.unit ? `${formatValue(q.displayValue)} ${q.unit}` : formatValue(q.displayValue);
+  return q.phaseDeg === undefined ? magnitude : `${magnitude} ∠ ${formatValue(q.phaseDeg)}°`;
 }
 
 /** Espera tras el último cambio antes de resolver — mismo valor y mismo
@@ -386,15 +400,21 @@ type ComponentSolutionDto = {
   current: number;
   currentDisplay: number;
   currentUnit: string;
+  /** `null` para un lazo DC (`solve_series`); un número (posiblemente 0,
+      nunca ausente) para uno con fuente AC (`solve_series_ac`, décima-
+      segunda porción). */
+  currentPhaseDeg: number | null;
   voltageDrop: number | null;
   voltageDropDisplay: number | null;
   voltageDropUnit: string | null;
+  voltageDropPhaseDeg: number | null;
 };
 type CircuitResultDto = {
   id: string;
   current: number | null;
   currentDisplay: number | null;
   currentUnit: string | null;
+  currentPhaseDeg: number | null;
   components: ComponentSolutionDto[];
   error: string | null;
 };
@@ -404,14 +424,29 @@ function toSolution(dto: CircuitResultDto): CircuitSolution {
     id: dto.id,
     current:
       dto.current !== null && dto.currentDisplay !== null && dto.currentUnit !== null
-        ? { value: dto.current, displayValue: dto.currentDisplay, unit: dto.currentUnit }
+        ? {
+            value: dto.current,
+            displayValue: dto.currentDisplay,
+            unit: dto.currentUnit,
+            phaseDeg: dto.currentPhaseDeg ?? undefined,
+          }
         : undefined,
     components: dto.components.map((c) => ({
       id: c.id,
-      current: { value: c.current, displayValue: c.currentDisplay, unit: c.currentUnit },
+      current: {
+        value: c.current,
+        displayValue: c.currentDisplay,
+        unit: c.currentUnit,
+        phaseDeg: c.currentPhaseDeg ?? undefined,
+      },
       voltageDrop:
         c.voltageDrop !== null && c.voltageDropDisplay !== null && c.voltageDropUnit !== null
-          ? { value: c.voltageDrop, displayValue: c.voltageDropDisplay, unit: c.voltageDropUnit }
+          ? {
+              value: c.voltageDrop,
+              displayValue: c.voltageDropDisplay,
+              unit: c.voltageDropUnit,
+              phaseDeg: c.voltageDropPhaseDeg ?? undefined,
+            }
           : undefined,
     })),
     error: dto.error,
@@ -432,6 +467,7 @@ async function evaluateCircuits(
       current: null,
       currentDisplay: null,
       currentUnit: null,
+      currentPhaseDeg: null,
       components: [],
       error: m.math.evaluationDesktopOnly,
     }));
@@ -445,6 +481,7 @@ async function evaluateCircuits(
       current: null,
       currentDisplay: null,
       currentUnit: null,
+      currentPhaseDeg: null,
       components: [],
       error,
     }));
@@ -575,7 +612,7 @@ function createCircuitNodeView() {
         criterio que tabla/imagen/cálculo, que nunca tuvieron una franja
         propia. Sin efecto sobre un cable (nunca tiene estos campos). */
     function setSelectedField(
-      patch: Partial<{ x: number; y: number; name: string; valueExpr: string }>,
+      patch: Partial<{ x: number; y: number; name: string; valueExpr: string; freqExpr: string }>,
     ) {
       const shape = selectedShape();
       if (!shape || shape.kind === "wire") return;
@@ -839,7 +876,7 @@ function createCircuitNodeView() {
       const solution = circuitSolutions.get(editor, node.attrs.id);
       if (!solution || solution.error) return;
       const extra =
-        shape.kind === "source"
+        shape.kind === "source" || shape.kind === "acSource"
           ? solution.current && `I = ${formatQuantity(solution.current)}`
           : (() => {
               const drop = solution.components.find((c) => c.id === shape.id)?.voltageDrop;
@@ -1424,7 +1461,7 @@ function createCircuitNodeView() {
       const id = newId();
       const existing = shapes.filter((s): s is CircuitComponent => s.kind !== "wire");
       const name = kind === "ground" ? "" : nextComponentName(existing, kind);
-      commit([...shapes, { id, kind, x, y, rotation: 0, name, valueExpr: "" }]);
+      commit([...shapes, { id, kind, x, y, rotation: 0, name, valueExpr: "", freqExpr: "" }]);
       setSelected(id);
       render();
       // Hallazgo real (no del refactor de ribbon): si un borrado previo
@@ -1461,7 +1498,14 @@ function createCircuitNodeView() {
         const shape = selectedShape();
         if (!shape) return null;
         if (shape.kind === "wire") return { kind: "wire" as const };
-        return { kind: shape.kind, x: shape.x, y: shape.y, name: shape.name, valueExpr: shape.valueExpr };
+        return {
+          kind: shape.kind,
+          x: shape.x,
+          y: shape.y,
+          name: shape.name,
+          valueExpr: shape.valueExpr,
+          freqExpr: shape.freqExpr,
+        };
       },
       setSelectedField,
     };

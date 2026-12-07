@@ -3992,7 +3992,7 @@ desactivar snapping, conectores arrastrables desde el borde,
 restricciones explícitas, cotas con unidad real, integración con el
 inspector de propiedades.
 
-## M13: ingeniería eléctrica — primera a décima-primera porción (esta sesión, ADR-0014)
+## M13: ingeniería eléctrica — primera a décima-segunda porción (esta sesión, ADR-0014)
 
 Primer registro de M13 en este archivo (las sesiones de M13 hasta ahora
 reportaron solo en ADR-0014, nunca aquí — hueco de documentación cerrado
@@ -4075,10 +4075,25 @@ con esta entrada). El usuario eligió **esquemático primero**
   Verificado: `circuit.spec.ts` 62/62, `cargo test --workspace` 163/163
   (sin cambios en Rust), `svelte-check` 0 errores, suite Playwright
   completa 531/531. Detalle completo en ADR-0014 §Décima-primera porción.
-- **Pendiente**: análisis nodal general (depende de M15), resolución real
-  de capacitor/inductor/fuente AC en un lazo (dominio de
-  frecuencia/fasores), guía visual al enganchar un cable — ver ADR-0014
-  §Pendiente para el detalle completo.
+- **Décima-segunda porción** (2026-12-06): resolución real de
+  capacitor/inductor/fuente AC en un lazo — análisis fasorial
+  (`solve_series_ac`, nuevo y separado de `solve_series`), con la fuente
+  AC ganando un segundo campo propio "Frecuencia" (Hz). Impedancia
+  compleja por tipo (`Z_R=R`, `Z_L=jωL`, `Z_C=-j/(ωC)`), suma en serie,
+  `I=V/Z_total` con la fuente como referencia de fase (0°); resultado
+  mostrado como magnitud ∠ fase. Alcance: solo cuando la ÚNICA fuente
+  del lazo es AC — DC con capacitor/inductor sin fuente AC sigue "no
+  soportado" (es estado estable DC, un cálculo distinto). Hallazgo real:
+  la etiqueta inline "I = …" solo se dibujaba para `kind === "source"`,
+  dejando afuera a la fuente AC (nunca antes resoluble) — corregido.
+  Verificado: `circuit.rs` 29/29, `cargo test --workspace` 175/175,
+  `svelte-check` 0 errores, `circuit.spec.ts` 66/66, suite Playwright
+  completa 535/535. Detalle completo en ADR-0014 §Décima-segunda
+  porción.
+- **Pendiente**: análisis nodal general (depende de M15), resolución de
+  estado estable DC con capacitor/inductor presente (sin fuente AC), guía
+  visual al enganchar un cable — ver ADR-0014 §Pendiente para el detalle
+  completo.
 
 ## Cómo reanudar
 
@@ -4108,8 +4123,8 @@ detalle de cada una.
 
 **Addendum al 2026-12-06**: el resumen de arriba quedó fijado al
 2026-11-30 — desde entonces, el trabajo activo es **M13 (ingeniería
-eléctrica)**, once porciones hechas (ver "M13: ingeniería eléctrica —
-primera a décima-primera porción" más abajo y ADR-0014; §Milestone actual
+eléctrica)**, doce porciones hechas (ver "M13: ingeniería eléctrica —
+primera a décima-segunda porción" más abajo y ADR-0014; §Milestone actual
 arriba del todo sigue sin actualizarse para reflejar esto).
 
 **Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,

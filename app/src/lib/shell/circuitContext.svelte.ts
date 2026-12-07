@@ -30,7 +30,18 @@ export type CircuitComponentKind =
     campos, solo informativo) — nunca ambos a la vez, igual que
     `selectedShape()` dentro de la extensión. */
 export type CircuitSelection =
-  | { kind: CircuitComponentKind; x: number; y: number; name: string; valueExpr: string }
+  | {
+      kind: CircuitComponentKind;
+      x: number;
+      y: number;
+      name: string;
+      valueExpr: string;
+      /** Frecuencia (Hz) — solo significativa para `kind === "acSource"`
+          (décima-segunda porción, ADR-0014 §Pendiente); siempre presente
+          en el tipo, igual que `valueExpr` en todas las demás piezas,
+          para no forzar un caso especial acá ni en `CircuitHandle`. */
+      freqExpr: string;
+    }
   | { kind: "wire" };
 
 export type CircuitHandle = {
@@ -42,7 +53,9 @@ export type CircuitHandle = {
   readonly canDelete: boolean;
   deleteSelected(): void;
   readonly selected: CircuitSelection | null;
-  setSelectedField(patch: Partial<{ x: number; y: number; name: string; valueExpr: string }>): void;
+  setSelectedField(
+    patch: Partial<{ x: number; y: number; name: string; valueExpr: string; freqExpr: string }>,
+  ): void;
 };
 
 const handlesByRoot = new WeakMap<Element, CircuitHandle>();

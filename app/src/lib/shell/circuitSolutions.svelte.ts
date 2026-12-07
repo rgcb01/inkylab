@@ -11,7 +11,18 @@
  * la topología no es una malla serie válida.
  */
 
-export type FormattedQuantity = { value: number; displayValue: number; unit: string };
+/** `phaseDeg` solo está presente cuando el lazo tiene fuente AC
+    (décima-segunda porción, ADR-0014 §Pendiente): `solve_series` (DC)
+    nunca lo manda, `solve_series_ac` siempre lo manda — nunca inferido
+    ni asumido 0 por default, para que un consumidor no pueda confundir
+    "sin fase" con "fase cero" (una corriente puramente resistiva en AC
+    SÍ tiene fase 0°, pero sigue siendo AC). */
+export type FormattedQuantity = {
+  value: number;
+  displayValue: number;
+  unit: string;
+  phaseDeg?: number;
+};
 
 export type CircuitComponentSolution = {
   id: string;

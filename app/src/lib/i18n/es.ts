@@ -565,6 +565,10 @@ export const es = {
     y: "Y",
     fieldName: "Nombre",
     fieldValue: "Valor",
+    // Solo se muestra para la fuente AC (décima-segunda porción, ADR-0014
+    // §Pendiente "resolución real de capacitor/inductor/fuente AC") — la
+    // frecuencia es un segundo valor propio, nunca parte de `fieldValue`.
+    fieldFrequency: "Frecuencia",
     // Título de la sección del Inspector global para la forma
     // seleccionada dentro de un circuito (décima-primera porción,
     // ADR-0014 §Pendiente "integración con el inspector") — mismo
