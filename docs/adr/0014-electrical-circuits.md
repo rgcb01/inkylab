@@ -16,10 +16,12 @@ porción" abajo) y la décima porción (2026-12-06: tierra/referencia, ver
 rotulado automático e integración con el Inspector global, ver
 "Décima-primera porción" abajo), la décima-segunda porción (2026-12-06:
 resolución real de capacitor/inductor/fuente AC en un lazo mediante
-análisis fasorial, ver "Décima-segunda porción" abajo) y la décima-
+análisis fasorial, ver "Décima-segunda porción" abajo), la décima-
 tercera porción (2026-12-06: guía visual al enganchar un cable a un
-terminal, ver "Décima-tercera porción" abajo) — sin análisis nodal
-general todavía (ver "Pendiente").
+terminal, ver "Décima-tercera porción" abajo) y la décima-cuarta porción
+(2026-12-07: resolución de estado estable DC con capacitor/inductor
+presente, ver "Décima-cuarta porción" abajo) — sin análisis nodal
+general todavía, diferido a M15 (ver "Pendiente").
 
 ## Contexto
 
@@ -805,17 +807,67 @@ AC se resuelve de verdad mediante análisis fasorial.
   hover cambia `opacity` de 1 a 0.5 exactamente en la terminal bajo el
   cursor (`matches(':hover')` true), nunca en las demás.
 
+## Décima-cuarta porción: resolución de estado estable DC con capacitor/inductor
+
+- **Alcance**: la última pieza de "Pendiente" de M13 alcanzable sin la
+  infraestructura de M15 — análisis nodal general queda explícitamente
+  diferido (ver "Pendiente" abajo). `solve_series_dc_steady_state()`
+  nueva, completamente separada de `solve_series` (que queda intacta: su
+  diagnóstico "no soportado" para capacitor/inductor sigue siendo el
+  comportamiento de quien la llame directo) y de `solve_series_ac`
+  (fuente AC presente sigue yendo ahí, sin cambios).
+- **Modelo físico (estado estable, t→∞)**: el inductor se comporta como
+  un cable ideal — 0 Ω, corriente plena, caída 0 V exacto (nunca `I·L`,
+  dimensionalmente inválido fuera del dominio de la frecuencia; `L = 0`
+  sigue siendo válido, mismo criterio que `solve_series_ac`). El
+  capacitor bloquea DC por completo (circuito abierto): si hay uno en el
+  lazo, la corriente es 0 exacto en TODO el lazo — cada resistor/inductor
+  cae 0 V, y por KVL (sin ninguna otra caída) toda la tensión de la
+  fuente cae en el capacitor, sin que su capacitancia entre en la cuenta.
+  Un capacitor en el lazo nunca es cortocircuito, aunque la resistencia
+  total del resto sea nula (a diferencia de la rama sin capacitor, que
+  reutiliza el mismo criterio `r_total == 0.0` de `solve_series`).
+- **Alcance deliberado, acotado a 0 o 1 capacitor**
+  (`CircuitError::MultipleCapacitors` con 2+): con dos o más capacitores
+  en serie, la tensión se repartiría según cada capacitancia (misma
+  física que la impedancia de `solve_series_ac`, carga igual en serie) —
+  más cálculo del que pide el único caso de referencia del producto
+  (PRODUCT_VISION.md, Ejemplo A: circuito RC con un solo capacitor);
+  diferido hasta que exista un caso de uso real.
+- **Tauri (`lib.rs`)**: `solve_circuits` gana `is_reactive_dc` (sin fuente
+  AC, pero con capacitor o inductor) — como `solve_series` y
+  `solve_series_dc_steady_state` comparten tipo de retorno
+  (`CircuitSolution`), el resto del `match` de construcción del DTO se
+  reusa sin cambios para los dos, eligiendo la función vía un puntero
+  (`fn(...)  -> Result<...>`) en vez de duplicar ese bloque. Dos pruebas
+  preexistentes ("capacitor/inductor mapea su kind real, nunca como
+  resistencia") que asumían el diagnóstico "no soportado" se actualizaron
+  a la resolución real — un capacitor solo (sin resistor) da corriente 0
+  sin error; un inductor solo (sin resistor) da cortocircuito (0 Ω total,
+  NUNCA `IncompatibleUnit`, lo que confirma que seguía llegando como
+  inductor de verdad).
+- **UI**: sin cambios — `renderValueLabel`/`formatQuantity` ya eran
+  genéricos (muestran lo que el solver devuelva para cualquier `kind`,
+  sin ninguna rama propia de "no soportado"), así que la resolución real
+  se ve de inmediato sin tocar ningún archivo de frontend.
+- **Verificado**: `circuit.rs` 40/40 (11 pruebas nuevas: inductor como
+  cable ideal con y sin resistor — cortocircuito sin resistor—,
+  inductancia negativa, capacitor bloqueando con y sin resistor — nunca
+  cortocircuito—, capacitancia cero/negativa, 2 capacitores diagnosticado,
+  fuente AC rechazada, desbordamiento, tierra sin cambiar la solución),
+  `cargo test --workspace` 203/203 (incluye 17/17 de `app` — 2 pruebas
+  actualizadas y 2 nuevas que ejercitan la resolución real a través de
+  `solve_circuits`), suite Playwright completa 537/537 (sin cambios de
+  frontend: las pruebas de capacitor/inductor existentes mockean
+  `solve_circuits` en el límite de IPC, nunca ejercitan el core real).
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
 - Análisis nodal general para topologías con ramas paralelas o más de
   una fuente — queda para cuando exista la infraestructura de sistemas
   de ecuaciones de M15 (Cómputo numérico). La segunda porción ya
   diagnostica esos casos explícitamente (no los calcula mal), solo no
-  los resuelve todavía.
-- Resolución de estado estable DC con capacitor/inductor presente (sin
-  ninguna fuente AC) — hoy sigue siendo diagnóstico explícito "no
-  soportado", nunca un número incorrecto; es un cálculo distinto del
-  análisis fasorial de la décima-segunda porción (capacitor como
-  circuito abierto, inductor como cable ideal en el límite t→∞).
+  los resuelve todavía. Única pieza de "Pendiente" de M13 que sigue
+  abierta tras la décima-cuarta porción.
 - Serialización estable a través de versiones de esquema (cuando el
   modelo deje de ser solo geometría + una expresión de valor).

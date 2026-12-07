@@ -152,6 +152,16 @@ pub enum CircuitError {
     /// ningún cálculo (reactancia cero, el inductor se comporta como un
     /// cable ideal), así que solo se rechaza el signo, no el cero.
     NegativeInductance(String),
+    /// Dos o más capacitores en el mismo lazo DC en estado estable
+    /// (décima-tercera porción, `solve_series_dc_steady_state`) —
+    /// diagnóstico explícito, nunca una división de tensión calculada
+    /// sin que el producto lo pida todavía: con uno solo, KVL ya
+    /// determina su caída sin ninguna capacitancia (toda la tensión de
+    /// la fuente, corriente nula); con 2+, la tensión se repartiría
+    /// según cada capacitancia (misma física que la impedancia de
+    /// `solve_series_ac`), fuera de alcance mientras el Ejemplo A de
+    /// PRODUCT_VISION.md (circuito RC) solo pide uno.
+    MultipleCapacitors,
 }
 
 impl CircuitError {
@@ -219,6 +229,12 @@ impl CircuitError {
             }
             (Lang::En, CircuitError::NegativeInductance(label)) => {
                 format!("'{label}' cannot be negative")
+            }
+            (Lang::Es, CircuitError::MultipleCapacitors) => {
+                "No soportado todavía: más de un capacitor en el mismo lazo".into()
+            }
+            (Lang::En, CircuitError::MultipleCapacitors) => {
+                "Not supported yet: more than one capacitor in the same loop".into()
             }
         }
     }
@@ -751,6 +767,164 @@ pub fn solve_series_ac(
     }
 
     Ok(AcCircuitSolution { current: current_phasor, components: solved })
+}
+
+/// Resuelve un lazo serie DC (ninguna fuente AC) cuando hay capacitor y/o
+/// inductor presentes — estado estable (`t→∞`, ADR-0014 §Pendiente
+/// "resolución de estado estable DC con capacitor/inductor presente").
+/// El inductor se comporta como un cable ideal (0 Ω, corriente plena,
+/// caída 0 V — `L = 0` sigue siendo válido, igual criterio que
+/// `solve_series_ac`). El capacitor bloquea DC por completo (circuito
+/// abierto): si hay uno en el lazo, la corriente es 0 exacto en TODO el
+/// lazo, cada resistor/inductor cae 0 V, y por KVL (sin ninguna otra
+/// caída) toda la tensión de la fuente cae en el capacitor — sin que su
+/// capacitancia entre en la cuenta. Acotado deliberadamente a NUNCA más
+/// de un capacitor en el mismo lazo (`CircuitError::MultipleCapacitors`):
+/// con 2+, la tensión se repartiría según cada capacitancia (misma
+/// física que la impedancia de `solve_series_ac`), fuera de alcance
+/// mientras el único caso de referencia del producto (PRODUCT_VISION.md,
+/// Ejemplo A — circuito RC) solo pide uno. Precondición del llamador
+/// (`solve_circuits`): se invoca esta función en vez de `solve_series`
+/// cuando hay capacitor o inductor pero NINGUNA fuente AC —
+/// `solve_series` sigue intacta para el caso puramente resistivo, y
+/// `solve_series_ac` para cuando SÍ hay una fuente AC.
+pub fn solve_series_dc_steady_state(
+    components: &[SeriesComponent],
+    wires: &[SeriesWire],
+) -> Result<CircuitSolution, CircuitError> {
+    if components.iter().any(|c| c.kind == ComponentKind::AcSource) {
+        return Err(CircuitError::AcSource);
+    }
+    let sources = components
+        .iter()
+        .filter(|c| c.kind == ComponentKind::Source)
+        .count();
+    if sources == 0 {
+        return Err(CircuitError::NoSource);
+    }
+    if sources > 1 {
+        return Err(CircuitError::MultipleSources);
+    }
+    let capacitor_count = components
+        .iter()
+        .filter(|c| c.kind == ComponentKind::Capacitor)
+        .count();
+    if capacitor_count > 1 {
+        return Err(CircuitError::MultipleCapacitors);
+    }
+
+    let ohm_dim = crate::units::unit("Ω").expect("Ω registrada").dim;
+    let volt_dim = crate::units::unit("V").expect("V registrada").dim;
+    let farad_dim = crate::units::unit("F").expect("F registrada").dim;
+    let henry_dim = crate::units::unit("H").expect("H registrada").dim;
+
+    for c in components {
+        match c.kind {
+            ComponentKind::Resistor => match &c.value {
+                Err(msg) => return Err(CircuitError::InvalidComponent(c.label.clone(), msg.clone())),
+                Ok(q) => {
+                    if q.dim != ohm_dim {
+                        return Err(CircuitError::IncompatibleUnit(c.label.clone(), "Ω"));
+                    }
+                    if q.value < 0.0 {
+                        return Err(CircuitError::NegativeResistance(c.label.clone()));
+                    }
+                }
+            },
+            ComponentKind::Inductor => match &c.value {
+                Err(msg) => return Err(CircuitError::InvalidComponent(c.label.clone(), msg.clone())),
+                Ok(q) => {
+                    if q.dim != henry_dim {
+                        return Err(CircuitError::IncompatibleUnit(c.label.clone(), "H"));
+                    }
+                    if q.value < 0.0 {
+                        return Err(CircuitError::NegativeInductance(c.label.clone()));
+                    }
+                }
+            },
+            ComponentKind::Capacitor => match &c.value {
+                Err(msg) => return Err(CircuitError::InvalidComponent(c.label.clone(), msg.clone())),
+                Ok(q) => {
+                    if q.dim != farad_dim {
+                        return Err(CircuitError::IncompatibleUnit(c.label.clone(), "F"));
+                    }
+                    if q.value <= 0.0 {
+                        return Err(CircuitError::NonPositiveCapacitance(c.label.clone()));
+                    }
+                }
+            },
+            ComponentKind::Source => match &c.value {
+                Err(msg) => return Err(CircuitError::InvalidComponent(c.label.clone(), msg.clone())),
+                Ok(q) => {
+                    if q.dim != volt_dim {
+                        return Err(CircuitError::IncompatibleUnit(c.label.clone(), "V"));
+                    }
+                }
+            },
+            ComponentKind::AcSource => unreachable!("fuente AC ya descartada arriba"),
+        }
+    }
+
+    validate_single_loop_topology(components, wires)?;
+
+    let has_capacitor = capacitor_count == 1;
+    let source = components
+        .iter()
+        .find(|c| c.kind == ComponentKind::Source)
+        .expect("ya se validó que hay exactamente una fuente");
+    let source_value = source.value.as_ref().expect("ya validado Ok arriba").value;
+    let current_dim = volt_dim.per(ohm_dim).expect("V/Ω siempre da una dimensión válida");
+
+    let current = if has_capacitor {
+        // El capacitor bloquea DC por sí solo en estado estable — nunca
+        // un cortocircuito aunque el resto del lazo tenga resistencia
+        // total nula (a diferencia de la rama sin capacitor, abajo).
+        Quantity { value: 0.0, dim: current_dim }
+    } else {
+        let r_total: f64 = components
+            .iter()
+            .filter(|c| c.kind == ComponentKind::Resistor)
+            .map(|c| c.value.as_ref().expect("ya validado Ok arriba").value)
+            .sum();
+        if r_total == 0.0 {
+            return Err(CircuitError::Short);
+        }
+        let value = source_value / r_total;
+        if !value.is_finite() {
+            return Err(CircuitError::Overflow);
+        }
+        Quantity { value, dim: current_dim }
+    };
+
+    let mut solved = Vec::with_capacity(components.len());
+    for c in components {
+        let voltage_drop = match c.kind {
+            ComponentKind::Resistor => {
+                let r = c.value.as_ref().expect("ya validado Ok arriba");
+                let drop = Quantity {
+                    value: current.value * r.value,
+                    dim: current.dim.times(r.dim).expect("A·Ω siempre da una dimensión válida"),
+                };
+                if !drop.value.is_finite() {
+                    return Err(CircuitError::Overflow);
+                }
+                Some(drop)
+            }
+            // Cable ideal en estado estable: 0 V exacto, nunca `I * L`
+            // (dimensionalmente inválido fuera del dominio de la
+            // frecuencia — eso es lo que calcula `solve_series_ac`).
+            ComponentKind::Inductor => Some(Quantity { value: 0.0, dim: volt_dim }),
+            // KVL con corriente nula: toda la tensión de la fuente cae
+            // acá, sin que la capacitancia entre en la cuenta (alcance
+            // deliberado: a lo sumo un capacitor, ver doc de la función).
+            ComponentKind::Capacitor => Some(Quantity { value: source_value, dim: volt_dim }),
+            ComponentKind::Source => None,
+            ComponentKind::AcSource => unreachable!("fuente AC ya descartada arriba"),
+        };
+        solved.push((c.id.clone(), ComponentSolution { current, voltage_drop }));
+    }
+
+    Ok(CircuitSolution { current, components: solved })
 }
 
 #[cfg(test)]
@@ -1300,6 +1474,211 @@ mod tests {
         with_ground.push(wire("r1", TerminalSide::B, "gnd1", TerminalSide::A));
         let with_ground_sol =
             solve_series_ac(&components, &with_ground).expect("la tierra no abre el circuito");
+
+        assert_eq!(baseline, with_ground_sol);
+    }
+
+    // Décima-tercera porción, ADR-0014 §Pendiente: "resolución de estado
+    // estable DC con capacitor/inductor presente (sin ninguna fuente AC)".
+
+    #[test]
+    fn inductor_in_a_dc_loop_behaves_as_an_ideal_wire_in_steady_state() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("l1", ComponentKind::Inductor, q(10e-3, "H")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "l1", TerminalSide::A),
+            wire("l1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        let solution = solve_series_dc_steady_state(&components, &wires).expect("lazo válido");
+        assert_eq!(solution.current.value, 0.005);
+        let solved: HashMap<_, _> = solution.components.into_iter().collect();
+        assert_eq!(solved["r1"].voltage_drop.unwrap().value, 5.0);
+        assert_eq!(solved["l1"].voltage_drop.unwrap().value, 0.0);
+    }
+
+    #[test]
+    fn zero_inductance_is_still_a_valid_ideal_wire_in_steady_state() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("l1", ComponentKind::Inductor, q(0.0, "H")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "l1", TerminalSide::A),
+            wire("l1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        assert!(solve_series_dc_steady_state(&components, &wires).is_ok());
+    }
+
+    #[test]
+    fn negative_inductance_is_diagnosed_in_dc_steady_state_too() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("l1", ComponentKind::Inductor, q(-10e-3, "H")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "l1", TerminalSide::A),
+            wire("l1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        match solve_series_dc_steady_state(&components, &wires) {
+            Err(CircuitError::NegativeInductance(label)) => assert_eq!(label, "l1"),
+            other => panic!("se esperaba NegativeInductance, se obtuvo {other:?}"),
+        }
+    }
+
+    #[test]
+    fn only_an_inductor_with_no_resistor_in_a_dc_loop_is_short_circuit() {
+        let components = vec![
+            comp("l1", ComponentKind::Inductor, q(10e-3, "H")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("l1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "l1", TerminalSide::A),
+        ];
+        assert_eq!(
+            solve_series_dc_steady_state(&components, &wires),
+            Err(CircuitError::Short),
+        );
+    }
+
+    #[test]
+    fn a_capacitor_in_a_dc_loop_blocks_current_in_steady_state() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("c1", ComponentKind::Capacitor, q(10e-6, "F")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "c1", TerminalSide::A),
+            wire("c1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        let solution = solve_series_dc_steady_state(&components, &wires).expect("lazo válido");
+        assert_eq!(solution.current.value, 0.0);
+        let solved: HashMap<_, _> = solution.components.into_iter().collect();
+        assert_eq!(solved["r1"].voltage_drop.unwrap().value, 0.0);
+        // KVL con corriente nula: toda la tensión de la fuente cae en el
+        // capacitor, sin que su capacitancia entre en la cuenta.
+        assert_eq!(solved["c1"].voltage_drop.unwrap().value, 5.0);
+    }
+
+    #[test]
+    fn a_capacitor_with_no_resistor_in_a_dc_loop_is_never_a_short_circuit() {
+        // El capacitor bloquea DC por sí solo en estado estable — a
+        // diferencia de `r_total == 0.0` sin capacitor (Short), una
+        // resistencia total nula CON un capacitor en el lazo sigue
+        // siendo corriente nula, nunca un cortocircuito.
+        let components = vec![
+            comp("c1", ComponentKind::Capacitor, q(10e-6, "F")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("c1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "c1", TerminalSide::A),
+        ];
+        let solution = solve_series_dc_steady_state(&components, &wires).expect("lazo válido");
+        assert_eq!(solution.current.value, 0.0);
+    }
+
+    #[test]
+    fn zero_or_negative_capacitance_is_diagnosed_in_dc_steady_state_too() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("c1", ComponentKind::Capacitor, q(0.0, "F")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "c1", TerminalSide::A),
+            wire("c1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        match solve_series_dc_steady_state(&components, &wires) {
+            Err(CircuitError::NonPositiveCapacitance(label)) => assert_eq!(label, "c1"),
+            other => panic!("se esperaba NonPositiveCapacitance, se obtuvo {other:?}"),
+        }
+    }
+
+    #[test]
+    fn two_capacitors_in_the_same_dc_loop_is_diagnosed_not_computed() {
+        let components = vec![
+            comp("c1", ComponentKind::Capacitor, q(10e-6, "F")),
+            comp("c2", ComponentKind::Capacitor, q(10e-6, "F")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let wires = vec![
+            wire("c1", TerminalSide::B, "c2", TerminalSide::A),
+            wire("c2", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "c1", TerminalSide::A),
+        ];
+        assert_eq!(
+            solve_series_dc_steady_state(&components, &wires),
+            Err(CircuitError::MultipleCapacitors),
+        );
+    }
+
+    #[test]
+    fn an_ac_source_in_a_dc_steady_state_loop_is_diagnosed_not_treated_as_dc() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("c1", ComponentKind::Capacitor, q(10e-6, "F")),
+            ac_source("v1", 5.0, 60.0),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "c1", TerminalSide::A),
+            wire("c1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        assert_eq!(
+            solve_series_dc_steady_state(&components, &wires),
+            Err(CircuitError::AcSource),
+        );
+    }
+
+    #[test]
+    fn overflowing_current_in_dc_steady_state_is_diagnosed_instead_of_shown_as_infinity() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1e-200, "Ω")),
+            comp("l1", ComponentKind::Inductor, q(10e-3, "H")),
+            comp("v1", ComponentKind::Source, q(1e200, "V")),
+        ];
+        let wires = vec![
+            wire("r1", TerminalSide::B, "l1", TerminalSide::A),
+            wire("l1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        assert_eq!(
+            solve_series_dc_steady_state(&components, &wires),
+            Err(CircuitError::Overflow),
+        );
+    }
+
+    #[test]
+    fn a_wire_to_a_component_outside_the_list_never_changes_the_dc_steady_state_solution() {
+        let components = vec![
+            comp("r1", ComponentKind::Resistor, q(1000.0, "Ω")),
+            comp("c1", ComponentKind::Capacitor, q(10e-6, "F")),
+            comp("v1", ComponentKind::Source, q(5.0, "V")),
+        ];
+        let base_wires = vec![
+            wire("r1", TerminalSide::B, "c1", TerminalSide::A),
+            wire("c1", TerminalSide::B, "v1", TerminalSide::A),
+            wire("v1", TerminalSide::B, "r1", TerminalSide::A),
+        ];
+        let baseline =
+            solve_series_dc_steady_state(&components, &base_wires).expect("lazo válido");
+
+        let mut with_ground = base_wires.clone();
+        with_ground.push(wire("r1", TerminalSide::B, "gnd1", TerminalSide::A));
+        let with_ground_sol = solve_series_dc_steady_state(&components, &with_ground)
+            .expect("la tierra no abre el circuito");
 
         assert_eq!(baseline, with_ground_sol);
     }

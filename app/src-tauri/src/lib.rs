@@ -426,8 +426,8 @@ fn solve_circuits(
     locale: Option<String>,
 ) -> Vec<CircuitResultDto> {
     use engineering_core::circuit::{
-        CircuitError, ComponentKind, PhasorQuantity, SeriesComponent, SeriesWire, Terminal2,
-        solve_series, solve_series_ac,
+        CircuitError, CircuitSolution, ComponentKind, PhasorQuantity, SeriesComponent, SeriesWire,
+        Terminal2, solve_series, solve_series_ac, solve_series_dc_steady_state,
     };
     use engineering_core::expression::Lang;
     use engineering_core::sheet::{SheetBlock, evaluate_sheet};
@@ -549,6 +549,17 @@ fn solve_circuits(
             // diagnóstico "no soportado" cuando hay capacitor/inductor
             // pero NINGUNA fuente AC (ver doc de `solve_series_ac`).
             let is_ac = components.iter().any(|c| c.kind == ComponentKind::AcSource);
+            // Décima-tercera porción: sin fuente AC, pero CON capacitor o
+            // inductor, manda al solver de estado estable
+            // (`solve_series_dc_steady_state`) en vez de a `solve_series`
+            // — que queda intacto para el caso puramente resistivo
+            // (`solve_series` y `solve_series_dc_steady_state` comparten
+            // tipo de retorno, así que el resto de este `match` se reusa
+            // sin cambios para los dos).
+            let is_reactive_dc = !is_ac
+                && components
+                    .iter()
+                    .any(|c| matches!(c.kind, ComponentKind::Capacitor | ComponentKind::Inductor));
             // `phasor` convierte una `PhasorQuantity` a la misma terna
             // (valor SI, valor mostrado, unidad) que ya usaba `Quantity`
             // vía `format()` — reutilizado sin cambios: `format()` solo
@@ -613,7 +624,9 @@ fn solve_circuits(
                     },
                 }
             } else {
-                match solve_series(&components, &wires) {
+                let solve: fn(&[SeriesComponent], &[SeriesWire]) -> Result<CircuitSolution, CircuitError> =
+                    if is_reactive_dc { solve_series_dc_steady_state } else { solve_series };
+                match solve(&components, &wires) {
                     Ok(sol) => {
                         let (current_display, current_unit) = format(sol.current);
                         let components = sol
@@ -832,10 +845,13 @@ mod solve_circuits_tests {
         // distinto de "source" caía SIEMPRE en `ComponentKind::Resistor`
         // — un capacitor (valor en faradios) se habría tratado como una
         // resistencia del mismo valor numérico, un resultado
-        // silenciosamente incorrecto. Confirma que llega como capacitor
-        // de verdad (el diagnóstico es el de `CircuitError::Capacitor`,
-        // no "incompatible unit" como daría tratarlo cual resistencia en
-        // faradios).
+        // silenciosamente incorrecto. Décima-tercera porción: un
+        // capacitor sin fuente AC ya NO es "no soportado" — se resuelve
+        // de verdad (`solve_series_dc_steady_state`, estado estable):
+        // bloquea DC por completo, corriente 0 exacto. Si `kind` se
+        // hubiera quedado mal mapeado a `Resistor`, la dimensión en
+        // faradios habría dado `IncompatibleUnit`, no esta corriente
+        // nula — sigue confirmando que llega como capacitor de verdad.
         let blocks = vec![block("circuit:c1:c1", "C1 := 10 µF"), block("circuit:c1:v1", "V1 := 5 V")];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
@@ -849,12 +865,19 @@ mod solve_circuits_tests {
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
-        assert_eq!(got[0].current, None);
-        assert_eq!(got[0].error.as_deref(), Some("Not supported yet: capacitor"));
+        assert_eq!(got[0].current, Some(0.0));
+        assert_eq!(got[0].error, None);
     }
 
     #[test]
     fn an_inductor_component_kind_maps_through_and_is_diagnosed_not_defaulted_to_resistor() {
+        // Décima-tercera porción: un inductor sin fuente AC tampoco es
+        // "no soportado" — en estado estable es un cable ideal (0 Ω). Sin
+        // ningún resistor en este lazo, la resistencia total es nula:
+        // cortocircuito, NUNCA `IncompatibleUnit` (que es lo que daría si
+        // `kind` se hubiera quedado mal mapeado a `Resistor`, al no ser
+        // su valor en henrios compatible con Ω) — sigue confirmando que
+        // llega como inductor de verdad.
         let blocks = vec![block("circuit:c1:l1", "L1 := 10 mH"), block("circuit:c1:v1", "V1 := 5 V")];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
@@ -869,7 +892,72 @@ mod solve_circuits_tests {
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
         assert_eq!(got[0].current, None);
-        assert_eq!(got[0].error.as_deref(), Some("Not supported yet: inductor"));
+        assert_eq!(got[0].error.as_deref(), Some("Short circuit"));
+    }
+
+    /// Décima-tercera porción, ADR-0014 §Pendiente: con un resistor en el
+    /// lazo, un inductor sin fuente AC SÍ resuelve una corriente real
+    /// (ley de Ohm, el inductor aporta 0 Ω — cable ideal en estado
+    /// estable) y su propia caída es 0 V exacto, nunca `None`.
+    #[test]
+    fn an_inductor_with_a_resistor_resolves_as_an_ideal_wire_in_steady_state() {
+        let blocks = vec![
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:l1", "L1 := 10 mH"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+                component("l1", "inductor", "circuit:c1:l1", "L1"),
+                component("v1", "source", "circuit:c1:v1", "V1"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("r1", "b"), to: term("l1", "a") },
+                CircuitWireDto { from: term("l1", "b"), to: term("v1", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(got[0].current, Some(0.005));
+        assert_eq!(got[0].error, None);
+        let l1 = got[0].components.iter().find(|c| c.id == "l1").unwrap();
+        assert_eq!(l1.voltage_drop, Some(0.0));
+    }
+
+    /// Décima-tercera porción: con un resistor en el lazo, un capacitor
+    /// sin fuente AC bloquea DC por completo en estado estable — corriente
+    /// 0 exacto en TODO el lazo, y toda la tensión de la fuente cae en el
+    /// capacitor (KVL con corriente nula), sin que su capacitancia entre
+    /// en la cuenta.
+    #[test]
+    fn a_capacitor_with_a_resistor_blocks_current_in_steady_state() {
+        let blocks = vec![
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:c1", "C1 := 10 µF"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+                component("c1", "capacitor", "circuit:c1:c1", "C1"),
+                component("v1", "source", "circuit:c1:v1", "V1"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("r1", "b"), to: term("c1", "a") },
+                CircuitWireDto { from: term("c1", "b"), to: term("v1", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(got[0].current, Some(0.0));
+        assert_eq!(got[0].error, None);
+        let r1 = got[0].components.iter().find(|c| c.id == "r1").unwrap();
+        assert_eq!(r1.voltage_drop, Some(0.0));
+        let c1 = got[0].components.iter().find(|c| c.id == "c1").unwrap();
+        assert_eq!(c1.voltage_drop, Some(5.0));
     }
 
     /// Décima-segunda porción, ADR-0014 §Pendiente: a diferencia de

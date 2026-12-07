@@ -3992,7 +3992,7 @@ desactivar snapping, conectores arrastrables desde el borde,
 restricciones explícitas, cotas con unidad real, integración con el
 inspector de propiedades.
 
-## M13: ingeniería eléctrica — primera a décima-tercera porción (esta sesión, ADR-0014)
+## M13: ingeniería eléctrica — primera a décima-cuarta porción (esta sesión, ADR-0014)
 
 Primer registro de M13 en este archivo (las sesiones de M13 hasta ahora
 reportaron solo en ADR-0014, nunca aquí — hueco de documentación cerrado
@@ -4102,9 +4102,26 @@ con esta entrada). El usuario eligió **esquemático primero**
   `circuit.spec.ts` 68/68, suite Playwright completa 537/537, y a mano
   en el navegador real (`getComputedStyle`/`matches(':hover')`). Detalle
   completo en ADR-0014 §Décima-tercera porción.
-- **Pendiente**: análisis nodal general (depende de M15), resolución de
-  estado estable DC con capacitor/inductor presente (sin fuente AC) —
-  ver ADR-0014 §Pendiente para el detalle completo.
+- **Décima-cuarta porción** (2026-12-07): resolución de estado estable DC
+  con capacitor/inductor presente (sin fuente AC) — última pieza de
+  "Pendiente" de M13 alcanzable sin la infraestructura de M15.
+  `solve_series_dc_steady_state`, nueva y separada de `solve_series`/
+  `solve_series_ac`: inductor como cable ideal (0 Ω, caída 0 V exacto,
+  `L=0` válido); capacitor bloquea DC por completo (corriente 0 exacto en
+  todo el lazo, toda la tensión de la fuente cae en él por KVL) — nunca
+  cortocircuito aunque el resto del lazo tenga resistencia total nula.
+  Acotado a 0 o 1 capacitor (`MultipleCapacitors` con 2+ — repartir la
+  tensión según cada capacitancia es física real, pero más de lo que pide
+  el Ejemplo A de PRODUCT_VISION.md, un solo capacitor). Sin cambios de
+  frontend: `renderValueLabel`/`formatQuantity` ya eran genéricos.
+  Verificado: `circuit.rs` 40/40, `cargo test --workspace` 203/203
+  (incluye 2 pruebas de `lib.rs` actualizadas de "no soportado" a
+  resolución real, y 2 nuevas), suite Playwright completa 537/537 (sin
+  cambios, las pruebas de capacitor/inductor mockean `solve_circuits` en
+  el límite de IPC). Detalle completo en ADR-0014 §Décima-cuarta porción.
+- **Pendiente**: análisis nodal general (depende de la infraestructura de
+  sistemas de ecuaciones de M15) — única pieza de "Pendiente" de M13 que
+  sigue abierta, ver ADR-0014 §Pendiente para el detalle completo.
 
 ## Cómo reanudar
 
@@ -4132,11 +4149,14 @@ porciones hechas (la sexta, redimensionar un rectángulo con manijas,
 también esta sesión) — ver sus secciones propias más abajo para el
 detalle de cada una.
 
-**Addendum al 2026-12-06**: el resumen de arriba quedó fijado al
+**Addendum al 2026-12-07**: el resumen de arriba quedó fijado al
 2026-11-30 — desde entonces, el trabajo activo es **M13 (ingeniería
-eléctrica)**, trece porciones hechas (ver "M13: ingeniería eléctrica —
-primera a décima-tercera porción" más abajo y ADR-0014; §Milestone actual
-arriba del todo sigue sin actualizarse para reflejar esto).
+eléctrica)**, catorce porciones hechas (ver "M13: ingeniería eléctrica —
+primera a décima-cuarta porción" más abajo y ADR-0014; §Milestone actual
+arriba del todo sigue sin actualizarse para reflejar esto). Única pieza
+de "Pendiente" de M13 que sigue abierta: análisis nodal general,
+diferido hasta que exista la infraestructura de sistemas de ecuaciones
+de M15.
 
 **Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,
 DATASET_DESIGN.md y RIBBON_SPEC.md §9 para el detalle completo): validación
