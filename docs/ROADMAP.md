@@ -197,11 +197,15 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      separado de `solve_series`; la fuente AC gana un campo propio
      "Frecuencia"; impedancia compleja por tipo, suma en serie,
      resultado mostrado como magnitud ∠ fase; solo cuando la única
-     fuente del lazo es AC)~~ hechas (ADR-0014); pendiente: análisis
-     nodal general (depende de la infraestructura de sistemas de
-     ecuaciones de M15), resolución de estado estable DC con
-     capacitor/inductor presente (sin fuente AC), guía visual al
-     enganchar un cable (ver ADR-0014 §Pendiente).
+     fuente del lazo es AC)~~ y ~~décima-tercera porción (guía visual al
+     enganchar un cable a un terminal — anillo resaltado durante el
+     arrastre de un componente mientras cae dentro del radio de enganche
+     de otra terminal, nunca después de soltar; resaltado por hover de
+     una terminal en modo "Cable" antes del clic)~~ hechas (ADR-0014);
+     pendiente: análisis nodal general (depende de la infraestructura de
+     sistemas de ecuaciones de M15), resolución de estado estable DC con
+     capacitor/inductor presente (sin fuente AC) (ver ADR-0014
+     §Pendiente).
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
    word" — cerrar los huecos de paridad con Word documentados en

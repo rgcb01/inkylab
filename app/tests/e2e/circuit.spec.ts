@@ -431,6 +431,60 @@ test("dos componentes enganchados entre sí siguen siendo clicables para cablear
   await expect(blocks(page).locator(".circuit-wire")).toHaveCount(1);
 });
 
+test("arrastrar un componente muestra una guía visual solo mientras está enganchado a otra terminal", async ({
+  page,
+}) => {
+  // ADR-0014 §Pendiente "guía visual al enganchar un cable a un
+  // terminal": `snapComponentPosition` enganchaba en silencio dentro de
+  // `SNAP_RADIUS` (duodécima porción no incluía esto) — ahora debe
+  // mostrarse ANTES de soltar el mouse, mismo criterio pedido para M12.
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await blocks(page).locator(".circuit-resistor").click();
+  await page.waitForTimeout(600);
+
+  const box = (await blocks(page).locator(".circuit-resistor").boundingBox())!;
+  const svgBox = (await blocks(page).locator(".circuit-canvas").boundingBox())!;
+  const scaleX = svgBox.width / 400;
+  const guide = blocks(page).locator(".circuit-snap-guide");
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  // Lejos de cualquier terminal ajena: sin guía.
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 20, { steps: 5 });
+  await expect(guide).toHaveCount(0);
+  // R1 arranca en (60, 80); mover +75 deja su terminal "b" (235, 80) a
+  // 5 unidades de la "a" de V1 (240, 80) — dentro de SNAP_RADIUS (12).
+  await page.mouse.move(box.x + box.width / 2 + 75 * scaleX, box.y + box.height / 2, { steps: 5 });
+  await expect(guide).toHaveCount(1);
+  await expect(guide).toHaveAttribute("cx", "240");
+  await expect(guide).toHaveAttribute("cy", "80");
+
+  await page.mouse.up();
+  await expect(guide).toHaveCount(0);
+});
+
+test("pasar el mouse sobre una terminal en modo Cable la resalta distinta de las demás", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Cable", "Edición");
+  const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
+  const terminalA = blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="a"]`);
+  const terminalB = blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="b"]`);
+  const opacityBefore = await terminalA.evaluate((el) => getComputedStyle(el).opacity);
+  await terminalA.hover();
+  const opacityHovered = await terminalA.evaluate((el) => getComputedStyle(el).opacity);
+  const opacityOther = await terminalB.evaluate((el) => getComputedStyle(el).opacity);
+  expect(opacityHovered).not.toBe(opacityBefore);
+  expect(opacityOther).toBe(opacityBefore);
+});
+
 test("Cable conecta dos terminales con dos clics, recortado en cada uno", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);

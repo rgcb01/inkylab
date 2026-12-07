@@ -351,13 +351,19 @@ function terminalOffset(rotation: Rotation, terminal: Terminal): { x: number; y:
     encontrado en la revisión final de esta porción: un componente
     arrastrado con una posición no entera podía quedar guardado como
     `76.99999999999999` en vez de `77`). Sin ninguna terminal cerca, cae
-    a la grilla como antes. */
+    a la grilla como antes.
+
+    `snappedAt` (ADR-0014 §Pendiente "guía visual al enganchar un cable a
+    un terminal"): el punto absoluto exacto al que enganchó, para que la
+    UI pueda resaltarlo DURANTE el arrastre — `undefined` cuando cayó a
+    la grilla, nunca cambia qué `{x, y}` devuelve esta función (la misma
+    única fuente de verdad de siempre). */
 export function snapComponentPosition(
   original: CircuitComponent,
   x: number,
   y: number,
   shapes: CircuitShape[],
-): { x: number; y: number } {
+): { x: number; y: number; snappedAt?: { x: number; y: number } } {
   const mine = terminalsOf({ ...original, x, y });
   let best: { target: { x: number; y: number }; offset: { x: number; y: number } } | undefined;
   let bestDist = SNAP_RADIUS;
@@ -375,7 +381,9 @@ export function snapComponentPosition(
       }
     }
   }
-  if (best) return { x: best.target.x - best.offset.x, y: best.target.y - best.offset.y };
+  if (best) {
+    return { x: best.target.x - best.offset.x, y: best.target.y - best.offset.y, snappedAt: best.target };
+  }
   return { x: snap(x), y: snap(y) };
 }
 
@@ -550,6 +558,13 @@ function createCircuitNodeView() {
     // patrón que `connectMode`/`pendingConnectFrom` de DiagramExtension.ts.
     let wireMode = false;
     let pendingWireFrom: { componentId: string; terminal: Terminal } | null = null;
+    /** Punto absoluto al que `snapComponentPosition` enganchó DURANTE el
+        arrastre en curso de un componente completo (ADR-0014 §Pendiente
+        "guía visual al enganchar un cable a un terminal") — `null` fuera
+        de un enganche real, declarado aquí (nunca junto a `dragging` más
+        abajo) para que `renderShapes` pueda leerlo desde el primer
+        `render()` de este bloque sin caer en su zona muerta temporal. */
+    let snapGuide: { x: number; y: number } | null = null;
 
     const dom = document.createElement("div");
     dom.className = "circuit-block";
@@ -1184,6 +1199,25 @@ function createCircuitNodeView() {
         }
       }
 
+      // Guía visual de enganche (ADR-0014 §Pendiente "guía visual al
+      // enganchar un cable a un terminal"): mientras `snapGuide` esté
+      // activo (ver `onMouseMove`), un anillo EXACTO en el punto al que
+      // `snapComponentPosition` enganchó — nunca cambia qué pasa al
+      // soltar el mouse, solo lo hace visible ANTES de soltar. Ajena al
+      // modo "Cable": se dibuja durante el arrastre de un componente
+      // completo, que puede pasar con ese modo activo o no. Puramente
+      // decorativa (`aria-hidden`, `pointer-events: none` en la hoja de
+      // estilos) — nunca compite con el hit-testing real de abajo.
+      if (snapGuide) {
+        const el = document.createElementNS(svgNS, "circle");
+        el.setAttribute("cx", String(snapGuide.x));
+        el.setAttribute("cy", String(snapGuide.y));
+        el.setAttribute("r", "8");
+        el.setAttribute("class", "circuit-snap-guide");
+        el.setAttribute("aria-hidden", "true");
+        svg.appendChild(el);
+      }
+
       // Restaurar el foco (cuarta porción) — SIEMPRE al final, sea cual
       // sea el motivo de este render: si lo que estaba enfocado era una
       // forma o una terminal, su nuevo elemento (recién reconstruido)
@@ -1245,9 +1279,17 @@ function createCircuitNodeView() {
         }
       | undefined;
 
-    function draggedShape(original: CircuitComponent, dx: number, dy: number): CircuitComponent {
+    /** `snappedAt` viaja junto al componente movido (nunca una segunda
+        llamada a `snapComponentPosition` desde `onMouseMove`/`onMouseUp`
+        para no recalcular el mismo enganche dos veces) — ver `snapGuide`
+        arriba. */
+    function draggedShape(
+      original: CircuitComponent,
+      dx: number,
+      dy: number,
+    ): { shape: CircuitComponent; snappedAt?: { x: number; y: number } } {
       const snapped = snapComponentPosition(original, original.x + dx, original.y + dy, shapes);
-      return { ...original, x: snapped.x, y: snapped.y };
+      return { shape: { ...original, x: snapped.x, y: snapped.y }, snappedAt: snapped.snappedAt };
     }
 
     /** Vista previa LOCAL del arrastre (sin tocar el documento todavía):
@@ -1267,7 +1309,13 @@ function createCircuitNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
+      if (dx === 0 && dy === 0) {
+        snapGuide = null;
+        previewDrag(dragging.original);
+        return;
+      }
+      const { shape: moved, snappedAt } = draggedShape(dragging.original, dx, dy);
+      snapGuide = snappedAt ?? null;
       previewDrag(moved);
     };
 
@@ -1276,10 +1324,11 @@ function createCircuitNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy);
+      const moved = dx === 0 && dy === 0 ? dragging.original : draggedShape(dragging.original, dx, dy).shape;
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;
+      snapGuide = null;
       commit(shapes.map((s) => (s.id === moved.id ? moved : s)));
     };
 

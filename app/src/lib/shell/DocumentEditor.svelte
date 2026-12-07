@@ -1140,6 +1140,14 @@
   .editor-slot :global(.circuit-terminal-pending) {
     fill: var(--document-accent);
   }
+  /* Guía al pasar el mouse (M13, décima-tercera porción, ADR-0014
+     §Pendiente "guía visual al enganchar un cable a un terminal"): cuál
+     terminal recibiría el clic, visible ANTES de clickear — distinta de
+     `.circuit-terminal-pending` (relleno opaco, el origen YA elegido). */
+  .editor-slot :global(.circuit-terminal:hover) {
+    fill: var(--document-accent);
+    opacity: 0.5;
+  }
   /* Mismo motivo que `.circuit-wire:focus-visible` arriba: 1.5px → 3px de
      stroke-width solo era un cambio de grosor, no un anillo real. */
   .editor-slot :global(.circuit-terminal:focus-visible) {
@@ -1151,6 +1159,16 @@
      de terminal (r=5) para no confundir los dos elementos. */
   .editor-slot :global(.circuit-junction-dot) {
     fill: var(--document-accent);
+  }
+  /* Guía de enganche durante el arrastre de un componente completo (M13,
+     décima-tercera porción, ADR-0014 §Pendiente) — anillo hueco, nunca
+     relleno, para no confundirse con una terminal o un punto de unión
+     reales; puramente visual, nunca un blanco de clic. */
+  .editor-slot :global(.circuit-snap-guide) {
+    fill: none;
+    stroke: var(--document-accent);
+    stroke-width: 2;
+    pointer-events: none;
   }
   .editor-slot :global(.circuit-value) {
     font-family: var(--font-family-ui);

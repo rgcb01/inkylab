@@ -3992,7 +3992,7 @@ desactivar snapping, conectores arrastrables desde el borde,
 restricciones explícitas, cotas con unidad real, integración con el
 inspector de propiedades.
 
-## M13: ingeniería eléctrica — primera a décima-segunda porción (esta sesión, ADR-0014)
+## M13: ingeniería eléctrica — primera a décima-tercera porción (esta sesión, ADR-0014)
 
 Primer registro de M13 en este archivo (las sesiones de M13 hasta ahora
 reportaron solo en ADR-0014, nunca aquí — hueco de documentación cerrado
@@ -4090,10 +4090,21 @@ con esta entrada). El usuario eligió **esquemático primero**
   `svelte-check` 0 errores, `circuit.spec.ts` 66/66, suite Playwright
   completa 535/535. Detalle completo en ADR-0014 §Décima-segunda
   porción.
+- **Décima-tercera porción** (2026-12-06): guía visual al enganchar un
+  cable a un terminal — única pieza de "Pendiente" compartida
+  textualmente con M12, resuelta solo para circuitos. `snapComponentPosition`
+  gana `snappedAt?: {x, y}` (aditivo); mientras se arrastra un componente
+  completo y cae dentro de `SNAP_RADIUS` de otra terminal, un anillo
+  (`.circuit-snap-guide`, decorativo) se dibuja EXACTO ahí antes de
+  soltar el mouse, y desaparece al soltar o salir del radio. Más una
+  regla CSS `:hover` nueva en modo "Cable" para distinguir la terminal
+  bajo el cursor antes del clic. Verificado: `svelte-check` 0 errores,
+  `circuit.spec.ts` 68/68, suite Playwright completa 537/537, y a mano
+  en el navegador real (`getComputedStyle`/`matches(':hover')`). Detalle
+  completo en ADR-0014 §Décima-tercera porción.
 - **Pendiente**: análisis nodal general (depende de M15), resolución de
-  estado estable DC con capacitor/inductor presente (sin fuente AC), guía
-  visual al enganchar un cable — ver ADR-0014 §Pendiente para el detalle
-  completo.
+  estado estable DC con capacitor/inductor presente (sin fuente AC) —
+  ver ADR-0014 §Pendiente para el detalle completo.
 
 ## Cómo reanudar
 
@@ -4123,8 +4134,8 @@ detalle de cada una.
 
 **Addendum al 2026-12-06**: el resumen de arriba quedó fijado al
 2026-11-30 — desde entonces, el trabajo activo es **M13 (ingeniería
-eléctrica)**, doce porciones hechas (ver "M13: ingeniería eléctrica —
-primera a décima-segunda porción" más abajo y ADR-0014; §Milestone actual
+eléctrica)**, trece porciones hechas (ver "M13: ingeniería eléctrica —
+primera a décima-tercera porción" más abajo y ADR-0014; §Milestone actual
 arriba del todo sigue sin actualizarse para reflejar esto).
 
 **Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,

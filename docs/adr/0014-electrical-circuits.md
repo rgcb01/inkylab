@@ -14,10 +14,12 @@ comandos de circuito/diagrama movidos a la cinta, ver "Quinta a novena
 porción" abajo) y la décima porción (2026-12-06: tierra/referencia, ver
 "Décima porción" abajo), la décima-primera porción (2026-12-06:
 rotulado automático e integración con el Inspector global, ver
-"Décima-primera porción" abajo) y la décima-segunda porción (2026-12-06:
+"Décima-primera porción" abajo), la décima-segunda porción (2026-12-06:
 resolución real de capacitor/inductor/fuente AC en un lazo mediante
-análisis fasorial, ver "Décima-segunda porción" abajo) — sin análisis
-nodal general todavía (ver "Pendiente").
+análisis fasorial, ver "Décima-segunda porción" abajo) y la décima-
+tercera porción (2026-12-06: guía visual al enganchar un cable a un
+terminal, ver "Décima-tercera porción" abajo) — sin análisis nodal
+general todavía (ver "Pendiente").
 
 ## Contexto
 
@@ -758,6 +760,51 @@ AC se resuelve de verdad mediante análisis fasorial.
   amplitud, fase mostrada en pantalla, axe con la fuente AC seleccionada,
   más las 2 correcciones de conteo), suite Playwright completa 535/535.
 
+## Décima-tercera porción: guía visual al enganchar un cable a un terminal
+
+- **Alcance**: la única pieza de "Pendiente" compartida textualmente con
+  M12 (ADR-0011 §Pendiente), resuelta aquí SOLO para circuitos (M13) —
+  diagramas (M12) mantiene su propio pendiente, sin tocar
+  `DiagramExtension.ts` en esta porción.
+- **Qué enganchaba en silencio**: `snapComponentPosition` (tercera
+  porción) ya enganchaba exacto la terminal de un componente arrastrado a
+  la de otro dentro de `SNAP_RADIUS` (12 unidades) — pero sin ningún
+  indicio visual ANTES de soltar el mouse de CON QUÉ se iba a alinear,
+  mismo defecto que el Pendiente de M12 describe ("el enganche es real
+  pero silencioso"). El modo "Cable" (clic-clic sobre terminales) no
+  tenía este problema de raíz — sus manijas ya son blancos de clic
+  visibles por sí mismos — pero tampoco distinguía la terminal bajo el
+  cursor antes del clic.
+- **Guía durante el arrastre de un componente**: `snapComponentPosition`
+  gana un campo `snappedAt?: {x, y}` en su valor de retorno (aditivo,
+  nunca cambia qué `{x, y}` devuelve — la misma única fuente de verdad
+  de la tercera porción) con el punto absoluto exacto al que enganchó.
+  `draggedShape` lo propaga sin una segunda llamada a
+  `snapComponentPosition` (evita recalcular el mismo enganche dos
+  veces); `onMouseMove` lo guarda en `snapGuide` (estado efímero, mismo
+  criterio que `dragging`/`wireMode`) y `renderShapes()` dibuja un
+  anillo (`.circuit-snap-guide`, `aria-hidden`, `pointer-events: none`)
+  EXACTO ahí mientras dura. Se limpia al soltar el mouse o al dejar de
+  estar dentro del radio — nunca cambia qué pasa al confirmar el
+  arrastre, solo lo hace visible antes.
+- **Resaltado al pasar el mouse sobre una terminal (modo "Cable")**: una
+  sola regla CSS `:hover` nueva (`.circuit-terminal:hover`, sin estado
+  en TypeScript) — la terminal bajo el cursor se nota distinta de las
+  demás ANTES del clic, útil tanto para elegir el origen como el
+  destino del cable. Opacidad reducida en vez de relleno opaco, para no
+  confundirse con `.circuit-terminal-pending` (el origen YA elegido,
+  relleno sólido).
+- **Verificado**: `svelte-check` 0 errores, `circuit.spec.ts` 68/68 (2
+  pruebas nuevas: la guía aparece/desaparece exacto en el punto de
+  enganche durante el arrastre — lejos de cualquier terminal ajena sin
+  guía, dentro del radio con `cx`/`cy` exactos, y desaparece al soltar
+  el mouse —, y el resaltado de hover distingue la terminal bajo el
+  cursor de las demás, verificado con `getComputedStyle` real tras un
+  `hover()` de Playwright), suite Playwright completa 537/537.
+  Verificado también en el navegador real contra la app nativa: el
+  hover cambia `opacity` de 1 a 0.5 exactamente en la terminal bajo el
+  cursor (`matches(':hover')` true), nunca en las demás.
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
 - Análisis nodal general para topologías con ramas paralelas o más de
@@ -770,7 +817,5 @@ AC se resuelve de verdad mediante análisis fasorial.
   soportado", nunca un número incorrecto; es un cálculo distinto del
   análisis fasorial de la décima-segunda porción (capacitor como
   circuito abierto, inductor como cable ideal en el límite t→∞).
-- Guía visual al enganchar un cable a un terminal (como el Pendiente ya
-  anotado para M12).
 - Serialización estable a través de versiones de esquema (cuando el
   modelo deje de ser solo geometría + una expresión de valor).
