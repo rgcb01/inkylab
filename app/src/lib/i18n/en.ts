@@ -551,12 +551,26 @@ export const en: Messages = {
     addWire: "Wire",
     rotate: "Rotate",
     delete: "Delete component",
-    noSelection: "Select a component to edit its values",
     wireSelected: "Wire between two terminals",
     x: "X",
     y: "Y",
     fieldName: "Name",
     fieldValue: "Value",
+    // Title for the global Inspector's section for the shape selected
+    // inside a circuit (eleventh porción, ADR-0014 §Pendiente
+    // "inspector integration") — same purpose as `m.inspector.kinds`,
+    // but for `CircuitComponentKind` instead of
+    // `SelectionContext["kind"]` (a circuit is a single atom node; its
+    // shapes are not a ProseMirror selection).
+    kinds: {
+      resistor: "Resistor",
+      source: "Source",
+      capacitor: "Capacitor",
+      inductor: "Inductor",
+      acSource: "AC source",
+      ground: "Ground",
+      wire: "Wire",
+    },
     // The ordinal index is used only without a custom name — two
     // components of the same kind with no name used to collide on the
     // same bare aria-label ("Resistor" on both).

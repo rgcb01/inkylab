@@ -44,6 +44,7 @@
   import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
   import { inspectorRequest } from "./inspectorRequest.svelte";
   import type { OpenDocument } from "./workspaceState.svelte";
+  import { circuitContext } from "./circuitContext.svelte";
 
   const styleProfileOptions = $derived(
     STYLE_PROFILES.map((value) => ({ value, label: m.documentStyles[value] })),
@@ -139,6 +140,22 @@
     const editor = activeEditorState.editor;
     return editor ? selectedTableSnapshot(editor) : null;
   });
+
+  // Forma seleccionada DENTRO de un circuito (décima-primera porción,
+  // ADR-0014 §Pendiente "integración con el inspector"): un `circuit` es
+  // un solo nodo átomo de ProseMirror, así que `selection` arriba nunca
+  // ve sus componentes/cables — viven en el estado propio del NodeView,
+  // expuesto vía `circuitContext` (mismo puente que ya usa la pestaña
+  // contextual "Circuito" del ribbon). `render()` en CircuitExtension.ts
+  // bumpea `activeEditorState.version` en cada selección, no solo en
+  // cada edición de datos.
+  const circuitSelection = $derived.by(() => {
+    void activeEditorState.version;
+    return circuitContext.active?.selected ?? null;
+  });
+  function setCircuitField(patch: Partial<{ x: number; y: number; name: string; valueExpr: string }>) {
+    circuitContext.active?.setSelectedField(patch);
+  }
   const storedDataset = $derived.by((): StoredDataset => {
     const table = tableSnapshot;
     const editor = activeEditorState.editor;
@@ -228,6 +245,7 @@
   let openChapter = $state(true);
   let openThisPage = $state(true);
   let openSel = $state(true);
+  let openCircuit = $state(true);
   let openHeaderFooter = $state(false);
 
   // Encabezado y pie (M05): cada celda se guarda en el documento y lo
@@ -414,6 +432,53 @@
               >{selection.kind === "blockquote" ? m.inspector.quote : m.inspector.normalText}</span
             >
           </PropertyField>
+        {/if}
+      </InspectorSection>
+    {/if}
+
+    {#if circuitSelection}
+      {@const comp = circuitSelection}
+      <InspectorSection
+        title={m.inspector.selection(m.circuit.kinds[comp.kind])}
+        bind:open={openCircuit}
+      >
+        {#if comp.kind === "wire"}
+          <p class="inspector-hint">{m.circuit.wireSelected}</p>
+        {:else}
+          <PropertyField label={m.circuit.x} for="inspector-circuit-x">
+            <NumericInput
+              id="inspector-circuit-x"
+              compact
+              ariaLabel={m.circuit.x}
+              bind:value={() => comp.x, (v) => setCircuitField({ x: v })}
+            />
+          </PropertyField>
+          <PropertyField label={m.circuit.y} for="inspector-circuit-y">
+            <NumericInput
+              id="inspector-circuit-y"
+              compact
+              ariaLabel={m.circuit.y}
+              bind:value={() => comp.y, (v) => setCircuitField({ y: v })}
+            />
+          </PropertyField>
+          {#if comp.kind !== "ground"}
+            <PropertyField label={m.circuit.fieldName} for="inspector-circuit-name">
+              <TextInput
+                id="inspector-circuit-name"
+                compact
+                ariaLabel={m.circuit.fieldName}
+                bind:value={() => comp.name, (v) => setCircuitField({ name: v })}
+              />
+            </PropertyField>
+            <PropertyField label={m.circuit.fieldValue} for="inspector-circuit-value">
+              <TextInput
+                id="inspector-circuit-value"
+                compact
+                ariaLabel={m.circuit.fieldValue}
+                bind:value={() => comp.valueExpr, (v) => setCircuitField({ valueExpr: v })}
+              />
+            </PropertyField>
+          {/if}
         {/if}
       </InspectorSection>
     {/if}

@@ -560,12 +560,26 @@ export const es = {
     addWire: "Cable",
     rotate: "Rotar",
     delete: "Eliminar componente",
-    noSelection: "Seleccioná un componente para editar sus valores",
     wireSelected: "Cable entre dos terminales",
     x: "X",
     y: "Y",
     fieldName: "Nombre",
     fieldValue: "Valor",
+    // Título de la sección del Inspector global para la forma
+    // seleccionada dentro de un circuito (décima-primera porción,
+    // ADR-0014 §Pendiente "integración con el inspector") — mismo
+    // propósito que `m.inspector.kinds`, pero para `CircuitComponentKind`
+    // en vez de `SelectionContext["kind"]` (un circuito es un solo nodo
+    // átomo; sus formas no son selección de ProseMirror).
+    kinds: {
+      resistor: "Resistencia",
+      source: "Fuente",
+      capacitor: "Capacitor",
+      inductor: "Inductor",
+      acSource: "Fuente AC",
+      ground: "Tierra",
+      wire: "Cable",
+    },
     // El índice ordinal (revisión final, cuarta porción: hallazgo
     // Importante de la revisión fresca) solo se usa sin nombre propio —
     // dos componentes del mismo tipo sin nombre colisionaban en el mismo

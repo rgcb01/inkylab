@@ -24,6 +24,15 @@ export type CircuitComponentKind =
   | "acSource"
   | "ground";
 
+/** Forma seleccionada dentro del circuito, expuesta al Inspector global
+    (décima-primera porción, ADR-0014 §Pendiente "integración con el
+    inspector"): un componente (con sus campos editables) o un cable (sin
+    campos, solo informativo) — nunca ambos a la vez, igual que
+    `selectedShape()` dentro de la extensión. */
+export type CircuitSelection =
+  | { kind: CircuitComponentKind; x: number; y: number; name: string; valueExpr: string }
+  | { kind: "wire" };
+
 export type CircuitHandle = {
   addComponent(kind: CircuitComponentKind): void;
   readonly wireMode: boolean;
@@ -32,6 +41,8 @@ export type CircuitHandle = {
   rotateSelected(): void;
   readonly canDelete: boolean;
   deleteSelected(): void;
+  readonly selected: CircuitSelection | null;
+  setSelectedField(patch: Partial<{ x: number; y: number; name: string; valueExpr: string }>): void;
 };
 
 const handlesByRoot = new WeakMap<Element, CircuitHandle>();
@@ -96,7 +107,18 @@ function activateIfInside(event: Event): void {
 }
 
 function isOutsideCircuitUi(event: Event): boolean {
-  return !elementInPath(event, ".circuit-block") && !elementInPath(event, ".ribbon");
+  // `.inspector` (décima-primera porción, ADR-0014 §Pendiente
+  // "integración con el inspector"): Nombre/Valor/X/Y de la forma
+  // seleccionada viven ahora en el Inspector global, un `<aside>` fuera
+  // de `.circuit-block` por diseño (misma raíz para toda selección del
+  // documento) — sin esta excepción, clickear/enfocar esos campos
+  // desactivaba el circuito actual (mismo motivo que ya exceptúa
+  // `.ribbon`: un control real del circuito que vive fuera del bloque).
+  return (
+    !elementInPath(event, ".circuit-block") &&
+    !elementInPath(event, ".ribbon") &&
+    !elementInPath(event, ".inspector")
+  );
 }
 
 /** Un clic real del usuario (en prosa, en otro bloque, en el lienzo

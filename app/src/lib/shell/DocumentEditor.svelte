@@ -1069,49 +1069,6 @@
     margin: 0.5em 0 0.75em 0;
     padding-left: var(--space-5);
   }
-  .editor-slot :global(.circuit-fields) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-2);
-    font-family: var(--font-family-mono);
-    font-size: 14px;
-    min-height: 1.6em;
-  }
-  .editor-slot :global(.circuit-field) {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-  .editor-slot :global(.circuit-field-label) {
-    color: var(--document-text-secondary);
-  }
-  .editor-slot :global(.circuit-field-input) {
-    field-sizing: content;
-    width: 6ch;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    padding: 1px var(--space-1);
-    color: var(--document-text);
-    font-family: inherit;
-    font-size: inherit;
-  }
-  .editor-slot :global(.circuit-field-input:hover) {
-    border-color: var(--document-rule);
-  }
-  .editor-slot :global(.circuit-field-input:focus) {
-    border-color: var(--document-accent);
-    background: var(--document-table-header-bg);
-    box-shadow: 0 0 0 1px var(--document-accent);
-    outline: none;
-  }
-  .editor-slot :global(.circuit-no-selection) {
-    color: var(--document-text-secondary);
-    font-family: var(--font-family-ui);
-    font-size: var(--font-size-sm);
-  }
   .editor-slot :global(.circuit-canvas) {
     display: block;
     width: 100%;

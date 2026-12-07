@@ -12,8 +12,11 @@ teclado, ver "Cuarta porción" abajo), la quinta a novena porción
 (2026-12-05/06: puntos de unión, capacitor, inductor, fuente AC y
 comandos de circuito/diagrama movidos a la cinta, ver "Quinta a novena
 porción" abajo) y la décima porción (2026-12-06: tierra/referencia, ver
-"Décima porción" abajo) — sin análisis nodal general ni resolución de
-capacitor/inductor/fuente AC en un lazo todavía (ver "Pendiente").
+"Décima porción" abajo) y la décima-primera porción (2026-12-06:
+rotulado automático e integración con el Inspector global, ver
+"Décima-primera porción" abajo) — sin análisis nodal general ni
+resolución de capacitor/inductor/fuente AC en un lazo todavía (ver
+"Pendiente").
 
 ## Contexto
 
@@ -610,6 +613,64 @@ de referencia (0V) sobre un nodo ya existente.
   reintenta hasta encontrar la terminal, beneficiando a toda prueba que ya
   usaba ese helper.
 
+## Décima-primera porción: rotulado automático e integración con el Inspector
+
+Implementada (2026-12-06) — cierra las dos últimas piezas chicas de
+"Pendiente" nombradas explícitamente para M13: rotulado automático de
+nombres e integración con el inspector de propiedades. El mismo hueco de
+integración seguía abierto en ADR-0011 (diagramas, M12); esta porción lo
+resuelve solo para `circuit`, con un mecanismo pensado para que una
+porción futura de M12 lo reutilice sin rediseño.
+
+- **Rotulado automático**: `nextComponentName()` (`CircuitExtension.ts`)
+  — letra fija por tipo (convención SPICE: R resistencia, C capacitor, L
+  inductor, V fuente — **DC y AC comparten el contador de "V"**, ambas
+  son fuentes de tensión, distinguidas por su `kind` real, nunca por el
+  nombre), sin colisión con cualquier nombre YA en uso con esa letra
+  (puesto a mano o automático — renombrar R1 a mano a "R5" hace que el
+  próximo agregado sea "R6", nunca repite un número salteado). Tierra
+  nunca llama a esto (decisión de la décima porción: no tiene nombre).
+  Alcance deliberado: sin colisión DENTRO del mismo circuito solamente —
+  dos circuitos distintos nombrando ambos "R1" a mano ya era posible
+  antes de esta porción y sigue siéndolo (mismo riesgo preexistente que
+  nombres de variable duplicados en cualquier cálculo del documento, no
+  nuevo aquí).
+- **Integración con el Inspector**: Nombre/Valor/X/Y de la forma
+  seleccionada se editan ahora en `PropertiesInspector.svelte` (el panel
+  global de la derecha), igual que tabla/imagen/cálculo — nunca más en
+  una franja propia dentro del bloque (`.circuit-fields`, retirada por
+  completo junto con sus helpers `textField`/`numberField`/
+  `renderFields`). Un `circuit` es un solo nodo átomo de ProseMirror
+  (`atom: true`): sus componentes/cables viven en el estado propio del
+  `NodeView`, invisibles para `describeSelection()` (que solo ve
+  selección real de ProseMirror). El puente es el mismo que ya usa la
+  pestaña contextual "Circuito" del ribbon —
+  `circuitContext.active.selected`/`.setSelectedField()`, nuevos en
+  `CircuitHandle` (`circuitContext.svelte.ts`) — así que no hizo falta
+  ningún mecanismo nuevo, solo extender uno existente.
+  - **Hallazgo real de esta porción** (no capturado por ningún test hasta
+    manejarlo a mano en el navegador): `circuitContext.svelte.ts` ya
+    desactivaba el circuito "actual" en cualquier `mousedown`/`focusin`
+    fuera de `.circuit-block` y `.ribbon` (para que un clic real en prosa
+    apagara la pestaña contextual) — el Inspector es un `<aside>` fuera
+    de ambos por diseño (misma raíz para toda selección del documento),
+    así que clickear/enfocar su propio campo "Nombre" apagaba el circuito
+    en el mismo instante en que se lo editaba. Corregido agregando
+    `.inspector` a la misma excepción que ya tenía `.ribbon` (un control
+    real del circuito que vive fuera del bloque a propósito).
+  - Selección por mouse o teclado (sin pasar por `commit()`, que ya
+    bumpeaba `activeEditorState.version` indirectamente vía la
+    transacción de ProseMirror) ahora también bumpea la versión
+    (`mousedown`/`focusin` llaman a `render()` completo en vez de solo
+    `renderShapes()`) — sin esto, el Inspector global habría seguido
+    mostrando la selección anterior hasta el próximo cambio real de
+    datos.
+- **Verificado**: `circuit.spec.ts` 62/62 (reescritos los ~30 puntos de
+  prueba que apuntaban a la franja propia, mismo comportamiento probado;
+  3 pruebas nuevas de rotulado automático), `cargo test --workspace`
+  163/163 (sin cambios en Rust — ninguna de las dos piezas lo necesita),
+  `svelte-check` 0 errores, suite Playwright completa 531/531.
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
 - Análisis nodal general para topologías con ramas paralelas o más de
@@ -621,10 +682,7 @@ de referencia (0V) sobre un nodo ya existente.
   diagnóstico explícito "no soportado", nunca un número incorrecto) —
   requiere análisis en el dominio de la frecuencia/fasores, fuera de
   alcance de `solve_series`.
-- Rotulado automático de nombres (R1, R2, … sin colisión) — hoy el
-  nombre se escribe a mano.
 - Guía visual al enganchar un cable a un terminal (como el Pendiente ya
   anotado para M12).
-- Integración con el inspector de propiedades.
 - Serialización estable a través de versiones de esquema (cuando el
   modelo deje de ser solo geometría + una expresión de valor).

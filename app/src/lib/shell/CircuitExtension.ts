@@ -121,7 +121,7 @@ export type AcSourceShape = {
     deliberadamente no está en la lista de kinds que arma `components`).
     Mantiene `name`/`valueExpr` igual que las demás para no forzar un caso
     especial en `addComponent` ni en el tipo `CircuitComponent` en general:
-    siempre vacíos, nunca mostrados ni evaluados (ver `renderFields`,
+    siempre vacíos, nunca mostrados ni evaluados (ver `PropertiesInspector.svelte`,
     `renderValueLabel`, y el propio filtro de documentSheet.ts, que ya
     salta un `name` vacío por otro motivo). */
 export type GroundShape = {
@@ -187,6 +187,33 @@ const GROUND_STEM_LENGTH = 20;
     propia o no (décima porción, ADR-0014 §Diseño). */
 function terminalCount(kind: CircuitComponentKind): 1 | 2 {
   return kind === "ground" ? 1 : 2;
+}
+
+/** Letra de rotulado por tipo (convención SPICE): fuente DC y fuente AC
+    comparten "V" — ambas son fuentes de tensión, distinguidas por su
+    `kind` real, nunca por el nombre. Tierra nunca se nombra (décima
+    porción) y no tiene entrada aquí. */
+const COMPONENT_LETTER: Record<Exclude<CircuitComponentKind, "ground">, string> = {
+  resistor: "R",
+  capacitor: "C",
+  inductor: "L",
+  source: "V",
+  acSource: "V",
+};
+
+/** Siguiente nombre libre para un componente nuevo de `kind` (décima-
+    primera porción, ADR-0014 §Pendiente "rotulado automático"): sin
+    colisión con cualquier nombre YA en uso con esa letra, puesto a mano
+    o automático — nunca reutiliza un número salteado (p. ej. si R1 se
+    renombró a mano a "R5", el próximo es "R6", no "R2"). */
+function nextComponentName(existing: CircuitComponent[], kind: CircuitComponentKind): string {
+  const letter = COMPONENT_LETTER[kind as Exclude<CircuitComponentKind, "ground">];
+  let max = 0;
+  for (const c of existing) {
+    const match = /^([A-Za-z])(\d+)$/.exec(c.name);
+    if (match && match[1] === letter) max = Math.max(max, Number(match[2]));
+  }
+  return `${letter}${max + 1}`;
 }
 
 /** Extremo VISUAL (no una terminal) del símbolo de tierra: desde su única
@@ -490,9 +517,6 @@ function createCircuitNodeView() {
     const dom = document.createElement("div");
     dom.className = "circuit-block";
 
-    const fields = document.createElement("div");
-    fields.className = "circuit-fields";
-
     const svg = document.createElementNS(svgNS, "svg") as SVGSVGElement;
     svg.setAttribute("class", "circuit-canvas");
     svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
@@ -527,7 +551,7 @@ function createCircuitNodeView() {
     liveRegion.setAttribute("role", "status");
     liveRegion.setAttribute("aria-live", "polite");
 
-    dom.append(fields, svg, liveRegion);
+    dom.append(svg, liveRegion);
 
     const commit = (next: CircuitShape[]) => {
       shapes = next;
@@ -543,107 +567,19 @@ function createCircuitNodeView() {
 
     const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
 
-    function textField(label: string, value: string, onChange: (value: string) => void): HTMLElement {
-      const wrap = document.createElement("label");
-      wrap.className = "circuit-field";
-      const span = document.createElement("span");
-      span.className = "circuit-field-label";
-      span.textContent = label;
-      const input = document.createElement("input");
-      input.type = "text";
-      input.className = "circuit-field-input";
-      input.setAttribute("aria-label", label);
-      input.value = value;
-      input.addEventListener("input", () => onChange(input.value));
-      wrap.append(span, input);
-      return wrap;
-    }
-
-    function numberField(label: string, value: number, onChange: (value: number) => void): HTMLElement {
-      const wrap = document.createElement("label");
-      wrap.className = "circuit-field";
-      const span = document.createElement("span");
-      span.className = "circuit-field-label";
-      span.textContent = label;
-      const input = document.createElement("input");
-      input.type = "number";
-      input.className = "circuit-field-input";
-      input.setAttribute("aria-label", label);
-      input.value = String(value);
-      input.addEventListener("input", () => {
-        const v = Number(input.value);
-        if (Number.isFinite(v)) onChange(v);
-      });
-      wrap.append(span, input);
-      return wrap;
-    }
-
-    /** Qué selección tiene armados los campos ahora mismo — `undefined`
-        antes del primer render (nunca coincide con nada, así que el
-        primer `renderFields()` siempre construye). Evita reconstruir el
-        DOM de los campos en cada tecla: `replace()` llama a `commit()`,
-        que dispara `update()` → `render()` → `renderFields()` por cada
-        evento `input` — reconstruir siempre (`fields.replaceChildren()`
-        incondicional) destruye el `<input>` que el usuario está
-        escribiendo y le hace perder el foco a la primera tecla
-        (encontrado en la revisión final de esta porción: con
-        `locator.fill()`, que pone el valor entero de una vez, las
-        pruebas nunca lo notaron). */
-    let fieldsForSelection: string | null | undefined;
-
-    function renderFields() {
+    /** Único punto de edición de Nombre/Valor/X/Y de la forma seleccionada
+        (décima-primera porción, ADR-0014 §Pendiente "integración con el
+        inspector"): antes vivía en una franja propia dentro de este
+        bloque, ahora en el Inspector global (`PropertiesInspector.svelte`,
+        vía `circuitContext.active.selected`/`setSelectedField`), igual
+        criterio que tabla/imagen/cálculo, que nunca tuvieron una franja
+        propia. Sin efecto sobre un cable (nunca tiene estos campos). */
+    function setSelectedField(
+      patch: Partial<{ x: number; y: number; name: string; valueExpr: string }>,
+    ) {
       const shape = selectedShape();
-      const key = !shape ? null : shape.id;
-      if (key === fieldsForSelection) {
-        // Misma selección que ya tiene sus campos armados: solo refrescar
-        // los que NO tienen el foco (p. ej. X/Y tras un arrastre), para
-        // que escribir en Nombre/Valor nunca se interrumpa a sí mismo.
-        if (shape && shape.kind !== "wire") {
-          const inputs = fields.querySelectorAll<HTMLInputElement>(".circuit-field-input");
-          const [xInput, yInput, nameInput, valueInput] = inputs;
-          if (document.activeElement !== xInput) xInput.value = String(shape.x);
-          if (document.activeElement !== yInput) yInput.value = String(shape.y);
-          // Tierra (décima porción): solo X/Y existen (ver más abajo) —
-          // nunca nombre ni valor, sin segundo par de `<input>` que leer.
-          if (shape.kind !== "ground") {
-            if (document.activeElement !== nameInput) nameInput.value = shape.name;
-            if (document.activeElement !== valueInput) valueInput.value = shape.valueExpr;
-          }
-        }
-        return;
-      }
-      fieldsForSelection = key;
-      fields.replaceChildren();
-      if (!shape) {
-        const hint = document.createElement("span");
-        hint.className = "circuit-no-selection";
-        hint.textContent = m.circuit.noSelection;
-        fields.append(hint);
-        return;
-      }
-      if (shape.kind === "wire") {
-        const info = document.createElement("span");
-        info.className = "circuit-no-selection";
-        info.textContent = m.circuit.wireSelected;
-        fields.append(info);
-        return;
-      }
-      const replace = (patch: Partial<CircuitComponent>) =>
-        commit(shapes.map((s) => (s.id === shape.id ? ({ ...s, ...patch } as CircuitShape) : s)));
-      fields.append(
-        numberField(m.circuit.x, shape.x, (x) => replace({ x })),
-        numberField(m.circuit.y, shape.y, (y) => replace({ y })),
-      );
-      // Tierra (décima porción, ADR-0014 §Diseño): nunca nombre ni valor —
-      // no es una cantidad física, mostrar esos campos para algo que no
-      // tiene ninguno sería la funcionalidad decorativa que el proyecto
-      // prohíbe.
-      if (shape.kind !== "ground") {
-        fields.append(
-          textField(m.circuit.fieldName, shape.name, (name) => replace({ name })),
-          textField(m.circuit.fieldValue, shape.valueExpr, (valueExpr) => replace({ valueExpr })),
-        );
-      }
+      if (!shape || shape.kind === "wire") return;
+      commit(shapes.map((s) => (s.id === shape.id ? ({ ...s, ...patch } as CircuitShape) : s)));
     }
 
     /** Símbolo de dos placas paralelas perpendiculares a la línea entre
@@ -1244,10 +1180,10 @@ function createCircuitNodeView() {
 
     const render = () => {
       renderShapes();
-      renderFields();
-      // La pestaña contextual "Circuito" (ribbonLayout.ts) lee
-      // `circuitContext.active.{wireMode,canRotate,canDelete}` a través de
-      // comandos cuyo `isEnabled`/`checked` Svelte solo reevalúa cuando
+      // La pestaña contextual "Circuito" (ribbonLayout.ts) y el Inspector
+      // global (`circuitContext.active.{wireMode,canRotate,canDelete,
+      // selected}`) leen este estado a través de comandos/`$derived` cuyo
+      // `isEnabled`/`checked`/valor Svelte solo reevalúa cuando
       // `activeEditorState.version` cambia — igual mecanismo genérico que
       // ya usa `format.bold` para la selección de texto, reusado aquí para
       // estado que nunca pasa por una transacción de ProseMirror (modo
@@ -1308,7 +1244,6 @@ function createCircuitNodeView() {
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;
       commit(shapes.map((s) => (s.id === moved.id ? moved : s)));
-      renderFields();
     };
 
     /** Segundo clic del modo "Cable" sobre un terminal DISTINTO del
@@ -1365,8 +1300,12 @@ function createCircuitNodeView() {
       const target = (event.target as Element).closest("[data-shape-id]");
       const id = target?.getAttribute("data-shape-id") ?? null;
       setSelected(id);
-      renderFields();
-      renderShapes();
+      // `render()` (no solo `renderShapes()`) — una selección por mouse
+      // nunca pasa por `commit()`, así que es la única llamada que bumpea
+      // `activeEditorState.version` para este clic; sin eso, el Inspector
+      // global (décima-primera porción) seguiría mostrando la selección
+      // VIEJA hasta el próximo cambio real de datos.
+      render();
       if (!id) return;
       const shape = shapes.find((s) => s.id === id);
       if (!shape || shape.kind === "wire") return;
@@ -1392,8 +1331,10 @@ function createCircuitNodeView() {
       const id = target?.getAttribute("data-shape-id") ?? null;
       if (!id || id === getSelected()) return;
       setSelected(id);
-      renderFields();
-      renderShapes();
+      // Mismo motivo que en el `mousedown` de arriba: bumpea
+      // `activeEditorState.version` para que el Inspector global vea esta
+      // selección hecha por teclado (Tab), no solo la de mouse.
+      render();
     });
 
     // Cuarta porción: Enter/Espacio sobre una terminal enfocada equivale
@@ -1481,7 +1422,9 @@ function createCircuitNodeView() {
     function addComponent(kind: CircuitComponentKind) {
       const { x, y } = nextComponentPosition();
       const id = newId();
-      commit([...shapes, { id, kind, x, y, rotation: 0, name: "", valueExpr: "" }]);
+      const existing = shapes.filter((s): s is CircuitComponent => s.kind !== "wire");
+      const name = kind === "ground" ? "" : nextComponentName(existing, kind);
+      commit([...shapes, { id, kind, x, y, rotation: 0, name, valueExpr: "" }]);
       setSelected(id);
       render();
       // Hallazgo real (no del refactor de ribbon): si un borrado previo
@@ -1514,6 +1457,13 @@ function createCircuitNodeView() {
         return !!getSelected();
       },
       deleteSelected,
+      get selected() {
+        const shape = selectedShape();
+        if (!shape) return null;
+        if (shape.kind === "wire") return { kind: "wire" as const };
+        return { kind: shape.kind, x: shape.x, y: shape.y, name: shape.name, valueExpr: shape.valueExpr };
+      },
+      setSelectedField,
     };
     registerCircuitHandle(dom, handle);
     consumePendingCircuitActivation(node.attrs.id, handle);

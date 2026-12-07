@@ -186,11 +186,16 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      de `solve_circuits` sin cambios en Rust — ya no está en la lista
      blanca de `kind`s que arma `documentSheet.ts`; símbolo IEEE 315/
      ANSI Y32.2 — última pieza para el Ejemplo A completo de
-     PRODUCT_VISION.md)~~ hechas (ADR-0014); pendiente: análisis nodal
-     general (depende de la infraestructura de sistemas de ecuaciones de
-     M15), resolución real de capacitor/inductor/fuente AC en un lazo,
-     rotulado automático de nombres, integración con el inspector de
-     propiedades (ver ADR-0014 §Pendiente).
+     PRODUCT_VISION.md)~~ y ~~décima-primera porción (rotulado automático
+     — letra fija por tipo, fuente DC y AC comparten contador de "V",
+     sin colisión con nombres ya en uso; e integración con el Inspector
+     global — Nombre/Valor/X/Y de la forma seleccionada se editan en
+     `PropertiesInspector.svelte`, nunca más en una franja propia dentro
+     del bloque, mismo criterio que tabla/imagen/cálculo)~~ hechas
+     (ADR-0014); pendiente: análisis nodal general (depende de la
+     infraestructura de sistemas de ecuaciones de M15), resolución real
+     de capacitor/inductor/fuente AC en un lazo, guía visual al enganchar
+     un cable (ver ADR-0014 §Pendiente).
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
    word" — cerrar los huecos de paridad con Word documentados en

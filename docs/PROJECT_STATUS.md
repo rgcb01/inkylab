@@ -3992,7 +3992,7 @@ desactivar snapping, conectores arrastrables desde el borde,
 restricciones explícitas, cotas con unidad real, integración con el
 inspector de propiedades.
 
-## M13: ingeniería eléctrica — primera a décima porción (esta sesión, ADR-0014)
+## M13: ingeniería eléctrica — primera a décima-primera porción (esta sesión, ADR-0014)
 
 Primer registro de M13 en este archivo (las sesiones de M13 hasta ahora
 reportaron solo en ADR-0014, nunca aquí — hueco de documentación cerrado
@@ -4061,11 +4061,24 @@ con esta entrada). El usuario eligió **esquemático primero**
   `circuit.spec.ts` 63/63, `circuit.rs` 17/17, `cargo test --workspace`
   163/163, suite Playwright completa 529/529. Detalle completo en
   ADR-0014 §Décima porción.
+- **Décima-primera porción** (2026-12-06): rotulado automático (letra
+  fija por tipo — R/C/L/V, fuente DC y AC comparten contador de "V" —
+  sin colisión con nombres ya en uso) e integración con el Inspector
+  global: Nombre/Valor/X/Y de la forma seleccionada se editan ahora en
+  `PropertiesInspector.svelte`, nunca más en una franja propia dentro del
+  bloque — mismo criterio que tabla/imagen/cálculo. Cierra las dos
+  últimas piezas chicas de "Pendiente" para M13. Hallazgo real: el
+  Inspector es un `<aside>` fuera de `.circuit-block`/`.ribbon`, así que
+  clickear su propio campo "Nombre" apagaba el circuito actual en el
+  mismo instante en que se lo editaba — corregido agregando `.inspector`
+  a la excepción que ya tenía `.ribbon` en `circuitContext.svelte.ts`.
+  Verificado: `circuit.spec.ts` 62/62, `cargo test --workspace` 163/163
+  (sin cambios en Rust), `svelte-check` 0 errores, suite Playwright
+  completa 531/531. Detalle completo en ADR-0014 §Décima-primera porción.
 - **Pendiente**: análisis nodal general (depende de M15), resolución real
   de capacitor/inductor/fuente AC en un lazo (dominio de
-  frecuencia/fasores), rotulado automático de nombres, integración con
-  el inspector de propiedades — ver ADR-0014 §Pendiente para el detalle
-  completo.
+  frecuencia/fasores), guía visual al enganchar un cable — ver ADR-0014
+  §Pendiente para el detalle completo.
 
 ## Cómo reanudar
 
@@ -4095,9 +4108,9 @@ detalle de cada una.
 
 **Addendum al 2026-12-06**: el resumen de arriba quedó fijado al
 2026-11-30 — desde entonces, el trabajo activo es **M13 (ingeniería
-eléctrica)**, diez porciones hechas (ver "M13: ingeniería eléctrica —
-primera a décima porción" más abajo y ADR-0014; §Milestone actual arriba
-del todo sigue sin actualizarse para reflejar esto).
+eléctrica)**, once porciones hechas (ver "M13: ingeniería eléctrica —
+primera a décima-primera porción" más abajo y ADR-0014; §Milestone actual
+arriba del todo sigue sin actualizarse para reflejar esto).
 
 **Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,
 DATASET_DESIGN.md y RIBBON_SPEC.md §9 para el detalle completo): validación
