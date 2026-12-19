@@ -35,7 +35,10 @@ export type CircuitComponentSolution = {
 export type CircuitSolution = {
   id: string;
   /** Ausente mientras no hay resultado (p. ej. el circuito no tiene
-      cables todavía — `circuitSolvePlugin` nunca lo manda a resolver). */
+      cables todavía — `circuitSolvePlugin` nunca lo manda a resolver).
+      También ausente con un resultado de análisis nodal (décima-quinta
+      porción, ramas en paralelo o varias fuentes): ahí no existe una sola
+      corriente del lazo, cada componente trae la suya. */
   current?: FormattedQuantity;
   components: CircuitComponentSolution[];
   error: string | null;

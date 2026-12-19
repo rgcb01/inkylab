@@ -1948,3 +1948,91 @@ test("renombrar a mano con un número salteado no se repite: el próximo agregad
   await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
   await expect(inspector(page).getByLabel("Nombre")).toHaveValue("R6");
 });
+
+/**
+ * Análisis nodal (M13, décima-quinta porción, ADR-0014): con ramas en
+ * paralelo `solve_circuits` ya no da "no soportado" — devuelve una
+ * corriente POR componente y ninguna corriente de lazo (`current: null`).
+ * El álgebra real (MNA) está probada en circuit/nodal.rs y en el
+ * despachador de lib.rs; esta prueba solo cubre el cableado del lado
+ * cliente: que la fuente muestre la corriente que ella entrega (no una de
+ * lazo inexistente), que cada pasivo muestre su caída Y su propia
+ * corriente, y que la región en vivo lo anuncie por componente.
+ */
+test("un resultado nodal (ramas en paralelo) muestra la corriente de cada componente, no una del lazo", async ({
+  page,
+}) => {
+  await installCircuitSheetMock(page, {
+    "R1 := 1 kΩ": { value: 1000, displayValue: 1, unit: "kΩ", defines: "R1" },
+    "R2 := 2 kΩ": { value: 2000, displayValue: 2, unit: "kΩ", defines: "R2" },
+    "V1 := 5 V": { value: 5, unit: "V", defines: "V1" },
+  });
+  // Reemplaza solo `solve_circuits` por la forma exacta de un resultado
+  // nodal de Rust (5 V sobre 1 kΩ ‖ 2 kΩ).
+  await page.addInitScript(() => {
+    type Internals = { invoke: (cmd: string, args: Record<string, unknown>) => Promise<unknown> };
+    const w = window as unknown as { __TAURI_INTERNALS__: Internals; __nodalRequests: number };
+    const base = w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__);
+    w.__nodalRequests = 0;
+    w.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+      if (cmd !== "solve_circuits") return base(cmd, args);
+      w.__nodalRequests += 1;
+      const req = args as {
+        circuits: { id: string; components: { id: string; name: string }[] }[];
+      };
+      const byName: Record<string, [number, number, string, number | null]> = {
+        V1: [0.0075, 7.5, "mA", null],
+        R1: [0.005, 5, "mA", 5],
+        R2: [0.0025, 2.5, "mA", 5],
+      };
+      return req.circuits.map((c) => ({
+        id: c.id,
+        current: null,
+        currentDisplay: null,
+        currentUnit: null,
+        currentPhaseDeg: null,
+        components: c.components.map((comp) => {
+          const [current, shown, unit, drop] = byName[comp.name] ?? [0, 0, "A", null];
+          return {
+            id: comp.id,
+            current,
+            currentDisplay: shown,
+            currentUnit: unit,
+            currentPhaseDeg: null,
+            voltageDrop: drop,
+            voltageDropDisplay: drop,
+            voltageDropUnit: drop === null ? null : "V",
+            voltageDropPhaseDeg: null,
+          };
+        }),
+        error: null,
+      }));
+    };
+  });
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertCircuit(page);
+  await clickRibbonCommand(page, "Agregar resistencia", "Insertar");
+  await inspector(page).getByLabel("Valor").fill("2 kΩ");
+
+  await clickRibbonCommand(page, "Cable", "Edición");
+  await clickTerminal(page, ".circuit-source", "a");
+  await clickTerminal(page, ".circuit-resistor", "a", 0);
+  await clickTerminal(page, ".circuit-source", "b");
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-resistor", "a", 0);
+  await clickTerminal(page, ".circuit-resistor", "a", 1);
+  await clickTerminal(page, ".circuit-resistor", "b", 0);
+  await clickTerminal(page, ".circuit-resistor", "b", 1);
+
+  const results = blocks(page).locator(".circuit-result");
+  await expect(results.filter({ hasText: "I = 7.5 mA" })).toHaveText("I = 7.5 mA");
+  await expect(results.filter({ hasText: "I = 5 mA" })).toHaveText("V = 5 V · I = 5 mA");
+  await expect(results.filter({ hasText: "I = 2.5 mA" })).toHaveText("V = 5 V · I = 2.5 mA");
+  await expect(blocks(page).locator(".circuit-diagnostic")).toHaveCount(0);
+  await expect(blocks(page).locator(".circuit-live-region")).toHaveText(
+    /R1: I = 5 mA, V = 5 V.*R2: I = 2.5 mA, V = 5 V/,
+  );
+  await expect(blocks(page).locator(".circuit-live-region")).toContainText("V1: I = 7.5 mA");
+});

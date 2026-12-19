@@ -6,19 +6,24 @@
 
 ## Milestone actual
 
-**M10.5d — cierre de implementación M10: fusionado e integrado**
-(2026-11-30; PR #13–#28, 28 PRs en total desde B01, todos fusionados en
-`main`, CI verde en cada uno; último esquema integrado: 16). Esta rama
-optimizó la resolución mediante índice de documento inmutable y comparte
-una validación Rust por dataset y lote de evaluación; añade pruebas de 20
-gráficas y 1000 celdas. Re-verificado en esta sesión tras traer el
-trabajo: 152 pruebas Rust, `eslint`/`svelte-check` limpios, 456 Playwright
-— todo en verde. **No declarado**, y sigue siendo así tras la fusión:
-validación nativa real (WebView2, portapapeles, impresión, round-trip de
-archivo real y benchmark de rendimiento) de este tramo completo, hecha
-hasta ahora solo con IPC/disco simulados en CI. Cortar/pegar una tabla
-sigue creando una identidad de dataset independiente; las gráficas no se
-reasignan automáticamente. Ver DATASET_DESIGN.md.
+**M13 — Ingeniería eléctrica: implementación completa, cierre formal
+pendiente de validación nativa** (2026-12-19). Quince porciones: el
+esquemático semántico (R, C, L, fuentes DC/AC, tierra, cables por
+referencia, puntos de unión, snapping, teclado, Inspector, pestaña
+contextual "Circuito") y la resolución en Rust de circuitos serie
+DC/AC/estado estable. La décima-quinta porción agrega el análisis nodal
+general, para ramas en paralelo y varias fuentes. Verificado en esta
+sesión: `cargo test --workspace` 228/228, `svelte-check` 0 errores,
+`eslint` limpio. En Playwright (Chromium para Linux) pasaron 532 de
+538 pruebas; las 6 de `gallery.spec.ts` fallaron porque el repositorio
+solo tiene capturas de referencia de Windows. Comparadas contra
+referencias de Linux generadas en esa corrida, pasaron en una corrida
+aparte; las referencias se borraron después. **Falta** validar la décima-quinta porción en la
+app nativa (WebView2), que solo puede hacerse en Windows. Detalle en
+"M13: ingeniería eléctrica" más abajo y en ADR-0014.
+
+El estado de M10.5d que estaba aquí antes (2026-11-30) se conserva en el
+historial de hitos y en "Cómo reanudar".
 
 ### Historial de hitos (estados al momento de su implementación)
 
@@ -3992,7 +3997,7 @@ desactivar snapping, conectores arrastrables desde el borde,
 restricciones explícitas, cotas con unidad real, integración con el
 inspector de propiedades.
 
-## M13: ingeniería eléctrica — primera a décima-cuarta porción (esta sesión, ADR-0014)
+## M13: ingeniería eléctrica — primera a décima-quinta porción (ADR-0014)
 
 Primer registro de M13 en este archivo (las sesiones de M13 hasta ahora
 reportaron solo en ADR-0014, nunca aquí — hueco de documentación cerrado
@@ -4119,9 +4124,45 @@ con esta entrada). El usuario eligió **esquemático primero**
   resolución real, y 2 nuevas), suite Playwright completa 537/537 (sin
   cambios, las pruebas de capacitor/inductor mockean `solve_circuits` en
   el límite de IPC). Detalle completo en ADR-0014 §Décima-cuarta porción.
-- **Pendiente**: análisis nodal general (depende de la infraestructura de
-  sistemas de ecuaciones de M15) — única pieza de "Pendiente" de M13 que
-  sigue abierta, ver ADR-0014 §Pendiente para el detalle completo.
+- **Décima-quinta porción** (2026-12-19): análisis nodal general. El
+  usuario pidió terminar M13, así que el análisis nodal se adelantó
+  desde M15 con un solver lineal mínimo y privado
+  (`crates/engineering-core/src/circuit/nodal.rs`). M15 podrá
+  reemplazarlo sin cambiar `solve_nodal`.
+  - **Método**: análisis nodal modificado (MNA), DC y AC, con
+    eliminación gaussiana con pivoteo parcial y equilibrado de filas.
+    Pivote nulo o residuo relativo mayor que `1e-9` da un diagnóstico
+    nuevo, "circuito indeterminado", nunca un número.
+  - **Despachador**: el solver serie corre primero, como antes. Solo si
+    responde "rama en paralelo", "más de una fuente" o "más de un
+    capacitor" se reintenta con el nodal.
+  - **Diagnósticos nuevos**: fuentes DC y AC juntas, y fuentes AC con
+    frecuencias distintas.
+  - **UI**: con un resultado nodal no hay corriente de lazo. Cada fuente
+    muestra la corriente que entrega y cada pasivo "V = … · I = …"; la
+    región en vivo lo anuncia por componente.
+  - **Verificado**: `nodal.rs` 21/21, con resultados analíticos
+    conocidos y verificaciones cruzadas de KCL/KVL y contra
+    `solve_series`. `lib.rs` 21/21 (4 pruebas nuevas del despachador),
+    `cargo test --workspace` 228/228, `svelte-check` 0 errores, `eslint`
+    limpio. `circuit.spec.ts` suma una prueba E2E nueva: falla sin el
+    cambio de frontend y pasa con él. Playwright completo: 538 pruebas.
+    Pasaron 532; las 6 de `gallery.spec.ts` fallaron solo porque el
+    repositorio no tenía capturas de referencia para Linux (Playwright
+    las generó en esa corrida). Comparadas contra esas capturas
+    generadas en la misma corrida pasaron 13/13; después se borraron.
+  - **Inspección visual** (Chromium, Linux): la línea de resultado de un
+    componente horizontal se dibuja encima del cable y del símbolo. Ya
+    pasaba con los solvers serie y con el texto más largo del nodal se
+    nota más (ADR-0014 §Pendiente).
+  - **Inestabilidad que ya existía, no de esta porción**: la prueba "pasar
+    el mouse sobre una terminal en modo Cable la resalta…" falla de
+    forma intermitente en Chromium Linux. Repetida 6 veces, falló 4 en la
+    versión base y 2 con este cambio.
+- **Pendiente**: validación nativa (WebView2) de la décima-quinta
+  porción; superposición (DC+AC, frecuencias distintas, fase propia de
+  la fuente AC); solapamiento de etiquetas en componentes horizontales.
+  Ver ADR-0014 §Pendiente.
 
 ## Cómo reanudar
 
@@ -4149,14 +4190,14 @@ porciones hechas (la sexta, redimensionar un rectángulo con manijas,
 también esta sesión) — ver sus secciones propias más abajo para el
 detalle de cada una.
 
-**Addendum al 2026-12-07**: el resumen de arriba quedó fijado al
-2026-11-30 — desde entonces, el trabajo activo es **M13 (ingeniería
-eléctrica)**, catorce porciones hechas (ver "M13: ingeniería eléctrica —
-primera a décima-cuarta porción" más abajo y ADR-0014; §Milestone actual
-arriba del todo sigue sin actualizarse para reflejar esto). Única pieza
-de "Pendiente" de M13 que sigue abierta: análisis nodal general,
-diferido hasta que exista la infraestructura de sistemas de ecuaciones
-de M15.
+**Addendum al 2026-12-19**: el resumen de arriba quedó fijado al
+2026-11-30. Desde entonces el trabajo activo fue **M13 (ingeniería
+eléctrica)**, con quince porciones hechas e implementación completa,
+incluido el análisis nodal general (ver "M13: ingeniería eléctrica"
+más abajo y ADR-0014). §Milestone actual, arriba del todo, ya refleja
+este estado. Para cerrar M13 formalmente falta la validación nativa en
+Windows de la décima-quinta porción. El siguiente milestone del
+ROADMAP es M14 (mecánica) o M15 (cómputo numérico); falta elegirlo.
 
 **Pendiente real, no exhaustivo** (ver ADR-0010/0011/0013 §Pendiente,
 DATASET_DESIGN.md y RIBBON_SPEC.md §9 para el detalle completo): validación

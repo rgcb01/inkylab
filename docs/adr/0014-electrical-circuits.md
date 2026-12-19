@@ -20,8 +20,10 @@ análisis fasorial, ver "Décima-segunda porción" abajo), la décima-
 tercera porción (2026-12-06: guía visual al enganchar un cable a un
 terminal, ver "Décima-tercera porción" abajo) y la décima-cuarta porción
 (2026-12-07: resolución de estado estable DC con capacitor/inductor
-presente, ver "Décima-cuarta porción" abajo) — sin análisis nodal
-general todavía, diferido a M15 (ver "Pendiente").
+presente, ver "Décima-cuarta porción" abajo) y la décima-quinta porción
+(2026-12-19: análisis nodal general para ramas en paralelo y varias
+fuentes, ver "Décima-quinta porción" abajo — adelantado desde M15 a
+pedido del usuario, con un solver lineal mínimo propio de M13).
 
 ## Contexto
 
@@ -861,13 +863,84 @@ AC se resuelve de verdad mediante análisis fasorial.
   frontend: las pruebas de capacitor/inductor existentes mockean
   `solve_circuits` en el límite de IPC, nunca ejercitan el core real).
 
+## Décima-quinta porción: análisis nodal general (2026-12-19)
+
+- **Decisión**: el usuario pidió terminar M13 ("Haz M13") y la única
+  pieza pendiente era el análisis nodal, diferido hasta que M15 tuviera
+  infraestructura de sistemas de ecuaciones. Se adelanta con un solver
+  lineal **mínimo y privado** (`circuit/nodal.rs::solve_dense`), sin
+  exponerlo como API general: M15 puede reemplazarlo sin tocar el
+  contrato de `solve_nodal`. Los tres solvers serie quedan intactos.
+- **Método**: análisis nodal modificado (MNA). Incógnitas: tensión de
+  cada nodo menos uno de referencia (terminal `b` de la primera fuente;
+  solo se muestran diferencias de tensión, así que la elección no
+  cambia ningún resultado) más una corriente por "rama": fuentes de
+  tensión y pasivos de impedancia nula (0 Ω, inductor en DC o con
+  `L = 0`). Los demás pasivos aportan su admitancia (`1/R`, `jωC`,
+  `1/(jωL)`); el capacitor en DC no aporta nada (abierto). El sistema
+  es complejo en los dos dominios (DC con parte imaginaria nula).
+- **Solver y estado final** (skill scientific-computing): eliminación
+  gaussiana con pivoteo parcial y equilibrado de filas. Es un método
+  directo, sin iteraciones ni criterio de convergencia, y determinista.
+  Su resultado se verifica siempre: pivote menor que `1e-13` (tras
+  equilibrar) o residuo relativo `‖Ax−b‖∞ / (‖A‖∞‖x‖∞ + ‖b‖∞)` mayor que
+  `1e-9` → `CircuitError::Indeterminate`, nunca un número. Casos
+  cubiertos: fuentes en paralelo (en conflicto o iguales: el reparto de
+  corriente no está determinado), fuente puenteada por 0 Ω, nodo
+  aislado por capacitores en DC.
+- **Convenciones de signo**: el terminal `a` de una fuente es el polo +
+  (placa larga). La corriente de una fuente es la que entrega por `a`;
+  en DC puede ser negativa (absorbe energía, p. ej. la fuente menor de
+  dos que se oponen). Un pasivo en DC muestra magnitudes (en un pasivo
+  la corriente va siempre del potencial mayor al menor; mismo formato
+  que los solvers serie). Un pasivo en AC muestra el fasor de `a` a `b`
+  relativo a la referencia de fase.
+- **Alcance deliberado**: todas las fuentes AC con fase 0° (no existe
+  todavía un campo de fase) y la misma frecuencia
+  (`MixedFrequencies`, tolerancia relativa `1e-12`); fuentes DC y AC
+  juntas necesitan superposición (`MixedSourceTypes`). Las
+  precondiciones de topología son las mismas que en los solvers serie:
+  terminal suelta o piezas desconectadas → `Open`; un componente
+  puenteado por un cable → `Short`.
+- **Despachador (`lib.rs::solve_circuits`)**: el solver serie que
+  corresponda corre primero, igual que antes. Solo si responde
+  `Parallel`, `MultipleSources` o `MultipleCapacitors` se reintenta con
+  `solve_nodal`. Con dos capacitores en el mismo lazo DC, el nodal da
+  `Indeterminate` (el nodo entre ellos flota) y se conserva el
+  diagnóstico original, que es más específico. El resultado nodal no
+  trae corriente de lazo (`current: null`): cada componente lleva la suya.
+- **UI**: con un resultado nodal, cada fuente muestra la corriente que
+  entrega y cada pasivo "V = … · I = …"; la región en vivo anuncia
+  "R1: I = …, V = …" por componente. Un resultado serie se ve igual que
+  antes.
+- **Verificado**: `circuit/nodal.rs` 21/21, con casos de resultado
+  analítico conocido: paralelo, divisor con carga, dos fuentes por
+  superposición con una que absorbe, fuentes en serie aditivas y
+  opuestas, puente de Wheatstone equilibrado, RC paralelo en cuadratura,
+  tanque LC en resonancia, inductor/capacitor en DC en paralelo y 0 Ω
+  como cable ideal. También hay verificaciones cruzadas: KCL en cada
+  nodo y KVL de una escalera de 6 peldaños con valores no redondos, el
+  nodal contra `solve_series` en un lazo simple, y un rango de diez
+  órdenes de magnitud (1 mΩ ‖ 10 MΩ). Además: `lib.rs` 21/21 (4 pruebas
+  nuevas del despachador), `cargo test --workspace` 228/228 y una prueba
+  E2E nueva (falla sin el cambio de frontend, pasa con él).
+  Inspección visual en Chromium (Linux): ver "Pendiente".
+
 ## Pendiente (fuera de esta ADR hasta ahora)
 
-- Análisis nodal general para topologías con ramas paralelas o más de
-  una fuente — queda para cuando exista la infraestructura de sistemas
-  de ecuaciones de M15 (Cómputo numérico). La segunda porción ya
-  diagnostica esos casos explícitamente (no los calcula mal), solo no
-  los resuelve todavía. Única pieza de "Pendiente" de M13 que sigue
-  abierta tras la décima-cuarta porción.
+- Validación nativa (WebView2, Windows) de la décima-quinta porción.
+- Etiquetas de resultado de un componente **horizontal**: la línea de
+  resultado (`circuit-result`) se dibuja a `mid.y + 2`, encima del
+  cable y del símbolo. Ya pasaba con "V = 5 V" de los solvers serie
+  (`docs/screenshots/circuit-native-solved.png` solo muestra
+  componentes verticales); con "V = … · I = …" del nodal se nota más.
+- Superposición: fuentes DC y AC juntas, fuentes AC de frecuencias
+  distintas, y un campo de fase propio para la fuente AC.
+- Simulación transitoria desde el esquemático. El gráfico de respuesta
+  de voltaje del Ejemplo A (PRODUCT_VISION.md) se arma hoy con un
+  cálculo `τ = R·C` y una gráfica de M11 que referencian las variables
+  del esquemático, no con el solver de circuitos.
+- Reemplazar `nodal.rs::solve_dense` por la infraestructura general de
+  M15 cuando exista.
 - Serialización estable a través de versiones de esquema (cuando el
   modelo deje de ser solo geometría + una expresión de valor).

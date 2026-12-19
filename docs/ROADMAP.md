@@ -54,7 +54,7 @@ vive en [PROJECT_STATUS.md](PROJECT_STATUS.md) §Milestone actual.
 | M04–M06 | Motor documental, paginación/zoom, persistencia. Guardado y recuperación sin pérdidas. | M | **Hecho — M04, M05 y M06 cerrados** |
 | M07–M09 | Autoría matemática, unidades y grafo reactivo. Alcances, errores y actualización selectiva (ADR-0007). | M | **Hecho — M07, M08 y M09 cerrados** |
 | M10–M12 | Tablas, gráficas y diagramas vectoriales. Contenido científico editable y exportable. | L | Parcial — **M10 hecho** (fórmulas/referencias en tablas); **M11 en progreso** (función con referencias a cálculos, dataset de puntos propios, personalización y gráfico de barras hechos; dispersión con regresión pendiente); **M12 en progreso** (arquitectura, formas simples seleccionables, snapping a grilla/otras formas/ángulos y conectores hechos; restricciones pendientes) |
-| M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Parcial — **M13 en progreso** (esquemático semántico, resolución de circuito serie DC/AC/estado-estable-reactivo, snapping, accesibilidad por teclado y guía visual de enganche hechos; solo falta análisis nodal general, diferido hasta que exista la infraestructura de M15) |
+| M13–M15 | Electrónica, mecánica y métodos numéricos. Casos de referencia por dominio. | XL | Parcial — **M13 implementado** (esquemático semántico, resolución serie DC/AC/estado-estable-reactivo, análisis nodal general para ramas en paralelo y varias fuentes, snapping, accesibilidad por teclado y guía visual de enganche; falta la validación nativa en Windows de la última porción para cerrarlo formalmente). M14–M15 sin empezar |
 | M16–M17 | Módulos e ingeniería de semiconductores. Prueba real de instalación independiente. | XL | Pendiente |
 | M18–M20 | Publicación, laboratorio y visualización avanzada, priorizando lo útil. | L | Pendiente |
 | M21–M23 | Extensiones, CLI/headless y multiplataforma. SDK y paquetes versionados. | L | Pendiente |
@@ -205,9 +205,12 @@ este alcance: MASTER_DESIGN_AUDIT.md §08.
      porción (resolución de estado estable DC con capacitor/inductor
      presente, sin fuente AC — `solve_series_dc_steady_state` nuevo y
      separado; inductor como cable ideal, capacitor bloquea DC por
-     completo; acotado a 0 o 1 capacitor)~~ hechas (ADR-0014); pendiente:
-     análisis nodal general, diferido hasta que exista la infraestructura
-     de sistemas de ecuaciones de M15 (ver ADR-0014 §Pendiente).
+     completo; acotado a 0 o 1 capacitor)~~ y ~~décima-quinta porción
+     (análisis nodal modificado para ramas en paralelo y varias fuentes,
+     DC y AC, con un solver lineal mínimo propio que M15 podrá
+     reemplazar)~~ hechas (ADR-0014); pendiente: validación nativa en
+     Windows de la décima-quinta porción, superposición DC+AC y
+     frecuencias mixtas (ver ADR-0014 §Pendiente).
 
 9. **Fase Word** (decidido con el usuario, 2026-11-29: "termina la fase de
    word" — cerrar los huecos de paridad con Word documentados en

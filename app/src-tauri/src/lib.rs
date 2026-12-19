@@ -426,8 +426,9 @@ fn solve_circuits(
     locale: Option<String>,
 ) -> Vec<CircuitResultDto> {
     use engineering_core::circuit::{
-        CircuitError, CircuitSolution, ComponentKind, PhasorQuantity, SeriesComponent, SeriesWire,
-        Terminal2, solve_series, solve_series_ac, solve_series_dc_steady_state,
+        CircuitError, CircuitSolution, ComponentKind, NodalSolution, PhasorQuantity, SeriesComponent,
+        SeriesWire, Terminal2, solve_nodal, solve_series, solve_series_ac,
+        solve_series_dc_steady_state,
     };
     use engineering_core::expression::Lang;
     use engineering_core::sheet::{SheetBlock, evaluate_sheet};
@@ -572,7 +573,7 @@ fn solve_circuits(
                 });
                 (p.magnitude, shown, unit, p.phase_deg)
             };
-            if is_ac {
+            let series: Result<CircuitResultDto, CircuitError> = if is_ac {
                 match solve_series_ac(&components, &wires) {
                     Ok(sol) => {
                         let (current, current_display, current_unit, current_phase_deg) =
@@ -603,25 +604,17 @@ fn solve_circuits(
                                 }
                             })
                             .collect();
-                        CircuitResultDto {
-                            id: req.id,
+                        Ok(CircuitResultDto {
+                            id: req.id.clone(),
                             current: Some(current),
                             current_display: Some(current_display),
                             current_unit: Some(current_unit),
                             current_phase_deg: Some(current_phase_deg),
                             components,
                             error: None,
-                        }
+                        })
                     }
-                    Err(e) => CircuitResultDto {
-                        id: req.id,
-                        current: None,
-                        current_display: None,
-                        current_unit: None,
-                        current_phase_deg: None,
-                        components: Vec::new(),
-                        error: Some(e.message(lang)),
-                    },
+                    Err(e) => Err(e),
                 }
             } else {
                 let solve: fn(&[SeriesComponent], &[SeriesWire]) -> Result<CircuitSolution, CircuitError> =
@@ -660,26 +653,124 @@ fn solve_circuits(
                                 }
                             })
                             .collect();
-                        CircuitResultDto {
-                            id: req.id,
+                        Ok(CircuitResultDto {
+                            id: req.id.clone(),
                             current: Some(sol.current.value),
                             current_display: Some(current_display),
                             current_unit: Some(current_unit),
                             current_phase_deg: None,
                             components,
                             error: None,
-                        }
+                        })
                     }
-                    Err(e) => CircuitResultDto {
-                        id: req.id,
+                    Err(e) => Err(e),
+                }
+            };
+            // Décima-quinta porción (ADR-0014): lo que los solvers serie
+            // declaran fuera de su alcance por TOPOLOGÍA (rama paralela,
+            // varias fuentes, varios capacitores — que en un circuito con
+            // ramas pueden estar en ramas distintas) se reintenta con el
+            // análisis nodal general. Cualquier otro diagnóstico (abierto,
+            // corto, unidad, signo) queda tal cual: el nodal lo daría
+            // igual. Con dos capacitores en el MISMO lazo DC el nodal da
+            // `Indeterminate` (el nodo entre ellos flota); ahí se conserva
+            // el diagnóstico original, más específico.
+            let result = match series {
+                Err(
+                    original @ (CircuitError::Parallel
+                    | CircuitError::MultipleSources
+                    | CircuitError::MultipleCapacitors),
+                ) => match solve_nodal(&components, &wires) {
+                    Ok(NodalSolution::Dc(sol)) => Ok(CircuitResultDto {
+                        id: req.id.clone(),
+                        // Sin "corriente del lazo": con ramas, cada
+                        // componente tiene la suya.
                         current: None,
                         current_display: None,
                         current_unit: None,
                         current_phase_deg: None,
-                        components: Vec::new(),
-                        error: Some(e.message(lang)),
-                    },
-                }
+                        components: sol
+                            .components
+                            .into_iter()
+                            .map(|(id, c)| {
+                                let (current_display, current_unit) = format(c.current);
+                                let (voltage_drop, voltage_drop_display, voltage_drop_unit) =
+                                    match c.voltage_drop {
+                                        Some(v) => {
+                                            let (shown, unit) = format(v);
+                                            (Some(v.value), Some(shown), Some(unit))
+                                        }
+                                        None => (None, None, None),
+                                    };
+                                ComponentSolutionDto {
+                                    id,
+                                    current: c.current.value,
+                                    current_display,
+                                    current_unit,
+                                    current_phase_deg: None,
+                                    voltage_drop,
+                                    voltage_drop_display,
+                                    voltage_drop_unit,
+                                    voltage_drop_phase_deg: None,
+                                }
+                            })
+                            .collect(),
+                        error: None,
+                    }),
+                    Ok(NodalSolution::Ac(sol)) => Ok(CircuitResultDto {
+                        id: req.id.clone(),
+                        current: None,
+                        current_display: None,
+                        current_unit: None,
+                        current_phase_deg: None,
+                        components: sol
+                            .components
+                            .into_iter()
+                            .map(|(id, c)| {
+                                let (c_val, c_disp, c_unit, c_phase) = phasor(c.current);
+                                let (voltage_drop, voltage_drop_display, voltage_drop_unit, voltage_drop_phase_deg) =
+                                    match c.voltage_drop {
+                                        Some(v) => {
+                                            let (val, disp, unit, phase) = phasor(v);
+                                            (Some(val), Some(disp), Some(unit), Some(phase))
+                                        }
+                                        None => (None, None, None, None),
+                                    };
+                                ComponentSolutionDto {
+                                    id,
+                                    current: c_val,
+                                    current_display: c_disp,
+                                    current_unit: c_unit,
+                                    current_phase_deg: Some(c_phase),
+                                    voltage_drop,
+                                    voltage_drop_display,
+                                    voltage_drop_unit,
+                                    voltage_drop_phase_deg,
+                                }
+                            })
+                            .collect(),
+                        error: None,
+                    }),
+                    Err(CircuitError::Indeterminate)
+                        if original == CircuitError::MultipleCapacitors =>
+                    {
+                        Err(original)
+                    }
+                    Err(e) => Err(e),
+                },
+                other => other,
+            };
+            match result {
+                Ok(dto) => dto,
+                Err(e) => CircuitResultDto {
+                    id: req.id,
+                    current: None,
+                    current_display: None,
+                    current_unit: None,
+                    current_phase_deg: None,
+                    components: Vec::new(),
+                    error: Some(e.message(lang)),
+                },
             }
         })
         .collect()
@@ -1013,6 +1104,126 @@ mod solve_circuits_tests {
         let got = solve_circuits(blocks, circuits, Some("en".into()));
         assert_eq!(got[0].current, None);
         assert!(got[0].error.is_some());
+    }
+
+    /// Décima-quinta porción: una rama en paralelo ya no es "no
+    /// soportado" — el despachador reintenta con `solve_nodal`. Sin
+    /// corriente de lazo (cada componente lleva la suya).
+    #[test]
+    fn a_parallel_branch_falls_back_to_nodal_analysis() {
+        let blocks = vec![
+            block("circuit:c1:v1", "V1 := 10 V"),
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:r2", "R2 := 2 kΩ"),
+        ];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("v1", "source", "circuit:c1:v1", "V1"),
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+                component("r2", "resistor", "circuit:c1:r2", "R2"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("v1", "a"), to: term("r1", "a") },
+                CircuitWireDto { from: term("v1", "a"), to: term("r2", "a") },
+                CircuitWireDto { from: term("v1", "b"), to: term("r1", "b") },
+                CircuitWireDto { from: term("v1", "b"), to: term("r2", "b") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, None);
+        assert_eq!(got[0].error, None);
+        assert_eq!(got[0].current, None);
+        let find = |id: &str| got[0].components.iter().find(|c| c.id == id).unwrap();
+        assert!((find("r1").current - 0.010).abs() < 1e-12);
+        assert!((find("r2").current - 0.005).abs() < 1e-12);
+        assert!((find("v1").current - 0.015).abs() < 1e-12);
+        assert_eq!(find("r1").current_unit, "mA");
+        assert!((find("r2").voltage_drop.unwrap() - 10.0).abs() < 1e-9);
+        assert_eq!(find("v1").voltage_drop, None);
+        assert_eq!(find("r1").current_phase_deg, None);
+    }
+
+    #[test]
+    fn two_sources_in_one_loop_fall_back_to_nodal_analysis() {
+        let blocks = vec![
+            block("circuit:c1:v1", "V1 := 5 V"),
+            block("circuit:c1:v2", "V2 := 3 V"),
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+        ];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("v1", "source", "circuit:c1:v1", "V1"),
+                component("v2", "source", "circuit:c1:v2", "V2"),
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("v1", "a"), to: term("v2", "b") },
+                CircuitWireDto { from: term("v2", "a"), to: term("r1", "a") },
+                CircuitWireDto { from: term("r1", "b"), to: term("v1", "b") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, None);
+        assert_eq!(got[0].error, None);
+        let r1 = got[0].components.iter().find(|c| c.id == "r1").unwrap();
+        assert!((r1.current - 0.008).abs() < 1e-12);
+    }
+
+    #[test]
+    fn two_capacitors_in_the_same_dc_loop_keep_their_specific_diagnostic() {
+        // El nodal da `Indeterminate` (nodo flotante entre capacitores);
+        // el despachador conserva el diagnóstico original, más claro.
+        let blocks = vec![
+            block("circuit:c1:v1", "V1 := 5 V"),
+            block("circuit:c1:c1", "C1 := 1 µF"),
+            block("circuit:c1:c2", "C2 := 2 µF"),
+        ];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("v1", "source", "circuit:c1:v1", "V1"),
+                component("c1", "capacitor", "circuit:c1:c1", "C1"),
+                component("c2", "capacitor", "circuit:c1:c2", "C2"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("v1", "a"), to: term("c1", "a") },
+                CircuitWireDto { from: term("c1", "b"), to: term("c2", "a") },
+                CircuitWireDto { from: term("c2", "b"), to: term("v1", "b") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(
+            got[0].error.as_deref(),
+            Some("Not supported yet: more than one capacitor in the same loop")
+        );
+    }
+
+    #[test]
+    fn a_dc_and_an_ac_source_together_is_a_specific_diagnostic() {
+        let blocks = vec![
+            block("circuit:c1:v1", "V1 := 5 V"),
+            block("circuit:c1:v2", "V2 := 5 V"),
+            block("circuit:c1:v2:freq", "50 Hz"),
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+        ];
+        let circuits = vec![CircuitRequestDto {
+            id: "c1".into(),
+            components: vec![
+                component("v1", "source", "circuit:c1:v1", "V1"),
+                ac_component("v2", "circuit:c1:v2", "circuit:c1:v2:freq", "V2"),
+                component("r1", "resistor", "circuit:c1:r1", "R1"),
+            ],
+            wires: vec![
+                CircuitWireDto { from: term("v1", "a"), to: term("v2", "b") },
+                CircuitWireDto { from: term("v2", "a"), to: term("r1", "a") },
+                CircuitWireDto { from: term("r1", "b"), to: term("v1", "b") },
+            ],
+        }];
+        let got = solve_circuits(blocks, circuits, Some("en".into()));
+        assert_eq!(
+            got[0].error.as_deref(),
+            Some("Not supported yet: DC and AC sources in the same circuit")
+        );
     }
 }
 

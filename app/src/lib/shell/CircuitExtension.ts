@@ -888,14 +888,26 @@ function createCircuitNodeView() {
       // bajo cada resistencia — una segunda línea, nunca reemplaza la
       // etiqueta de valor de arriba (esa sigue siendo la DEFINICIÓN del
       // componente, esta es un RESULTADO calculado a partir de ella).
+      //
+      // Décima-quinta porción (análisis nodal, ADR-0014): con ramas en
+      // paralelo o varias fuentes no hay una "corriente del lazo"
+      // (`solution.current` ausente) — cada fuente muestra la que ella
+      // entrega y cada pieza pasiva su propia corriente junto a su caída.
       const solution = circuitSolutions.get(editor, node.attrs.id);
       if (!solution || solution.error) return;
+      const own = solution.components.find((c) => c.id === shape.id);
       const extra =
         shape.kind === "source" || shape.kind === "acSource"
-          ? solution.current && `I = ${formatQuantity(solution.current)}`
+          ? (() => {
+              const current = solution.current ?? own?.current;
+              return current && `I = ${formatQuantity(current)}`;
+            })()
           : (() => {
-              const drop = solution.components.find((c) => c.id === shape.id)?.voltageDrop;
-              return drop && `V = ${formatQuantity(drop)}`;
+              const drop = own?.voltageDrop;
+              if (!drop) return undefined;
+              return solution.current
+                ? `V = ${formatQuantity(drop)}`
+                : `V = ${formatQuantity(drop)} · I = ${formatQuantity(own.current)}`;
             })();
       if (!extra) return;
       const extraText = document.createElementNS(svgNS, "text");
@@ -1001,6 +1013,19 @@ function createCircuitNodeView() {
           })
           .join("; ");
         liveRegion.textContent = `I = ${formatQuantity(solution.current)}${drops ? `; ${drops}` : ""}`;
+      } else if (solution && solution.components.length > 0) {
+        // Resultado nodal (décima-quinta porción): una corriente por
+        // componente, nunca una sola del lazo.
+        liveRegion.textContent = solution.components
+          .map((c) => {
+            const owner = shapes.find(
+              (s): s is CircuitComponent => s.id === c.id && s.kind !== "wire",
+            );
+            const label = owner?.name || c.id;
+            const drop = c.voltageDrop ? `, V = ${formatQuantity(c.voltageDrop)}` : "";
+            return `${label}: I = ${formatQuantity(c.current)}${drop}`;
+          })
+          .join("; ");
       } else {
         liveRegion.textContent = "";
       }

@@ -5,13 +5,18 @@
 //! `sheet::evaluate_sheet`, o el mensaje de error si su propia definición
 //! falló) y cables que conectan terminales por referencia — exactamente el
 //! mismo modelo de `CircuitExtension.ts` (`ResistorShape`/`SourceShape`/
-//! `WireShape`), nunca coordenadas. Sin resolución nodal general: una
+//! `WireShape`), nunca coordenadas. Los solvers serie de este archivo no
+//! hacen resolución nodal: una
 //! topología que no sea una única malla serie con exactamente una fuente
-//! es un diagnóstico, no un intento de cálculo (queda para cuando exista
-//! la infraestructura de sistemas de ecuaciones de M15).
+//! es un diagnóstico de estos solvers serie; el llamador lo resuelve
+//! entonces con `solve_nodal` (submódulo `nodal`, décima-quinta porción:
+//! análisis nodal modificado para ramas en paralelo y varias fuentes).
 
 use crate::units::Quantity;
 use std::collections::HashMap;
+
+mod nodal;
+pub use nodal::{solve_nodal, NodalAcSolution, NodalDcSolution, NodalSolution};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ComponentKind {
@@ -162,6 +167,20 @@ pub enum CircuitError {
     /// `solve_series_ac`), fuera de alcance mientras el Ejemplo A de
     /// PRODUCT_VISION.md (circuito RC) solo pide uno.
     MultipleCapacitors,
+    /// Décima-quinta porción (`solve_nodal`): fuentes DC y AC en el mismo
+    /// circuito — resolverlo pide superposición (un análisis por fuente),
+    /// fuera de alcance; nunca una suma de magnitudes de dominios
+    /// distintos.
+    MixedSourceTypes,
+    /// Décima-quinta porción: dos fuentes AC con frecuencias distintas —
+    /// mismo motivo que `MixedSourceTypes` (un fasor solo tiene sentido a
+    /// una frecuencia).
+    MixedFrequencies,
+    /// Décima-quinta porción: el sistema nodal es singular o el residuo
+    /// de la solución no pasa la tolerancia — fuentes de tensión en
+    /// conflicto (o en paralelo), un nodo aislado por capacitores en DC,
+    /// o valores tan extremos que el resultado no sería confiable.
+    Indeterminate,
 }
 
 impl CircuitError {
@@ -235,6 +254,24 @@ impl CircuitError {
             }
             (Lang::En, CircuitError::MultipleCapacitors) => {
                 "Not supported yet: more than one capacitor in the same loop".into()
+            }
+            (Lang::Es, CircuitError::MixedSourceTypes) => {
+                "No soportado todavía: fuentes DC y AC en el mismo circuito".into()
+            }
+            (Lang::En, CircuitError::MixedSourceTypes) => {
+                "Not supported yet: DC and AC sources in the same circuit".into()
+            }
+            (Lang::Es, CircuitError::MixedFrequencies) => {
+                "No soportado todavía: fuentes AC con frecuencias distintas".into()
+            }
+            (Lang::En, CircuitError::MixedFrequencies) => {
+                "Not supported yet: AC sources with different frequencies".into()
+            }
+            (Lang::Es, CircuitError::Indeterminate) => {
+                "Circuito indeterminado: fuentes de tensión en conflicto o en paralelo, o un nodo sin camino de corriente".into()
+            }
+            (Lang::En, CircuitError::Indeterminate) => {
+                "Indeterminate circuit: conflicting or parallel voltage sources, or a node with no current path".into()
             }
         }
     }
