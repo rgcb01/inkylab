@@ -46,6 +46,7 @@
   import type { OpenDocument } from "./workspaceState.svelte";
   import { circuitContext } from "./circuitContext.svelte";
   import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
+  import { diagramContext, type DiagramField } from "./diagramContext.svelte";
 
   const styleProfileOptions = $derived(
     STYLE_PROFILES.map((value) => ({ value, label: m.documentStyles[value] })),
@@ -168,6 +169,19 @@
   function setFreeBodyField(patch: FreeBodyField) {
     freeBodyContext.active?.setSelectedField(patch);
   }
+  // Diagrama (M12): mismo puente. `diagramActive` sin selección muestra
+  // solo una pista de cómo empezar.
+  const diagramActive = $derived.by(() => {
+    void activeEditorState.version;
+    return !!diagramContext.active;
+  });
+  const diagramSelection = $derived.by(() => {
+    void activeEditorState.version;
+    return diagramContext.active?.selected ?? null;
+  });
+  function setDiagramField(patch: DiagramField) {
+    diagramContext.active?.setSelectedField(patch);
+  }
   const storedDataset = $derived.by((): StoredDataset => {
     const table = tableSnapshot;
     const editor = activeEditorState.editor;
@@ -259,6 +273,7 @@
   let openSel = $state(true);
   let openCircuit = $state(true);
   let openFreeBody = $state(true);
+  let openDiagram = $state(true);
   let openHeaderFooter = $state(false);
 
   // Encabezado y pie (M05): cada celda se guarda en el documento y lo
@@ -502,6 +517,54 @@
               </PropertyField>
             {/if}
           {/if}
+        {/if}
+      </InspectorSection>
+    {/if}
+
+    {#if diagramActive}
+      <InspectorSection
+        title={diagramSelection
+          ? m.inspector.selection(m.diagram.kinds[diagramSelection.kind])
+          : m.diagram.name}
+        bind:open={openDiagram}
+      >
+        {#if !diagramSelection}
+          <p class="inspector-hint">{m.diagram.noSelection}</p>
+        {:else if diagramSelection.kind === "connector"}
+          <p class="inspector-hint">{m.diagram.connectorSelected}</p>
+        {:else if diagramSelection.kind === "rect"}
+          {@const r = diagramSelection}
+          <PropertyField label={m.diagram.text} for="inspector-diagram-text">
+            <TextInput
+              id="inspector-diagram-text"
+              compact
+              rows={2}
+              ariaLabel={m.diagram.text}
+              bind:value={() => r.text, (v) => setDiagramField({ text: v })}
+            />
+          </PropertyField>
+          {#each [["x", m.diagram.x, r.x], ["y", m.diagram.y, r.y], ["width", m.diagram.width, r.width], ["height", m.diagram.height, r.height]] as const as [key, label, value] (key)}
+            <PropertyField {label} for={`inspector-diagram-${key}`}>
+              <NumericInput
+                id={`inspector-diagram-${key}`}
+                compact
+                ariaLabel={label}
+                bind:value={() => value, (v) => setDiagramField({ [key]: v })}
+              />
+            </PropertyField>
+          {/each}
+        {:else}
+          {@const l = diagramSelection}
+          {#each [["x1", m.diagram.x1, l.x1], ["y1", m.diagram.y1, l.y1], ["x2", m.diagram.x2, l.x2], ["y2", m.diagram.y2, l.y2]] as const as [key, label, value] (key)}
+            <PropertyField {label} for={`inspector-diagram-${key}`}>
+              <NumericInput
+                id={`inspector-diagram-${key}`}
+                compact
+                ariaLabel={label}
+                bind:value={() => value, (v) => setDiagramField({ [key]: v })}
+              />
+            </PropertyField>
+          {/each}
         {/if}
       </InspectorSection>
     {/if}

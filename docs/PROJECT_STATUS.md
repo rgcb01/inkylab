@@ -6,6 +6,24 @@
 
 ## Milestone actual
 
+**Prioridad vigente (pedido del usuario, 2026-12-21): primero un editor,
+después una calculadora.** Antes de seguir con más cálculo, hacer que
+escribir y dibujar sea fácil y se entienda. Primera porción hecha
+(ADR-0011 §Séptima porción): texto dentro de rectángulos con doble
+clic, valores del diagrama en el Inspector, formas nuevas sin encimarse
+y botones de la cinta con nombre visible. Verificado:
+`diagram.spec.ts` 54/54, `svelte-check` 0 errores, `eslint` limpio,
+Playwright completo 545/551 (las 6 restantes son las capturas de
+`gallery.spec.ts` sin referencia de Linux) e inspección visual de
+capturas. La prueba de hover de terminal de circuito, que fallaba en
+corridas completas por leer un nodo ya redibujado, ahora lee las dos
+terminales a la vez y sondea.
+
+**Siguiente tarea concreta**: seguir con la usabilidad de diagramas.
+Candidatas, en orden: flechas en conectores y líneas; elipse, rombo y
+texto suelto; acceso por teclado a las formas; guía visual al
+enganchar. M14 (abajo) queda en pausa hasta entonces.
+
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a
 cualquier ángulo, pares, cargas distribuidas (uniformes, triangulares o
@@ -23,8 +41,7 @@ nativa en Windows y las siguientes porciones de M14 (puntos fuera del
 eje, reacciones y extremos como variables del documento, diagrama
 axial). Detalle en ADR-0015.
 
-**Siguiente tarea concreta**: decidir con el usuario la tercera porción
-de M14; candidatas: reacciones y Mmáx como variables del documento
+**Tercera porción de M14 (en pausa por la prioridad de arriba)**: candidatas: reacciones y Mmáx como variables del documento
 (para dimensionar en un cálculo) o cuerpos 2D con puntos fuera del eje.
 
 M13 sigue con su cierre formal pendiente de validación nativa (abajo).

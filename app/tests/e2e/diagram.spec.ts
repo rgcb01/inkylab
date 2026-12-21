@@ -14,9 +14,28 @@ import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonT
 
 const editor = (page: Page) => page.locator(".editor-slot.active .tiptap");
 const blocks = (page: Page) => editor(page).locator(".diagram-block");
+/** Los valores de la forma seleccionada se editan en el Inspector global
+    (como circuito y cuerpo libre), no en una franja propia del bloque. */
+const inspector = (page: Page) =>
+  page.getByRole("complementary", { name: "Propiedades del documento" });
+/** Campo del Inspector de la forma seleccionada, por su id (las etiquetas
+    "Ancho"/"Alto" también existen en la sección Página). */
+const diagramField = (page: Page, key: string) =>
+  inspector(page).locator(`#inspector-diagram-${key}`);
+const noSelectionHint = (page: Page) =>
+  inspector(page).getByText("Seleccioná una forma para editar sus valores", { exact: false });
 
 function insertDiagram(page: Page) {
   return clickRibbonCommand(page, "Diagrama", "Contenido científico");
+}
+
+/** Fija por el Inspector los extremos de la línea seleccionada. */
+async function placeLine(page: Page, x1: number, y1: number, x2: number, y2: number) {
+  const values = { x1, y1, x2, y2 };
+  for (const [key, value] of Object.entries(values)) {
+    await diagramField(page, key).fill(String(value));
+    await expect(diagramField(page, key)).toHaveValue(String(value));
+  }
 }
 
 /** Centro, en coordenadas de página, del primer rectángulo del diagrama. */
@@ -53,8 +72,8 @@ test("insertar un diagrama crea un rectángulo visible, sin nada seleccionado", 
 
   await expect(blocks(page)).toHaveCount(1);
   await expect(blocks(page).locator("rect.diagram-shape")).toHaveCount(1);
-  await expect(blocks(page).locator(".diagram-no-selection")).toBeVisible();
-  await expect(blocks(page).locator(".diagram-field-input")).toHaveCount(0);
+  await expect(noSelectionHint(page)).toBeVisible();
+  await expect(diagramField(page, "width")).toHaveCount(0);
   await expect(await ribbonCommandLocator(page, "Eliminar forma", "Edición")).toBeDisabled();
 });
 
@@ -68,10 +87,10 @@ test("hacer clic en una forma la selecciona y muestra sus valores exactos", asyn
   await rect.click();
 
   await expect(rect).toHaveClass(/diagram-shape-selected/);
-  await expect(blocks(page).getByLabel("X", { exact: true })).toHaveValue("40");
-  await expect(blocks(page).getByLabel("Y", { exact: true })).toHaveValue("40");
-  await expect(blocks(page).getByLabel("Ancho")).toHaveValue("160");
-  await expect(blocks(page).getByLabel("Alto")).toHaveValue("100");
+  await expect(diagramField(page, "x")).toHaveValue("40");
+  await expect(diagramField(page, "y")).toHaveValue("40");
+  await expect(diagramField(page, "width")).toHaveValue("160");
+  await expect(diagramField(page, "height")).toHaveValue("100");
   await expect(await ribbonCommandLocator(page, "Eliminar forma", "Edición")).toBeEnabled();
 });
 
@@ -82,12 +101,12 @@ test("hacer clic en el lienzo vacío deselecciona la forma", async ({ page }) =>
   await insertDiagram(page);
 
   await blocks(page).locator("rect.diagram-shape").first().click();
-  await expect(blocks(page).locator(".diagram-field-input")).toHaveCount(4);
+  await expect(diagramField(page, "width")).toHaveValue("160");
 
   // Un punto del lienzo lejos de cualquier forma.
   const svgBox = (await blocks(page).locator(".diagram-canvas").boundingBox())!;
   await page.mouse.click(svgBox.x + svgBox.width - 10, svgBox.y + svgBox.height - 10);
-  await expect(blocks(page).locator(".diagram-no-selection")).toBeVisible();
+  await expect(noSelectionHint(page)).toBeVisible();
 });
 
 test("arrastrar una forma la mueve y queda como UN solo paso de deshacer", async ({ page }) => {
@@ -98,8 +117,8 @@ test("arrastrar una forma la mueve y queda como UN solo paso de deshacer", async
 
   const rect = blocks(page).locator("rect.diagram-shape").first();
   await rect.click();
-  const xField = blocks(page).getByLabel("X", { exact: true });
-  const yField = blocks(page).getByLabel("Y", { exact: true });
+  const xField = diagramField(page, "x");
+  const yField = diagramField(page, "y");
   await expect(xField).toHaveValue("40");
 
   // Pasado el `newGroupDelay` (500 ms) de prosemirror-history: el arrastre
@@ -141,8 +160,8 @@ test("arrastrar ajusta la posición al punto de grilla más cercano, no a donde 
 
   const rect = blocks(page).locator("rect.diagram-shape").first();
   await rect.click();
-  const xField = blocks(page).getByLabel("X", { exact: true });
-  const yField = blocks(page).getByLabel("Y", { exact: true });
+  const xField = diagramField(page, "x");
+  const yField = diagramField(page, "y");
   await page.waitForTimeout(600);
 
   // (53, 27) no es un múltiplo de la grilla (20): sin snapping terminaría
@@ -167,17 +186,17 @@ test("arrastrar cerca de la esquina de otra forma engancha a esa esquina, no a l
 
   // Segunda forma con una esquina a propósito fuera de grilla (77, 143).
   await clickRibbonCommand(page, "Agregar rectángulo", "Insertar");
-  await blocks(page).getByLabel("X", { exact: true }).fill("77");
-  await blocks(page).getByLabel("Y", { exact: true }).fill("143");
-  await blocks(page).getByLabel("Ancho").fill("50");
-  await blocks(page).getByLabel("Alto").fill("50");
+  await diagramField(page, "x").fill("77");
+  await diagramField(page, "y").fill("143");
+  await diagramField(page, "width").fill("50");
+  await diagramField(page, "height").fill("50");
 
   // Volver a seleccionar el rectángulo por defecto (40, 40) y arrastrarlo
   // justo hasta esa esquina de la segunda forma.
   const rect1 = blocks(page).locator("rect.diagram-shape").first();
   await rect1.click();
-  const xField = blocks(page).getByLabel("X", { exact: true });
-  const yField = blocks(page).getByLabel("Y", { exact: true });
+  const xField = diagramField(page, "x");
+  const yField = diagramField(page, "y");
   await expect(xField).toHaveValue("40");
   await page.waitForTimeout(600);
 
@@ -201,8 +220,8 @@ test("editar un campo numérico mueve la forma con precisión exacta", async ({ 
 
   const rect = blocks(page).locator("rect.diagram-shape").first();
   await rect.click();
-  await blocks(page).getByLabel("Ancho").fill("250");
-  await blocks(page).getByLabel("Alto").fill("30");
+  await diagramField(page, "width").fill("250");
+  await diagramField(page, "height").fill("30");
 
   await expect(rect).toHaveAttribute("width", "250");
   await expect(rect).toHaveAttribute("height", "30");
@@ -217,10 +236,10 @@ test("Agregar línea crea una línea seleccionada con sus propios campos", async
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
   await expect(blocks(page).locator("line.diagram-shape")).toHaveCount(1);
   await expect(blocks(page).locator("line.diagram-shape")).toHaveClass(/diagram-shape-selected/);
-  await expect(blocks(page).getByLabel("X1")).toBeVisible();
-  await expect(blocks(page).getByLabel("Y1")).toBeVisible();
-  await expect(blocks(page).getByLabel("X2")).toBeVisible();
-  await expect(blocks(page).getByLabel("Y2")).toBeVisible();
+  await expect(diagramField(page, "x1")).toBeVisible();
+  await expect(diagramField(page, "y1")).toBeVisible();
+  await expect(diagramField(page, "x2")).toBeVisible();
+  await expect(diagramField(page, "y2")).toBeVisible();
 });
 
 test("una línea seleccionada muestra una manija en cada extremo", async ({ page }) => {
@@ -256,10 +275,10 @@ test("arrastrar la manija de una esquina cambia ancho y alto, no la posición de
   await editor(page).click();
   await insertDiagram(page); // x=40,y=40,width=160,height=100 -> esquina opuesta (left,top)=(40,40)
   await blocks(page).locator("rect.diagram-shape").first().click();
-  const xField = blocks(page).getByLabel("X", { exact: true });
-  const yField = blocks(page).getByLabel("Y", { exact: true });
-  const widthField = blocks(page).getByLabel("Ancho");
-  const heightField = blocks(page).getByLabel("Alto");
+  const xField = diagramField(page, "x");
+  const yField = diagramField(page, "y");
+  const widthField = diagramField(page, "width");
+  const heightField = diagramField(page, "height");
   await page.waitForTimeout(600);
 
   // (50, 30) sin ninguna otra forma cerca cae a la grilla: (200+50,140+30)
@@ -280,10 +299,10 @@ test("arrastrar una esquina más allá de la opuesta voltea el rectángulo sin t
   await editor(page).click();
   await insertDiagram(page); // rect por defecto: x=40,y=40,width=160,height=100
   await blocks(page).locator("rect.diagram-shape").first().click();
-  const xField = blocks(page).getByLabel("X", { exact: true });
-  const yField = blocks(page).getByLabel("Y", { exact: true });
-  const widthField = blocks(page).getByLabel("Ancho");
-  const heightField = blocks(page).getByLabel("Alto");
+  const xField = diagramField(page, "x");
+  const yField = diagramField(page, "y");
+  const widthField = diagramField(page, "width");
+  const heightField = diagramField(page, "height");
   await page.waitForTimeout(600);
 
   // nw arrastrada a (40+300,40+200)=(340,240), exacto en la grilla; la
@@ -305,10 +324,10 @@ test("arrastrar la manija de un borde cambia solo esa dimensión, nunca la otra"
   await editor(page).click();
   await insertDiagram(page);
   await blocks(page).locator("rect.diagram-shape").first().click();
-  const xField = blocks(page).getByLabel("X", { exact: true });
-  const yField = blocks(page).getByLabel("Y", { exact: true });
-  const widthField = blocks(page).getByLabel("Ancho");
-  const heightField = blocks(page).getByLabel("Alto");
+  const xField = diagramField(page, "x");
+  const yField = diagramField(page, "y");
+  const widthField = diagramField(page, "width");
+  const heightField = diagramField(page, "height");
   await page.waitForTimeout(600);
 
   // "s" (borde inferior, y=140) + 40 = 180, exacto en la grilla: alto
@@ -326,8 +345,8 @@ test("cada manija de esquina deja fija la esquina diagonalmente opuesta", async 
   await newDocument(page);
   await editor(page).click();
   await insertDiagram(page); // left=40,top=40,right=200,bottom=140
-  const xField = blocks(page).getByLabel("X", { exact: true });
-  const yField = blocks(page).getByLabel("Y", { exact: true });
+  const xField = diagramField(page, "x");
+  const yField = diagramField(page, "y");
 
   // Por diseño (ADR-0011 §Sexta porción): la esquina opuesta a la
   // arrastrada queda fija. Para el rectángulo por defecto, el valor del
@@ -359,8 +378,8 @@ test("cada manija de borde lateral (e/w) deja intactos Y y Alto", async ({ page 
   await newDocument(page);
   await editor(page).click();
   await insertDiagram(page);
-  const yField = blocks(page).getByLabel("Y", { exact: true });
-  const heightField = blocks(page).getByLabel("Alto");
+  const yField = diagramField(page, "y");
+  const heightField = diagramField(page, "height");
 
   for (const dir of ["e", "w"]) {
     await blocks(page).locator("rect.diagram-shape").first().click();
@@ -383,8 +402,8 @@ test("arrastrar un borde hasta tocar el opuesto colapsa esa dimensión exactamen
   await editor(page).click();
   await insertDiagram(page); // top=40, bottom=140 -> un múltiplo de grilla
   await blocks(page).locator("rect.diagram-shape").first().click();
-  const yField = blocks(page).getByLabel("Y", { exact: true });
-  const heightField = blocks(page).getByLabel("Alto");
+  const yField = diagramField(page, "y");
+  const heightField = diagramField(page, "height");
   await page.waitForTimeout(600);
 
   // "n" (borde superior, y=40) + 100 = 140: cae EXACTO sobre el borde
@@ -403,9 +422,9 @@ test("arrastrar una esquina hasta la otra colapsa esa dimensión exactamente a M
   await editor(page).click();
   await insertDiagram(page); // left=40, right=200
   await blocks(page).locator("rect.diagram-shape").first().click();
-  const xField = blocks(page).getByLabel("X", { exact: true });
-  const widthField = blocks(page).getByLabel("Ancho");
-  const heightField = blocks(page).getByLabel("Alto");
+  const xField = diagramField(page, "x");
+  const widthField = diagramField(page, "width");
+  const heightField = diagramField(page, "height");
   await page.waitForTimeout(600);
 
   // "se" (borde derecho, x=200) - 160 = 40: cae EXACTO sobre el borde
@@ -426,11 +445,11 @@ test("redimensionar una esquina engancha a la esquina de otra forma dentro del r
   await editor(page).click();
   await insertDiagram(page); // rect 1: x=40,y=40,w=160,h=100 -> esquina se en (200,140)
   await clickRibbonCommand(page, "Agregar rectángulo", "Insertar");
-  await blocks(page).getByLabel("X").fill("205");
-  await blocks(page).getByLabel("Y").fill("145");
+  await diagramField(page, "x").fill("205");
+  await diagramField(page, "y").fill("145");
   await blocks(page).locator("rect.diagram-shape").first().click();
-  const widthField = blocks(page).getByLabel("Ancho");
-  const heightField = blocks(page).getByLabel("Alto");
+  const widthField = diagramField(page, "width");
+  const heightField = diagramField(page, "height");
   await page.waitForTimeout(600);
 
   // Un empujón pequeño (5,5), bien dentro de SNAP_RADIUS=12 de la esquina
@@ -477,7 +496,7 @@ test("deshacer tras redimensionar un rectángulo es un solo paso", async ({ page
   await editor(page).click();
   await insertDiagram(page);
   await blocks(page).locator("rect.diagram-shape").first().click();
-  const widthField = blocks(page).getByLabel("Ancho");
+  const widthField = diagramField(page, "width");
   const originalWidth = await widthField.inputValue();
   await page.waitForTimeout(600);
 
@@ -520,10 +539,10 @@ test("arrastrar la manija de un extremo mueve solo ese extremo, no la línea ent
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x1Field = blocks(page).getByLabel("X1");
-  const y1Field = blocks(page).getByLabel("Y1");
-  const x2Field = blocks(page).getByLabel("X2");
-  const y2Field = blocks(page).getByLabel("Y2");
+  const x1Field = diagramField(page, "x1");
+  const y1Field = diagramField(page, "y1");
+  const x2Field = diagramField(page, "x2");
+  const y2Field = diagramField(page, "y2");
   const originalX2 = await x2Field.inputValue();
   const originalY2 = await y2Field.inputValue();
   await page.waitForTimeout(600);
@@ -549,7 +568,7 @@ test("deshacer tras arrastrar una manija es un solo paso", async ({ page }) => {
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x1Field = blocks(page).getByLabel("X1");
+  const x1Field = diagramField(page, "x1");
   const originalX1 = await x1Field.inputValue();
   await page.waitForTimeout(600);
 
@@ -573,10 +592,10 @@ test("arrastrar una manija cerca de 45° (sin otra forma alrededor) fija el áng
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x1Field = blocks(page).getByLabel("X1");
-  const y1Field = blocks(page).getByLabel("Y1");
-  const x2 = Number(await blocks(page).getByLabel("X2").inputValue());
-  const y2 = Number(await blocks(page).getByLabel("Y2").inputValue());
+  const x1Field = diagramField(page, "x1");
+  const y1Field = diagramField(page, "y1");
+  const x2 = Number(await diagramField(page, "x2").inputValue());
+  const y2 = Number(await diagramField(page, "y2").inputValue());
   await page.waitForTimeout(600);
 
   const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
@@ -608,8 +627,11 @@ test("una esquina de otra forma gana sobre el ángulo notable si las dos compite
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x1Field = blocks(page).getByLabel("X1");
-  const y1Field = blocks(page).getByLabel("Y1");
+  const x1Field = diagramField(page, "x1");
+  const y1Field = diagramField(page, "y1");
+  // Una forma nueva se coloca en el primer hueco libre; esta prueba fija
+  // la línea donde la necesita, encima de la esquina del rectángulo.
+  await placeLine(page, 60, 60, 200, 160);
   await page.waitForTimeout(600);
 
   const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
@@ -635,10 +657,10 @@ test("un ángulo lejos de cualquier notable (y sin otra forma cerca) cae a la gr
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x1Field = blocks(page).getByLabel("X1");
-  const y1Field = blocks(page).getByLabel("Y1");
-  const x2 = Number(await blocks(page).getByLabel("X2").inputValue());
-  const y2 = Number(await blocks(page).getByLabel("Y2").inputValue());
+  const x1Field = diagramField(page, "x1");
+  const y1Field = diagramField(page, "y1");
+  const x2 = Number(await diagramField(page, "x2").inputValue());
+  const y2 = Number(await diagramField(page, "y2").inputValue());
   await page.waitForTimeout(600);
 
   const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
@@ -667,10 +689,10 @@ test("arrastrar la manija del extremo 2 mide el ángulo contra el extremo 1, no 
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x2Field = blocks(page).getByLabel("X2");
-  const y2Field = blocks(page).getByLabel("Y2");
-  const x1 = Number(await blocks(page).getByLabel("X1").inputValue());
-  const y1 = Number(await blocks(page).getByLabel("Y1").inputValue());
+  const x2Field = diagramField(page, "x2");
+  const y2Field = diagramField(page, "y2");
+  const x1 = Number(await diagramField(page, "x1").inputValue());
+  const y1 = Number(await diagramField(page, "y1").inputValue());
   await page.waitForTimeout(600);
 
   const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="2"]');
@@ -738,7 +760,7 @@ test("Eliminar forma la borra del diagrama y vuelve a ocultar los campos", async
   await clickRibbonCommand(page, "Eliminar forma", "Edición");
 
   await expect(blocks(page).locator("rect.diagram-shape")).toHaveCount(0);
-  await expect(blocks(page).locator(".diagram-no-selection")).toBeVisible();
+  await expect(noSelectionHint(page)).toBeVisible();
 });
 
 /** Coloca una segunda forma rectangular a la derecha de la primera, con el
@@ -748,10 +770,10 @@ test("Eliminar forma la borra del diagrama y vuelve a ocultar los campos", async
     rect2 = (300, 40, 160×100) → centro (380, 90), borde izquierdo en x=300. */
 async function addSecondRectAlignedHorizontally(page: Page) {
   await clickRibbonCommand(page, "Agregar rectángulo", "Insertar");
-  await blocks(page).getByLabel("X", { exact: true }).fill("300");
-  await blocks(page).getByLabel("Y", { exact: true }).fill("40");
-  await blocks(page).getByLabel("Ancho").fill("160");
-  await blocks(page).getByLabel("Alto").fill("100");
+  await diagramField(page, "x").fill("300");
+  await diagramField(page, "y").fill("40");
+  await diagramField(page, "width").fill("160");
+  await diagramField(page, "height").fill("100");
 }
 
 test("Conectar crea un conector recortado en el borde de cada forma, no de centro a centro", async ({
@@ -899,10 +921,10 @@ test("borrar una forma con DOS conectores los borra a ambos, en un solo paso de 
   await addSecondRectAlignedHorizontally(page); // segunda forma
   // Tercera forma, también conectada a la primera.
   await clickRibbonCommand(page, "Agregar rectángulo", "Insertar");
-  await blocks(page).getByLabel("X", { exact: true }).fill("40");
-  await blocks(page).getByLabel("Y", { exact: true }).fill("250");
-  await blocks(page).getByLabel("Ancho").fill("80");
-  await blocks(page).getByLabel("Alto").fill("60");
+  await diagramField(page, "x").fill("40");
+  await diagramField(page, "y").fill("250");
+  await diagramField(page, "width").fill("80");
+  await diagramField(page, "height").fill("60");
 
   // Conector 1: primera forma — segunda forma.
   await clickRibbonCommand(page, "Conectar", "Edición");
@@ -950,7 +972,7 @@ test("seleccionar un conector habilita Eliminar forma, y borrarlo deja las forma
   const hitBox = (await blocks(page).locator("line.diagram-shape-hitarea").boundingBox())!;
   await page.mouse.click(hitBox.x + hitBox.width / 2, hitBox.y + hitBox.height / 2);
   await expect(await ribbonCommandLocator(page, "Eliminar forma", "Edición")).toBeEnabled();
-  await expect(blocks(page).getByText("Conector entre dos formas")).toBeVisible();
+  await expect(inspector(page).getByText("Conector entre dos formas")).toBeVisible();
 
   await clickRibbonCommand(page, "Eliminar forma", "Edición");
   await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(0);
@@ -992,8 +1014,8 @@ test("deshacer la creación de la forma pendiente a mitad del modo Conectar no d
   // renderiza (su `connectorEndpoints` no encuentra `fromId`) y el modo se
   // apagaría solo, así que el clic siguiente ya no crearía nada.
   await clickRibbonCommand(page, "Agregar rectángulo", "Insertar");
-  await blocks(page).getByLabel("X", { exact: true }).fill("300");
-  await blocks(page).getByLabel("Y", { exact: true }).fill("250");
+  await diagramField(page, "x").fill("300");
+  await diagramField(page, "y").fill("250");
   await blocks(page).locator("rect.diagram-shape").first().click();
   await blocks(page).locator("rect.diagram-shape").nth(1).click();
 
@@ -1068,9 +1090,12 @@ test("una manija sigue arrastrable aunque una forma agregada después se superpo
   // 120×80, tiene su esquina exactamente en (200,160) — el mismo punto
   // que el extremo 2 de la línea.
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
+  await placeLine(page, 60, 60, 200, 160);
   await clickRibbonCommand(page, "Agregar rectángulo", "Insertar");
-  const rectXField = blocks(page).getByLabel("X", { exact: true });
-  const rectYField = blocks(page).getByLabel("Y", { exact: true });
+  const rectXField = diagramField(page, "x");
+  const rectYField = diagramField(page, "y");
+  await rectXField.fill("80");
+  await rectYField.fill("80");
   const originalRectX = await rectXField.inputValue();
   const originalRectY = await rectYField.inputValue();
 
@@ -1090,7 +1115,7 @@ test("una manija sigue arrastrable aunque una forma agregada después se superpo
 
   // La línea debe seguir seleccionada (sus campos visibles) y su extremo
   // 2 debe haber cambiado — no el rectángulo agregado después.
-  const y2Field = blocks(page).getByLabel("Y2");
+  const y2Field = diagramField(page, "y2");
   await expect(y2Field).toBeVisible();
   await expect(y2Field).not.toHaveValue("160");
 
@@ -1108,10 +1133,9 @@ test("un ángulo de exactamente 90° queda sin residuo de punto flotante", async
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x1Field = blocks(page).getByLabel("X1");
-  const y2Field = blocks(page).getByLabel("Y2");
+  const x1Field = diagramField(page, "x1");
   // Extremo fijo (x2,y2) = (200,60): el extremo 1 arrancará en (60,60).
-  await y2Field.fill("60");
+  await placeLine(page, 60, 60, 200, 60);
   await page.waitForTimeout(600);
 
   const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
@@ -1135,8 +1159,8 @@ test("volver a seleccionar una línea con un clic sin arrastre no mueve su posic
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x1Field = blocks(page).getByLabel("X1");
-  const y1Field = blocks(page).getByLabel("Y1");
+  const x1Field = diagramField(page, "x1");
+  const y1Field = diagramField(page, "y1");
   await page.waitForTimeout(600);
 
   // Ajustar el extremo 1 a 45° (mismo delta que la prueba de ángulo
@@ -1172,10 +1196,10 @@ test("arrastrar una manija cerca del extremo fijo nunca colapsa la línea a long
   await editor(page).click();
   await insertDiagram(page);
   await clickRibbonCommand(page, "Agregar línea", "Insertar");
-  const x1Field = blocks(page).getByLabel("X1");
-  const y1Field = blocks(page).getByLabel("Y1");
-  const x2 = await blocks(page).getByLabel("X2").inputValue();
-  const y2 = await blocks(page).getByLabel("Y2").inputValue();
+  const x1Field = diagramField(page, "x1");
+  const y1Field = diagramField(page, "y1");
+  const x2 = await diagramField(page, "x2").inputValue();
+  const y2 = await diagramField(page, "y2").inputValue();
   await page.waitForTimeout(600);
 
   const handle = blocks(page).locator('.diagram-line-handle[data-endpoint="1"]');
@@ -1211,4 +1235,126 @@ test("sin violaciones de axe con las manijas de una línea visibles", async ({ p
 test("sin documento abierto, el comando de diagrama está deshabilitado", async ({ page }) => {
   await page.goto("/");
   await expect(await ribbonCommandLocator(page, "Diagrama", "Contenido científico")).toBeDisabled();
+});
+
+// --- Texto dentro de un rectángulo y botones con texto en la cinta ---
+
+test("doble clic en un rectángulo permite escribir en él; Enter confirma en un solo paso de deshacer", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await page.waitForTimeout(600);
+
+  await blocks(page).locator("rect.diagram-shape").first().dblclick();
+  const box = blocks(page).getByRole("textbox", { name: "Texto" });
+  await expect(box).toBeFocused();
+  await page.keyboard.type("Inicio");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("del proceso");
+  await page.keyboard.press("Enter");
+
+  await expect(box).toHaveCount(0);
+  const text = blocks(page).locator(".diagram-text");
+  await expect(text).toHaveText("Inicio\ndel proceso");
+  await expect(inspector(page).getByRole("textbox", { name: "Texto" })).toHaveValue(
+    "Inicio\ndel proceso",
+  );
+
+  await editor(page).focus();
+  await page.keyboard.press("Control+z");
+  await expect(blocks(page).locator(".diagram-text")).toHaveCount(0);
+  await expect(blocks(page).locator("rect.diagram-shape")).toHaveCount(1);
+});
+
+test("Escape cancela la escritura sin cambiar el texto", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+
+  const rect = blocks(page).locator("rect.diagram-shape").first();
+  await rect.dblclick();
+  await page.keyboard.type("Fin");
+  await page.keyboard.press("Enter");
+  await rect.dblclick();
+  await page.keyboard.type("otra cosa");
+  await page.keyboard.press("Escape");
+  await expect(blocks(page).getByRole("textbox", { name: "Texto" })).toHaveCount(0);
+  await expect(blocks(page).locator(".diagram-text")).toHaveText("Fin");
+});
+
+test("el texto de un rectángulo también se edita desde el Inspector", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  await inspector(page).getByRole("textbox", { name: "Texto" }).fill("Decisión");
+  await expect(blocks(page).locator(".diagram-text")).toHaveText("Decisión");
+  // El texto sigue al rectángulo al moverlo.
+  await diagramField(page, "x").fill("200");
+  const textBox = (await blocks(page).locator(".diagram-text-box").boundingBox())!;
+  const rectBox = (await blocks(page).locator("rect.diagram-shape").first().boundingBox())!;
+  expect(Math.abs(textBox.x - rectBox.x)).toBeLessThan(2);
+});
+
+test("los botones de la pestaña Diagrama muestran su nombre, no solo un icono", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  const commands = [
+    ["Agregar rectángulo", "Insertar"],
+    ["Agregar línea", "Insertar"],
+    ["Conectar", "Edición"],
+    ["Eliminar forma", "Edición"],
+  ] as const;
+  for (const [name, group] of commands) {
+    const button = await ribbonCommandLocator(page, name, group);
+    await expect(button.getByText(name, { exact: true })).toBeVisible();
+  }
+});
+
+test("sin violaciones de axe mientras se escribe en un rectángulo", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).locator("rect.diagram-shape").first().dblclick();
+  await page.keyboard.type("Texto de prueba");
+  await expect(blocks(page).getByRole("textbox", { name: "Texto" })).toBeFocused();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
+
+test("un rectángulo agregado desde la cinta aparece al lado del anterior, no encimado", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await clickRibbonCommand(page, "Agregar rectángulo", "Insertar");
+  await clickRibbonCommand(page, "Agregar rectángulo", "Insertar");
+
+  const rects = blocks(page).locator("rect.diagram-shape");
+  await expect(rects).toHaveCount(3);
+  const boxes = await Promise.all([0, 1, 2].map(async (i) => (await rects.nth(i).boundingBox())!));
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, b] = [boxes[i], boxes[j]];
+      const overlap =
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      expect(overlap, `rectángulos ${i} y ${j} encimados`).toBe(false);
+    }
+  }
+  // El segundo queda a la derecha del primero, en la misma fila.
+  expect(boxes[1].x).toBeGreaterThan(boxes[0].x + boxes[0].width);
+  expect(Math.abs(boxes[1].y - boxes[0].y)).toBeLessThan(1);
 });

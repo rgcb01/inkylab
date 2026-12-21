@@ -542,8 +542,11 @@ export const es = {
     addLine: "Agregar línea",
     connect: "Conectar",
     delete: "Eliminar forma",
-    noSelection: "Seleccioná una forma para editar sus valores",
+    noSelection:
+      "Seleccioná una forma para editar sus valores. Doble clic en un rectángulo para escribir en él.",
     connectorSelected: "Conector entre dos formas",
+    text: "Texto",
+    kinds: { rect: "Rectángulo", line: "Línea", connector: "Conector" },
     x: "X",
     y: "Y",
     width: "Ancho",

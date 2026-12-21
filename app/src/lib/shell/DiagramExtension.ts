@@ -8,7 +8,9 @@ import {
   unregisterDiagramHandle,
   markPendingDiagramActivation,
   consumePendingDiagramActivation,
+  type DiagramField,
   type DiagramHandle,
+  type DiagramSelection,
 } from "./diagramContext.svelte";
 
 /**
@@ -64,6 +66,10 @@ export type RectShape = {
   y: number;
   width: number;
   height: number;
+  /** Texto dentro del rectángulo, centrado y con ajuste de línea (los
+      saltos de línea escritos se respetan). Ausente en diagramas
+      anteriores: equivale a vacío. */
+  text?: string;
 };
 
 export type LineShape = {
@@ -90,6 +96,49 @@ const VIEW_H = 360;
     (40, 40, 160×100) cae justo en ella a propósito, para que el primer
     diagrama ya se vea alineado. */
 const GRID_SIZE = 20;
+
+/** Primer hueco libre (recorrido por filas, de izquierda a derecha y de
+    arriba abajo, sobre la grilla) donde una forma nueva de `width`×`height`
+    no toca ninguna forma existente, con un margen de una celda. Así una
+    forma agregada desde la cinta aparece al lado de la anterior —como se
+    arma un diagrama de flujo— en vez de encimada sobre ella. Si el lienzo
+    está lleno, cae en escalera sobre la esquina superior izquierda. */
+export function freeSlot(
+  existing: readonly DiagramShape[],
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  const margin = GRID_SIZE;
+  const boxes = existing.flatMap((shape) => {
+    if (shape.kind === "rect")
+      return [{ x0: shape.x, y0: shape.y, x1: shape.x + shape.width, y1: shape.y + shape.height }];
+    if (shape.kind === "line")
+      return [
+        {
+          x0: Math.min(shape.x1, shape.x2),
+          y0: Math.min(shape.y1, shape.y2),
+          x1: Math.max(shape.x1, shape.x2),
+          y1: Math.max(shape.y1, shape.y2),
+        },
+      ];
+    return [];
+  });
+  const start = 2 * GRID_SIZE;
+  for (let y = start; y + height <= VIEW_H - GRID_SIZE; y += GRID_SIZE) {
+    for (let x = start; x + width <= VIEW_W - GRID_SIZE; x += GRID_SIZE) {
+      const clear = boxes.every(
+        (b) =>
+          x + width + margin <= b.x0 ||
+          b.x1 + margin <= x ||
+          y + height + margin <= b.y0 ||
+          b.y1 + margin <= y,
+      );
+      if (clear) return { x, y };
+    }
+  }
+  const step = (existing.length % 8) * GRID_SIZE;
+  return { x: start + step, y: start + step };
+}
 const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
 /** Radio (unidades del diagrama) dentro del cual arrastrar engancha a una
     esquina/extremo de OTRA forma en vez de a la grilla (tercera porción). */
@@ -171,8 +220,10 @@ function createDiagramNodeView() {
     const dom = document.createElement("div");
     dom.className = "diagram-block";
 
-    const fields = document.createElement("div");
-    fields.className = "diagram-fields";
+    // Escenario: el lienzo y, encima, el editor de texto en el lugar
+    // (posición en % del `viewBox`, así sigue al lienzo a cualquier ancho).
+    const stage = document.createElement("div");
+    stage.className = "diagram-stage";
 
     const svg = document.createElementNS(svgNS, "svg") as SVGSVGElement;
     svg.setAttribute("class", "diagram-canvas");
@@ -180,7 +231,8 @@ function createDiagramNodeView() {
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", m.diagram.name);
 
-    dom.append(fields, svg);
+    stage.append(svg);
+    dom.append(stage);
 
     const commit = (next: DiagramShape[]) => {
       shapes = next;
@@ -195,64 +247,6 @@ function createDiagramNodeView() {
     };
 
     const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
-
-    function numberField(
-      label: string,
-      value: number,
-      onChange: (value: number) => void,
-    ): HTMLElement {
-      const wrap = document.createElement("label");
-      wrap.className = "diagram-field";
-      const span = document.createElement("span");
-      span.className = "diagram-field-label";
-      span.textContent = label;
-      const input = document.createElement("input");
-      input.type = "number";
-      input.className = "diagram-field-input";
-      input.setAttribute("aria-label", label);
-      input.value = String(value);
-      input.addEventListener("input", () => {
-        const v = Number(input.value);
-        if (Number.isFinite(v)) onChange(v);
-      });
-      wrap.append(span, input);
-      return wrap;
-    }
-
-    function renderFields() {
-      fields.replaceChildren();
-      const shape = selectedShape();
-      if (!shape) {
-        const hint = document.createElement("span");
-        hint.className = "diagram-no-selection";
-        hint.textContent = m.diagram.noSelection;
-        fields.append(hint);
-        return;
-      }
-      const replace = (patch: Partial<DiagramShape>) =>
-        commit(shapes.map((s) => (s.id === shape.id ? ({ ...s, ...patch } as DiagramShape) : s)));
-      if (shape.kind === "rect") {
-        fields.append(
-          numberField(m.diagram.x, shape.x, (x) => replace({ x })),
-          numberField(m.diagram.y, shape.y, (y) => replace({ y })),
-          numberField(m.diagram.width, shape.width, (width) => replace({ width })),
-          numberField(m.diagram.height, shape.height, (height) => replace({ height })),
-        );
-      } else if (shape.kind === "line") {
-        fields.append(
-          numberField(m.diagram.x1, shape.x1, (x1) => replace({ x1 })),
-          numberField(m.diagram.y1, shape.y1, (y1) => replace({ y1 })),
-          numberField(m.diagram.x2, shape.x2, (x2) => replace({ x2 })),
-          numberField(m.diagram.y2, shape.y2, (y2) => replace({ y2 })),
-        );
-      } else {
-        // Un conector no tiene coordenadas propias que editar.
-        const info = document.createElement("span");
-        info.className = "diagram-no-selection";
-        info.textContent = m.diagram.connectorSelected;
-        fields.append(info);
-      }
-    }
 
     const gridPatternId = `diagram-grid-${node.attrs.id}`;
 
@@ -345,6 +339,7 @@ function createDiagramNodeView() {
           el.setAttribute("class", `diagram-shape${extraClass}`);
           el.setAttribute("data-shape-id", shape.id);
           svg.appendChild(el);
+          if (shape.text && shape.id !== editingTextId) svg.appendChild(rectText(shape));
           if (selected) selectedRectForHandles = shape;
         } else {
           const el = document.createElementNS(svgNS, "line");
@@ -423,9 +418,25 @@ function createDiagramNodeView() {
       }
     }
 
+    /** Texto de un rectángulo: HTML dentro de `foreignObject` para tener
+        ajuste de línea y centrado reales (un `<text>` de SVG no ajusta).
+        No recibe clics: el rectángulo de debajo sigue siendo el blanco. */
+    function rectText(shape: RectShape): SVGElement {
+      const fo = document.createElementNS(svgNS, "foreignObject");
+      fo.setAttribute("x", String(shape.x));
+      fo.setAttribute("y", String(shape.y));
+      fo.setAttribute("width", String(Math.max(0, shape.width)));
+      fo.setAttribute("height", String(Math.max(0, shape.height)));
+      fo.setAttribute("class", "diagram-text-box");
+      const div = document.createElement("div");
+      div.className = "diagram-text";
+      div.textContent = shape.text ?? "";
+      fo.appendChild(div);
+      return fo;
+    }
+
     const render = () => {
       renderShapes();
-      renderFields();
       // Igual motivo que CircuitExtension.ts: la pestaña contextual
       // "Diagrama" reevalúa sus comandos cuando cambia
       // `activeEditorState.version`, el único gancho que Svelte tiene para
@@ -829,7 +840,8 @@ function createDiagramNodeView() {
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;
       commit(shapes.map((s) => (s.id === moved.id ? moved : s)));
-      renderFields();
+      // Ancho/alto/posición nuevos en el Inspector.
+      activeEditorState.bumpVersion();
     };
 
     svg.addEventListener("mousedown", (event) => {
@@ -844,13 +856,20 @@ function createDiagramNodeView() {
         handleConnectClick(id);
         return;
       }
+      if (editingTextId) finishTextEdit(true);
       setSelected(id);
-      renderFields();
-      renderShapes();
+      render();
       if (!id) return;
       const shape = shapes.find((s) => s.id === id);
       if (!shape || shape.kind === "connector") return;
       event.preventDefault();
+      // Doble clic: el mousedown redibuja las formas y reemplaza el nodo
+      // bajo el puntero, así que el navegador no emite `dblclick`; se
+      // detecta con el contador de clics del propio mousedown.
+      if (event.detail >= 2 && shape.kind === "rect") {
+        startTextEdit(id);
+        return;
+      }
       const endpointTarget = (event.target as Element).closest("[data-endpoint]");
       const endpoint =
         shape.kind === "line" && endpointTarget
@@ -872,29 +891,78 @@ function createDiagramNodeView() {
       window.addEventListener("mouseup", onMouseUp);
     });
 
+    // Edición de texto en el lugar (doble clic sobre un rectángulo): un
+    // <textarea> encima del rectángulo. Enter confirma, Mayús+Enter salta
+    // de línea, Escape cancela y salir del campo confirma. Un solo paso de
+    // deshacer por edición (se confirma una vez, no por tecla).
+    let editingTextId: string | null = null;
+    let textEditor: HTMLTextAreaElement | null = null;
+
+    function startTextEdit(id: string) {
+      const shape = shapes.find((s) => s.id === id);
+      if (!shape || shape.kind !== "rect") return;
+      if (editingTextId) finishTextEdit(true);
+      editingTextId = id;
+      setSelected(id);
+      render();
+      const ta = document.createElement("textarea");
+      ta.className = "diagram-text-editor";
+      ta.value = shape.text ?? "";
+      ta.setAttribute("aria-label", m.diagram.text);
+      const pct = (v: number, total: number) => `${(v / total) * 100}%`;
+      ta.style.left = pct(shape.x, VIEW_W);
+      ta.style.top = pct(shape.y, VIEW_H);
+      ta.style.width = pct(Math.max(shape.width, 40), VIEW_W);
+      ta.style.height = pct(Math.max(shape.height, 24), VIEW_H);
+      ta.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          finishTextEdit(true);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          finishTextEdit(false);
+        }
+      });
+      ta.addEventListener("blur", () => finishTextEdit(true));
+      stage.append(ta);
+      textEditor = ta;
+      ta.focus();
+      ta.select();
+    }
+
+    function finishTextEdit(save: boolean) {
+      const id = editingTextId;
+      const ta = textEditor;
+      if (!id || !ta) return;
+      editingTextId = null;
+      textEditor = null;
+      ta.remove();
+      const shape = shapes.find((s) => s.id === id);
+      if (save && shape?.kind === "rect" && (shape.text ?? "") !== ta.value) {
+        commit(shapes.map((s) => (s.id === id ? { ...shape, text: ta.value } : s)));
+      }
+      render();
+    }
+
+
     function toggleConnectMode() {
       setConnectMode(!connectMode);
       renderShapes();
     }
 
     function addRect() {
-      const offset = shapes.length * 20;
       const id = newId();
-      commit([
-        ...shapes,
-        { id, kind: "rect", x: 40 + offset, y: 40 + offset, width: 120, height: 80 },
-      ]);
+      const { x, y } = freeSlot(shapes, 120, 80);
+      commit([...shapes, { id, kind: "rect", x, y, width: 120, height: 80 }]);
       setSelected(id);
       render();
     }
 
     function addLine() {
-      const offset = shapes.length * 20;
       const id = newId();
-      commit([
-        ...shapes,
-        { id, kind: "line", x1: 40 + offset, y1: 40 + offset, x2: 180 + offset, y2: 140 + offset },
-      ]);
+      const { x, y } = freeSlot(shapes, 140, 100);
+      commit([...shapes, { id, kind: "line", x1: x, y1: y, x2: x + 140, y2: y + 100 }]);
       setSelected(id);
       render();
     }
@@ -921,6 +989,21 @@ function createDiagramNodeView() {
         return !!getSelected();
       },
       deleteSelected,
+      get selected(): DiagramSelection | null {
+        const shape = selectedShape();
+        if (!shape) return null;
+        if (shape.kind === "connector") return { kind: "connector" };
+        return shape.kind === "rect" ? { ...shape, text: shape.text ?? "" } : { ...shape };
+      },
+      setSelectedField(patch: DiagramField) {
+        const shape = selectedShape();
+        if (!shape || shape.kind === "connector") return;
+        for (const v of Object.values(patch)) {
+          if (typeof v === "number" && !Number.isFinite(v)) return;
+        }
+        commit(shapes.map((s) => (s.id === shape.id ? ({ ...s, ...patch } as DiagramShape) : s)));
+        renderShapes();
+      },
     };
     registerDiagramHandle(dom, handle);
     consumePendingDiagramActivation(node.attrs.id, handle);
@@ -940,6 +1023,7 @@ function createDiagramNodeView() {
         return true;
       },
       destroy() {
+        textEditor?.remove();
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
         unregisterDiagramHandle(dom, handle);

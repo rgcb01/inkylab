@@ -430,6 +430,63 @@ arrastrar la forma completa (mismo límite que Word); el script nativo
 registra booleans por consola pero nunca sale con código de error
 (sirve para lectura humana, no como gate automatizado).
 
+## Séptima porción: diagramas usables (2026-12-21)
+
+Cambio de prioridad pedido por el usuario: primero un editor, después
+una calculadora. Si dibujar un diagrama es difícil o el resultado no se
+entiende, calcular no sirve de nada. Esta porción no agrega geometría
+nueva. Ataca lo que más estorbaba al usarlo:
+
+- **Texto dentro de un rectángulo.** Antes un rectángulo no podía
+  rotularse, así que no servía para un diagrama de flujo ni de bloques.
+  `RectShape.text` (opcional, aditivo: un documento viejo sigue igual)
+  se dibuja centrado y con ajuste de línea en un `foreignObject` con
+  `pointer-events: none`. Doble clic abre un `<textarea>` encima del
+  rectángulo: Enter confirma, Mayús+Enter salta de línea, Escape
+  cancela y salir del campo confirma. Cada edición es un solo paso de
+  deshacer. El doble clic se detecta con `event.detail` del
+  `mousedown`, porque el mousedown redibuja las formas, reemplaza el
+  nodo bajo el puntero y el navegador nunca emite `dblclick`.
+- **Valores en el Inspector global**, como en circuito y cuerpo libre.
+  La franja de campos propia del bloque se retiró (era la pieza
+  "Integración con el inspector de propiedades" de Pendiente). Puente
+  `diagramContext` con `selected`/`setSelectedField`. Un rectángulo
+  muestra Texto (multilínea: `TextInput` gana `rows`), X, Y, Ancho y
+  Alto; una línea muestra X1–Y2; un conector muestra solo su
+  descripción. `isOutsideDiagramUi` excluye `.inspector`, así que usar
+  el Inspector no desactiva el diagrama.
+- **Formas nuevas en un hueco libre.** Antes cada forma nueva caía 20
+  unidades en diagonal desde la anterior, encimada sobre ella y
+  tapando su texto. `freeSlot()` busca, por filas sobre la grilla, el
+  primer lugar donde la forma nueva no toca ninguna otra (con una celda
+  de margen). Así el segundo rectángulo queda a la derecha del
+  primero, como se arma un diagrama de flujo. Con el lienzo lleno cae
+  en escalera como antes.
+- **Botones de la cinta con nombre visible.** Los botones de las
+  pestañas Diagrama y Circuito eran solo icono; ahora son grandes con
+  etiqueta, como los de Cuerpo libre.
+
+Verificado: `diagram.spec.ts` 54/54 (6 pruebas nuevas: escribir con
+doble clic y deshacer en un paso, Escape cancela, Texto desde el
+Inspector, etiquetas visibles en la cinta, axe con el editor de texto
+abierto, formas nuevas sin encimarse). Tres pruebas que asumían la
+posición en diagonal fijan ahora sus coordenadas por el Inspector.
+`svelte-check` 0 errores, `eslint` limpio. Playwright completo: 545 de
+551; fallan solo las 6 capturas de `gallery.spec.ts` (sin referencia de
+Linux). En las corridas completas intermedias falló además la prueba de
+hover de terminal de circuito: leía la opacidad de cada terminal por
+separado, y un redibujado entre lecturas la dejaba leyendo un nodo ya
+quitado del DOM (opacidad calculada vacía). Ahora lee las dos en una
+sola evaluación y sondea hasta que se cumpla. Inspección visual con capturas reales: texto de dos
+líneas centrado, segundo rectángulo a la derecha del primero e
+Inspector con el texto completo.
+
+Siguientes porciones candidatas, en orden de utilidad para dibujar:
+flechas en conectores y líneas; formas elipse, rombo (decisión) y texto
+suelto; acceso por teclado a las formas (hoy el lienzo es
+`role="img"`); guía visual al enganchar; el editor de texto en el
+lugar alinea arriba mientras el texto confirmado se centra.
+
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 
 - Enganchar un borde arrastrado (punto medio) al borde de OTRA forma —
@@ -446,6 +503,7 @@ registra booleans por consola pero nunca sale con código de error
 - Restricciones explícitas (paralelo-a, perpendicular-a, restringido-por).
 - Cotas y ángulos con valor real (`Quantity`, con unidad) en vez de
   geometría pura.
-- Integración con el inspector de propiedades.
+- ~~Integración con el inspector de propiedades.~~ Hecho en la séptima
+  porción.
 - Serialización estable a través de versiones de esquema (cuando el
   modelo de objetos deje de ser solo geometría).

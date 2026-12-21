@@ -6,6 +6,25 @@ import { activeEditorState } from "./activeEditorState.svelte";
  * de `focusin`).
  */
 
+/** Forma seleccionada, para el Inspector: sus valores editables (un
+    conector no tiene ninguno propio). */
+export type DiagramSelection =
+  | { kind: "rect"; id: string; x: number; y: number; width: number; height: number; text: string }
+  | { kind: "line"; id: string; x1: number; y1: number; x2: number; y2: number }
+  | { kind: "connector" };
+
+export type DiagramField = Partial<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}>;
+
 export type DiagramHandle = {
   addRect(): void;
   addLine(): void;
@@ -13,6 +32,8 @@ export type DiagramHandle = {
   toggleConnectMode(): void;
   readonly canDelete: boolean;
   deleteSelected(): void;
+  readonly selected: DiagramSelection | null;
+  setSelectedField(patch: DiagramField): void;
 };
 
 const handlesByRoot = new WeakMap<Element, DiagramHandle>();
@@ -66,7 +87,13 @@ function activateIfInside(event: Event): void {
 }
 
 function isOutsideDiagramUi(event: Event): boolean {
-  return !elementInPath(event, ".diagram-block") && !elementInPath(event, ".ribbon");
+  // El Inspector edita la forma seleccionada: usarlo no sale del diagrama
+  // (mismo motivo que en circuitContext.svelte.ts).
+  return (
+    !elementInPath(event, ".diagram-block") &&
+    !elementInPath(event, ".ribbon") &&
+    !elementInPath(event, ".inspector")
+  );
 }
 
 function clearIfOutside(event: Event): void {

@@ -476,13 +476,33 @@ test("pasar el mouse sobre una terminal en modo Cable la resalta distinta de las
   await clickRibbonCommand(page, "Cable", "Edición");
   const resistorId = await blocks(page).locator(".circuit-resistor").getAttribute("data-shape-id");
   const terminalA = blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="a"]`);
-  const terminalB = blocks(page).locator(`[data-component-id="${resistorId}"][data-terminal="b"]`);
-  const opacityBefore = await terminalA.evaluate((el) => getComputedStyle(el).opacity);
+  // Las dos opacidades en una sola lectura, repetida hasta que se
+  // cumpla: un redibujado del circuito (p. ej. la resolución diferida)
+  // puede reemplazar las terminales entre dos lecturas, y un nodo ya
+  // quitado del DOM da una opacidad calculada vacía.
+  const opacities = () =>
+    page.evaluate((id) => {
+      const read = (terminal: string) => {
+        const el = document.querySelector(
+          `.editor-slot.active [data-component-id="${id}"][data-terminal="${terminal}"]`,
+        );
+        return el ? getComputedStyle(el).opacity : "";
+      };
+      return [read("a"), read("b")];
+    }, resistorId);
+  await expect
+    .poll(async () => {
+      const [a, b] = await opacities();
+      return a !== "" && a === b;
+    })
+    .toBe(true);
   await terminalA.hover();
-  const opacityHovered = await terminalA.evaluate((el) => getComputedStyle(el).opacity);
-  const opacityOther = await terminalB.evaluate((el) => getComputedStyle(el).opacity);
-  expect(opacityHovered).not.toBe(opacityBefore);
-  expect(opacityOther).toBe(opacityBefore);
+  await expect
+    .poll(async () => {
+      const [a, b] = await opacities();
+      return a !== "" && b !== "" && a !== b;
+    })
+    .toBe(true);
 });
 
 test("Cable conecta dos terminales con dos clics, recortado en cada uno", async ({ page }) => {

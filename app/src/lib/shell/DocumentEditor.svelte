@@ -942,48 +942,48 @@
     margin: 0.5em 0 0.75em 0;
     padding-left: var(--space-5);
   }
-  .editor-slot :global(.diagram-fields) {
+  /* Los valores de la forma se editan en el Inspector (como circuito y
+     cuerpo libre); en el bloque solo queda el lienzo y, al escribir en un
+     rectángulo, su editor de texto encima. */
+  .editor-slot :global(.diagram-stage) {
+    position: relative;
+    max-width: 560px;
+  }
+  .editor-slot :global(.diagram-text-box) {
+    pointer-events: none;
+  }
+  .editor-slot :global(.diagram-text) {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-2);
-    font-family: var(--font-family-mono);
-    font-size: 14px;
-    min-height: 1.6em;
-  }
-  .editor-slot :global(.diagram-field) {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-  .editor-slot :global(.diagram-field-label) {
-    color: var(--document-text-secondary);
-  }
-  .editor-slot :global(.diagram-field-input) {
-    field-sizing: content;
-    width: 6ch;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    padding: 1px var(--space-1);
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 4px 6px;
+    overflow: hidden;
+    text-align: center;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     color: var(--document-text);
-    font-family: inherit;
-    font-size: inherit;
-  }
-  .editor-slot :global(.diagram-field-input:hover) {
-    border-color: var(--document-rule);
-  }
-  .editor-slot :global(.diagram-field-input:focus) {
-    border-color: var(--document-accent);
-    background: var(--document-table-header-bg);
-    box-shadow: 0 0 0 1px var(--document-accent);
-    outline: none;
-  }
-  .editor-slot :global(.diagram-no-selection) {
-    color: var(--document-text-secondary);
     font-family: var(--font-family-ui);
-    font-size: var(--font-size-sm);
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .editor-slot :global(.diagram-text-editor) {
+    position: absolute;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px 6px;
+    resize: none;
+    text-align: center;
+    color: var(--document-text);
+    background: var(--document-page-bg);
+    border: 2px solid var(--document-accent);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-family-ui);
+    font-size: 13px;
+    line-height: 1.25;
+    outline: none;
   }
   .editor-slot :global(.diagram-canvas) {
     display: block;
