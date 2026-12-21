@@ -47,6 +47,7 @@ import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { circuitContext, type CircuitComponentKind } from "./circuitContext.svelte";
 import { freeBodyContext, type FreeBodyItemKind } from "./freeBodyContext.svelte";
 import { diagramContext, DIAGRAM_FIGURES } from "./diagramContext.svelte";
+import { STATICS_ITEMS } from "./diagramSymbols";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
 import {
@@ -775,6 +776,41 @@ export function registerAppCommands() {
       dragStart: (event) => diagramContext.active?.beginFigureDrag(figure, event),
     });
   }
+
+  // Bibliotecas de símbolos (ADR-0016): mismo trato que las formas.
+  for (const item of STATICS_ITEMS) {
+    commandRegistry.register({
+      id: `diagram.symbol.${item}`,
+      label: () => m.diagram.symbols[item],
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: () => !!diagramContext.active,
+      disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
+      execute: () => diagramContext.active?.addFigure(item),
+      dragStart: (event) => diagramContext.active?.beginFigureDrag(item, event),
+    });
+  }
+
+  commandRegistry.register({
+    id: "diagram.rotate",
+    label: () => m.diagram.rotate,
+    icon: "rotate",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canTransform ?? false,
+    disabledReason: () =>
+      diagramContext.active ? m.reason.notWithSelection : m.reason.notInDiagram,
+    execute: () => diagramContext.active?.rotateSelected(),
+  });
+
+  commandRegistry.register({
+    id: "diagram.flip",
+    label: () => m.diagram.flip,
+    icon: "flip",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canTransform ?? false,
+    disabledReason: () =>
+      diagramContext.active ? m.reason.notWithSelection : m.reason.notInDiagram,
+    execute: () => diagramContext.active?.flipSelected(),
+  });
 
   commandRegistry.register({
     id: "diagram.toggleConnect",

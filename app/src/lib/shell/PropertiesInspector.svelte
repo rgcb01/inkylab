@@ -526,7 +526,9 @@
         title={diagramSelection
           ? m.inspector.selection(
               diagramSelection.kind === "rect"
-                ? m.diagram.figures[diagramSelection.figure]
+                ? (m.diagram.figures[diagramSelection.figure] ??
+                    m.diagram.symbols[diagramSelection.figure] ??
+                    m.diagram.kinds.rect)
                 : m.diagram.kinds[diagramSelection.kind],
             )
           : m.diagram.name}
@@ -538,15 +540,19 @@
           <p class="inspector-hint">{m.diagram.connectorSelected}</p>
         {:else if diagramSelection.kind === "rect"}
           {@const r = diagramSelection}
-          <PropertyField label={m.diagram.text} for="inspector-diagram-text">
+          {@const textLabel = r.symbol ? m.diagram.label : m.diagram.text}
+          <PropertyField label={textLabel} for="inspector-diagram-text">
             <TextInput
               id="inspector-diagram-text"
               compact
-              rows={2}
-              ariaLabel={m.diagram.text}
+              rows={r.symbol ? undefined : 2}
+              ariaLabel={textLabel}
               bind:value={() => r.text, (v) => setDiagramField({ text: v })}
             />
           </PropertyField>
+          {#if r.symbol}
+            <p class="inspector-hint">{m.diagram.labelHint}</p>
+          {/if}
           {#each [["x", m.diagram.x, r.x], ["y", m.diagram.y, r.y], ["width", m.diagram.width, r.width], ["height", m.diagram.height, r.height]] as const as [key, label, value] (key)}
             <PropertyField {label} for={`inspector-diagram-${key}`}>
               <NumericInput
@@ -559,6 +565,29 @@
           {/each}
         {:else}
           {@const l = diagramSelection}
+          <PropertyField label={m.diagram.label} for="inspector-diagram-text">
+            <TextInput
+              id="inspector-diagram-text"
+              compact
+              ariaLabel={m.diagram.label}
+              bind:value={() => l.text, (v) => setDiagramField({ text: v })}
+            />
+          </PropertyField>
+          <p class="inspector-hint">{m.diagram.labelHint}</p>
+          <div class="inspector-checks">
+            <Checkbox
+              label={m.diagram.arrowStart}
+              bind:checked={() => l.arrowStart, (v) => setDiagramField({ arrowStart: v })}
+            />
+            <Checkbox
+              label={m.diagram.arrowEnd}
+              bind:checked={() => l.arrowEnd, (v) => setDiagramField({ arrowEnd: v })}
+            />
+            <Checkbox
+              label={m.diagram.dashed}
+              bind:checked={() => l.dashed, (v) => setDiagramField({ dashed: v })}
+            />
+          </div>
           {#each [["x1", m.diagram.x1, l.x1], ["y1", m.diagram.y1, l.y1], ["x2", m.diagram.x2, l.x2], ["y2", m.diagram.y2, l.y2]] as const as [key, label, value] (key)}
             <PropertyField {label} for={`inspector-diagram-${key}`}>
               <NumericInput
@@ -941,6 +970,12 @@
   }
   .calc-error {
     color: var(--sci-invalid-text);
+  }
+  .inspector-checks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-1) 0 var(--space-2);
   }
   .inspector-hint {
     margin: var(--space-2) 0 0;

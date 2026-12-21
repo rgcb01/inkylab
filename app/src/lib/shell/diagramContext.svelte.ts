@@ -12,14 +12,28 @@ export type DiagramSelection =
   | {
       kind: "rect";
       id: string;
-      figure: "rect" | "rounded" | "ellipse" | "diamond" | "parallelogram" | "text";
+      /** Figura o símbolo de biblioteca (`statics.pin`). */
+      figure: string;
+      /** Es un símbolo de biblioteca: el texto es su etiqueta (afuera). */
+      symbol: boolean;
       x: number;
       y: number;
       width: number;
       height: number;
       text: string;
     }
-  | { kind: "line"; id: string; x1: number; y1: number; x2: number; y2: number }
+  | {
+      kind: "line";
+      id: string;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      text: string;
+      arrowStart: boolean;
+      arrowEnd: boolean;
+      dashed: boolean;
+    }
   | { kind: "connector" };
 
 export type DiagramField = Partial<{
@@ -32,6 +46,9 @@ export type DiagramField = Partial<{
   y1: number;
   x2: number;
   y2: number;
+  arrowStart: boolean;
+  arrowEnd: boolean;
+  dashed: boolean;
 }>;
 
 /** Formas de la galería "Formas" de la pestaña Diagrama, en su orden. */
@@ -47,11 +64,16 @@ export const DIAGRAM_FIGURES = [
 export type DiagramFigure = (typeof DIAGRAM_FIGURES)[number];
 
 export type DiagramHandle = {
-  /** Agrega una forma en el primer hueco libre (clic o teclado). */
-  addFigure(figure: DiagramFigure): void;
-  /** Empieza a arrastrar una forma desde la cinta: al soltarla sobre el
+  /** Agrega un ítem de galería (figura, línea o símbolo de biblioteca) en
+      el primer hueco libre (clic o teclado). */
+  addFigure(item: string): void;
+  /** Empieza a arrastrar un ítem desde la cinta: al soltarlo sobre el
       lienzo queda ahí; fuera del lienzo no se agrega nada. */
-  beginFigureDrag(figure: DiagramFigure, event: MouseEvent): void;
+  beginFigureDrag(item: string, event: MouseEvent): void;
+  /** Hay un símbolo seleccionado (se puede girar o voltear). */
+  readonly canTransform: boolean;
+  rotateSelected(): void;
+  flipSelected(): void;
   readonly connectMode: boolean;
   toggleConnectMode(): void;
   readonly canDelete: boolean;

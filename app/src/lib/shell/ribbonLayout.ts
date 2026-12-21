@@ -6,6 +6,7 @@ import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
 import { DIAGRAM_FIGURES } from "./diagramContext.svelte";
+import { STATICS_ITEMS } from "./diagramSymbols";
 import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
@@ -539,7 +540,7 @@ export function ribbonTabs(): TabSpec[] {
       groups: [
         {
           id: "diagram-insert",
-          label: m.ribbon.groups.insert,
+          label: m.diagram.palette,
           priority: 10,
           items: [
             {
@@ -556,11 +557,31 @@ export function ribbonTabs(): TabSpec[] {
           ],
         },
         {
+          id: "diagram-statics",
+          label: m.diagram.statics,
+          priority: 10,
+          items: [
+            {
+              gallery: "diagram.gallery.statics",
+              label: m.diagram.statics,
+              icon: "addRect",
+              layout: "tile",
+              description: m.diagram.paletteHint,
+              items: STATICS_ITEMS.map((item) => ({
+                command: `diagram.symbol.${item}`,
+                preview: `symbol:${item}`,
+              })),
+            },
+          ],
+        },
+        {
           id: "diagram-editing",
           label: m.ribbon.groups.editing,
           priority: 9,
           items: [
             { command: "diagram.toggleConnect", size: "large" },
+            { command: "diagram.rotate", size: "large" },
+            { command: "diagram.flip", size: "large" },
             { command: "diagram.delete", size: "large" },
           ],
         },

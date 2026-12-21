@@ -26,10 +26,24 @@ paralelogramo, texto, línea), conectores con flecha recortados en el
 contorno real y conectar arrastrando desde los puntos de conexión.
 Playwright completo 553/559 (solo fallan las 6 capturas de galería).
 
-**Siguiente tarea concreta**: seguir acercando los diagramas a draw.io:
-puntos de conexión al pasar el mouse, soltar un conector en el vacío
-para crear una forma, selección múltiple por recuadro, estilos de
-relleno y línea, teclado en el lienzo. M14 (abajo) queda en pausa hasta entonces.
+Tercera porción hecha (ADR-0016), tras pedir el usuario **un solo
+sistema de dibujo** para flujo, control, estática, dinámica, eléctrica
+y termodinámica, "como en los libros", separado del cálculo: base del
+sistema (símbolos como datos con puntos de conexión, Girar 90°,
+Voltear, enganche por puntos de conexión, líneas con flechas, punteadas
+y etiqueta, etiquetas con subíndices y griegas, estilo de tinta) y la
+biblioteca **Estática** (viga, apoyos articulado/rodillo/empotrado,
+suelo, nudo, fuerza, par, carga distribuida y triangular, cota) como
+galería de la cinta. Verificado: `diagram-statics.spec.ts` 11/11,
+`diagram.spec.ts` 62/62, `svelte-check` 0 errores, `eslint` limpio e
+inspección visual de una viga simplemente apoyada con carga, fuerza,
+par y cota.
+
+**Siguiente tarea concreta**: biblioteca **Eléctrica** del mismo
+sistema (resistencia, capacitor, inductor, fuentes, tierra, interruptor,
+diodo, nodo), solo dibujo, con puntos de conexión en sus terminales.
+Después Dinámica y Control, Termodinámica y mejoras de flechas (ruteo
+ortogonal, etiquetas en conectores). M14 (abajo) sigue en pausa.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

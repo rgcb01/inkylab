@@ -108,8 +108,9 @@ español).
 | | Estructuras, Cálculo infinitesimal, Álgebra lineal, Símbolos | Las mismas galerías que Matemáticas, sobre la ecuación actual |
 | **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC, tierra |
 | | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |
-| **Diagrama** (G, contextual) | Insertar (10) | Agregar rectángulo, Agregar línea |
-| | Edición (9) | Conectar (alterna el modo "Conectar"), Eliminar forma |
+| **Diagrama** (G, contextual) | Formas (10) | Galería: rectángulo, redondeado, elipse, rombo, paralelogramo, texto, línea (clic o arrastrar al lienzo) |
+| | Estática (10) | Galería (ADR-0016): viga, apoyos articulado/rodillo/empotrado, suelo, nudo, fuerza, par, carga distribuida, carga triangular, cota |
+| | Edición (9) | Conectar (alterna el modo "Conectar"), Girar 90°, Voltear (solo con un símbolo seleccionado), Eliminar forma |
 
 Nuevo, Abrir, Guardar, Guardar como y Cerrar **no** están en Inicio:
 viven en la vista Archivo (pestaña Archivo), en la barra de acceso rápido

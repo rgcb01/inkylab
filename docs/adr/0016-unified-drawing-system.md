@@ -1,0 +1,126 @@
+# ADR-0016: Un solo sistema de dibujo técnico, separado del cálculo
+
+## Estado
+
+Aceptada (2026-12-21). Primera porción hecha: la base del sistema
+(símbolos con puntos de conexión, giro, volteo, etiquetas de libro,
+flechas en líneas, estilo de tinta) y la biblioteca **Estática**.
+Siguen pendientes, en este orden: Eléctrica; Dinámica y Control;
+Termodinámica; mejoras de flechas (ruteo ortogonal, etiquetas en
+conectores).
+
+## Contexto
+
+Pedido del usuario (2026-12-21), con sus palabras: "necesito un solo
+sistema de dibujo de diagramas de flujo, de control, estáticos,
+dinámicos, eléctricos, termodinámicos, y que sean separados de los
+cálculos; el objetivo principal es hacer dibujos como en los libros de
+cálculo, termo y circuitos, y después ya veremos los cálculos".
+
+Hasta ahora el bloque "Diagrama" (ADR-0011) solo tenía figuras de
+diagrama de flujo (rectángulo, rombo, elipse…), y los dibujos de
+ingeniería vivían en bloques con cálculo propio (Circuito, ADR-0014;
+Cuerpo libre, ADR-0015). Para dibujar una viga con sus apoyos "como en
+el libro" había que usar un bloque que además resuelve reacciones y
+pide valores con unidad, y no había forma de dibujar una válvula, un
+bloque de control o una masa con resorte.
+
+## Decisión
+
+1. **Un solo bloque, "Diagrama", para dibujar todo.** Las disciplinas
+   son bibliotecas de símbolos, no bloques nuevos. Cada biblioteca es
+   una galería propia en la pestaña contextual Diagrama de la cinta
+   (nunca una paleta dentro de la hoja; ver la regla de ADR-0014
+   §Novena porción). Circuito y Cuerpo libre quedan como están: son
+   los bloques que **calculan**; el diagrama solo **dibuja**.
+2. **Un símbolo es datos** (`app/src/lib/shell/diagramSymbols.ts`):
+   - `draw(w, h)`: primitivas (línea, rectángulo, círculo, polígono,
+     trayecto) en su marco natural, paramétricas en el tamaño. No se
+     escala el dibujo: estirar una viga alarga la viga, no engorda su
+     trazo ni deforma su rayado.
+   - `ports`: puntos de conexión en fracciones del marco natural.
+   - `labelAt`: dónde va la etiqueta, en fracciones del marco natural.
+   - `defaultLabel` opcional ("M" para un par, "w" para una carga).
+   Mover, redimensionar, girar, voltear, enganchar y conectar los
+   resuelve el editor una sola vez para todos los símbolos.
+3. **Modelo guardado**: un símbolo es un `RectShape` cuyo `figure` es
+   el id del símbolo (`"statics.pin"`), con `rotation?` (0, 90, 180,
+   270) y `flip?`. La caja guardada siempre está alineada a los ejes y
+   ya tiene ancho y alto intercambiados a 90° y 270°. Los campos son
+   opcionales y nuevos: un diagrama anterior se lee igual. Un `figure`
+   desconocido (un archivo de una versión futura) se dibuja como
+   rectángulo, nunca se pierde.
+4. **Giro y volteo exactos.** Girar 90° intercambia ancho y alto sobre
+   el centro; los puntos de conexión se transforman con
+   intercambios de signo, sin `cos`/`sin` de coma flotante, así un
+   pasador cae exacto en el extremo de la viga. Voltear refleja lo que
+   se ve izquierda↔derecha: a 90° y 270° eso equivale a voltear en el
+   marco natural y dar media vuelta.
+5. **Enganche por puntos de conexión.** Al arrastrar un símbolo (o al
+   soltarlo desde la cinta), si alguno de sus puntos de conexión cae a
+   menos de 12 unidades de un punto enganchable de otra forma (esquinas,
+   extremos de línea, puntos de conexión de otros símbolos), todo el
+   símbolo se traslada para que coincidan; si no, va a la grilla.
+6. **Conectores a puntos de conexión.** Un símbolo seleccionado muestra
+   sus manijas de conexión en sus propios puntos de conexión (no
+   fuera de cada lado, como una figura de flujo). Un conector guarda
+   `fromPort?`/`toPort?` (índice) y sale y llega exacto a esos puntos.
+7. **Líneas con flechas, punteadas y etiqueta.** `LineShape` gana
+   `arrowStart?`, `arrowEnd?`, `dashed?` y `text?`. Una fuerza y una
+   cota son ítems de la biblioteca que crean una línea así (no un
+   símbolo de caja): pueden ir a cualquier ángulo y se editan por sus
+   extremos.
+8. **Etiquetas con notación de libro, sin LaTeX completo.** `F_1`,
+   `F_{AB}` (subíndice), `x^2`, `e^{-t}` (superíndice), `\theta`,
+   `\Delta` (griegas) y `\dot{Q}` (punto encima). Se construyen nodos de
+   texto y `<sub>`/`<sup>`, nunca `innerHTML`: el texto del usuario no
+   se interpreta. La etiqueta va afuera del dibujo, junto a `labelAt`,
+   y nunca gira. En cursiva y con la tipografía del documento, como una
+   variable en un libro.
+9. **Estilo de tinta.** Todo el diagrama (figuras, símbolos, conectores,
+   puntas) se dibuja con el color de texto del documento sobre el color
+   de la página. El color de acento queda solo para la selección y
+   para lo que se está por conectar. Así se imprime como un libro.
+
+### Biblioteca Estática
+
+Viga, apoyo articulado, apoyo de rodillo, apoyo empotrado, suelo, nudo,
+flecha de fuerza (línea con punta, etiqueta "F"), par (arco con punta,
+"M"), carga distribuida ("w"), carga triangular ("w_0") y cota (línea
+con punta en ambos extremos, "L"). Ningún símbolo calcula nada.
+
+### Cinta
+
+Pestaña Diagrama: grupos "Formas" (las figuras de flujo de ADR-0011),
+"Estática" (galería con la muestra de cada símbolo dibujada con el
+mismo `draw()` del lienzo) y "Edición" (Conectar, **Girar 90°**,
+**Voltear**, Eliminar forma). Girar y Voltear están desactivados salvo
+con un símbolo seleccionado. Cada nueva biblioteca agrega su galería.
+
+### Inspector
+
+Para un símbolo, el campo de texto se llama "Etiqueta" y muestra la
+ayuda de notación. Para una línea: Etiqueta, Flecha al inicio, Flecha al
+final, Línea punteada y X1–Y2.
+
+## Consecuencias
+
+- Agregar una biblioteca es agregar datos y una galería, no tocar la
+  interacción.
+- El bloque Cuerpo libre y el símbolo "Viga" se parecen pero no se
+  conectan: dibujar no da reacciones. Si más adelante se quiere
+  calcular desde un dibujo, será una decisión aparte.
+- No hay Rust: esto es geometría de dibujo, no lógica científica
+  (mismo criterio que ADR-0011).
+
+## Pruebas
+
+`app/tests/e2e/diagram-statics.spec.ts` (11 pruebas): la galería ofrece
+los 11 símbolos con su muestra; un clic agrega el símbolo seleccionado
+con su tamaño y nombre y en tinta, con 8 manijas en sus puntos de
+conexión; un apoyo soltado cerca de la viga se engancha por su pasador
+a la esquina exacta; Girar y Voltear conservan el centro y deshacer
+los revierte; Girar y Voltear no se ofrecen para una figura de flujo;
+fuerza y cota llevan sus puntas; las etiquetas muestran subíndices y
+griegas y nunca interpretan HTML; un conector desde el extremo de la
+viga sale exacto de ese punto; axe sin violaciones.

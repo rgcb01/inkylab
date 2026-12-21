@@ -18,6 +18,7 @@ import type { IconComponentProps } from "phosphor-svelte";
 
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
 import ArrowsLeftRightIcon from "phosphor-svelte/lib/ArrowsLeftRightIcon";
+import FlipHorizontalIcon from "phosphor-svelte/lib/FlipHorizontalIcon";
 import ArrowCounterClockwiseIcon from "phosphor-svelte/lib/ArrowCounterClockwiseIcon";
 import CalculatorIcon from "phosphor-svelte/lib/CalculatorIcon";
 import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
@@ -170,6 +171,7 @@ export const iconRegistry = {
   addLine: MinusIcon,
   connect: LinkIcon,
   rotate: DeviceRotateIcon,
+  flip: FlipHorizontalIcon,
   // Vista / shell
   toggleNavigationPane: SidebarSimpleIcon,
   toggleInspector: SidebarSimpleIcon,

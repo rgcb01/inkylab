@@ -4,6 +4,17 @@ import { m } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import { activeEditorState } from "./activeEditorState.svelte";
 import {
+  linePreset,
+  parseLabel,
+  placedPoint,
+  placedPorts,
+  primitiveElements,
+  symbolDef,
+  symbolIcon,
+  symbolTransform,
+  type Rotation,
+} from "./diagramSymbols";
+import {
   registerDiagramHandle,
   unregisterDiagramHandle,
   markPendingDiagramActivation,
@@ -159,8 +170,13 @@ export function figureOutlinePoint(
 export type RectShape = {
   id: string;
   kind: "rect";
-  /** Ausente en diagramas anteriores a la paleta: equivale a "rect". */
-  figure?: Figure;
+  /** Una figura (`Figure`) o un símbolo de biblioteca (`statics.pin`,
+      ver diagramSymbols.ts). Ausente en diagramas anteriores: "rect". */
+  figure?: string;
+  /** Giro del símbolo en pasos de 90° y volteo horizontal (solo
+      símbolos; la caja guardada ya tiene ancho y alto girados). */
+  rotation?: Rotation;
+  flip?: boolean;
   x: number;
   y: number;
   width: number;
@@ -178,6 +194,12 @@ export type LineShape = {
   y1: number;
   x2: number;
   y2: number;
+  /** Puntas de flecha, línea punteada y etiqueta (una fuerza "F_1", una
+      cota "L"). Todo opcional: una línea anterior queda igual. */
+  arrowStart?: boolean;
+  arrowEnd?: boolean;
+  dashed?: boolean;
+  text?: string;
 };
 
 /** Un conector (M12, cuarta porción, ADR-0011 §Cuarta porción): a
@@ -185,7 +207,25 @@ export type LineShape = {
     referencia dos formas existentes por id, y sus puntos visibles se
     calculan en cada render (ver `connectorEndpoints`), nunca se guardan.
     Por eso no es arrastrable y no participa como origen de `snapAnchor`. */
-export type ConnectorShape = { id: string; kind: "connector"; fromId: string; toId: string };
+export type ConnectorShape = {
+  id: string;
+  kind: "connector";
+  fromId: string;
+  toId: string;
+  /** Punto de conexión del símbolo en cada extremo (índice en sus
+      `ports`); sin él, el conector se recorta en el contorno. */
+  fromPort?: number;
+  toPort?: number;
+};
+
+/** La figura de caja con que se dibuja una forma: un símbolo de
+    biblioteca o una figura desconocida se trata como rectángulo para el
+    contorno (recorte de conectores). */
+function boxFigure(shape: RectShape): Figure {
+  return (FIGURES as readonly string[]).includes(shape.figure ?? "")
+    ? (shape.figure as Figure)
+    : "rect";
+}
 
 export type DiagramShape = RectShape | LineShape | ConnectorShape;
 
@@ -277,6 +317,38 @@ function parseShapes(raw: string | null): DiagramShape[] {
 }
 
 const svgNS = "http://www.w3.org/2000/svg";
+
+/** Ancho y alto del marco natural (sin girar) de un símbolo colocado. */
+function naturalSizeOf(shape: RectShape): { w: number; h: number } {
+  const quarter = (shape.rotation ?? 0) % 180 !== 0;
+  return quarter ? { w: shape.height, h: shape.width } : { w: shape.width, h: shape.height };
+}
+
+type LabelBox = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  align: "start" | "center" | "end";
+};
+const LABEL_W = 120;
+const LABEL_H = 22;
+
+/** Llena `el` con el texto de una etiqueta en notación de libro
+    (subíndices, superíndices, griegas; ver `parseLabel`). Nodos de texto,
+    nunca HTML: el texto del usuario no se interpreta. */
+function fillLabel(el: HTMLElement, text: string) {
+  el.replaceChildren();
+  for (const run of parseLabel(text)) {
+    if (run.kind === "normal") {
+      el.append(document.createTextNode(run.text));
+    } else {
+      const sub = document.createElement(run.kind);
+      sub.textContent = run.text;
+      el.append(sub);
+    }
+  }
+}
 
 /** Miniatura de una figura que sigue al puntero mientras se la arrastra
     desde la galería "Formas" de la cinta (trazo en `currentColor`). */
@@ -432,7 +504,8 @@ function createDiagramNodeView() {
       marker.setAttribute("markerWidth", "8");
       marker.setAttribute("markerHeight", "8");
       marker.setAttribute("markerUnits", "userSpaceOnUse");
-      marker.setAttribute("orient", "auto");
+      // auto-start-reverse: la misma punta sirve en `marker-start`, al revés.
+      marker.setAttribute("orient", "auto-start-reverse");
       const tip = document.createElementNS(svgNS, "path");
       tip.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
       tip.setAttribute("class", "diagram-arrowhead");
@@ -504,13 +577,38 @@ function createDiagramNodeView() {
             ? " diagram-shape-selected"
             : "";
         if (shape.kind === "rect") {
-          const el = figureElement(shape);
-          const figureClass = shape.figure === "text" ? " diagram-shape-text" : "";
-          el.setAttribute("class", `diagram-shape${figureClass}${extraClass}`);
-          el.setAttribute("data-shape-id", shape.id);
-          el.setAttribute("data-figure", shape.figure ?? "rect");
-          svg.appendChild(el);
-          if (shape.text && shape.id !== editingTextId) svg.appendChild(rectText(shape));
+          const def = symbolDef(shape.figure);
+          if (def) {
+            // Símbolo de biblioteca: su dibujo en el marco natural, girado
+            // y volteado en la caja; encima, una caja transparente que
+            // recibe los clics (el dibujo tiene huecos y trazos finos).
+            const { w, h } = naturalSizeOf(shape);
+            const g = document.createElementNS(svgNS, "g");
+            g.setAttribute("class", "diagram-symbol");
+            g.setAttribute("transform", symbolTransform(shape));
+            g.append(...primitiveElements(def.draw(w, h), "canvas"));
+            svg.appendChild(g);
+            const hit = document.createElementNS(svgNS, "rect");
+            hit.setAttribute("x", String(shape.x));
+            hit.setAttribute("y", String(shape.y));
+            hit.setAttribute("width", String(Math.max(0, shape.width)));
+            hit.setAttribute("height", String(Math.max(0, shape.height)));
+            hit.setAttribute("class", `diagram-symbol-hit${extraClass}`);
+            hit.setAttribute("data-shape-id", shape.id);
+            hit.setAttribute("data-figure", def.id);
+            svg.appendChild(hit);
+            if (shape.text && shape.id !== editingTextId) {
+              svg.appendChild(labelElement(shape.text, labelBox(shape)));
+            }
+          } else {
+            const el = figureElement(shape);
+            const figureClass = shape.figure === "text" ? " diagram-shape-text" : "";
+            el.setAttribute("class", `diagram-shape${figureClass}${extraClass}`);
+            el.setAttribute("data-shape-id", shape.id);
+            el.setAttribute("data-figure", shape.figure ?? "rect");
+            svg.appendChild(el);
+            if (shape.text && shape.id !== editingTextId) svg.appendChild(rectText(shape));
+          }
           if (selected) selectedRectForHandles = shape;
         } else {
           const el = document.createElementNS(svgNS, "line");
@@ -518,8 +616,13 @@ function createDiagramNodeView() {
           el.setAttribute("y1", String(shape.y1));
           el.setAttribute("x2", String(shape.x2));
           el.setAttribute("y2", String(shape.y2));
-          el.setAttribute("class", `diagram-shape${extraClass}`);
+          el.setAttribute(
+            "class",
+            `diagram-shape diagram-line${shape.dashed ? " diagram-dashed" : ""}${extraClass}`,
+          );
           el.setAttribute("data-shape-id", shape.id);
+          if (shape.arrowStart) el.setAttribute("marker-start", `url(#${arrowMarkerId})`);
+          if (shape.arrowEnd) el.setAttribute("marker-end", `url(#${arrowMarkerId})`);
           // Una línea sin grosor propio es difícil de agarrar con el mouse:
           // un trazo invisible más ancho por debajo amplía el área de click
           // sin cambiar lo que se ve.
@@ -532,6 +635,9 @@ function createDiagramNodeView() {
           hit.setAttribute("data-shape-id", shape.id);
           svg.appendChild(hit);
           svg.appendChild(el);
+          if (shape.text && shape.id !== editingTextId) {
+            svg.appendChild(labelElement(shape.text, labelBox(shape)));
+          }
 
           if (selected) selectedLineForHandles = shape;
         }
@@ -590,23 +696,29 @@ function createDiagramNodeView() {
         // Puntos de conexión (como draw.io): uno fuera de cada lado de la
         // forma seleccionada. Arrastrar desde uno hasta otra forma crea un
         // conector con flecha.
+        // Un símbolo los tiene en sus propios puntos de conexión (los
+        // extremos de una resistencia, el pasador de un apoyo).
         if (!connectMode) {
           const off = 18;
-          const points = [
-            { x: midX, y: y - off },
-            { x: x + width + off, y: midY },
-            { x: midX, y: y + height + off },
-            { x: x - off, y: midY },
-          ];
-          for (const p of points) {
+          const def = symbolDef(shape.figure);
+          const points = def
+            ? placedPorts(def, shape)
+            : [
+                { x: midX, y: y - off },
+                { x: x + width + off, y: midY },
+                { x: midX, y: y + height + off },
+                { x: x - off, y: midY },
+              ];
+          points.forEach((p, index) => {
             const dot = document.createElementNS(svgNS, "circle");
             dot.setAttribute("cx", String(p.x));
             dot.setAttribute("cy", String(p.y));
-            dot.setAttribute("r", "5");
+            dot.setAttribute("r", def ? "4" : "5");
             dot.setAttribute("class", "diagram-connect-handle");
             dot.setAttribute("data-connect-from", shape.id);
+            if (def) dot.setAttribute("data-connect-port", String(index));
             svg.appendChild(dot);
-          }
+          });
         }
       }
     }
@@ -615,7 +727,7 @@ function createDiagramNodeView() {
         (y el texto suelto, que es un rectángulo sin borde) sigue siendo un
         `<rect>`: así los diagramas y las pruebas anteriores no cambian. */
     function figureElement(shape: RectShape): SVGElement {
-      const figure = shape.figure ?? "rect";
+      const figure = boxFigure(shape);
       const width = Math.max(0, shape.width);
       const height = Math.max(0, shape.height);
       if (figure === "ellipse") {
@@ -657,7 +769,63 @@ function createDiagramNodeView() {
       fo.setAttribute("class", "diagram-text-box");
       const div = document.createElement("div");
       div.className = "diagram-text";
-      div.textContent = shape.text ?? "";
+      fillLabel(div, shape.text ?? "");
+      fo.appendChild(div);
+      return fo;
+    }
+
+    /** Caja de la etiqueta de un símbolo o de una línea: junto al punto
+        de anclaje, alejada del cuerpo, nunca girada (el texto de un libro
+        siempre se lee horizontal). */
+    function labelBox(shape: RectShape | LineShape): LabelBox {
+      let anchor: { x: number; y: number };
+      let dir: { x: number; y: number };
+      if (shape.kind === "line") {
+        anchor = { x: (shape.x1 + shape.x2) / 2, y: (shape.y1 + shape.y2) / 2 };
+        const len = Math.hypot(shape.x2 - shape.x1, shape.y2 - shape.y1) || 1;
+        // Normal a la línea: hacia arriba si la línea es más bien
+        // horizontal, hacia la derecha si es más bien vertical.
+        let nx = -(shape.y2 - shape.y1) / len;
+        let ny = (shape.x2 - shape.x1) / len;
+        if (Math.abs(ny) > Math.abs(nx) ? ny > 0 : nx < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        dir = { x: nx, y: ny };
+      } else {
+        const def = symbolDef(shape.figure);
+        const at = def?.labelAt ?? { x: 0.5, y: 0 };
+        anchor = placedPoint(shape, at.x, at.y);
+        const cx = shape.x + shape.width / 2;
+        const cy = shape.y + shape.height / 2;
+        const len = Math.hypot(anchor.x - cx, anchor.y - cy);
+        dir = len < 1e-9 ? { x: 1, y: -1 } : { x: (anchor.x - cx) / len, y: (anchor.y - cy) / len };
+      }
+      const gap = 6;
+      const px = anchor.x + dir.x * gap;
+      const py = anchor.y + dir.y * gap;
+      const w = LABEL_W;
+      const h = LABEL_H;
+      if (Math.abs(dir.x) >= Math.abs(dir.y)) {
+        return dir.x >= 0
+          ? { x: px, y: py - h / 2, width: w, height: h, align: "start" }
+          : { x: px - w, y: py - h / 2, width: w, height: h, align: "end" };
+      }
+      return dir.y >= 0
+        ? { x: px - w / 2, y: py, width: w, height: h, align: "center" }
+        : { x: px - w / 2, y: py - h, width: w, height: h, align: "center" };
+    }
+
+    function labelElement(text: string, box: LabelBox): SVGElement {
+      const fo = document.createElementNS(svgNS, "foreignObject");
+      fo.setAttribute("x", String(box.x));
+      fo.setAttribute("y", String(box.y));
+      fo.setAttribute("width", String(box.width));
+      fo.setAttribute("height", String(box.height));
+      fo.setAttribute("class", "diagram-text-box");
+      const div = document.createElement("div");
+      div.className = `diagram-label diagram-label-${box.align}`;
+      fillLabel(div, text);
       fo.appendChild(div);
       return fo;
     }
@@ -697,32 +865,62 @@ function createDiagramNodeView() {
       y: number,
       excludeId: string,
     ): { x: number; y: number; snappedToShape: boolean } {
-      let best: { x: number; y: number } | undefined;
-      let bestDist = SNAP_RADIUS;
-      for (const other of shapes) {
-        if (other.id === excludeId || other.kind === "connector") continue;
-        const points =
-          other.kind === "rect"
-            ? [
-                { x: other.x, y: other.y },
-                { x: other.x + other.width, y: other.y },
-                { x: other.x, y: other.y + other.height },
-                { x: other.x + other.width, y: other.y + other.height },
-              ]
-            : [
-                { x: other.x1, y: other.y1 },
-                { x: other.x2, y: other.y2 },
-              ];
-        for (const p of points) {
-          const d = Math.hypot(p.x - x, p.y - y);
-          if (d < bestDist) {
-            bestDist = d;
-            best = p;
-          }
-        }
-      }
+      const best = nearestTarget(x, y, excludeId);
       if (best) return { x: best.x, y: best.y, snappedToShape: true };
       return { x: snap(x), y: snap(y), snappedToShape: false };
+    }
+
+    /** Puntos a los que se engancha algo que se arrastra: esquinas de las
+        cajas, extremos de las líneas y los puntos de conexión de los
+        símbolos (así el pasador de un apoyo cae justo en el extremo de
+        la viga). */
+    function targetPoints(excludeId: string): { x: number; y: number }[] {
+      const out: { x: number; y: number }[] = [];
+      for (const other of shapes) {
+        if (other.id === excludeId || other.kind === "connector") continue;
+        if (other.kind === "rect") {
+          out.push(
+            { x: other.x, y: other.y },
+            { x: other.x + other.width, y: other.y },
+            { x: other.x, y: other.y + other.height },
+            { x: other.x + other.width, y: other.y + other.height },
+          );
+          const def = symbolDef(other.figure);
+          if (def) out.push(...placedPorts(def, other));
+        } else {
+          out.push({ x: other.x1, y: other.y1 }, { x: other.x2, y: other.y2 });
+        }
+      }
+      return out;
+    }
+
+    /** Un símbolo en su posición tentativa, trasladado para que su punto
+        de conexión más cercano a otro punto enganchable caiga justo en
+        él; `undefined` si ninguno está a menos de `SNAP_RADIUS`. */
+    function snapByPorts(shape: RectShape): RectShape | undefined {
+      const def = symbolDef(shape.figure);
+      if (!def) return undefined;
+      let shift: { dx: number; dy: number; dist: number } | undefined;
+      for (const port of placedPorts(def, shape)) {
+        const t = nearestTarget(port.x, port.y, shape.id);
+        if (t && t.dist < (shift?.dist ?? Infinity)) {
+          shift = { dx: t.x - port.x, dy: t.y - port.y, dist: t.dist };
+        }
+      }
+      return shift ? { ...shape, x: shape.x + shift.dx, y: shape.y + shift.dy } : undefined;
+    }
+
+    function nearestTarget(
+      x: number,
+      y: number,
+      excludeId: string,
+    ): { x: number; y: number; dist: number } | undefined {
+      let best: { x: number; y: number; dist: number } | undefined;
+      for (const p of targetPoints(excludeId)) {
+        const dist = Math.hypot(p.x - x, p.y - y);
+        if (dist < (best?.dist ?? SNAP_RADIUS)) best = { ...p, dist };
+      }
+      return best;
     }
 
     /** Posición arrastrada, con el punto de ANCLA de la forma (su esquina
@@ -736,6 +934,10 @@ function createDiagramNodeView() {
       dy: number,
     ): RectShape | LineShape {
       if (original.kind === "rect") {
+        // Un símbolo engancha por sus puntos de conexión: el más cercano
+        // a un punto de otra forma gana, y todo el símbolo se traslada.
+        const ported = snapByPorts({ ...original, x: original.x + dx, y: original.y + dy });
+        if (ported) return ported;
         const anchor = snapAnchor(original.x + dx, original.y + dy, original.id);
         return { ...original, x: anchor.x, y: anchor.y };
       }
@@ -951,7 +1153,7 @@ function createDiagramNodeView() {
       const center = shapeCenter(shape);
       if (shape.kind === "line") return center;
       return figureOutlinePoint(
-        shape.figure ?? "rect",
+        boxFigure(shape),
         shape,
         toward.x - center.x,
         toward.y - center.y,
@@ -970,10 +1172,39 @@ function createDiagramNodeView() {
       const from = allShapes.find((s) => s.id === connector.fromId);
       const to = allShapes.find((s) => s.id === connector.toId);
       if (!from || !to || from.kind === "connector" || to.kind === "connector") return undefined;
+      const fromPort = portPoint(from, connector.fromPort);
+      const toPort = portPoint(to, connector.toPort);
       return {
-        from: connectorAnchor(from, shapeCenter(to)),
-        to: connectorAnchor(to, shapeCenter(from)),
+        from: fromPort ?? connectorAnchor(from, toPort ?? shapeCenter(to)),
+        to: toPort ?? connectorAnchor(to, fromPort ?? shapeCenter(from)),
       };
+    }
+
+    /** Punto de conexión `index` de un símbolo, si existe. */
+    function portPoint(
+      shape: RectShape | LineShape,
+      index: number | undefined,
+    ): { x: number; y: number } | undefined {
+      if (index === undefined || shape.kind !== "rect") return undefined;
+      const def = symbolDef(shape.figure);
+      return def ? placedPorts(def, shape)[index] : undefined;
+    }
+
+    /** Punto de conexión de un símbolo más cercano a (x, y). */
+    function nearestPort(shape: RectShape | LineShape, x: number, y: number): number | undefined {
+      if (shape.kind !== "rect") return undefined;
+      const def = symbolDef(shape.figure);
+      if (!def) return undefined;
+      let best: number | undefined;
+      let bestDist = Infinity;
+      placedPorts(def, shape).forEach((p, i) => {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = i;
+        }
+      });
+      return best;
     }
 
     /** Quita la forma `id` y, en la misma operación, cualquier conector
@@ -1071,7 +1302,11 @@ function createDiagramNodeView() {
       const connectHandle = (event.target as Element).closest("[data-connect-from]");
       if (connectHandle && !connectMode && event.button === 0) {
         event.preventDefault();
-        startConnectDrag(connectHandle.getAttribute("data-connect-from")!);
+        const port = connectHandle.getAttribute("data-connect-port");
+        startConnectDrag(
+          connectHandle.getAttribute("data-connect-from")!,
+          port === null ? undefined : Number(port),
+        );
         return;
       }
       const target = (event.target as Element).closest("[data-shape-id]");
@@ -1095,7 +1330,7 @@ function createDiagramNodeView() {
       // Doble clic: el mousedown redibuja las formas y reemplaza el nodo
       // bajo el puntero, así que el navegador no emite `dblclick`; se
       // detecta con el contador de clics del propio mousedown.
-      if (event.detail >= 2 && shape.kind === "rect") {
+      if (event.detail >= 2) {
         startTextEdit(id);
         return;
       }
@@ -1129,7 +1364,7 @@ function createDiagramNodeView() {
 
     function startTextEdit(id: string) {
       const shape = shapes.find((s) => s.id === id);
-      if (!shape || shape.kind !== "rect") return;
+      if (!shape || shape.kind === "connector") return;
       if (editingTextId) finishTextEdit(true);
       editingTextId = id;
       setSelected(id);
@@ -1139,10 +1374,22 @@ function createDiagramNodeView() {
       ta.value = shape.text ?? "";
       ta.setAttribute("aria-label", m.diagram.text);
       const pct = (v: number, total: number) => `${(v / total) * 100}%`;
-      ta.style.left = pct(shape.x, VIEW_W);
-      ta.style.top = pct(shape.y, VIEW_H);
-      ta.style.width = pct(Math.max(shape.width, 40), VIEW_W);
-      ta.style.height = pct(Math.max(shape.height, 24), VIEW_H);
+      // Una figura se escribe adentro; un símbolo o una línea, en su
+      // etiqueta (afuera).
+      const inside = shape.kind === "rect" && !symbolDef(shape.figure);
+      const box = inside
+        ? {
+            x: shape.x,
+            y: shape.y,
+            width: Math.max(shape.width, 40),
+            height: Math.max(shape.height, 24),
+          }
+        : labelBox(shape);
+      ta.style.left = pct(box.x, VIEW_W);
+      ta.style.top = pct(box.y, VIEW_H);
+      ta.style.width = pct(box.width, VIEW_W);
+      ta.style.height = pct(box.height, VIEW_H);
+      if (!inside) ta.classList.add("diagram-label-editor");
       ta.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
@@ -1168,7 +1415,7 @@ function createDiagramNodeView() {
       textEditor = null;
       ta.remove();
       const shape = shapes.find((s) => s.id === id);
-      if (save && shape?.kind === "rect" && (shape.text ?? "") !== ta.value) {
+      if (save && shape && shape.kind !== "connector" && (shape.text ?? "") !== ta.value) {
         commit(shapes.map((s) => (s.id === id ? { ...shape, text: ta.value } : s)));
       }
       render();
@@ -1176,10 +1423,12 @@ function createDiagramNodeView() {
 
     // Conectar arrastrando desde un punto de conexión hasta otra forma.
     let connectDragFrom: string | null = null;
+    let connectDragPort: number | undefined;
 
-    function startConnectDrag(fromId: string) {
+    function startConnectDrag(fromId: string, port?: number) {
       if (editingTextId) finishTextEdit(true);
       connectDragFrom = fromId;
+      connectDragPort = port;
       window.addEventListener("mousemove", onConnectDragMove);
       window.addEventListener("mouseup", onConnectDragUp);
     }
@@ -1201,12 +1450,16 @@ function createDiagramNodeView() {
       renderShapes();
       const p = clientToSvg(svg, event.clientX, event.clientY);
       const target = targetId ? shapes.find((s) => s.id === targetId) : undefined;
-      const end =
-        target && target.kind !== "connector" ? connectorAnchor(target, shapeCenter(from)) : p;
-      const start = connectorAnchor(
-        from,
-        target && target.kind !== "connector" ? shapeCenter(target) : p,
-      );
+      const fromPort = portPoint(from, connectDragPort);
+      const targetShape = target && target.kind !== "connector" ? target : undefined;
+      const toPort = targetShape
+        ? portPoint(targetShape, nearestPort(targetShape, p.x, p.y))
+        : undefined;
+      const end = targetShape
+        ? (toPort ?? connectorAnchor(targetShape, fromPort ?? shapeCenter(from)))
+        : p;
+      const start =
+        fromPort ?? connectorAnchor(from, targetShape ? (toPort ?? shapeCenter(targetShape)) : p);
       const line = document.createElementNS(svgNS, "line");
       line.setAttribute("x1", String(start.x));
       line.setAttribute("y1", String(start.y));
@@ -1217,14 +1470,21 @@ function createDiagramNodeView() {
       svg.appendChild(line);
       if (targetId)
         svg
-          .querySelector(`.diagram-shape[data-shape-id="${targetId}"]`)
+          .querySelector(
+            `.diagram-shape[data-shape-id="${targetId}"], .diagram-symbol-hit[data-shape-id="${targetId}"]`,
+          )
           ?.classList.add("diagram-shape-pending");
     }
 
     function onConnectDragUp(event: MouseEvent) {
       const fromId = connectDragFrom;
+      const fromPort = connectDragPort;
       const targetId = connectTargetAt(event.clientX, event.clientY);
       endConnectDrag();
+      const target = shapes.find((s) => s.id === targetId);
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      const toPort =
+        target && target.kind !== "connector" ? nearestPort(target, p.x, p.y) : undefined;
       const exists = shapes.some(
         (s) => s.kind === "connector" && s.fromId === fromId && s.toId === targetId,
       );
@@ -1234,6 +1494,8 @@ function createDiagramNodeView() {
           kind: "connector",
           fromId,
           toId: targetId,
+          ...(fromPort !== undefined ? { fromPort } : {}),
+          ...(toPort !== undefined ? { toPort } : {}),
         };
         commit([...shapes, connector]);
         setSelected(connector.id);
@@ -1243,6 +1505,7 @@ function createDiagramNodeView() {
 
     function endConnectDrag() {
       connectDragFrom = null;
+      connectDragPort = undefined;
       window.removeEventListener("mousemove", onConnectDragMove);
       window.removeEventListener("mouseup", onConnectDragUp);
     }
@@ -1253,14 +1516,14 @@ function createDiagramNodeView() {
     // resuelve el comando (`addFigure`, primer hueco libre).
     let paletteDrag:
       | {
-          figure: Figure | "line";
+          figure: string;
           startX: number;
           startY: number;
           ghost: HTMLElement | null;
         }
       | undefined;
 
-    function startPaletteDrag(event: MouseEvent, figure: Figure | "line") {
+    function startPaletteDrag(event: MouseEvent, figure: string) {
       if (event.button !== 0) return;
       // Sin esto el botón de la cinta toma el foco y se puede seleccionar
       // texto al arrastrar (los comandos de la cinta no roban el foco).
@@ -1283,13 +1546,22 @@ function createDiagramNodeView() {
       return clientToSvg(svg, clientX, clientY);
     }
 
-    function previewShape(figure: Figure | "line", center: { x: number; y: number }) {
-      const { width, height } = figure === "line" ? LINE_SIZE : FIGURE_SIZE[figure];
+    function previewShape(item: string, center: { x: number; y: number }): DiagramShape {
+      return droppedShape(item, "__palette-preview", center);
+    }
+
+    /** La forma de un ítem soltado con su centro en `center`: un símbolo
+        se engancha por sus puntos de conexión si cae cerca de otra forma
+        (el apoyo al extremo de la viga); si no, va a la grilla. */
+    function droppedShape(item: string, id: string, center: { x: number; y: number }) {
+      const { width, height } = itemSize(item);
+      const raw = itemShape(item, id, center.x - width / 2, center.y - height / 2);
+      if (raw.kind === "rect") {
+        const ported = snapByPorts(raw);
+        if (ported) return ported;
+      }
       const { x, y } = dropPosition(center, width, height);
-      const id = "__palette-preview";
-      return figure === "line"
-        ? ({ id, kind: "line", x1: x, y1: y, x2: x + width, y2: y + height } as const)
-        : ({ id, kind: "rect", figure, x, y, width, height } as const);
+      return itemShape(item, id, x, y);
     }
 
     function onPaletteMove(event: MouseEvent) {
@@ -1311,7 +1583,7 @@ function createDiagramNodeView() {
           opacity: "0.7",
           color: getComputedStyle(svg).getPropertyValue("--document-accent") || "currentColor",
         });
-        ghost.appendChild(paletteIcon(drag.figure));
+        ghost.appendChild(symbolIcon(drag.figure) ?? paletteIcon(drag.figure as Figure | "line"));
         document.body.appendChild(ghost);
         drag.ghost = ghost;
       }
@@ -1343,26 +1615,74 @@ function createDiagramNodeView() {
       renderShapes();
     }
 
-    /** Agrega una figura de la paleta. Con `center` (soltada al arrastrar
-        sobre el lienzo) queda centrada ahí, alineada a la grilla y dentro
-        del lienzo; sin él (clic o teclado) va al primer hueco libre. */
-    function addFigure(figure: Figure | "line", center?: { x: number; y: number }) {
+    /** Tamaño de la caja de un ítem de galería (figura, línea, símbolo
+        o línea de biblioteca como una fuerza). */
+    function itemSize(item: string): { width: number; height: number } {
+      if (item === "line") return LINE_SIZE;
+      if ((FIGURES as readonly string[]).includes(item)) return FIGURE_SIZE[item as Figure];
+      const def = symbolDef(item);
+      if (def) return def.size;
+      const line = linePreset(item);
+      if (line) return { width: Math.abs(line.dx), height: Math.abs(line.dy) };
+      return FIGURE_SIZE.rect;
+    }
+
+    /** La forma nueva de un ítem de galería, con su caja en (x, y). */
+    function itemShape(item: string, id: string, x: number, y: number): DiagramShape {
+      const { width, height } = itemSize(item);
+      if (item === "line") return { id, kind: "line", x1: x, y1: y, x2: x + width, y2: y + height };
+      const line = linePreset(item);
+      if (line) {
+        const x1 = line.dx < 0 ? x + width : x;
+        const y1 = line.dy < 0 ? y + height : y;
+        return {
+          id,
+          kind: "line",
+          x1,
+          y1,
+          x2: x1 + line.dx,
+          y2: y1 + line.dy,
+          ...(line.arrowStart ? { arrowStart: true } : {}),
+          ...(line.arrowEnd ? { arrowEnd: true } : {}),
+          ...(line.defaultLabel ? { text: line.defaultLabel } : {}),
+        };
+      }
+      const def = symbolDef(item);
+      if (def) {
+        return {
+          id,
+          kind: "rect",
+          figure: def.id,
+          x,
+          y,
+          width,
+          height,
+          ...(def.defaultLabel ? { text: def.defaultLabel } : {}),
+        };
+      }
+      return item === "rect"
+        ? { id, kind: "rect", x, y, width, height }
+        : { id, kind: "rect", figure: item, x, y, width, height };
+    }
+
+    /** Agrega un ítem de galería. Con `center` (soltado al arrastrar sobre
+        el lienzo) queda centrado ahí, alineado a la grilla y dentro del
+        lienzo; sin él (clic o teclado) va al primer hueco libre. */
+    function addFigure(item: string, center?: { x: number; y: number }) {
       const id = newId();
-      const { width, height } = figure === "line" ? LINE_SIZE : FIGURE_SIZE[figure];
-      const { x, y } = center
-        ? dropPosition(center, width, height)
-        : freeSlot(shapes, width, height);
-      const shape: DiagramShape =
-        figure === "line"
-          ? { id, kind: "line", x1: x, y1: y, x2: x + width, y2: y + height }
-          : figure === "rect"
-            ? { id, kind: "rect", x, y, width, height }
-            : { id, kind: "rect", figure, x, y, width, height };
+      let shape: DiagramShape;
+      if (center) {
+        shape = droppedShape(item, id, center);
+      } else {
+        const { width, height } = itemSize(item);
+        const { x, y } = freeSlot(shapes, width, height);
+        shape = itemShape(item, id, x, y);
+      }
       commit([...shapes, shape]);
       setSelected(id);
       render();
       // El texto suelto no tiene sentido vacío: se escribe al soltarlo.
-      if (figure === "text") startTextEdit(id);
+      if (item === "text") startTextEdit(id);
     }
 
     function dropPosition(center: { x: number; y: number }, width: number, height: number) {
@@ -1371,6 +1691,42 @@ function createDiagramNodeView() {
         x: clamp(snap(center.x - width / 2), VIEW_W - width),
         y: clamp(snap(center.y - height / 2), VIEW_H - height),
       };
+    }
+
+    /** Gira el símbolo seleccionado 90° (horario) sobre su centro: la caja
+        intercambia ancho y alto, exacto, sin coma flotante. */
+    function rotateSelected() {
+      const shape = selectedShape();
+      if (shape?.kind !== "rect" || !symbolDef(shape.figure)) return;
+      const cx = shape.x + shape.width / 2;
+      const cy = shape.y + shape.height / 2;
+      const rotated: RectShape = {
+        ...shape,
+        x: cx - shape.height / 2,
+        y: cy - shape.width / 2,
+        width: shape.height,
+        height: shape.width,
+        rotation: (((shape.rotation ?? 0) + 90) % 360) as Rotation,
+      };
+      commit(shapes.map((s) => (s.id === shape.id ? rotated : s)));
+      render();
+    }
+
+    /** Voltea el símbolo seleccionado como en un espejo (izquierda ↔
+        derecha, tal como se lo ve). */
+    function flipSelected() {
+      const shape = selectedShape();
+      if (shape?.kind !== "rect" || !symbolDef(shape.figure)) return;
+      // A 90°/270° el eje horizontal visible es el vertical natural:
+      // voltear y girar media vuelta equivale a voltear en el otro eje.
+      const quarter = (shape.rotation ?? 0) % 180 !== 0;
+      const flipped: RectShape = {
+        ...shape,
+        flip: !shape.flip,
+        rotation: quarter ? ((((shape.rotation ?? 0) + 180) % 360) as Rotation) : shape.rotation,
+      };
+      commit(shapes.map((s) => (s.id === shape.id ? flipped : s)));
+      render();
     }
 
     function deleteSelected() {
@@ -1385,9 +1741,14 @@ function createDiagramNodeView() {
     // Puente hacia la pestaña contextual "Diagrama" del ribbon — mismo
     // patrón que CircuitExtension.ts/circuitContext.svelte.ts.
     const handle: DiagramHandle = {
-      addFigure: (figure: Figure | "line") => addFigure(figure),
-      beginFigureDrag: (figure: Figure | "line", event: MouseEvent) =>
-        startPaletteDrag(event, figure),
+      addFigure: (item: string) => addFigure(item),
+      beginFigureDrag: (item: string, event: MouseEvent) => startPaletteDrag(event, item),
+      get canTransform() {
+        const shape = selectedShape();
+        return shape?.kind === "rect" && !!symbolDef(shape.figure);
+      },
+      rotateSelected,
+      flipSelected,
       get connectMode() {
         return connectMode;
       },
@@ -1401,8 +1762,29 @@ function createDiagramNodeView() {
         if (!shape) return null;
         if (shape.kind === "connector") return { kind: "connector" };
         return shape.kind === "rect"
-          ? { ...shape, figure: shape.figure ?? "rect", text: shape.text ?? "" }
-          : { ...shape };
+          ? {
+              kind: "rect",
+              id: shape.id,
+              figure: shape.figure ?? "rect",
+              symbol: !!symbolDef(shape.figure),
+              x: shape.x,
+              y: shape.y,
+              width: shape.width,
+              height: shape.height,
+              text: shape.text ?? "",
+            }
+          : {
+              kind: "line",
+              id: shape.id,
+              x1: shape.x1,
+              y1: shape.y1,
+              x2: shape.x2,
+              y2: shape.y2,
+              text: shape.text ?? "",
+              arrowStart: !!shape.arrowStart,
+              arrowEnd: !!shape.arrowEnd,
+              dashed: !!shape.dashed,
+            };
       },
       setSelectedField(patch: DiagramField) {
         const shape = selectedShape();

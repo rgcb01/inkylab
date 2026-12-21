@@ -999,16 +999,97 @@
     fill: var(--document-rule);
     opacity: 0.6;
   }
+  /* Estilo de libro (ADR-0016): tinta del documento sobre papel; el
+     acento solo marca la selección y lo que se está por conectar. */
   .editor-slot :global(.diagram-shape) {
-    fill: var(--document-accent);
-    fill-opacity: 0.08;
-    stroke: var(--document-accent);
+    fill: var(--document-page-bg);
+    stroke: var(--document-text);
     stroke-width: 1.5;
     cursor: move;
   }
+  .editor-slot :global(.diagram-line) {
+    fill: none;
+  }
+  .editor-slot :global(.diagram-dashed) {
+    stroke-dasharray: 6 4;
+  }
   .editor-slot :global(.diagram-shape-selected) {
+    stroke: var(--document-accent);
     stroke-width: 2.5;
     stroke-dasharray: 4 2;
+  }
+  /* Símbolos de biblioteca: dibujo con clases propias y, encima, la caja
+     que recibe los clics (invisible salvo al seleccionarlo). */
+  .editor-slot :global(.diagram-symbol) {
+    pointer-events: none;
+  }
+  .editor-slot :global(.diagram-sym-ink) {
+    fill: none;
+    stroke: var(--document-text);
+    stroke-width: 1.5;
+  }
+  .editor-slot :global(.diagram-sym-solid) {
+    fill: var(--document-page-bg);
+    stroke: var(--document-text);
+    stroke-width: 1.5;
+  }
+  .editor-slot :global(.diagram-sym-fill) {
+    fill: var(--document-text);
+    stroke: none;
+  }
+  .editor-slot :global(.diagram-sym-hatch) {
+    fill: none;
+    stroke: var(--document-text);
+    stroke-width: 0.9;
+  }
+  .editor-slot :global(.diagram-symbol-hit) {
+    fill: transparent;
+    stroke: none;
+    cursor: move;
+  }
+  .editor-slot :global(.diagram-symbol-hit.diagram-shape-selected),
+  .editor-slot :global(.diagram-symbol-hit.diagram-shape-pending) {
+    stroke: var(--document-accent);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+  /* Etiqueta de un símbolo o de una línea: notación de libro, en la
+     tipografía del documento y en cursiva como una variable. */
+  .editor-slot :global(.diagram-label) {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    white-space: nowrap;
+    color: var(--document-text);
+    font-family: var(--font-family-document);
+    font-style: italic;
+    font-size: 15px;
+    line-height: 1;
+  }
+  .editor-slot :global(.diagram-label-start) {
+    justify-content: flex-start;
+  }
+  .editor-slot :global(.diagram-label-center) {
+    justify-content: center;
+  }
+  .editor-slot :global(.diagram-label-end) {
+    justify-content: flex-end;
+  }
+  .editor-slot :global(.diagram-label sub),
+  .editor-slot :global(.diagram-label sup),
+  .editor-slot :global(.diagram-text sub),
+  .editor-slot :global(.diagram-text sup) {
+    font-size: 0.7em;
+    font-style: normal;
+  }
+  .editor-slot :global(.diagram-text-editor.diagram-label-editor) {
+    padding: 0 4px;
+    font-family: var(--font-family-document);
+    font-style: italic;
+    font-size: 15px;
+    line-height: 18px;
+    white-space: nowrap;
   }
   .editor-slot :global(.diagram-shape-hitarea) {
     fill: none;
@@ -1046,13 +1127,16 @@
     pointer-events: none;
   }
   .editor-slot :global(.diagram-arrowhead) {
-    fill: var(--document-accent);
+    fill: var(--document-text);
   }
   .editor-slot :global(.diagram-connector) {
     fill: none;
-    stroke: var(--document-accent);
+    stroke: var(--document-text);
     stroke-width: 1.5;
     cursor: default;
+  }
+  .editor-slot :global(.diagram-connector.diagram-shape-selected) {
+    stroke: var(--document-accent);
   }
   /* Manijas de extremo de una línea (M12, quinta porción, ADR-0011) */
   .editor-slot :global(.diagram-line-handle) {
