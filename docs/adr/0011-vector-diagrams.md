@@ -493,15 +493,21 @@ El usuario aclaró la referencia: un diagrama se arma como en draw.io o
 Lucidchart, arrastrando figuras de una paleta, no con botones de la
 cinta y campos. La séptima porción (texto, Inspector) no bastaba.
 
-- **Paleta de formas** a la izquierda del lienzo, en el margen de la
-  hoja: posición absoluta, no cambia el alto del bloque ni la
-  paginación, y `print.css` la oculta. Figuras: rectángulo, rectángulo
-  redondeado, elipse, rombo (decisión), paralelogramo (entrada/salida),
-  texto suelto y línea. Arrastrar y soltar sobre el lienzo deja la
-  figura centrada en el punto, alineada a la grilla y dentro del
-  lienzo, con vista previa mientras se arrastra. Un clic o Enter/Espacio
-  la agrega en el primer hueco libre. Soltar fuera del lienzo no hace
-  nada. Es un `role="toolbar"` con botones de nombre accesible.
+- **Galería "Formas" en la cinta** (pestaña contextual Diagrama, grupo
+  Insertar), no en la hoja: las herramientas van en la cinta (regla de
+  ADR-0014 §Novena porción, que el usuario recordó al ver una primera
+  versión de esta porción con la paleta dentro del bloque). Figuras:
+  rectángulo, rectángulo redondeado, elipse, rombo (decisión),
+  paralelogramo (entrada/salida), texto suelto y línea, cada una un
+  comando `diagram.shape.*` con su muestra (`shape:*`, ShapePreview).
+  Arrastrar una muestra y soltarla sobre el lienzo deja la figura
+  centrada en el punto, alineada a la grilla y dentro del lienzo, con
+  vista previa mientras se arrastra. Un clic o Enter la agrega en el
+  primer hueco libre. Soltar fuera del lienzo no hace nada. Para esto
+  los comandos ganan `dragStart` opcional, que la galería llama en el
+  `mousedown` de la muestra; un clic simple no apaga el modo Conectar
+  ni cierra un texto en edición. Reemplaza a "Agregar rectángulo" y
+  "Agregar línea".
 - **Figuras como variante del rectángulo**: `RectShape.figure`
   (opcional; ausente = rectángulo, así los documentos anteriores no
   cambian). Mover, redimensionar, enganchar, escribir texto y el
@@ -521,16 +527,17 @@ cinta y campos. La séptima porción (texto, Inspector) no bastaba.
   tampoco se duplica un conector igual. El botón "Conectar" de la cinta
   sigue funcionando.
 
-Verificado: `diagram.spec.ts` 62/62 (8 pruebas nuevas: figuras de la
-paleta con nombre accesible; arrastrar un rombo lo deja en (320, 200) y
+Verificado: `diagram.spec.ts` 62/62 (8 pruebas nuevas: la galería de
+la cinta ofrece las figuras con nombre accesible y el bloque no tiene
+botones propios; arrastrar un rombo lo deja en (320, 200) y
 se deshace en un paso; soltar fuera no agrega; clic y Enter agregan en
 hueco libre; Texto se escribe al soltarlo; conectar arrastrando crea un
 conector con flecha cuya punta cumple la ecuación de la elipse con 9
 decimales; soltar en el vacío no conecta; axe sin violaciones).
 `svelte-check` 0 errores, `eslint` limpio, Playwright completo 553/559
 (las 6 restantes son las capturas de `gallery.spec.ts` sin referencia de
-Linux). Inspección visual de un diagrama de flujo armado solo con la
-paleta y conexiones arrastradas.
+Linux). Inspección visual de un diagrama de flujo armado arrastrando
+figuras desde la cinta y conectándolas arrastrando.
 
 Siguientes candidatas: puntos de conexión al pasar el mouse (hoy hay que
 seleccionar la forma primero); soltar un conector en el vacío para

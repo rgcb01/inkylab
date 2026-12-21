@@ -5,6 +5,7 @@ import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapter
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
+import { DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
@@ -541,8 +542,17 @@ export function ribbonTabs(): TabSpec[] {
           label: m.ribbon.groups.insert,
           priority: 10,
           items: [
-            { command: "diagram.addRect", size: "large" },
-            { command: "diagram.addLine", size: "large" },
+            {
+              gallery: "diagram.gallery.shapes",
+              label: m.diagram.palette,
+              icon: "addRect",
+              layout: "tile",
+              description: m.diagram.paletteHint,
+              items: DIAGRAM_FIGURES.map((figure) => ({
+                command: `diagram.shape.${figure}`,
+                preview: `shape:${figure}`,
+              })),
+            },
           ],
         },
         {

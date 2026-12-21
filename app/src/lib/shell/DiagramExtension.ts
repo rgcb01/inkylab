@@ -278,7 +278,8 @@ function parseShapes(raw: string | null): DiagramShape[] {
 
 const svgNS = "http://www.w3.org/2000/svg";
 
-/** Miniatura de una figura para la paleta (trazo en `currentColor`). */
+/** Miniatura de una figura que sigue al puntero mientras se la arrastra
+    desde la galería "Formas" de la cinta (trazo en `currentColor`). */
 function paletteIcon(figure: Figure | "line"): SVGSVGElement {
   const icon = document.createElementNS(svgNS, "svg") as SVGSVGElement;
   icon.setAttribute("viewBox", "0 0 32 24");
@@ -1246,41 +1247,13 @@ function createDiagramNodeView() {
       window.removeEventListener("mouseup", onConnectDragUp);
     }
 
-    // Paleta de formas (como draw.io/Lucidchart): una columna a la
-    // izquierda del lienzo, en el margen de la hoja (posición absoluta:
-    // no cambia el alto del bloque ni la paginación, y no se imprime).
-    // Arrastrar una figura y soltarla sobre el lienzo la deja ahí; un
-    // clic, o Enter/Espacio con el teclado, la agrega en el primer hueco
-    // libre.
-    const palette = document.createElement("div");
-    palette.className = "diagram-palette";
-    palette.setAttribute("role", "toolbar");
-    palette.setAttribute("aria-label", m.diagram.palette);
-    palette.setAttribute("aria-orientation", "vertical");
-    const paletteItems: (Figure | "line")[] = [...FIGURES, "line"];
-    for (const figure of paletteItems) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "diagram-palette-item";
-      button.setAttribute("data-figure", figure);
-      const label = m.diagram.figures[figure];
-      button.setAttribute("aria-label", label);
-      button.title = `${label} — ${m.diagram.paletteHint}`;
-      button.appendChild(paletteIcon(figure));
-      button.addEventListener("mousedown", (event) => startPaletteDrag(event, figure));
-      // Activación por teclado (detail 0): el mouse ya lo resolvió el
-      // mousedown/mouseup de abajo.
-      button.addEventListener("click", (event) => {
-        if (event.detail === 0) addFigure(figure);
-      });
-      palette.appendChild(button);
-    }
-    stage.prepend(palette);
-
+    // Arrastrar una forma desde la galería "Formas" de la cinta (como
+    // draw.io/Lucidchart): mientras el puntero está sobre el lienzo se ve
+    // dónde quedará; al soltarla ahí se agrega. Un clic sin arrastre lo
+    // resuelve el comando (`addFigure`, primer hueco libre).
     let paletteDrag:
       | {
           figure: Figure | "line";
-          button: HTMLElement;
           startX: number;
           startY: number;
           ghost: HTMLElement | null;
@@ -1289,14 +1262,11 @@ function createDiagramNodeView() {
 
     function startPaletteDrag(event: MouseEvent, figure: Figure | "line") {
       if (event.button !== 0) return;
-      // Sin esto el botón toma el foco y la selección del documento se
-      // mueve (mismo motivo que el mousedown del lienzo).
+      // Sin esto el botón de la cinta toma el foco y se puede seleccionar
+      // texto al arrastrar (los comandos de la cinta no roban el foco).
       event.preventDefault();
-      if (editingTextId) finishTextEdit(true);
-      if (connectMode) setConnectMode(false);
       paletteDrag = {
         figure,
-        button: event.currentTarget as HTMLElement,
         startX: event.clientX,
         startY: event.clientY,
         ghost: null,
@@ -1327,6 +1297,10 @@ function createDiagramNodeView() {
       if (!drag) return;
       if (!drag.ghost) {
         if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4) return;
+        // Recién ahora es un arrastre: un clic simple en la galería no debe
+        // cerrar el texto en edición ni apagar el modo Conectar.
+        if (editingTextId) finishTextEdit(true);
+        if (connectMode) setConnectMode(false);
         const ghost = document.createElement("div");
         ghost.className = "diagram-palette-ghost";
         ghost.setAttribute("aria-hidden", "true");
@@ -1335,7 +1309,7 @@ function createDiagramNodeView() {
           pointerEvents: "none",
           zIndex: "1000",
           opacity: "0.7",
-          color: getComputedStyle(drag.button).color,
+          color: getComputedStyle(svg).getPropertyValue("--document-accent") || "currentColor",
         });
         ghost.appendChild(paletteIcon(drag.figure));
         document.body.appendChild(ghost);
@@ -1351,13 +1325,10 @@ function createDiagramNodeView() {
       const drag = paletteDrag;
       endPaletteDrag();
       if (!drag) return;
-      if (drag.ghost) {
-        const point = canvasPoint(event.clientX, event.clientY);
-        if (point) addFigure(drag.figure, point);
-        else renderShapes();
-      } else if (drag.button.contains(event.target as globalThis.Node)) {
-        addFigure(drag.figure);
-      }
+      if (!drag.ghost) return;
+      const point = canvasPoint(event.clientX, event.clientY);
+      if (point) addFigure(drag.figure, point);
+      else renderShapes();
     }
 
     function endPaletteDrag() {
@@ -1402,22 +1373,6 @@ function createDiagramNodeView() {
       };
     }
 
-    function addRect() {
-      const id = newId();
-      const { x, y } = freeSlot(shapes, 120, 80);
-      commit([...shapes, { id, kind: "rect", x, y, width: 120, height: 80 }]);
-      setSelected(id);
-      render();
-    }
-
-    function addLine() {
-      const id = newId();
-      const { x, y } = freeSlot(shapes, 140, 100);
-      commit([...shapes, { id, kind: "line", x1: x, y1: y, x2: x + 140, y2: y + 100 }]);
-      setSelected(id);
-      render();
-    }
-
     function deleteSelected() {
       const selected = getSelected();
       if (!selected) return;
@@ -1430,8 +1385,9 @@ function createDiagramNodeView() {
     // Puente hacia la pestaña contextual "Diagrama" del ribbon — mismo
     // patrón que CircuitExtension.ts/circuitContext.svelte.ts.
     const handle: DiagramHandle = {
-      addRect,
-      addLine,
+      addFigure: (figure: Figure | "line") => addFigure(figure),
+      beginFigureDrag: (figure: Figure | "line", event: MouseEvent) =>
+        startPaletteDrag(event, figure),
       get connectMode() {
         return connectMode;
       },

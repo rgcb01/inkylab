@@ -46,7 +46,7 @@ import "./PageStartExtension";
 import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { circuitContext, type CircuitComponentKind } from "./circuitContext.svelte";
 import { freeBodyContext, type FreeBodyItemKind } from "./freeBodyContext.svelte";
-import { diagramContext } from "./diagramContext.svelte";
+import { diagramContext, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
 import {
@@ -762,25 +762,19 @@ export function registerAppCommands() {
   });
 
   // Herramientas de diagrama (pestaña contextual "Diagrama"), mismo criterio.
-  commandRegistry.register({
-    id: "diagram.addRect",
-    label: () => m.diagram.addRectangle,
-    icon: "addRect",
-    isAvailable: () => !!diagramContext.active,
-    isEnabled: () => !!diagramContext.active,
-    disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
-    execute: () => diagramContext.active?.addRect(),
-  });
-
-  commandRegistry.register({
-    id: "diagram.addLine",
-    label: () => m.diagram.addLine,
-    icon: "addLine",
-    isAvailable: () => !!diagramContext.active,
-    isEnabled: () => !!diagramContext.active,
-    disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
-    execute: () => diagramContext.active?.addLine(),
-  });
+  // Galería "Formas": clic o teclado agrega la forma en un hueco libre;
+  // arrastrarla hasta el lienzo la deja donde se suelta.
+  for (const figure of DIAGRAM_FIGURES) {
+    commandRegistry.register({
+      id: `diagram.shape.${figure}`,
+      label: () => m.diagram.figures[figure],
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: () => !!diagramContext.active,
+      disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
+      execute: () => diagramContext.active?.addFigure(figure),
+      dragStart: (event) => diagramContext.active?.beginFigureDrag(figure, event),
+    });
+  }
 
   commandRegistry.register({
     id: "diagram.toggleConnect",

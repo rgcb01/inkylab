@@ -56,6 +56,10 @@ export type Command = {
       isEnabled, con el mismo contexto genérico. */
   isAvailable?: () => boolean;
   execute: () => void;
+  /** Arrastre desde la cinta (p. ej. una forma de la galería hasta el
+      lienzo de un diagrama): se llama en el `mousedown` de la muestra.
+      Un clic sin arrastre sigue siendo `execute`. */
+  dragStart?: (event: MouseEvent) => void;
 };
 
 /**

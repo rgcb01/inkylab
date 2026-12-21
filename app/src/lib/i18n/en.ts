@@ -529,8 +529,6 @@ export const en: Messages = {
 
   diagram: {
     name: "Diagram",
-    addRectangle: "Add rectangle",
-    addLine: "Add line",
     connect: "Connect",
     delete: "Delete shape",
     noSelection:

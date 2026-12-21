@@ -20,8 +20,8 @@ corridas completas por leer un nodo ya redibujado, ahora lee las dos
 terminales a la vez y sondea.
 
 Segunda porción hecha (ADR-0011 §Octava porción), tras aclarar el
-usuario que la referencia es draw.io/Lucidchart: paleta de formas que se
-arrastran al lienzo (rectángulo, redondeado, elipse, rombo,
+usuario que la referencia es draw.io/Lucidchart: galería "Formas" en la
+cinta (no en la hoja) cuyas figuras se arrastran al lienzo (rectángulo, redondeado, elipse, rombo,
 paralelogramo, texto, línea), conectores con flecha recortados en el
 contorno real y conectar arrastrando desde los puntos de conexión.
 Playwright completo 553/559 (solo fallan las 6 capturas de galería).

@@ -34,9 +34,24 @@ export type DiagramField = Partial<{
   y2: number;
 }>;
 
+/** Formas de la galería "Formas" de la pestaña Diagrama, en su orden. */
+export const DIAGRAM_FIGURES = [
+  "rect",
+  "rounded",
+  "ellipse",
+  "diamond",
+  "parallelogram",
+  "text",
+  "line",
+] as const;
+export type DiagramFigure = (typeof DIAGRAM_FIGURES)[number];
+
 export type DiagramHandle = {
-  addRect(): void;
-  addLine(): void;
+  /** Agrega una forma en el primer hueco libre (clic o teclado). */
+  addFigure(figure: DiagramFigure): void;
+  /** Empieza a arrastrar una forma desde la cinta: al soltarla sobre el
+      lienzo queda ahí; fuera del lienzo no se agrega nada. */
+  beginFigureDrag(figure: DiagramFigure, event: MouseEvent): void;
   readonly connectMode: boolean;
   toggleConnectMode(): void;
   readonly canDelete: boolean;

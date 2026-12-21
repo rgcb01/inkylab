@@ -1,5 +1,6 @@
 <script lang="ts">
   import MathPreview from "./MathPreview.svelte";
+  import ShapePreview from "./ShapePreview.svelte";
   import StylePreview from "./StylePreview.svelte";
 
   /**
@@ -15,4 +16,6 @@
   <MathPreview {name} />
 {:else if family === "style"}
   <StylePreview {name} {label} />
+{:else if family === "shape"}
+  <ShapePreview {name} />
 {/if}

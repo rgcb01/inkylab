@@ -1023,40 +1023,6 @@
     stroke-width: 2.5;
     stroke-dasharray: 2 2;
   }
-  /* Paleta de formas: en el margen izquierdo de la hoja, junto al
-     lienzo; no ocupa lugar en el flujo del documento. */
-  .editor-slot :global(.diagram-palette) {
-    position: absolute;
-    top: 0;
-    right: calc(100% + var(--space-2));
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 3px;
-    background: var(--surface-panel-raised);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-sm);
-  }
-  .editor-slot :global(.diagram-palette-item) {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 32px;
-    padding: 0;
-    color: var(--text-primary);
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    cursor: grab;
-  }
-  .editor-slot :global(.diagram-palette-item:hover) {
-    background: var(--state-hover-bg);
-    border-color: var(--border-default);
-  }
-  .editor-slot :global(.diagram-palette-item:focus-visible) {
-    outline: 2px solid var(--focus-ring-color);
-    outline-offset: 1px;
-  }
   .editor-slot :global(.diagram-shape-text) {
     fill: transparent;
     stroke: transparent;

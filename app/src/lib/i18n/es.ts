@@ -538,8 +538,6 @@ export const es = {
 
   diagram: {
     name: "Diagrama",
-    addRectangle: "Agregar rectángulo",
-    addLine: "Agregar línea",
     connect: "Conectar",
     delete: "Eliminar forma",
     noSelection:

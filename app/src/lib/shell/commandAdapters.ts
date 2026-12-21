@@ -139,6 +139,7 @@ export function toRibbonGallery(
         return command.checked?.() ?? false;
       },
       onSelect: command.execute,
+      onDragStart: command.dragStart,
     })),
     get disabled() {
       return items.every(({ command }) => !enabled(command));

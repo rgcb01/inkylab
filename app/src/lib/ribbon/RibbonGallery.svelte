@@ -40,6 +40,9 @@
       disabled={item.disabled}
       data-keytip={keytips?.get(item.id)}
       onclick={item.onSelect}
+      onmousedown={(event) => {
+        if (!item.disabled) item.onDragStart?.(event);
+      }}
     >
       <span class="paper"><CommandPreview preview={item.preview} label={item.label} /></span>
     </button>

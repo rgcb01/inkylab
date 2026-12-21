@@ -57,6 +57,8 @@ export type RibbonGalleryItem = {
   /** Estado actual (p. ej. el estilo del párrafo del cursor). */
   checked?: boolean;
   onSelect: () => void;
+  /** Ver `Command.dragStart`. */
+  onDragStart?: (event: MouseEvent) => void;
 };
 
 export type RibbonGalleryCommand = RibbonCommandBase & {
