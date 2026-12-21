@@ -1358,3 +1358,168 @@ test("un rectángulo agregado desde la cinta aparece al lado del anterior, no en
   expect(boxes[1].x).toBeGreaterThan(boxes[0].x + boxes[0].width);
   expect(Math.abs(boxes[1].y - boxes[0].y)).toBeLessThan(1);
 });
+
+// --- Paleta de formas y conexión arrastrando (como draw.io) ---
+
+const paletteItem = (page: Page, figure: string) =>
+  blocks(page).locator(`.diagram-palette-item[data-figure="${figure}"]`);
+
+/** Arrastra una figura de la paleta hasta un punto del lienzo, dado en
+    unidades del diagrama (el lienzo se dibuja 1:1 a este viewport). */
+async function dragFromPalette(page: Page, figure: string, x: number, y: number) {
+  const item = (await paletteItem(page, figure).boundingBox())!;
+  const svg = (await blocks(page).locator(".diagram-canvas").boundingBox())!;
+  await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(svg.x + (x * svg.width) / 560, svg.y + (y * svg.height) / 360, {
+    steps: 8,
+  });
+  await page.mouse.up();
+}
+
+test("la paleta ofrece las figuras con nombre accesible", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  const palette = blocks(page).getByRole("toolbar", { name: "Formas" });
+  await expect(palette).toBeVisible();
+  for (const name of [
+    "Rectángulo",
+    "Rectángulo redondeado",
+    "Elipse",
+    "Rombo (decisión)",
+    "Paralelogramo (entrada/salida)",
+    "Texto",
+    "Línea",
+  ]) {
+    await expect(palette.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+});
+
+test("arrastrar un rombo de la paleta lo deja centrado donde se suelta, en un paso de deshacer", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await page.waitForTimeout(600);
+
+  await dragFromPalette(page, "diamond", 380, 240);
+  const diamond = blocks(page).locator('polygon.diagram-shape[data-figure="diamond"]');
+  await expect(diamond).toHaveCount(1);
+  await expect(diamond).toHaveClass(/diagram-shape-selected/);
+  // 120×80 centrado en (380, 240): esquina en (320, 200), sobre la grilla.
+  await expect(diagramField(page, "x")).toHaveValue("320");
+  await expect(diagramField(page, "y")).toHaveValue("200");
+  await expect(inspector(page).getByText("Selección: Rombo (decisión)")).toBeVisible();
+
+  await editor(page).focus();
+  await page.keyboard.press("Control+z");
+  await expect(diamond).toHaveCount(0);
+  await expect(blocks(page).locator("rect.diagram-shape")).toHaveCount(1);
+});
+
+test("soltar una figura fuera del lienzo no agrega nada", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  const item = (await paletteItem(page, "ellipse").boundingBox())!;
+  await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(item.x - 60, item.y + 200, { steps: 6 });
+  await page.mouse.up();
+  await expect(blocks(page).locator(".diagram-shape")).toHaveCount(1);
+});
+
+test("clic o Enter en la paleta agrega la figura en un hueco libre", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await paletteItem(page, "ellipse").click();
+  await expect(blocks(page).locator("ellipse.diagram-shape")).toHaveCount(1);
+  await expect(diagramField(page, "x")).toHaveValue("220");
+
+  await paletteItem(page, "rounded").focus();
+  await page.keyboard.press("Enter");
+  await expect(blocks(page).locator('rect.diagram-shape[data-figure="rounded"]')).toHaveCount(1);
+});
+
+test("la figura Texto se escribe en cuanto se suelta", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await dragFromPalette(page, "text", 300, 280);
+  await expect(blocks(page).getByRole("textbox", { name: "Texto" })).toBeFocused();
+  await page.keyboard.type("Nota");
+  await page.keyboard.press("Enter");
+  await expect(blocks(page).locator(".diagram-text")).toHaveText("Nota");
+});
+
+test("arrastrar desde un punto de conexión hasta otra forma crea un conector con flecha", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await dragFromPalette(page, "ellipse", 420, 260);
+  const ellipse = blocks(page).locator("ellipse.diagram-shape");
+
+  // Seleccionar el rectángulo y tirar desde su punto de conexión derecho.
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const handles = blocks(page).locator(".diagram-connect-handle");
+  await expect(handles).toHaveCount(4);
+  const h = (await handles.nth(1).boundingBox())!;
+  const e = (await ellipse.boundingBox())!;
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(e.x + e.width / 2, e.y + e.height / 2, { steps: 8 });
+  await page.mouse.up();
+
+  const connector = blocks(page).locator(".diagram-connector");
+  await expect(connector).toHaveCount(1);
+  await expect(connector).toHaveAttribute("marker-end", /url\(#diagram-arrow-/);
+  await expect(inspector(page).getByText("Conector entre dos formas")).toBeVisible();
+
+  // La punta cae sobre el contorno de la elipse, no en su caja.
+  const [x2, y2] = await Promise.all([
+    connector.getAttribute("x2").then(Number),
+    connector.getAttribute("y2").then(Number),
+  ]);
+  const [cx, cy, rx, ry] = await Promise.all(
+    ["cx", "cy", "rx", "ry"].map((a) => ellipse.getAttribute(a).then(Number)),
+  );
+  expect(((x2 - cx) / rx) ** 2 + ((y2 - cy) / ry) ** 2).toBeCloseTo(1, 9);
+});
+
+test("soltar un conector arrastrado sobre el lienzo vacío no crea nada", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  const h = (await blocks(page).locator(".diagram-connect-handle").nth(1).boundingBox())!;
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + 200, h.y + 150, { steps: 6 });
+  await page.mouse.up();
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(0);
+});
+
+test("sin violaciones de axe con la paleta y los puntos de conexión visibles", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertDiagram(page);
+  await dragFromPalette(page, "diamond", 380, 240);
+  const results = await new AxeBuilder({ page })
+    .include(".diagram-block")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});

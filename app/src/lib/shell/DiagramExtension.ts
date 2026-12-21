@@ -59,9 +59,108 @@ declare module "@tiptap/core" {
   }
 }
 
+/** Figura de una forma de caja (séptima porción, paleta de formas): todas
+    comparten la geometría de un rectángulo (x, y, ancho, alto), así que
+    mover, redimensionar, enganchar, escribir texto y el Inspector valen
+    igual para cualquiera; solo cambia cómo se dibuja y dónde la recorta
+    un conector. */
+export type Figure = "rect" | "rounded" | "ellipse" | "diamond" | "parallelogram" | "text";
+
+export const FIGURES: readonly Figure[] = [
+  "rect",
+  "rounded",
+  "ellipse",
+  "diamond",
+  "parallelogram",
+  "text",
+];
+
+/** Tamaño con el que entra cada figura nueva (unidades del diagrama,
+    múltiplos de la grilla). */
+const FIGURE_SIZE: Record<Figure, { width: number; height: number }> = {
+  rect: { width: 120, height: 80 },
+  rounded: { width: 120, height: 80 },
+  ellipse: { width: 120, height: 80 },
+  diamond: { width: 120, height: 80 },
+  parallelogram: { width: 140, height: 80 },
+  text: { width: 120, height: 40 },
+};
+const LINE_SIZE = { width: 140, height: 100 };
+
+/** Vértices de las figuras poligonales, relativos a la caja. */
+function figurePolygon(
+  figure: Figure,
+  box: { x: number; y: number; width: number; height: number },
+): { x: number; y: number }[] | null {
+  const { x, y, width: w, height: h } = box;
+  if (figure === "diamond")
+    return [
+      { x: x + w / 2, y },
+      { x: x + w, y: y + h / 2 },
+      { x: x + w / 2, y: y + h },
+      { x, y: y + h / 2 },
+    ];
+  if (figure === "parallelogram") {
+    const skew = Math.min(w * 0.2, h * 0.5);
+    return [
+      { x: x + skew, y },
+      { x: x + w, y },
+      { x: x + w - skew, y: y + h },
+      { x, y: y + h },
+    ];
+  }
+  return null;
+}
+
+/** Punto donde el rayo desde el centro de la caja hacia `(dx, dy)` sale
+    del contorno de la figura: recorte real para elipse y polígonos, no
+    el de la caja que los contiene. */
+export function figureOutlinePoint(
+  figure: Figure,
+  box: { x: number; y: number; width: number; height: number },
+  dx: number,
+  dy: number,
+): { x: number; y: number } {
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  if (dx === 0 && dy === 0) return { x: cx, y: cy };
+  const a = box.width / 2;
+  const b = box.height / 2;
+  let scale: number;
+  if (figure === "ellipse") {
+    scale = 1 / Math.hypot(dx / a, dy / b);
+  } else {
+    const polygon = figurePolygon(figure, box);
+    if (polygon) {
+      // Menor t > 0 con centro + t·(dx,dy) sobre algún lado del polígono.
+      scale = Infinity;
+      for (let i = 0; i < polygon.length; i++) {
+        const p = polygon[i];
+        const q = polygon[(i + 1) % polygon.length];
+        const ex = q.x - p.x;
+        const ey = q.y - p.y;
+        const den = dx * ey - dy * ex;
+        if (den === 0) continue;
+        const t = ((p.x - cx) * ey - (p.y - cy) * ex) / den;
+        const u = ((p.x - cx) * dy - (p.y - cy) * dx) / den;
+        if (t > 0 && u >= 0 && u <= 1) scale = Math.min(scale, t);
+      }
+      if (!Number.isFinite(scale)) scale = 0;
+    } else {
+      scale = Math.min(
+        dx === 0 ? Infinity : Math.abs(a / dx),
+        dy === 0 ? Infinity : Math.abs(b / dy),
+      );
+    }
+  }
+  return { x: cx + dx * scale, y: cy + dy * scale };
+}
+
 export type RectShape = {
   id: string;
   kind: "rect";
+  /** Ausente en diagramas anteriores a la paleta: equivale a "rect". */
+  figure?: Figure;
   x: number;
   y: number;
   width: number;
@@ -179,6 +278,61 @@ function parseShapes(raw: string | null): DiagramShape[] {
 
 const svgNS = "http://www.w3.org/2000/svg";
 
+/** Miniatura de una figura para la paleta (trazo en `currentColor`). */
+function paletteIcon(figure: Figure | "line"): SVGSVGElement {
+  const icon = document.createElementNS(svgNS, "svg") as SVGSVGElement;
+  icon.setAttribute("viewBox", "0 0 32 24");
+  icon.setAttribute("width", "32");
+  icon.setAttribute("height", "24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("fill", "none");
+  icon.setAttribute("stroke", "currentColor");
+  icon.setAttribute("stroke-width", "1.5");
+  const box = { x: 3, y: 4, width: 26, height: 16 };
+  let el: SVGElement;
+  if (figure === "line") {
+    el = document.createElementNS(svgNS, "line");
+    el.setAttribute("x1", "4");
+    el.setAttribute("y1", "20");
+    el.setAttribute("x2", "28");
+    el.setAttribute("y2", "4");
+  } else if (figure === "ellipse") {
+    el = document.createElementNS(svgNS, "ellipse");
+    el.setAttribute("cx", "16");
+    el.setAttribute("cy", "12");
+    el.setAttribute("rx", "13");
+    el.setAttribute("ry", "8");
+  } else if (figure === "text") {
+    el = document.createElementNS(svgNS, "text");
+    el.setAttribute("x", "16");
+    el.setAttribute("y", "17");
+    el.setAttribute("text-anchor", "middle");
+    el.setAttribute("font-size", "14");
+    el.setAttribute("font-family", "serif");
+    el.setAttribute("fill", "currentColor");
+    el.setAttribute("stroke", "none");
+    el.textContent = "T";
+  } else {
+    const polygon = figurePolygon(figure, box);
+    if (polygon) {
+      el = document.createElementNS(svgNS, "polygon");
+      el.setAttribute("points", polygon.map((p) => `${p.x},${p.y}`).join(" "));
+    } else {
+      el = document.createElementNS(svgNS, "rect");
+      el.setAttribute("x", String(box.x));
+      el.setAttribute("y", String(box.y));
+      el.setAttribute("width", String(box.width));
+      el.setAttribute("height", String(box.height));
+      if (figure === "rounded") {
+        el.setAttribute("rx", "5");
+        el.setAttribute("ry", "5");
+      }
+    }
+  }
+  icon.appendChild(el);
+  return icon;
+}
+
 /** Qué forma está seleccionada en cada diagrama, por id del BLOQUE (no de
     la instancia de `NodeView`): la selección es estado de interfaz, nunca
     un atributo del nodo (no debe generar su propio paso de deshacer), pero
@@ -249,6 +403,7 @@ function createDiagramNodeView() {
     const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
 
     const gridPatternId = `diagram-grid-${node.attrs.id}`;
+    const arrowMarkerId = `diagram-arrow-${node.attrs.id}`;
 
     function renderShapes(preview: DiagramShape[] = shapes) {
       svg.replaceChildren();
@@ -266,6 +421,22 @@ function createDiagramNodeView() {
       dot.setAttribute("class", "diagram-grid-dot");
       pattern.appendChild(dot);
       defs.appendChild(pattern);
+      // Punta de flecha de los conectores: van de la forma de origen a la
+      // de destino, como en un diagrama de flujo.
+      const marker = document.createElementNS(svgNS, "marker");
+      marker.setAttribute("id", arrowMarkerId);
+      marker.setAttribute("viewBox", "0 0 10 10");
+      marker.setAttribute("refX", "10");
+      marker.setAttribute("refY", "5");
+      marker.setAttribute("markerWidth", "8");
+      marker.setAttribute("markerHeight", "8");
+      marker.setAttribute("markerUnits", "userSpaceOnUse");
+      marker.setAttribute("orient", "auto");
+      const tip = document.createElementNS(svgNS, "path");
+      tip.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
+      tip.setAttribute("class", "diagram-arrowhead");
+      marker.appendChild(tip);
+      defs.appendChild(marker);
       svg.appendChild(defs);
 
       const gridBg = document.createElementNS(svgNS, "rect");
@@ -314,6 +485,7 @@ function createDiagramNodeView() {
           "class",
           selected ? "diagram-connector diagram-shape-selected" : "diagram-connector",
         );
+        el.setAttribute("marker-end", `url(#${arrowMarkerId})`);
         el.setAttribute("data-shape-id", shape.id);
         svg.appendChild(el);
       }
@@ -331,13 +503,11 @@ function createDiagramNodeView() {
             ? " diagram-shape-selected"
             : "";
         if (shape.kind === "rect") {
-          const el = document.createElementNS(svgNS, "rect");
-          el.setAttribute("x", String(shape.x));
-          el.setAttribute("y", String(shape.y));
-          el.setAttribute("width", String(Math.max(0, shape.width)));
-          el.setAttribute("height", String(Math.max(0, shape.height)));
-          el.setAttribute("class", `diagram-shape${extraClass}`);
+          const el = figureElement(shape);
+          const figureClass = shape.figure === "text" ? " diagram-shape-text" : "";
+          el.setAttribute("class", `diagram-shape${figureClass}${extraClass}`);
           el.setAttribute("data-shape-id", shape.id);
+          el.setAttribute("data-figure", shape.figure ?? "rect");
           svg.appendChild(el);
           if (shape.text && shape.id !== editingTextId) svg.appendChild(rectText(shape));
           if (selected) selectedRectForHandles = shape;
@@ -415,7 +585,63 @@ function createDiagramNodeView() {
         handle(midX, y + height, "s");
         handle(x, midY, "w");
         handle(x + width, midY, "e");
+
+        // Puntos de conexión (como draw.io): uno fuera de cada lado de la
+        // forma seleccionada. Arrastrar desde uno hasta otra forma crea un
+        // conector con flecha.
+        if (!connectMode) {
+          const off = 18;
+          const points = [
+            { x: midX, y: y - off },
+            { x: x + width + off, y: midY },
+            { x: midX, y: y + height + off },
+            { x: x - off, y: midY },
+          ];
+          for (const p of points) {
+            const dot = document.createElementNS(svgNS, "circle");
+            dot.setAttribute("cx", String(p.x));
+            dot.setAttribute("cy", String(p.y));
+            dot.setAttribute("r", "5");
+            dot.setAttribute("class", "diagram-connect-handle");
+            dot.setAttribute("data-connect-from", shape.id);
+            svg.appendChild(dot);
+          }
+        }
       }
+    }
+
+    /** El elemento SVG de una figura de caja, sin clases. Un rectángulo
+        (y el texto suelto, que es un rectángulo sin borde) sigue siendo un
+        `<rect>`: así los diagramas y las pruebas anteriores no cambian. */
+    function figureElement(shape: RectShape): SVGElement {
+      const figure = shape.figure ?? "rect";
+      const width = Math.max(0, shape.width);
+      const height = Math.max(0, shape.height);
+      if (figure === "ellipse") {
+        const el = document.createElementNS(svgNS, "ellipse");
+        el.setAttribute("cx", String(shape.x + width / 2));
+        el.setAttribute("cy", String(shape.y + height / 2));
+        el.setAttribute("rx", String(width / 2));
+        el.setAttribute("ry", String(height / 2));
+        return el;
+      }
+      const polygon = figurePolygon(figure, { ...shape, width, height });
+      if (polygon) {
+        const el = document.createElementNS(svgNS, "polygon");
+        el.setAttribute("points", polygon.map((p) => `${p.x},${p.y}`).join(" "));
+        return el;
+      }
+      const el = document.createElementNS(svgNS, "rect");
+      el.setAttribute("x", String(shape.x));
+      el.setAttribute("y", String(shape.y));
+      el.setAttribute("width", String(width));
+      el.setAttribute("height", String(height));
+      if (figure === "rounded") {
+        const r = String(Math.min(12, width / 4, height / 4));
+        el.setAttribute("rx", r);
+        el.setAttribute("ry", r);
+      }
+      return el;
     }
 
     /** Texto de un rectángulo: HTML dentro de `foreignObject` para tener
@@ -723,16 +949,12 @@ function createDiagramNodeView() {
     ): { x: number; y: number } {
       const center = shapeCenter(shape);
       if (shape.kind === "line") return center;
-      const dx = toward.x - center.x;
-      const dy = toward.y - center.y;
-      if (dx === 0 && dy === 0) return center;
-      const halfW = shape.width / 2;
-      const halfH = shape.height / 2;
-      const scale = Math.min(
-        dx === 0 ? Infinity : Math.abs(halfW / dx),
-        dy === 0 ? Infinity : Math.abs(halfH / dy),
+      return figureOutlinePoint(
+        shape.figure ?? "rect",
+        shape,
+        toward.x - center.x,
+        toward.y - center.y,
       );
-      return { x: center.x + dx * scale, y: center.y + dy * scale };
     }
 
     /** Los dos puntos visibles de un conector, calculados a partir de las
@@ -845,6 +1067,12 @@ function createDiagramNodeView() {
     };
 
     svg.addEventListener("mousedown", (event) => {
+      const connectHandle = (event.target as Element).closest("[data-connect-from]");
+      if (connectHandle && !connectMode && event.button === 0) {
+        event.preventDefault();
+        startConnectDrag(connectHandle.getAttribute("data-connect-from")!);
+        return;
+      }
       const target = (event.target as Element).closest("[data-shape-id]");
       const id = target?.getAttribute("data-shape-id") ?? null;
       if (connectMode) {
@@ -945,10 +1173,233 @@ function createDiagramNodeView() {
       render();
     }
 
+    // Conectar arrastrando desde un punto de conexión hasta otra forma.
+    let connectDragFrom: string | null = null;
+
+    function startConnectDrag(fromId: string) {
+      if (editingTextId) finishTextEdit(true);
+      connectDragFrom = fromId;
+      window.addEventListener("mousemove", onConnectDragMove);
+      window.addEventListener("mouseup", onConnectDragUp);
+    }
+
+    /** Forma (no conector) bajo el puntero, distinta del origen. */
+    function connectTargetAt(clientX: number, clientY: number): string | null {
+      const el = document.elementFromPoint(clientX, clientY);
+      const id = el?.closest(".diagram-canvas [data-shape-id]")?.getAttribute("data-shape-id");
+      if (!id || id === connectDragFrom) return null;
+      if (!svg.contains(el)) return null;
+      const shape = shapes.find((s) => s.id === id);
+      return shape && shape.kind !== "connector" ? id : null;
+    }
+
+    function onConnectDragMove(event: MouseEvent) {
+      const from = shapes.find((s) => s.id === connectDragFrom);
+      if (!from || from.kind === "connector") return;
+      const targetId = connectTargetAt(event.clientX, event.clientY);
+      renderShapes();
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      const target = targetId ? shapes.find((s) => s.id === targetId) : undefined;
+      const end =
+        target && target.kind !== "connector" ? connectorAnchor(target, shapeCenter(from)) : p;
+      const start = connectorAnchor(
+        from,
+        target && target.kind !== "connector" ? shapeCenter(target) : p,
+      );
+      const line = document.createElementNS(svgNS, "line");
+      line.setAttribute("x1", String(start.x));
+      line.setAttribute("y1", String(start.y));
+      line.setAttribute("x2", String(end.x));
+      line.setAttribute("y2", String(end.y));
+      line.setAttribute("class", "diagram-connector diagram-connect-preview");
+      line.setAttribute("marker-end", `url(#${arrowMarkerId})`);
+      svg.appendChild(line);
+      if (targetId)
+        svg
+          .querySelector(`.diagram-shape[data-shape-id="${targetId}"]`)
+          ?.classList.add("diagram-shape-pending");
+    }
+
+    function onConnectDragUp(event: MouseEvent) {
+      const fromId = connectDragFrom;
+      const targetId = connectTargetAt(event.clientX, event.clientY);
+      endConnectDrag();
+      const exists = shapes.some(
+        (s) => s.kind === "connector" && s.fromId === fromId && s.toId === targetId,
+      );
+      if (fromId && targetId && !exists) {
+        const connector: ConnectorShape = {
+          id: newId(),
+          kind: "connector",
+          fromId,
+          toId: targetId,
+        };
+        commit([...shapes, connector]);
+        setSelected(connector.id);
+      }
+      render();
+    }
+
+    function endConnectDrag() {
+      connectDragFrom = null;
+      window.removeEventListener("mousemove", onConnectDragMove);
+      window.removeEventListener("mouseup", onConnectDragUp);
+    }
+
+    // Paleta de formas (como draw.io/Lucidchart): una columna a la
+    // izquierda del lienzo, en el margen de la hoja (posición absoluta:
+    // no cambia el alto del bloque ni la paginación, y no se imprime).
+    // Arrastrar una figura y soltarla sobre el lienzo la deja ahí; un
+    // clic, o Enter/Espacio con el teclado, la agrega en el primer hueco
+    // libre.
+    const palette = document.createElement("div");
+    palette.className = "diagram-palette";
+    palette.setAttribute("role", "toolbar");
+    palette.setAttribute("aria-label", m.diagram.palette);
+    palette.setAttribute("aria-orientation", "vertical");
+    const paletteItems: (Figure | "line")[] = [...FIGURES, "line"];
+    for (const figure of paletteItems) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "diagram-palette-item";
+      button.setAttribute("data-figure", figure);
+      const label = m.diagram.figures[figure];
+      button.setAttribute("aria-label", label);
+      button.title = `${label} — ${m.diagram.paletteHint}`;
+      button.appendChild(paletteIcon(figure));
+      button.addEventListener("mousedown", (event) => startPaletteDrag(event, figure));
+      // Activación por teclado (detail 0): el mouse ya lo resolvió el
+      // mousedown/mouseup de abajo.
+      button.addEventListener("click", (event) => {
+        if (event.detail === 0) addFigure(figure);
+      });
+      palette.appendChild(button);
+    }
+    stage.prepend(palette);
+
+    let paletteDrag:
+      | {
+          figure: Figure | "line";
+          button: HTMLElement;
+          startX: number;
+          startY: number;
+          ghost: HTMLElement | null;
+        }
+      | undefined;
+
+    function startPaletteDrag(event: MouseEvent, figure: Figure | "line") {
+      if (event.button !== 0) return;
+      // Sin esto el botón toma el foco y la selección del documento se
+      // mueve (mismo motivo que el mousedown del lienzo).
+      event.preventDefault();
+      if (editingTextId) finishTextEdit(true);
+      if (connectMode) setConnectMode(false);
+      paletteDrag = {
+        figure,
+        button: event.currentTarget as HTMLElement,
+        startX: event.clientX,
+        startY: event.clientY,
+        ghost: null,
+      };
+      window.addEventListener("mousemove", onPaletteMove);
+      window.addEventListener("mouseup", onPaletteUp);
+    }
+
+    /** Centro del lienzo bajo el puntero, o `null` si está fuera. */
+    function canvasPoint(clientX: number, clientY: number) {
+      const r = svg.getBoundingClientRect();
+      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom)
+        return null;
+      return clientToSvg(svg, clientX, clientY);
+    }
+
+    function previewShape(figure: Figure | "line", center: { x: number; y: number }) {
+      const { width, height } = figure === "line" ? LINE_SIZE : FIGURE_SIZE[figure];
+      const { x, y } = dropPosition(center, width, height);
+      const id = "__palette-preview";
+      return figure === "line"
+        ? ({ id, kind: "line", x1: x, y1: y, x2: x + width, y2: y + height } as const)
+        : ({ id, kind: "rect", figure, x, y, width, height } as const);
+    }
+
+    function onPaletteMove(event: MouseEvent) {
+      const drag = paletteDrag;
+      if (!drag) return;
+      if (!drag.ghost) {
+        if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4) return;
+        const ghost = document.createElement("div");
+        ghost.className = "diagram-palette-ghost";
+        ghost.setAttribute("aria-hidden", "true");
+        Object.assign(ghost.style, {
+          position: "fixed",
+          pointerEvents: "none",
+          zIndex: "1000",
+          opacity: "0.7",
+          color: getComputedStyle(drag.button).color,
+        });
+        ghost.appendChild(paletteIcon(drag.figure));
+        document.body.appendChild(ghost);
+        drag.ghost = ghost;
+      }
+      drag.ghost.style.left = `${event.clientX + 8}px`;
+      drag.ghost.style.top = `${event.clientY + 8}px`;
+      const point = canvasPoint(event.clientX, event.clientY);
+      renderShapes(point ? [...shapes, previewShape(drag.figure, point)] : shapes);
+    }
+
+    function onPaletteUp(event: MouseEvent) {
+      const drag = paletteDrag;
+      endPaletteDrag();
+      if (!drag) return;
+      if (drag.ghost) {
+        const point = canvasPoint(event.clientX, event.clientY);
+        if (point) addFigure(drag.figure, point);
+        else renderShapes();
+      } else if (drag.button.contains(event.target as globalThis.Node)) {
+        addFigure(drag.figure);
+      }
+    }
+
+    function endPaletteDrag() {
+      paletteDrag?.ghost?.remove();
+      paletteDrag = undefined;
+      window.removeEventListener("mousemove", onPaletteMove);
+      window.removeEventListener("mouseup", onPaletteUp);
+    }
 
     function toggleConnectMode() {
       setConnectMode(!connectMode);
       renderShapes();
+    }
+
+    /** Agrega una figura de la paleta. Con `center` (soltada al arrastrar
+        sobre el lienzo) queda centrada ahí, alineada a la grilla y dentro
+        del lienzo; sin él (clic o teclado) va al primer hueco libre. */
+    function addFigure(figure: Figure | "line", center?: { x: number; y: number }) {
+      const id = newId();
+      const { width, height } = figure === "line" ? LINE_SIZE : FIGURE_SIZE[figure];
+      const { x, y } = center
+        ? dropPosition(center, width, height)
+        : freeSlot(shapes, width, height);
+      const shape: DiagramShape =
+        figure === "line"
+          ? { id, kind: "line", x1: x, y1: y, x2: x + width, y2: y + height }
+          : figure === "rect"
+            ? { id, kind: "rect", x, y, width, height }
+            : { id, kind: "rect", figure, x, y, width, height };
+      commit([...shapes, shape]);
+      setSelected(id);
+      render();
+      // El texto suelto no tiene sentido vacío: se escribe al soltarlo.
+      if (figure === "text") startTextEdit(id);
+    }
+
+    function dropPosition(center: { x: number; y: number }, width: number, height: number) {
+      const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), Math.max(0, max));
+      return {
+        x: clamp(snap(center.x - width / 2), VIEW_W - width),
+        y: clamp(snap(center.y - height / 2), VIEW_H - height),
+      };
     }
 
     function addRect() {
@@ -993,7 +1444,9 @@ function createDiagramNodeView() {
         const shape = selectedShape();
         if (!shape) return null;
         if (shape.kind === "connector") return { kind: "connector" };
-        return shape.kind === "rect" ? { ...shape, text: shape.text ?? "" } : { ...shape };
+        return shape.kind === "rect"
+          ? { ...shape, figure: shape.figure ?? "rect", text: shape.text ?? "" }
+          : { ...shape };
       },
       setSelectedField(patch: DiagramField) {
         const shape = selectedShape();
@@ -1024,6 +1477,8 @@ function createDiagramNodeView() {
       },
       destroy() {
         textEditor?.remove();
+        endPaletteDrag();
+        endConnectDrag();
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
         unregisterDiagramHandle(dom, handle);

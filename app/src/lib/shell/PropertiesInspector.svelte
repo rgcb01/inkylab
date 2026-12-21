@@ -524,7 +524,11 @@
     {#if diagramActive}
       <InspectorSection
         title={diagramSelection
-          ? m.inspector.selection(m.diagram.kinds[diagramSelection.kind])
+          ? m.inspector.selection(
+              diagramSelection.kind === "rect"
+                ? m.diagram.figures[diagramSelection.figure]
+                : m.diagram.kinds[diagramSelection.kind],
+            )
           : m.diagram.name}
         bind:open={openDiagram}
       >

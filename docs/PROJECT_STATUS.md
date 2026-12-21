@@ -19,10 +19,17 @@ capturas. La prueba de hover de terminal de circuito, que fallaba en
 corridas completas por leer un nodo ya redibujado, ahora lee las dos
 terminales a la vez y sondea.
 
-**Siguiente tarea concreta**: seguir con la usabilidad de diagramas.
-Candidatas, en orden: flechas en conectores y líneas; elipse, rombo y
-texto suelto; acceso por teclado a las formas; guía visual al
-enganchar. M14 (abajo) queda en pausa hasta entonces.
+Segunda porción hecha (ADR-0011 §Octava porción), tras aclarar el
+usuario que la referencia es draw.io/Lucidchart: paleta de formas que se
+arrastran al lienzo (rectángulo, redondeado, elipse, rombo,
+paralelogramo, texto, línea), conectores con flecha recortados en el
+contorno real y conectar arrastrando desde los puntos de conexión.
+Playwright completo 553/559 (solo fallan las 6 capturas de galería).
+
+**Siguiente tarea concreta**: seguir acercando los diagramas a draw.io:
+puntos de conexión al pasar el mouse, soltar un conector en el vacío
+para crear una forma, selección múltiple por recuadro, estilos de
+relleno y línea, teclado en el lienzo. M14 (abajo) queda en pausa hasta entonces.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

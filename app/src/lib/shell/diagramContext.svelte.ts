@@ -9,7 +9,16 @@ import { activeEditorState } from "./activeEditorState.svelte";
 /** Forma seleccionada, para el Inspector: sus valores editables (un
     conector no tiene ninguno propio). */
 export type DiagramSelection =
-  | { kind: "rect"; id: string; x: number; y: number; width: number; height: number; text: string }
+  | {
+      kind: "rect";
+      id: string;
+      figure: "rect" | "rounded" | "ellipse" | "diamond" | "parallelogram" | "text";
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      text: string;
+    }
   | { kind: "line"; id: string; x1: number; y1: number; x2: number; y2: number }
   | { kind: "connector" };
 

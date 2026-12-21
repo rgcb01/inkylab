@@ -44,6 +44,11 @@
     transform: none !important;
   }
 
+  /* La paleta de formas de un diagrama es herramienta de edición. */
+  .editor-slot.active .diagram-palette {
+    display: none !important;
+  }
+
   .editor-slot.active {
     zoom: 1 !important;
     margin: 0 !important;

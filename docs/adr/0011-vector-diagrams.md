@@ -487,6 +487,57 @@ suelto; acceso por teclado a las formas (hoy el lienzo es
 `role="img"`); guía visual al enganchar; el editor de texto en el
 lugar alinea arriba mientras el texto confirmado se centra.
 
+## Octava porción: paleta de formas y conectar arrastrando (2026-12-21)
+
+El usuario aclaró la referencia: un diagrama se arma como en draw.io o
+Lucidchart, arrastrando figuras de una paleta, no con botones de la
+cinta y campos. La séptima porción (texto, Inspector) no bastaba.
+
+- **Paleta de formas** a la izquierda del lienzo, en el margen de la
+  hoja: posición absoluta, no cambia el alto del bloque ni la
+  paginación, y `print.css` la oculta. Figuras: rectángulo, rectángulo
+  redondeado, elipse, rombo (decisión), paralelogramo (entrada/salida),
+  texto suelto y línea. Arrastrar y soltar sobre el lienzo deja la
+  figura centrada en el punto, alineada a la grilla y dentro del
+  lienzo, con vista previa mientras se arrastra. Un clic o Enter/Espacio
+  la agrega en el primer hueco libre. Soltar fuera del lienzo no hace
+  nada. Es un `role="toolbar"` con botones de nombre accesible.
+- **Figuras como variante del rectángulo**: `RectShape.figure`
+  (opcional; ausente = rectángulo, así los documentos anteriores no
+  cambian). Mover, redimensionar, enganchar, escribir texto y el
+  Inspector valen igual para todas. Rectángulo, redondeado y texto
+  siguen siendo `<rect>`; la elipse es `<ellipse>`; rombo y
+  paralelogramo son `<polygon>`. El texto suelto no tiene borde y abre
+  el editor de texto al soltarlo.
+- **Conectores recortados en el contorno real** (`figureOutlinePoint`):
+  la elipse por su ecuación, los polígonos por intersección del rayo
+  con sus lados. Antes se recortaba siempre en la caja.
+- **Flecha en los conectores** (`marker-end`), del origen al destino.
+- **Conectar arrastrando**: la forma seleccionada muestra cuatro puntos
+  de conexión, uno fuera de cada lado. Arrastrar desde uno muestra una
+  línea punteada con flecha que se engancha al contorno de la forma
+  bajo el puntero, y la resalta. Soltar sobre otra forma crea el
+  conector (un paso de deshacer). Soltar en el vacío no crea nada, y
+  tampoco se duplica un conector igual. El botón "Conectar" de la cinta
+  sigue funcionando.
+
+Verificado: `diagram.spec.ts` 62/62 (8 pruebas nuevas: figuras de la
+paleta con nombre accesible; arrastrar un rombo lo deja en (320, 200) y
+se deshace en un paso; soltar fuera no agrega; clic y Enter agregan en
+hueco libre; Texto se escribe al soltarlo; conectar arrastrando crea un
+conector con flecha cuya punta cumple la ecuación de la elipse con 9
+decimales; soltar en el vacío no conecta; axe sin violaciones).
+`svelte-check` 0 errores, `eslint` limpio, Playwright completo 553/559
+(las 6 restantes son las capturas de `gallery.spec.ts` sin referencia de
+Linux). Inspección visual de un diagrama de flujo armado solo con la
+paleta y conexiones arrastradas.
+
+Siguientes candidatas: puntos de conexión al pasar el mouse (hoy hay que
+seleccionar la forma primero); soltar un conector en el vacío para
+crear ahí una forma nueva, como draw.io; mover varias formas a la vez
+(selección por recuadro); estilos (color de relleno, grosor, línea
+punteada); acceso por teclado a las formas del lienzo.
+
 ## Pendiente (fuera de este ADR, alcance completo de M12)
 
 - Enganchar un borde arrastrado (punto medio) al borde de OTRA forma —
@@ -497,9 +548,8 @@ lugar alinea arriba mientras el texto confirmado se centra.
 - Un modo para desactivar el snapping (tecla modificadora al arrastrar) y
   tamaño de grilla configurable — hoy fijo en 20 unidades, siempre activo.
 - Conectores: arrastrar desde el borde de una forma a otra (manijas de
-  conexión), en vez de solo el botón "Conectar" + dos clics; estilo visual
-  propio para distinguir un conector de una línea dibujada a mano (hoy
-  reusa el mismo trazo); flechas/dirección opcional.
+  conexión) — hecho en la octava porción, con flecha. Queda: estilo
+  visual propio y dirección opcional (hoy todo conector lleva flecha).
 - Restricciones explícitas (paralelo-a, perpendicular-a, restringido-por).
 - Cotas y ángulos con valor real (`Quantity`, con unidad) en vez de
   geometría pura.
