@@ -282,6 +282,7 @@ export function ribbonTabs(): TabSpec[] {
             { command: "insert.plot", size: "large" },
             { command: "insert.diagram", size: "large" },
             { command: "insert.circuit", size: "large" },
+            { command: "insert.freeBody", size: "large" },
           ],
         },
         {
@@ -492,6 +493,39 @@ export function ribbonTabs(): TabSpec[] {
             { command: "circuit.rotate" },
             { command: "circuit.delete" },
           ],
+        },
+      ],
+    },
+    {
+      id: "freeBody",
+      label: m.freeBody.tab,
+      keytip: m.ribbon.keytips.freeBody,
+      contextLabel: m.ribbon.contexts.freeBody,
+      groups: [
+        {
+          id: "freebody-loads",
+          label: m.freeBody.groupLoads,
+          priority: 10,
+          items: [
+            { command: "freeBody.addForce", size: "large" },
+            { command: "freeBody.addCouple", size: "large" },
+          ],
+        },
+        {
+          id: "freebody-supports",
+          label: m.freeBody.groupSupports,
+          priority: 9,
+          items: [
+            { command: "freeBody.addPin", size: "large" },
+            { command: "freeBody.addRoller", size: "large" },
+            { command: "freeBody.addFixed", size: "large" },
+          ],
+        },
+        {
+          id: "freebody-editing",
+          label: m.freeBody.groupEdit,
+          priority: 8,
+          items: [{ command: "freeBody.delete", size: "large" }],
         },
       ],
     },

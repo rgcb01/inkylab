@@ -26,6 +26,7 @@ import CaretUpIcon from "phosphor-svelte/lib/CaretUpIcon";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import CircleHalfIcon from "phosphor-svelte/lib/CircleHalfIcon";
 import CircuitryIcon from "phosphor-svelte/lib/CircuitryIcon";
+import ScalesIcon from "phosphor-svelte/lib/ScalesIcon";
 import MagnifyingGlassPlusIcon from "phosphor-svelte/lib/MagnifyingGlassPlusIcon";
 import MagnifyingGlassMinusIcon from "phosphor-svelte/lib/MagnifyingGlassMinusIcon";
 import ArrowsOutLineHorizontalIcon from "phosphor-svelte/lib/ArrowsOutLineHorizontalIcon";
@@ -140,6 +141,8 @@ export const iconRegistry = {
   plot: ChartLineIcon,
   diagram: PolygonIcon,
   circuit: CircuitryIcon,
+  // Equilibrio: glifo genérico (balanza), no un símbolo de apoyo propio.
+  freeBody: ScalesIcon,
   pageBreak: ArrowLineDownIcon,
   newPage: FilesIcon,
   newChapter: BookOpenIcon,

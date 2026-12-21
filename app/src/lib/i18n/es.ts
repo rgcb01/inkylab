@@ -234,6 +234,7 @@ export const es = {
     plot: "Gráfica",
     diagram: "Diagrama",
     circuit: "Circuito",
+    freeBody: "Cuerpo libre",
     pageBreak: "Salto de página",
     horizontalRule: "Línea horizontal",
     mergeCells: "Combinar celdas",
@@ -298,6 +299,8 @@ export const es = {
     pageBreakPlace: "Solo entre párrafos: no dentro de listas, tablas ni citas",
     notInTable: "El cursor no está en una tabla",
     notInCircuit: "Seleccioná primero un bloque de circuito",
+    notInFreeBody: "Seleccioná primero un bloque de cuerpo libre",
+    nothingSelectedInFreeBody: "Seleccioná primero una carga o un apoyo",
     notInDiagram: "Seleccioná primero un bloque de diagrama",
     notWithSelection: "No se puede con la selección actual",
     notHere: "No se puede en esta posición",
@@ -363,6 +366,7 @@ export const es = {
       equation: "E",
       circuit: "C",
       diagram: "G",
+      freeBody: "B",
     },
     tabs: {
       home: "Inicio",
@@ -378,6 +382,7 @@ export const es = {
       equation: "Herramientas de ecuación",
       circuit: "Herramientas de circuito",
       diagram: "Herramientas de diagrama",
+      freeBody: "Herramientas de cuerpo libre",
     },
     groups: {
       clipboard: "Portapapeles",
@@ -607,6 +612,37 @@ export const es = {
     wireAriaLabel: (from: string, fromTerminal: string, to: string, toTerminal: string) =>
       `Conexión de ${from} (${fromTerminal}) a ${to} (${toTerminal})`,
     terminalLabel: (component: string, terminal: string) => `Terminal ${terminal} de ${component}`,
+  },
+
+  freeBody: {
+    name: "Cuerpo libre",
+    tab: "Cuerpo libre",
+    groupLoads: "Cargas",
+    groupSupports: "Apoyos",
+    groupEdit: "Edición",
+    addForce: "Fuerza",
+    addCouple: "Par",
+    addPin: "Articulación",
+    addRoller: "Rodillo",
+    addFixed: "Empotramiento",
+    delete: "Eliminar elemento",
+    body: "Barra",
+    fieldName: "Nombre",
+    fieldForce: "Magnitud",
+    fieldMoment: "Momento",
+    fieldPosition: "Posición",
+    fieldAngle: "Ángulo (°)",
+    fieldLength: "Largo",
+    kinds: {
+      force: "Fuerza",
+      couple: "Par",
+      pin: "Articulación",
+      roller: "Rodillo",
+      fixed: "Empotramiento",
+    },
+    itemLabel: (kind: string, name: string, index: number) =>
+      name ? `${kind} ${name}` : `${kind} ${index}`,
+    residual: (force: string, moment: string) => `Residuo: ΣF = ${force} · ΣM = ${moment}`,
   },
 
   chapter: {

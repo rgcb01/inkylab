@@ -12,6 +12,7 @@
   import { Plot } from "./PlotExtension";
   import { Diagram } from "./DiagramExtension";
   import { Circuit } from "./CircuitExtension";
+  import { FreeBody } from "./FreeBodyExtension";
   import { FindReplace } from "./FindReplaceExtension";
   import { normalizeClipboardHtml } from "./clipboardFormatting";
   import { pasteTableRange, serializeTableClipboardText } from "./tableClipboard";
@@ -82,6 +83,7 @@
         Plot,
         Diagram,
         Circuit,
+        FreeBody,
         FindReplace,
         PageBreak,
         PageBreakKeymap,

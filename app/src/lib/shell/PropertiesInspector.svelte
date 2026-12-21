@@ -45,6 +45,7 @@
   import { inspectorRequest } from "./inspectorRequest.svelte";
   import type { OpenDocument } from "./workspaceState.svelte";
   import { circuitContext } from "./circuitContext.svelte";
+  import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
 
   const styleProfileOptions = $derived(
     STYLE_PROFILES.map((value) => ({ value, label: m.documentStyles[value] })),
@@ -158,6 +159,15 @@
   ) {
     circuitContext.active?.setSelectedField(patch);
   }
+  // Cuerpo libre (M14, ADR-0015): mismo puente que el circuito. Sin nada
+  // seleccionado dentro del bloque, el Inspector edita el cuerpo (largo).
+  const freeBodySelection = $derived.by(() => {
+    void activeEditorState.version;
+    return freeBodyContext.active?.selected ?? null;
+  });
+  function setFreeBodyField(patch: FreeBodyField) {
+    freeBodyContext.active?.setSelectedField(patch);
+  }
   const storedDataset = $derived.by((): StoredDataset => {
     const table = tableSnapshot;
     const editor = activeEditorState.editor;
@@ -248,6 +258,7 @@
   let openThisPage = $state(true);
   let openSel = $state(true);
   let openCircuit = $state(true);
+  let openFreeBody = $state(true);
   let openHeaderFooter = $state(false);
 
   // Encabezado y pie (M05): cada celda se guarda en el documento y lo
@@ -490,6 +501,67 @@
                 />
               </PropertyField>
             {/if}
+          {/if}
+        {/if}
+      </InspectorSection>
+    {/if}
+
+    {#if freeBodySelection}
+      {@const fb = freeBodySelection}
+      <InspectorSection
+        title={m.inspector.selection(
+          fb.kind === "body" ? m.freeBody.body : m.freeBody.kinds[fb.kind],
+        )}
+        bind:open={openFreeBody}
+      >
+        {#if fb.kind === "body"}
+          <PropertyField label={m.freeBody.fieldLength} for="inspector-freebody-length">
+            <TextInput
+              id="inspector-freebody-length"
+              compact
+              ariaLabel={m.freeBody.fieldLength}
+              bind:value={() => fb.lengthExpr, (v) => setFreeBodyField({ lengthExpr: v })}
+            />
+          </PropertyField>
+        {:else}
+          <PropertyField label={m.freeBody.fieldName} for="inspector-freebody-name">
+            <TextInput
+              id="inspector-freebody-name"
+              compact
+              ariaLabel={m.freeBody.fieldName}
+              bind:value={() => fb.name, (v) => setFreeBodyField({ name: v })}
+            />
+          </PropertyField>
+          {#if fb.kind === "force" || fb.kind === "couple"}
+            {@const valueLabel =
+              fb.kind === "force" ? m.freeBody.fieldForce : m.freeBody.fieldMoment}
+            <PropertyField label={valueLabel} for="inspector-freebody-value">
+              <TextInput
+                id="inspector-freebody-value"
+                compact
+                ariaLabel={valueLabel}
+                bind:value={() => fb.valueExpr, (v) => setFreeBodyField({ valueExpr: v })}
+              />
+            </PropertyField>
+          {/if}
+          <PropertyField label={m.freeBody.fieldPosition} for="inspector-freebody-position">
+            <TextInput
+              id="inspector-freebody-position"
+              compact
+              ariaLabel={m.freeBody.fieldPosition}
+              bind:value={() => fb.positionExpr, (v) => setFreeBodyField({ positionExpr: v })}
+            />
+          </PropertyField>
+          {#if fb.kind === "force" || fb.kind === "roller"}
+            <PropertyField label={m.freeBody.fieldAngle} for="inspector-freebody-angle">
+              <NumericInput
+                id="inspector-freebody-angle"
+                compact
+                step={15}
+                ariaLabel={m.freeBody.fieldAngle}
+                bind:value={() => fb.angle, (v) => setFreeBodyField({ angle: v })}
+              />
+            </PropertyField>
           {/if}
         {/if}
       </InspectorSection>

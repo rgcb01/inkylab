@@ -15,9 +15,11 @@ pub mod circuit;
 pub mod contract;
 pub mod dataset;
 pub mod expression;
+pub(crate) mod linalg;
 pub mod math_latex;
 pub mod plot;
 pub mod sheet;
+pub mod statics;
 pub mod units;
 
 /// Identidad estable de un bloque del documento (ver docs/DOCUMENT_MODEL.md).

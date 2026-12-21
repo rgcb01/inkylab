@@ -464,7 +464,10 @@ fn tokenize(input: &str) -> Result<Vec<Token>, EvalError> {
         let single = match c {
             '+' => Some(Token::Plus),
             '-' => Some(Token::Minus),
-            '*' => Some(Token::Star),
+            // Punto medio (U+00B7): la forma en que se muestra un producto de
+            // unidades ("kN·m", M14) — quien copia un resultado lo escribe
+            // así; mismo significado que `*`.
+            '*' | '·' => Some(Token::Star),
             '/' => Some(Token::Slash),
             '^' => Some(Token::Caret),
             '(' => Some(Token::LParen),
@@ -751,6 +754,14 @@ mod tests {
         assert_eq!(evaluate("2 + 3 * 4").unwrap(), 14.0);
         assert_eq!(evaluate("2 * 3 + 4").unwrap(), 10.0);
         assert_eq!(evaluate("10 - 4 / 2").unwrap(), 8.0);
+    }
+
+    #[test]
+    fn middle_dot_multiplies_like_a_star() {
+        assert_eq!(evaluate("2·3").unwrap(), 6.0);
+        let a = evaluate_quantity("5 kN·m").unwrap();
+        let b = evaluate_quantity("5 kN*m").unwrap();
+        assert_eq!(a, b);
     }
 
     #[test]

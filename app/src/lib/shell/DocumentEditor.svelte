@@ -1205,6 +1205,107 @@
     white-space: nowrap;
   }
 
+  /* Cuerpo libre (M14, ADR-0015): cargas dadas en el color del texto,
+     reacciones calculadas en el acento — la distinción entre dato y
+     resultado nunca depende solo del color: las reacciones además se
+     listan en texto debajo del dibujo. */
+  .editor-slot :global(.freebody-block) {
+    position: relative;
+    margin: 0.5em 0 0.75em 0;
+    padding-left: var(--space-5);
+  }
+  .editor-slot :global(.freebody-canvas) {
+    display: block;
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+  }
+  .editor-slot :global(.freebody-canvas:focus-visible) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
+  }
+  .editor-slot :global(.freebody-bar) {
+    fill: var(--document-page-bg);
+    stroke: var(--document-text);
+    stroke-width: 1.5;
+  }
+  .editor-slot :global(.freebody-load),
+  .editor-slot :global(.freebody-support) {
+    stroke: var(--document-text);
+    fill: var(--document-text);
+    stroke-width: 1.5;
+  }
+  .editor-slot :global(.freebody-support polygon),
+  .editor-slot :global(.freebody-support circle) {
+    fill: var(--document-page-bg);
+  }
+  .editor-slot :global(.freebody-load path) {
+    fill: none;
+  }
+  .editor-slot :global(.freebody-selected) {
+    stroke-width: 2.5;
+  }
+  .editor-slot :global(.freebody-reaction) {
+    stroke: var(--document-accent);
+    fill: var(--document-accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 3;
+  }
+  .editor-slot :global(.freebody-reaction polygon) {
+    stroke-dasharray: none;
+  }
+  .editor-slot :global(.freebody-reaction path) {
+    fill: none;
+  }
+  .editor-slot :global(.freebody-hitarea) {
+    fill: transparent;
+    stroke: transparent;
+    cursor: pointer;
+  }
+  .editor-slot :global(.freebody-hitarea:focus-visible),
+  .editor-slot :global(.freebody-hitarea[aria-pressed="true"]) {
+    stroke: var(--document-accent);
+    stroke-width: 2px;
+    stroke-dasharray: 4 2;
+    outline: none;
+  }
+  .editor-slot :global(.freebody-value),
+  .editor-slot :global(.freebody-dimension) {
+    font-family: var(--font-family-ui);
+    font-size: 11px;
+    fill: var(--document-text);
+  }
+  .editor-slot :global(.freebody-dimension) {
+    fill: var(--document-text-secondary);
+  }
+  .editor-slot :global(.freebody-value-error) {
+    fill: var(--document-error-text);
+  }
+  .editor-slot :global(.freebody-result) {
+    font-family: var(--font-family-ui);
+    font-size: 11px;
+    fill: var(--document-accent);
+  }
+  .editor-slot :global(.freebody-residual) {
+    font-family: var(--font-family-ui);
+    font-size: 10px;
+    fill: var(--document-text-secondary);
+  }
+  .editor-slot :global(.freebody-diagnostic) {
+    font-family: var(--font-family-ui);
+    font-size: 11px;
+    font-weight: 600;
+    fill: var(--document-error-text);
+  }
+  .editor-slot :global(.freebody-live-region) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .editor-slot :global(.plot-title-text) {
     fill: var(--document-text);
     font-family: var(--font-family-ui);

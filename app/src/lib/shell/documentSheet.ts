@@ -110,13 +110,54 @@ export type CircuitRequest = {
   }[];
 };
 
+/** Ids estables de los valores de un cuerpo libre (M14, ADR-0015): la
+    magnitud de una carga (con nombre: `F1 := 10 kN`, utilizable desde
+    cualquier cálculo del documento), su posición y el largo del cuerpo
+    (expresiones sin nombre: "2 m" no define ninguna variable, así que no
+    ocupa nombres como `A_x` que el usuario podría querer para otra cosa).
+    Mismo motivo que `circuitComponentId`: `FreeBodyExtension.ts` lee los
+    resultados de vuelta de `calculationResults` con estos mismos ids. */
+export const freeBodyValueId = (bodyId: string, itemId: string) => `freebody:${bodyId}:${itemId}`;
+export const freeBodyPositionId = (bodyId: string, itemId: string) =>
+  `freebody-pos:${bodyId}:${itemId}`;
+export const freeBodyLengthId = (bodyId: string) => `freebody-len:${bodyId}`;
+
+/** Un bloque `freeBody` listo para `solve_free_bodies` (Rust). Los valores
+    viajan como ids de la hoja (`valueId`/`positionId`/`lengthId`), nunca
+    como números: el núcleo los evalúa con su unidad. */
+export type FreeBodyRequest = {
+  id: string;
+  lengthId: string;
+  loads: {
+    id: string;
+    kind: "force" | "couple";
+    name: string;
+    valueId: string;
+    positionId: string;
+    angle: number;
+  }[];
+  supports: {
+    id: string;
+    kind: "pin" | "roller" | "fixed";
+    name: string;
+    positionId: string;
+    angle: number;
+  }[];
+};
+
 export function collectDocumentSheet(
   doc: PMNode,
   refsOf: (id: string) => Record<string, string>,
-): { calc: SheetBlock[]; plots: PlotNode[]; circuits: CircuitRequest[] } {
+): {
+  calc: SheetBlock[];
+  plots: PlotNode[];
+  circuits: CircuitRequest[];
+  freeBodies: FreeBodyRequest[];
+} {
   const calc: SheetBlock[] = [];
   const plots: PlotNode[] = [];
   const circuits: CircuitRequest[] = [];
+  const freeBodies: FreeBodyRequest[] = [];
   let scope = 0;
   let page = 0;
   let chapterTitle: string | undefined;
@@ -258,7 +299,49 @@ export function collectDocumentSheet(
       }
       return false;
     }
+    if (node.type.name === "freeBody") {
+      if (node.attrs.id) {
+        const bodyId = node.attrs.id as string;
+        const push = (id: string, source: string) =>
+          calc.push({ id, source, scope, page, visibility: "public", chapterTitle, refs: refsOf(id) });
+        const lengthId = freeBodyLengthId(bodyId);
+        push(lengthId, String(node.attrs.length ?? ""));
+        const request: FreeBodyRequest = { id: bodyId, lengthId, loads: [], supports: [] };
+        let raw: unknown[] = [];
+        try {
+          const parsed: unknown = JSON.parse(String(node.attrs.items ?? "[]"));
+          if (Array.isArray(parsed)) raw = parsed;
+        } catch {
+          raw = [];
+        }
+        for (const entry of raw) {
+          const item = entry as {
+            id?: string;
+            kind?: string;
+            name?: string;
+            valueExpr?: string;
+            positionExpr?: string;
+            angle?: number;
+          };
+          if (!item.id) continue;
+          const name = item.name ?? "";
+          const angle = Number(item.angle ?? 0);
+          const positionId = freeBodyPositionId(bodyId, item.id);
+          push(positionId, item.positionExpr ?? "");
+          if (item.kind === "force" || item.kind === "couple") {
+            const valueId = freeBodyValueId(bodyId, item.id);
+            const expr = item.valueExpr ?? "";
+            push(valueId, name ? `${name} := ${expr}` : expr);
+            request.loads.push({ id: item.id, kind: item.kind, name, valueId, positionId, angle });
+          } else if (item.kind === "pin" || item.kind === "roller" || item.kind === "fixed") {
+            request.supports.push({ id: item.id, kind: item.kind, name, positionId, angle });
+          }
+        }
+        freeBodies.push(request);
+      }
+      return false;
+    }
     return true;
   });
-  return { calc, plots, circuits };
+  return { calc, plots, circuits, freeBodies };
 }

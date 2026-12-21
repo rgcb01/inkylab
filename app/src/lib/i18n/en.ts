@@ -227,6 +227,7 @@ export const en: Messages = {
     plot: "Chart",
     diagram: "Diagram",
     circuit: "Circuit",
+    freeBody: "Free body",
     pageBreak: "Page break",
     horizontalRule: "Horizontal line",
     mergeCells: "Merge cells",
@@ -291,6 +292,8 @@ export const en: Messages = {
     pageBreakPlace: "Only between paragraphs: not inside lists, tables or quotes",
     notInTable: "The cursor is not in a table",
     notInCircuit: "Select a circuit block first",
+    notInFreeBody: "Select a free-body block first",
+    nothingSelectedInFreeBody: "Select a load or a support first",
     notInDiagram: "Select a diagram block first",
     notWithSelection: "Not possible with the current selection",
     notHere: "Not possible at this position",
@@ -354,6 +357,7 @@ export const en: Messages = {
       equation: "E",
       circuit: "C",
       diagram: "D",
+      freeBody: "B",
     },
     tabs: {
       home: "Home",
@@ -369,6 +373,7 @@ export const en: Messages = {
       equation: "Equation tools",
       circuit: "Circuit tools",
       diagram: "Diagram tools",
+      freeBody: "Free body tools",
     },
     groups: {
       clipboard: "Clipboard",
@@ -595,6 +600,37 @@ export const en: Messages = {
     wireAriaLabel: (from: string, fromTerminal: string, to: string, toTerminal: string) =>
       `Connection from ${from} (${fromTerminal}) to ${to} (${toTerminal})`,
     terminalLabel: (component: string, terminal: string) => `Terminal ${terminal} of ${component}`,
+  },
+
+  freeBody: {
+    name: "Free body",
+    tab: "Free body",
+    groupLoads: "Loads",
+    groupSupports: "Supports",
+    groupEdit: "Editing",
+    addForce: "Force",
+    addCouple: "Couple",
+    addPin: "Pin",
+    addRoller: "Roller",
+    addFixed: "Fixed support",
+    delete: "Delete item",
+    body: "Bar",
+    fieldName: "Name",
+    fieldForce: "Magnitude",
+    fieldMoment: "Moment",
+    fieldPosition: "Position",
+    fieldAngle: "Angle (°)",
+    fieldLength: "Length",
+    kinds: {
+      force: "Force",
+      couple: "Couple",
+      pin: "Pin",
+      roller: "Roller",
+      fixed: "Fixed support",
+    },
+    itemLabel: (kind: string, name: string, index: number) =>
+      name ? `${kind} ${name}` : `${kind} ${index}`,
+    residual: (force: string, moment: string) => `Residual: ΣF = ${force} · ΣM = ${moment}`,
   },
 
   chapter: {

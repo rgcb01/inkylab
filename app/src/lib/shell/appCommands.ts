@@ -45,6 +45,7 @@ import {
 import "./PageStartExtension";
 import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { circuitContext, type CircuitComponentKind } from "./circuitContext.svelte";
+import { freeBodyContext, type FreeBodyItemKind } from "./freeBodyContext.svelte";
 import { diagramContext } from "./diagramContext.svelte";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
@@ -662,6 +663,43 @@ export function registerAppCommands() {
     icon: "circuit",
     isEnabled: () => !!activeEditorState.editor,
     execute: () => activeEditorState.editor?.chain().focus().insertCircuit().run(),
+  });
+
+  commandRegistry.register({
+    id: "insert.freeBody",
+    label: () => m.cmd.freeBody,
+    icon: "freeBody",
+    isEnabled: () => !!activeEditorState.editor,
+    execute: () => activeEditorState.editor?.chain().focus().insertFreeBody().run(),
+  });
+
+  // Herramientas de cuerpo libre (pestaña contextual), mismo criterio que
+  // las de circuito: actúan sobre el bloque "actual" (freeBodyContext).
+  const freeBodyItemCommand = (id: string, label: () => string, kind: FreeBodyItemKind) =>
+    commandRegistry.register({
+      id,
+      label,
+      icon: "addComponent",
+      isAvailable: () => !!freeBodyContext.active,
+      isEnabled: () => !!freeBodyContext.active,
+      disabledReason: () => (freeBodyContext.active ? undefined : m.reason.notInFreeBody),
+      execute: () => freeBodyContext.active?.addItem(kind),
+    });
+  freeBodyItemCommand("freeBody.addForce", () => m.freeBody.addForce, "force");
+  freeBodyItemCommand("freeBody.addCouple", () => m.freeBody.addCouple, "couple");
+  freeBodyItemCommand("freeBody.addPin", () => m.freeBody.addPin, "pin");
+  freeBodyItemCommand("freeBody.addRoller", () => m.freeBody.addRoller, "roller");
+  freeBodyItemCommand("freeBody.addFixed", () => m.freeBody.addFixed, "fixed");
+
+  commandRegistry.register({
+    id: "freeBody.delete",
+    label: () => m.freeBody.delete,
+    icon: "delete",
+    isAvailable: () => !!freeBodyContext.active,
+    isEnabled: () => freeBodyContext.active?.canDelete ?? false,
+    disabledReason: () =>
+      freeBodyContext.active ? m.reason.nothingSelectedInFreeBody : m.reason.notInFreeBody,
+    execute: () => freeBodyContext.active?.deleteSelected(),
   });
 
   // Herramientas de circuito (pestaña contextual "Circuito"): actúan sobre

@@ -22,6 +22,7 @@ import { expect, type Page } from "@playwright/test";
 export const TABLE_TAB = "Herramientas de tabla Tabla";
 export const CIRCUIT_TAB = "Herramientas de circuito Circuito";
 export const DIAGRAM_TAB = "Herramientas de diagrama Diagrama";
+export const FREEBODY_TAB = "Herramientas de cuerpo libre Cuerpo libre";
 
 function menuItem(page: Page, name: string) {
   return page
@@ -65,6 +66,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Gráfica: { tab: "Insertar", group: "Contenido científico" },
   Diagrama: { tab: "Insertar", group: "Contenido científico" },
   Circuito: { tab: "Insertar", group: "Contenido científico" },
+  "Cuerpo libre": { tab: "Insertar", group: "Contenido científico" },
   "Salto de página": { tab: "Insertar", group: "Páginas" },
   "Combinar celdas": { tab: TABLE_TAB, group: "Combinar" },
   "Dividir celda": { tab: TABLE_TAB, group: "Combinar" },
@@ -81,6 +83,12 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Agregar línea": { tab: DIAGRAM_TAB, group: "Insertar" },
   Conectar: { tab: DIAGRAM_TAB, group: "Edición" },
   "Eliminar forma": { tab: DIAGRAM_TAB, group: "Edición" },
+  Fuerza: { tab: FREEBODY_TAB, group: "Cargas" },
+  Par: { tab: FREEBODY_TAB, group: "Cargas" },
+  Articulación: { tab: FREEBODY_TAB, group: "Apoyos" },
+  Rodillo: { tab: FREEBODY_TAB, group: "Apoyos" },
+  Empotramiento: { tab: FREEBODY_TAB, group: "Apoyos" },
+  "Eliminar elemento": { tab: FREEBODY_TAB, group: "Edición" },
   "Título 1": { tab: "Inicio", group: "Estilos" },
   "Título 2": { tab: "Inicio", group: "Estilos" },
   "Título 3": { tab: "Inicio", group: "Estilos" },

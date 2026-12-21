@@ -20,6 +20,7 @@
   import { ribbonTabs as ribbonTabSpecs, buildRibbonGroups } from "./ribbonLayout";
   import { mathContext, trackMathContext } from "./mathContext.svelte";
   import { circuitContext, trackCircuitContext } from "./circuitContext.svelte";
+  import { freeBodyContext, trackFreeBodyContext } from "./freeBodyContext.svelte";
   import { diagramContext, trackDiagramContext } from "./diagramContext.svelte";
   import { ribbonPrefs } from "./ribbonPrefs.svelte";
   import { startAutosave, stopAutosave } from "./autosave";
@@ -86,11 +87,13 @@
   const inEquation = $derived(!!mathContext.field);
   const inCircuit = $derived(!!circuitContext.active);
   const inDiagram = $derived(!!diagramContext.active);
+  const inFreeBody = $derived(!!freeBodyContext.active);
   const contextualVisible: Record<string, () => boolean> = {
     table: () => inTable,
     equation: () => inEquation,
     circuit: () => inCircuit,
     diagram: () => inDiagram,
+    freeBody: () => inFreeBody,
   };
   const ribbonTabs = $derived(
     ribbonTabSpecs()
@@ -126,6 +129,7 @@
   $effect(() => trackMathContext());
   $effect(() => trackCircuitContext());
   $effect(() => trackDiagramContext());
+  $effect(() => trackFreeBodyContext());
 
   // Título de ventana nativa estilo Windows: "Documento — Scientific Ink".
   // El icono de la barra de título nativa ya es la pluma (icon.ico) y la

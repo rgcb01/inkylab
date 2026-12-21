@@ -6,6 +6,27 @@
 
 ## Milestone actual
 
+**M14 — Mecánica de ingeniería: primera porción implementada**
+(2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a
+cualquier ángulo, pares y apoyos (articulación, rodillo,
+empotramiento). Rust (`engineering_core::statics`) resuelve ΣFx = 0,
+ΣFy = 0, ΣM = 0 y da diagnóstico, nunca un número, ante mecanismos,
+estructuras hiperestáticas o apoyos impropios. Pestaña contextual,
+Inspector y teclado como en circuitos. Verificado en esta sesión:
+`cargo test --workspace` (227 del núcleo + 26 de src-tauri) en verde,
+clippy sin avisos nuevos, `svelte-check` 0 errores, `eslint` limpio,
+Playwright 537/543 (las 6 restantes son las capturas de
+`gallery.spec.ts` sin referencia de Linux) e inspección visual de
+capturas. **Falta**: validación nativa en Windows y las siguientes
+porciones de M14 (cargas distribuidas y vigas, puntos fuera del eje,
+reacciones como variables). Detalle en ADR-0015.
+
+**Siguiente tarea concreta**: decidir con el usuario la segunda porción
+de M14; la candidata natural son las cargas distribuidas con diagramas
+de cortante y momento.
+
+M13 sigue con su cierre formal pendiente de validación nativa (abajo).
+
 **M13 — Ingeniería eléctrica: implementación completa, cierre formal
 pendiente de validación nativa** (2026-12-19). Quince porciones: el
 esquemático semántico (R, C, L, fuentes DC/AC, tierra, cables por

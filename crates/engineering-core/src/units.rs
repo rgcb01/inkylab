@@ -292,13 +292,19 @@ pub fn format(q: Quantity) -> (f64, String) {
     } else {
         q.value
     };
+    with_engineering_prefix(base, symbol)
+}
+
+/// Mantisa entre 1 y 1000 con el prefijo de ingeniería que corresponde,
+/// antepuesto al símbolo.
+fn with_engineering_prefix(base: f64, symbol: &str) -> (f64, String) {
     let abs = base.abs();
     if abs == 0.0 || !abs.is_finite() {
         return (base, symbol.to_string());
     }
     let exp3 = ((abs.log10() / 3.0).floor() as i32) * 3;
     // Segundos: solo submúltiplos (ms, µs…); 3600 s se queda en s.
-    let allowed = |e: i32| !(*symbol == "s" && e > 0);
+    let allowed = |e: i32| !(symbol == "s" && e > 0);
     let (p, e) = ENGINEERING
         .iter()
         .filter(|(_, e)| allowed(*e) && *e <= exp3)
@@ -308,12 +314,37 @@ pub fn format(q: Quantity) -> (f64, String) {
     (base / 10f64.powi(e), format!("{p}{symbol}"))
 }
 
+/// Momento de una fuerza: dimensión de energía (`kg·m²/s²`), pero se
+/// muestra en N·m, nunca en J — `format` elegiría J porque no sabe que la
+/// magnitud es un momento (M14, ADR-0015). El prefijo va sobre el newton
+/// ("kN·m", convención de estática). `None` si `q` no tiene esa dimensión.
+pub fn format_moment(q: Quantity) -> Option<(f64, String)> {
+    if q.dim != d(2, 1, -2, 0, 0, 0, 0) {
+        return None;
+    }
+    Some(with_engineering_prefix(q.value, "N·m"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() <= 1e-9 * b.abs().max(1.0)
+    }
+
+    #[test]
+    fn moments_are_shown_in_newton_metres_with_the_prefix_on_the_newton() {
+        let nm = unit("N").unwrap().dim.times(unit("m").unwrap().dim).unwrap();
+        assert_eq!(
+            format_moment(Quantity { value: 2500.0, dim: nm }),
+            Some((2.5, "kN·m".to_string()))
+        );
+        assert_eq!(
+            format_moment(Quantity { value: -0.004, dim: nm }),
+            Some((-4.0, "mN·m".to_string()))
+        );
+        assert_eq!(format_moment(Quantity { value: 1.0, dim: unit("N").unwrap().dim }), None);
     }
 
     #[test]

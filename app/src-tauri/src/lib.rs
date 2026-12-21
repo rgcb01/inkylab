@@ -776,6 +776,401 @@ fn solve_circuits(
         .collect()
 }
 
+// M14, primera porción (ADR-0015): estática de un cuerpo libre (barra
+// rígida con fuerzas, pares y apoyos). Mismo patrón que `solve_circuits`:
+// los valores (magnitudes, posiciones, largo) son bloques de la hoja del
+// documento, evaluados una sola vez por lote; la topología (qué carga y qué
+// apoyo hay, y su ángulo) viaja aparte. Toda la estática vive en
+// `engineering_core::statics`, nunca aquí ni en TypeScript (ADR-0001).
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FreeBodyLoadDto {
+    id: String,
+    /// "force" | "couple".
+    kind: String,
+    #[serde(default)]
+    name: String,
+    value_id: String,
+    position_id: String,
+    /// Grados desde +x, antihorario (solo fuerzas).
+    #[serde(default)]
+    angle: f64,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FreeBodySupportDto {
+    id: String,
+    /// "pin" | "roller" | "fixed".
+    kind: String,
+    #[serde(default)]
+    name: String,
+    position_id: String,
+    /// Dirección de la reacción de un rodillo (grados).
+    #[serde(default)]
+    angle: f64,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FreeBodyRequestDto {
+    id: String,
+    length_id: String,
+    loads: Vec<FreeBodyLoadDto>,
+    supports: Vec<FreeBodySupportDto>,
+}
+
+/// Magnitud ya presentada: valor SI, valor mostrado y unidad mostrada.
+#[derive(serde::Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct ShownQuantityDto {
+    value: f64,
+    display_value: f64,
+    unit: String,
+}
+
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct FreeBodyReactionDto {
+    id: String,
+    fx: ShownQuantityDto,
+    fy: ShownQuantityDto,
+    moment: Option<ShownQuantityDto>,
+    normal: Option<ShownQuantityDto>,
+}
+
+/// Valor ya presentado de una carga, para su rótulo en el dibujo — un par
+/// en N·m (`format_moment`), nunca en J como lo mostraría la hoja. `None`
+/// si su definición falló o tiene otra dimensión (el diagnóstico de la
+/// estática lo explica). Se devuelve aunque la estática falle.
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct FreeBodyLoadValueDto {
+    id: String,
+    value: Option<ShownQuantityDto>,
+}
+
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct FreeBodyResultDto {
+    id: String,
+    loads: Vec<FreeBodyLoadValueDto>,
+    reactions: Vec<FreeBodyReactionDto>,
+    /// Desequilibrio final (reporte de confiabilidad, SCIENTIFIC_VALIDATION.md).
+    residual_force: Option<ShownQuantityDto>,
+    residual_moment: Option<ShownQuantityDto>,
+    error: Option<String>,
+}
+
+fn to_sheet_blocks(blocks: Vec<SheetBlockDto>) -> Vec<engineering_core::sheet::SheetBlock> {
+    use engineering_core::sheet::SheetBlock;
+    blocks
+        .into_iter()
+        .map(|b| {
+            let mut block = SheetBlock::new(b.id, b.source)
+                .with_latex(b.latex)
+                .in_chapter(b.scope)
+                .in_page(b.page)
+                .with_refs(b.refs);
+            if let Some(title) = b.chapter_title {
+                block = block.with_chapter_title(title);
+            }
+            match b.visibility.as_str() {
+                "global" => block.global(),
+                "private" => block.private(),
+                _ => block,
+            }
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn solve_free_bodies(
+    blocks: Vec<SheetBlockDto>,
+    bodies: Vec<FreeBodyRequestDto>,
+    locale: Option<String>,
+) -> Vec<FreeBodyResultDto> {
+    use engineering_core::expression::Lang;
+    use engineering_core::sheet::evaluate_sheet;
+    use engineering_core::statics::{
+        solve_rigid_bar, Evaluated, Load, LoadKind, RigidBar, Support, SupportKind,
+    };
+    use engineering_core::units::{format, format_moment, Quantity};
+    use std::collections::HashMap;
+
+    let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
+    let results = evaluate_sheet(&to_sheet_blocks(blocks));
+    let by_id: HashMap<&str, &engineering_core::sheet::BlockResult> =
+        results.iter().map(|r| (r.id.as_str(), r)).collect();
+    let undefined = match lang {
+        Lang::Es => "no definido",
+        Lang::En => "not defined",
+    };
+    let value_of = |id: &str| -> Evaluated {
+        match by_id.get(id) {
+            Some(r) => r.value.clone().map_err(|e| e.message(lang)),
+            None => Err(undefined.to_string()),
+        }
+    };
+    let shown = |q: Quantity| {
+        let (display_value, unit) = format_moment(q).unwrap_or_else(|| format(q));
+        ShownQuantityDto { value: q.value, display_value, unit }
+    };
+    let shown_force = |q: Quantity| {
+        let (display_value, unit) = format(q);
+        ShownQuantityDto { value: q.value, display_value, unit }
+    };
+
+    bodies
+        .into_iter()
+        .map(|req| {
+            let fallback_label = |name: &str, es: &str, en: &str| {
+                if name.trim().is_empty() {
+                    match lang {
+                        Lang::Es => es.to_string(),
+                        Lang::En => en.to_string(),
+                    }
+                } else {
+                    name.to_string()
+                }
+            };
+            let loads = req
+                .loads
+                .iter()
+                .map(|l| {
+                    let kind = if l.kind == "couple" {
+                        LoadKind::Couple { moment: value_of(&l.value_id) }
+                    } else {
+                        LoadKind::Force { magnitude: value_of(&l.value_id), angle_deg: l.angle }
+                    };
+                    let label = if l.kind == "couple" {
+                        fallback_label(&l.name, "par", "couple")
+                    } else {
+                        fallback_label(&l.name, "fuerza", "force")
+                    };
+                    Load { id: l.id.clone(), label, position: value_of(&l.position_id), kind }
+                })
+                .collect();
+            let supports = req
+                .supports
+                .iter()
+                .map(|s| {
+                    // Un tipo desconocido es un error del propio cliente; se
+                    // trata como articulación (la vinculación más común),
+                    // nunca se descarta en silencio.
+                    let kind = match s.kind.as_str() {
+                        "roller" => SupportKind::Roller { angle_deg: s.angle },
+                        "fixed" => SupportKind::Fixed,
+                        _ => SupportKind::Pin,
+                    };
+                    Support {
+                        id: s.id.clone(),
+                        label: fallback_label(&s.name, "apoyo", "support"),
+                        position: value_of(&s.position_id),
+                        kind,
+                    }
+                })
+                .collect();
+            let load_values: Vec<FreeBodyLoadValueDto> = req
+                .loads
+                .iter()
+                .map(|l| {
+                    let value = value_of(&l.value_id).ok().and_then(|q| {
+                        if l.kind == "couple" {
+                            format_moment(q)
+                                .map(|(display_value, unit)| ShownQuantityDto { value: q.value, display_value, unit })
+                        } else if q.dim == engineering_core::units::unit("N").expect("N registrada").dim {
+                            Some(shown_force(q))
+                        } else {
+                            None
+                        }
+                    });
+                    FreeBodyLoadValueDto { id: l.id.clone(), value }
+                })
+                .collect();
+            let bar = RigidBar { length: value_of(&req.length_id), loads, supports };
+            match solve_rigid_bar(&bar) {
+                Ok(sol) => FreeBodyResultDto {
+                    id: req.id,
+                    loads: load_values,
+                    reactions: sol
+                        .reactions
+                        .into_iter()
+                        .map(|(id, r)| FreeBodyReactionDto {
+                            id,
+                            fx: shown_force(r.fx),
+                            fy: shown_force(r.fy),
+                            moment: r.moment.map(shown),
+                            normal: r.normal.map(shown_force),
+                        })
+                        .collect(),
+                    residual_force: Some(shown_force(sol.residual_force)),
+                    residual_moment: Some(shown(sol.residual_moment)),
+                    error: None,
+                },
+                Err(e) => FreeBodyResultDto {
+                    id: req.id,
+                    loads: load_values,
+                    reactions: Vec::new(),
+                    residual_force: None,
+                    residual_moment: None,
+                    error: Some(e.message(lang)),
+                },
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod solve_free_bodies_tests {
+    use super::*;
+
+    fn block(id: &str, source: &str) -> SheetBlockDto {
+        SheetBlockDto {
+            id: id.into(),
+            source: source.into(),
+            latex: false,
+            scope: 0,
+            page: 0,
+            visibility: "public".into(),
+            chapter_title: None,
+            refs: Default::default(),
+        }
+    }
+    fn simply_supported() -> (Vec<SheetBlockDto>, FreeBodyRequestDto) {
+        let blocks = vec![
+            block("len", "4 m"),
+            block("pa", "0 m"),
+            block("pb", "4 m"),
+            block("pf", "1 m"),
+            block("vf", "F1 := 10 kN"),
+        ];
+        let body = FreeBodyRequestDto {
+            id: "b1".into(),
+            length_id: "len".into(),
+            loads: vec![FreeBodyLoadDto {
+                id: "f1".into(),
+                kind: "force".into(),
+                name: "F1".into(),
+                value_id: "vf".into(),
+                position_id: "pf".into(),
+                angle: 270.0,
+            }],
+            supports: vec![
+                FreeBodySupportDto {
+                    id: "a".into(),
+                    kind: "pin".into(),
+                    name: "A".into(),
+                    position_id: "pa".into(),
+                    angle: 0.0,
+                },
+                FreeBodySupportDto {
+                    id: "b".into(),
+                    kind: "roller".into(),
+                    name: "B".into(),
+                    position_id: "pb".into(),
+                    angle: 90.0,
+                },
+            ],
+        };
+        (blocks, body)
+    }
+
+    #[test]
+    fn reactions_of_a_simply_supported_bar_come_back_formatted() {
+        let (blocks, body) = simply_supported();
+        let got = solve_free_bodies(blocks, vec![body], None);
+        assert_eq!(got[0].error, None);
+        let a = got[0].reactions.iter().find(|r| r.id == "a").unwrap();
+        let b = got[0].reactions.iter().find(|r| r.id == "b").unwrap();
+        assert!((a.fy.value - 7500.0).abs() < 1e-9);
+        assert_eq!(a.fy.unit, "kN");
+        assert!((a.fy.display_value - 7.5).abs() < 1e-12);
+        assert!((b.normal.as_ref().unwrap().value - 2500.0).abs() < 1e-9);
+        assert!(a.moment.is_none());
+        assert!(got[0].residual_force.as_ref().unwrap().value < 1e-9);
+    }
+
+    #[test]
+    fn a_fixed_support_reports_its_moment_in_newton_metres_not_joules() {
+        let blocks = vec![
+            block("len", "3 m"),
+            block("pa", "0 m"),
+            block("pf", "3 m"),
+            block("vf", "P := 5 kN"),
+        ];
+        let body = FreeBodyRequestDto {
+            id: "b1".into(),
+            length_id: "len".into(),
+            loads: vec![FreeBodyLoadDto {
+                id: "p".into(),
+                kind: "force".into(),
+                name: "P".into(),
+                value_id: "vf".into(),
+                position_id: "pf".into(),
+                angle: 270.0,
+            }],
+            supports: vec![FreeBodySupportDto {
+                id: "a".into(),
+                kind: "fixed".into(),
+                name: "A".into(),
+                position_id: "pa".into(),
+                angle: 0.0,
+            }],
+        };
+        let got = solve_free_bodies(blocks, vec![body], None);
+        let a = &got[0].reactions[0];
+        let m = a.moment.as_ref().unwrap();
+        assert_eq!(m.unit, "kN·m");
+        assert!((m.display_value - 15.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_couple_written_with_a_middle_dot_is_accepted() {
+        let (mut blocks, mut body) = simply_supported();
+        blocks.push(block("vc", "C1 := 12 kN·m"));
+        blocks.push(block("pc", "2 m"));
+        body.loads = vec![FreeBodyLoadDto {
+            id: "c1".into(),
+            kind: "couple".into(),
+            name: "C1".into(),
+            value_id: "vc".into(),
+            position_id: "pc".into(),
+            angle: 0.0,
+        }];
+        let got = solve_free_bodies(blocks, vec![body], None);
+        assert_eq!(got[0].error, None);
+        let b = got[0].reactions.iter().find(|r| r.id == "b").unwrap();
+        assert!((b.fy.value + 3000.0).abs() < 1e-9);
+        // El rótulo del par: N·m, nunca J.
+        let c1 = got[0].loads[0].value.as_ref().unwrap();
+        assert_eq!((c1.display_value, c1.unit.as_str()), (12.0, "kN·m"));
+    }
+
+    #[test]
+    fn a_diagnostic_is_localized_and_carries_no_numbers() {
+        let (blocks, mut body) = simply_supported();
+        body.supports[1].kind = "pin".into();
+        let got = solve_free_bodies(blocks, vec![body], Some("en".into()));
+        assert!(got[0].reactions.is_empty());
+        assert!(got[0].residual_force.is_none());
+        // Los rótulos de las cargas siguen llegando aunque la estática falle.
+        assert_eq!(got[0].loads[0].value.as_ref().unwrap().unit, "kN");
+        assert_eq!(
+            got[0].error.as_deref(),
+            Some("Statically indeterminate: 4 unknown reactions for 3 equilibrium equations")
+        );
+    }
+
+    #[test]
+    fn a_missing_value_is_undefined_not_zero() {
+        let (mut blocks, body) = simply_supported();
+        blocks.retain(|b| b.id != "vf");
+        let got = solve_free_bodies(blocks, vec![body], None);
+        assert_eq!(got[0].error.as_deref(), Some("«F1»: no definido"));
+    }
+}
+
 #[cfg(test)]
 mod solve_circuits_tests {
     use super::*;
@@ -1602,6 +1997,7 @@ pub fn run() {
             validate_dataset,
             evaluate_plots,
             solve_circuits,
+            solve_free_bodies,
             parse_math_latex,
             export_pdf
         ])
