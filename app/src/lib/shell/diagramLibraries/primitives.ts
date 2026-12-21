@@ -1,0 +1,80 @@
+/**
+ * Tipos y ayudantes de dibujo de las bibliotecas de símbolos (ADR-0016).
+ * Sin dependencias: cada biblioteca (`statics.ts`, `electrical.ts`…)
+ * importa de aquí y `diagramSymbols.ts` las reúne.
+ */
+
+/** Primitiva de dibujo. `style`: "ink" trazo sin relleno; "solid" trazo
+    con relleno de papel (tapa lo que hay detrás); "fill" relleno de
+    tinta (puntas de flecha); "hatch" rayado fino. */
+export type SymbolPrimitive =
+  | { tag: "line"; x1: number; y1: number; x2: number; y2: number; style: SymbolStyle }
+  | { tag: "rect"; x: number; y: number; width: number; height: number; style: SymbolStyle }
+  | { tag: "circle"; cx: number; cy: number; r: number; style: SymbolStyle }
+  | { tag: "polygon"; points: { x: number; y: number }[]; style: SymbolStyle }
+  | { tag: "path"; d: string; style: SymbolStyle }
+  | { tag: "text"; x: number; y: number; text: string; size: number; style: SymbolStyle };
+export type SymbolStyle = "ink" | "solid" | "fill" | "hatch";
+
+export type SymbolDef = {
+  id: string;
+  /** Tamaño con el que entra (unidades del diagrama, orientación natural). */
+  size: { width: number; height: number };
+  /** Tamaño para la muestra de la galería, si conviene otra proporción. */
+  preview?: { width: number; height: number };
+  draw: (w: number, h: number) => SymbolPrimitive[];
+  /** Puntos de conexión, en fracciones del marco natural (0..1). */
+  ports: { x: number; y: number }[];
+  /** Dónde se ancla la etiqueta, en fracciones del marco natural; la
+      etiqueta se aleja del centro en esa dirección y nunca gira. */
+  labelAt: { x: number; y: number };
+  defaultLabel?: string;
+};
+
+/** Ítems de línea de una biblioteca (fuerza, cota): son líneas con
+    puntas de flecha, para tener cualquier ángulo y manijas en los
+    extremos, no una caja que solo gira de a 90°. */
+export type LinePreset = {
+  id: string;
+  dx: number;
+  dy: number;
+  arrowStart: boolean;
+  arrowEnd: boolean;
+  defaultLabel?: string;
+};
+
+export const HATCH = 6;
+
+/** Rayado de libro bajo (o junto a) una superficie: trazos cortos a 45°
+    entre `y0` y `y0 + depth`, de `x0` a `x1`. */
+export function hatchBelow(x0: number, x1: number, y0: number, depth: number): SymbolPrimitive[] {
+  const out: SymbolPrimitive[] = [];
+  for (let x = x0 + depth; x <= x1 + 1e-9; x += HATCH) {
+    out.push({ tag: "line", x1: x, y1: y0, x2: x - depth, y2: y0 + depth, style: "hatch" });
+  }
+  return out;
+}
+
+/** Punta de flecha rellena con la punta en (x, y), apuntando según
+    `angle` (radianes, 0 = hacia +x). */
+export function arrowHead(x: number, y: number, angle: number, size = 7): SymbolPrimitive {
+  const back = (a: number) => ({
+    x: x - size * Math.cos(angle + a),
+    y: y - size * Math.sin(angle + a),
+  });
+  return { tag: "polygon", points: [{ x, y }, back(0.38), back(-0.38)], style: "fill" };
+}
+
+/** Flecha vertical hacia abajo con la punta en `yTip`. */
+export function downArrow(x: number, yTail: number, yTip: number): SymbolPrimitive[] {
+  return [
+    { tag: "line", x1: x, y1: yTail, x2: x, y2: yTip - 6, style: "ink" },
+    arrowHead(x, yTip, Math.PI / 2, 6),
+  ];
+}
+
+/** Posiciones equiespaciadas a lo largo de `w`, cerca de cada 20 unidades. */
+export function spread(w: number): number[] {
+  const n = Math.max(2, Math.round(w / 20) + 1);
+  return Array.from({ length: n }, (_, i) => (w * i) / (n - 1));
+}

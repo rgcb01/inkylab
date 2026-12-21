@@ -5,7 +5,9 @@
 Aceptada (2026-12-21). Primera porción hecha: la base del sistema
 (símbolos con puntos de conexión, giro, volteo, etiquetas de libro,
 flechas en líneas, estilo de tinta) y la biblioteca **Estática**.
-Siguen pendientes, en este orden: Eléctrica; Dinámica y Control;
+Segunda porción hecha: biblioteca **Eléctrica** (ver abajo). Siguen
+pendientes, en este orden: galerías plegables en la cinta (con más
+bibliotecas no caben todas desplegadas); Dinámica y Control;
 Termodinámica; mejoras de flechas (ruteo ortogonal, etiquetas en
 conectores).
 
@@ -102,6 +104,44 @@ con un símbolo seleccionado. Cada nueva biblioteca agrega su galería.
 Para un símbolo, el campo de texto se llama "Etiqueta" y muestra la
 ayuda de notación. Para una línea: Etiqueta, Flecha al inicio, Flecha al
 final, Línea punteada y X1–Y2.
+
+### Biblioteca Eléctrica (segunda porción)
+
+Convención ANSI/IEEE 315, la de los libros de circuitos más usados:
+resistencia (zigzag), capacitor, inductor, batería, fuente de voltaje
+(círculo con + y −), fuente de corriente (círculo con flecha), fuente de
+CA, tierra, interruptor, diodo, amperímetro, voltímetro, amplificador
+operacional (tres terminales: −, + y salida), nodo de unión (punto
+relleno) y conductor (una línea sin puntas cuyos extremos se enganchan
+a las terminales). Todos los de dos terminales van en horizontal en su
+marco natural con la terminal 0 a la izquierda; girarlos 90° los pone
+en vertical con la terminal 0 (la positiva de una fuente) arriba.
+Etiquetas por defecto como en el libro: R, C, L, V, v_s, i_s, S, D.
+
+Las primitivas de dibujo ganan `text` (la A y la V de los
+instrumentos). Una letra se dibuja siempre derecha: se le aplica la
+transformación inversa del giro y el volteo del símbolo alrededor de su
+propio punto.
+
+El ítem de línea se llama "Conductor" y no "Cable", porque "Cable" ya
+es el comando de modo del bloque Circuito y la paleta de comandos
+mostraría dos iguales.
+
+Código: cada biblioteca vive en su archivo
+(`app/src/lib/shell/diagramLibraries/statics.ts`, `electrical.ts`),
+con los tipos y ayudantes de dibujo en `primitives.ts`;
+`diagramSymbols.ts` las reúne en `LIBRARIES`, de donde salen los
+comandos `diagram.symbol.*` y una galería de la cinta por biblioteca.
+Agregar una biblioteca es agregar un archivo y su entrada en
+`LIBRARIES`, más sus nombres en i18n.
+
+Pruebas: `app/tests/e2e/diagram-electrical.spec.ts` (7): la galería
+ofrece los 15 ítems con su muestra; una resistencia entra en horizontal
+con dos terminales y la etiqueta R; el amplificador operacional tiene
+tres terminales; un amperímetro girado conserva la A derecha; una
+fuente girada pone la terminal positiva arriba en el punto exacto; el
+extremo de un conductor se engancha exacto a una terminal; axe sin
+violaciones.
 
 ## Consecuencias
 

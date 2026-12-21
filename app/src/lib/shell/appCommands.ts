@@ -47,7 +47,7 @@ import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { circuitContext, type CircuitComponentKind } from "./circuitContext.svelte";
 import { freeBodyContext, type FreeBodyItemKind } from "./freeBodyContext.svelte";
 import { diagramContext, DIAGRAM_FIGURES } from "./diagramContext.svelte";
-import { STATICS_ITEMS } from "./diagramSymbols";
+import { LIBRARIES } from "./diagramSymbols";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
 import {
@@ -778,7 +778,7 @@ export function registerAppCommands() {
   }
 
   // Bibliotecas de símbolos (ADR-0016): mismo trato que las formas.
-  for (const item of STATICS_ITEMS) {
+  for (const item of LIBRARIES.flatMap((library) => library.items)) {
     commandRegistry.register({
       id: `diagram.symbol.${item}`,
       label: () => m.diagram.symbols[item],

@@ -110,6 +110,7 @@ español).
 | | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |
 | **Diagrama** (G, contextual) | Formas (10) | Galería: rectángulo, redondeado, elipse, rombo, paralelogramo, texto, línea (clic o arrastrar al lienzo) |
 | | Estática (10) | Galería (ADR-0016): viga, apoyos articulado/rodillo/empotrado, suelo, nudo, fuerza, par, carga distribuida, carga triangular, cota |
+| | Eléctrica (10) | Galería (ADR-0016): resistencia, capacitor, inductor, batería, fuentes de voltaje/corriente/CA, tierra, interruptor, diodo, amperímetro, voltímetro, amplificador operacional, nodo, conductor |
 | | Edición (9) | Conectar (alterna el modo "Conectar"), Girar 90°, Voltear (solo con un símbolo seleccionado), Eliminar forma |
 
 Nuevo, Abrir, Guardar, Guardar como y Cerrar **no** están en Inicio:

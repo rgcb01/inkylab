@@ -6,7 +6,7 @@ import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
 import { DIAGRAM_FIGURES } from "./diagramContext.svelte";
-import { STATICS_ITEMS } from "./diagramSymbols";
+import { LIBRARIES } from "./diagramSymbols";
 import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
@@ -556,24 +556,25 @@ export function ribbonTabs(): TabSpec[] {
             },
           ],
         },
-        {
-          id: "diagram-statics",
-          label: m.diagram.statics,
+        // Una galería por biblioteca de símbolos (ADR-0016).
+        ...LIBRARIES.map((library) => ({
+          id: `diagram-${library.id}`,
+          label: m.diagram.libraries[library.id],
           priority: 10,
           items: [
             {
-              gallery: "diagram.gallery.statics",
-              label: m.diagram.statics,
-              icon: "addRect",
-              layout: "tile",
+              gallery: `diagram.gallery.${library.id}`,
+              label: m.diagram.libraries[library.id],
+              icon: "addRect" as const,
+              layout: "tile" as const,
               description: m.diagram.paletteHint,
-              items: STATICS_ITEMS.map((item) => ({
+              items: library.items.map((item) => ({
                 command: `diagram.symbol.${item}`,
                 preview: `symbol:${item}`,
               })),
             },
           ],
-        },
+        })),
         {
           id: "diagram-editing",
           label: m.ribbon.groups.editing,

@@ -1042,6 +1042,9 @@
     stroke: var(--document-text);
     stroke-width: 0.9;
   }
+  .editor-slot :global(text.diagram-sym-fill) {
+    font-family: var(--font-family-document);
+  }
   .editor-slot :global(.diagram-symbol-hit) {
     fill: transparent;
     stroke: none;

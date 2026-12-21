@@ -12,273 +12,30 @@
  * vez para todos (DiagramExtension.ts).
  */
 
-/** Primitiva de dibujo. `style`: "ink" trazo sin relleno; "solid" trazo
-    con relleno de papel (tapa lo que hay detrás); "fill" relleno de
-    tinta (puntas de flecha); "hatch" rayado fino. */
-export type SymbolPrimitive =
-  | { tag: "line"; x1: number; y1: number; x2: number; y2: number; style: SymbolStyle }
-  | { tag: "rect"; x: number; y: number; width: number; height: number; style: SymbolStyle }
-  | { tag: "circle"; cx: number; cy: number; r: number; style: SymbolStyle }
-  | { tag: "polygon"; points: { x: number; y: number }[]; style: SymbolStyle }
-  | { tag: "path"; d: string; style: SymbolStyle };
-export type SymbolStyle = "ink" | "solid" | "fill" | "hatch";
+import {
+  arrowHead,
+  type LinePreset,
+  type SymbolDef,
+  type SymbolPrimitive,
+} from "./diagramLibraries/primitives";
+import { STATICS_ITEMS, STATICS_LINES, STATICS_SYMBOLS } from "./diagramLibraries/statics";
+import {
+  ELECTRICAL_ITEMS,
+  ELECTRICAL_LINES,
+  ELECTRICAL_SYMBOLS,
+} from "./diagramLibraries/electrical";
 
-export type SymbolDef = {
-  id: string;
-  /** Tamaño con el que entra (unidades del diagrama, orientación natural). */
-  size: { width: number; height: number };
-  /** Tamaño para la muestra de la galería, si conviene otra proporción. */
-  preview?: { width: number; height: number };
-  draw: (w: number, h: number) => SymbolPrimitive[];
-  /** Puntos de conexión, en fracciones del marco natural (0..1). */
-  ports: { x: number; y: number }[];
-  /** Dónde se ancla la etiqueta, en fracciones del marco natural; la
-      etiqueta se aleja del centro en esa dirección y nunca gira. */
-  labelAt: { x: number; y: number };
-  defaultLabel?: string;
-};
+export type { LinePreset, SymbolDef, SymbolPrimitive } from "./diagramLibraries/primitives";
+export { STATICS_ITEMS } from "./diagramLibraries/statics";
 
-/** Ítems de línea de una biblioteca (fuerza, cota): son líneas con
-    puntas de flecha, para tener cualquier ángulo y manijas en los
-    extremos, no una caja que solo gira de a 90°. */
-export type LinePreset = {
-  id: string;
-  dx: number;
-  dy: number;
-  arrowStart: boolean;
-  arrowEnd: boolean;
-  defaultLabel?: string;
-};
-
-const HATCH = 6;
-
-/** Rayado de libro bajo (o junto a) una superficie: trazos cortos a 45°
-    entre `y0` y `y0 + depth`, de `x0` a `x1`. */
-function hatchBelow(x0: number, x1: number, y0: number, depth: number): SymbolPrimitive[] {
-  const out: SymbolPrimitive[] = [];
-  for (let x = x0 + depth; x <= x1 + 1e-9; x += HATCH) {
-    out.push({ tag: "line", x1: x, y1: y0, x2: x - depth, y2: y0 + depth, style: "hatch" });
-  }
-  return out;
-}
-
-/** Punta de flecha rellena con la punta en (x, y), apuntando según
-    `angle` (radianes, 0 = hacia +x). */
-export function arrowHead(x: number, y: number, angle: number, size = 7): SymbolPrimitive {
-  const back = (a: number) => ({
-    x: x - size * Math.cos(angle + a),
-    y: y - size * Math.sin(angle + a),
-  });
-  return { tag: "polygon", points: [{ x, y }, back(0.38), back(-0.38)], style: "fill" };
-}
-
-/** Flecha vertical hacia abajo con la punta en `yTip`. */
-function downArrow(x: number, yTail: number, yTip: number): SymbolPrimitive[] {
-  return [
-    { tag: "line", x1: x, y1: yTail, x2: x, y2: yTip - 6, style: "ink" },
-    arrowHead(x, yTip, Math.PI / 2, 6),
-  ];
-}
-
-/** Posiciones equiespaciadas a lo largo de `w`, cerca de cada 20 unidades. */
-function spread(w: number): number[] {
-  const n = Math.max(2, Math.round(w / 20) + 1);
-  return Array.from({ length: n }, (_, i) => (w * i) / (n - 1));
-}
-
-export const STATICS_SYMBOLS: SymbolDef[] = [
-  {
-    id: "statics.beam",
-    size: { width: 200, height: 12 },
-    preview: { width: 60, height: 10 },
-    draw: (w, h) => [{ tag: "rect", x: 0, y: 0, width: w, height: h, style: "solid" }],
-    ports: [
-      { x: 0, y: 0.5 },
-      { x: 1, y: 0.5 },
-      { x: 0, y: 0 },
-      { x: 1, y: 0 },
-      { x: 0, y: 1 },
-      { x: 1, y: 1 },
-      { x: 0.5, y: 0 },
-      { x: 0.5, y: 1 },
-    ],
-    labelAt: { x: 0.5, y: 0 },
-  },
-  {
-    id: "statics.pin",
-    size: { width: 40, height: 36 },
-    draw: (w, h) => {
-      const base = h - 10;
-      return [
-        {
-          tag: "polygon",
-          points: [
-            { x: w / 2, y: 4 },
-            { x: w / 2 + 14, y: base },
-            { x: w / 2 - 14, y: base },
-          ],
-          style: "solid",
-        },
-        { tag: "circle", cx: w / 2, cy: 4, r: 4, style: "solid" },
-        { tag: "line", x1: 0, y1: base, x2: w, y2: base, style: "ink" },
-        ...hatchBelow(0, w, base, 8),
-      ];
-    },
-    ports: [{ x: 0.5, y: 0 }],
-    labelAt: { x: 0, y: 0.5 },
-  },
-  {
-    id: "statics.roller",
-    size: { width: 40, height: 40 },
-    draw: (w, h) => {
-      const ground = h - 10;
-      const base = ground - 9;
-      return [
-        {
-          tag: "polygon",
-          points: [
-            { x: w / 2, y: 4 },
-            { x: w / 2 + 14, y: base },
-            { x: w / 2 - 14, y: base },
-          ],
-          style: "solid",
-        },
-        { tag: "circle", cx: w / 2, cy: 4, r: 4, style: "solid" },
-        { tag: "circle", cx: w / 2 - 8, cy: base + 4.5, r: 4.5, style: "solid" },
-        { tag: "circle", cx: w / 2 + 8, cy: base + 4.5, r: 4.5, style: "solid" },
-        { tag: "line", x1: 0, y1: ground, x2: w, y2: ground, style: "ink" },
-        ...hatchBelow(0, w, ground, 8),
-      ];
-    },
-    ports: [{ x: 0.5, y: 0 }],
-    labelAt: { x: 0, y: 0.5 },
-  },
-  {
-    id: "statics.fixed",
-    size: { width: 20, height: 80 },
-    preview: { width: 14, height: 40 },
-    draw: (w, h) => {
-      const out: SymbolPrimitive[] = [{ tag: "line", x1: w, y1: 0, x2: w, y2: h, style: "ink" }];
-      for (let y = 0; y + 8 <= h + 1e-9; y += HATCH) {
-        out.push({ tag: "line", x1: w, y1: y, x2: w - 8, y2: y + 8, style: "hatch" });
-      }
-      return out;
-    },
-    ports: [
-      { x: 1, y: 0.5 },
-      { x: 1, y: 0 },
-      { x: 1, y: 1 },
-    ],
-    labelAt: { x: 0.5, y: 1 },
-  },
-  {
-    id: "statics.ground",
-    size: { width: 120, height: 10 },
-    preview: { width: 50, height: 10 },
-    draw: (w) => [
-      { tag: "line", x1: 0, y1: 0, x2: w, y2: 0, style: "ink" },
-      ...hatchBelow(0, w, 0, 8),
-    ],
-    ports: [
-      { x: 0, y: 0 },
-      { x: 0.5, y: 0 },
-      { x: 1, y: 0 },
-    ],
-    labelAt: { x: 1, y: 0.5 },
-  },
-  {
-    id: "statics.joint",
-    size: { width: 12, height: 12 },
-    preview: { width: 14, height: 14 },
-    draw: (w, h) => [
-      { tag: "circle", cx: w / 2, cy: h / 2, r: Math.min(w, h) / 2 - 1, style: "solid" },
-    ],
-    ports: [{ x: 0.5, y: 0.5 }],
-    labelAt: { x: 1, y: 0 },
-  },
-  {
-    id: "statics.moment",
-    size: { width: 40, height: 40 },
-    draw: (w, h) => {
-      const cx = w / 2;
-      const cy = h / 2;
-      const r = Math.min(w, h) / 2 - 4;
-      // Arco antihorario (como se ve) de 270°: de -45° a 225°, ángulos
-      // matemáticos con y hacia arriba; `p` los lleva a pantalla.
-      const a0 = (-45 * Math.PI) / 180;
-      const a1 = (225 * Math.PI) / 180;
-      const p = (a: number) => ({ x: cx + r * Math.cos(a), y: cy - r * Math.sin(a) });
-      const s = p(a0);
-      const e = p(a1);
-      // Tangente del recorrido antihorario en el final, en pantalla.
-      const tangent = Math.atan2(-Math.cos(a1), -Math.sin(a1));
-      return [
-        // sweep-flag 0: sentido antihorario en pantalla (y hacia abajo).
-        { tag: "path", d: `M ${s.x} ${s.y} A ${r} ${r} 0 1 0 ${e.x} ${e.y}`, style: "ink" },
-        arrowHead(e.x, e.y, tangent, 7),
-      ];
-    },
-    ports: [{ x: 0.5, y: 0.5 }],
-    labelAt: { x: 1, y: 0 },
-    defaultLabel: "M",
-  },
-  {
-    id: "statics.distributed",
-    size: { width: 160, height: 40 },
-    preview: { width: 60, height: 30 },
-    draw: (w, h) => [
-      { tag: "line", x1: 0, y1: 0, x2: w, y2: 0, style: "ink" },
-      ...spread(w).flatMap((x) => downArrow(x, 0, h)),
-    ],
-    ports: [
-      { x: 0, y: 1 },
-      { x: 1, y: 1 },
-    ],
-    labelAt: { x: 0.5, y: 0 },
-    defaultLabel: "w",
-  },
-  {
-    id: "statics.triangular",
-    size: { width: 160, height: 40 },
-    preview: { width: 60, height: 30 },
-    draw: (w, h) => [
-      { tag: "line", x1: 0, y1: h, x2: w, y2: 0, style: "ink" },
-      ...spread(w).flatMap((x) => {
-        const top = h * (1 - x / w);
-        return h - top >= 8 ? downArrow(x, top, h) : [];
-      }),
-    ],
-    ports: [
-      { x: 0, y: 1 },
-      { x: 1, y: 1 },
-    ],
-    labelAt: { x: 1, y: 0 },
-    defaultLabel: "w_0",
-  },
+/** Bibliotecas en el orden de sus galerías en la cinta. */
+export const LIBRARIES: { id: "statics" | "electrical"; items: string[] }[] = [
+  { id: "statics", items: STATICS_ITEMS },
+  { id: "electrical", items: ELECTRICAL_ITEMS },
 ];
 
-export const STATICS_LINES: LinePreset[] = [
-  { id: "statics.force", dx: 0, dy: 60, arrowStart: false, arrowEnd: true, defaultLabel: "F" },
-  { id: "statics.dimension", dx: 160, dy: 0, arrowStart: true, arrowEnd: true, defaultLabel: "L" },
-];
-
-/** Orden de la galería "Estática" de la cinta. */
-export const STATICS_ITEMS: string[] = [
-  "statics.beam",
-  "statics.pin",
-  "statics.roller",
-  "statics.fixed",
-  "statics.ground",
-  "statics.joint",
-  "statics.force",
-  "statics.moment",
-  "statics.distributed",
-  "statics.triangular",
-  "statics.dimension",
-];
-
-const SYMBOLS = new Map(STATICS_SYMBOLS.map((s) => [s.id, s]));
-const LINES = new Map(STATICS_LINES.map((l) => [l.id, l]));
+const SYMBOLS = new Map([...STATICS_SYMBOLS, ...ELECTRICAL_SYMBOLS].map((s) => [s.id, s] as const));
+const LINES = new Map([...STATICS_LINES, ...ELECTRICAL_LINES].map((l) => [l.id, l] as const));
 
 export function symbolDef(id: string | undefined): SymbolDef | undefined {
   return id ? SYMBOLS.get(id) : undefined;
@@ -438,7 +195,11 @@ const SVG_NS = "http://www.w3.org/2000/svg";
     y el estilo sale del CSS del documento (temas, impresión). En una
     miniatura (`icon`: galería de la cinta, figura arrastrada) llevan
     estilo en línea, porque viven fuera del documento. */
-export function primitiveElements(prims: SymbolPrimitive[], mode: "canvas" | "icon"): SVGElement[] {
+export function primitiveElements(
+  prims: SymbolPrimitive[],
+  mode: "canvas" | "icon",
+  placement?: { rotation?: Rotation; flip?: boolean },
+): SVGElement[] {
   return prims.map((p) => {
     const el = document.createElementNS(SVG_NS, p.tag);
     switch (p.tag) {
@@ -465,6 +226,25 @@ export function primitiveElements(prims: SymbolPrimitive[], mode: "canvas" | "ic
       case "path":
         el.setAttribute("d", p.d);
         break;
+      case "text": {
+        el.setAttribute("x", String(p.x));
+        el.setAttribute("y", String(p.y));
+        el.setAttribute("font-size", String(p.size));
+        el.setAttribute("text-anchor", "middle");
+        el.setAttribute("dominant-baseline", "central");
+        el.textContent = p.text;
+        // Una letra de un libro siempre se lee derecha: se deshace el giro
+        // y el volteo del símbolo alrededor de su propio punto.
+        const r = placement?.rotation ?? 0;
+        const f = placement?.flip ? -1 : 1;
+        if (r || f < 0) {
+          el.setAttribute(
+            "transform",
+            `translate(${p.x} ${p.y}) scale(${f} 1) rotate(${-r}) translate(${-p.x} ${-p.y})`,
+          );
+        }
+        break;
+      }
     }
     if (mode === "canvas") {
       el.setAttribute("class", `diagram-sym-${p.style}`);
@@ -477,6 +257,7 @@ export function primitiveElements(prims: SymbolPrimitive[], mode: "canvas" | "ic
             ? "var(--document-page-bg)"
             : "none";
       el.style.strokeWidth = p.style === "hatch" ? "0.75" : "1.25";
+      if (p.tag === "text") el.style.fontFamily = "var(--font-family-document)";
       el.setAttribute("vector-effect", "non-scaling-stroke");
     }
     return el;

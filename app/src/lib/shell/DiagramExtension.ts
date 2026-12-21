@@ -586,7 +586,7 @@ function createDiagramNodeView() {
             const g = document.createElementNS(svgNS, "g");
             g.setAttribute("class", "diagram-symbol");
             g.setAttribute("transform", symbolTransform(shape));
-            g.append(...primitiveElements(def.draw(w, h), "canvas"));
+            g.append(...primitiveElements(def.draw(w, h), "canvas", shape));
             svg.appendChild(g);
             const hit = document.createElementNS(svgNS, "rect");
             hit.setAttribute("x", String(shape.x));

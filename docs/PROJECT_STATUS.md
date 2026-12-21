@@ -39,10 +39,21 @@ galería de la cinta. Verificado: `diagram-statics.spec.ts` 11/11,
 inspección visual de una viga simplemente apoyada con carga, fuerza,
 par y cota.
 
-**Siguiente tarea concreta**: biblioteca **Eléctrica** del mismo
-sistema (resistencia, capacitor, inductor, fuentes, tierra, interruptor,
-diodo, nodo), solo dibujo, con puntos de conexión en sus terminales.
-Después Dinámica y Control, Termodinámica y mejoras de flechas (ruteo
+Cuarta porción hecha (ADR-0016 §Biblioteca Eléctrica): galería
+"Eléctrica" con 15 ítems de libro de circuitos (resistencia, capacitor,
+inductor, batería, fuentes de voltaje, de corriente y de CA, tierra,
+interruptor, diodo, amperímetro, voltímetro, amplificador operacional,
+nodo y conductor), solo dibujo; cada biblioteca en su archivo
+(`diagramLibraries/`). Verificado: `diagram-electrical.spec.ts` 7/7,
+`diagram-statics.spec.ts` 11/11, Playwright completo 571/577 (solo
+fallan las 6 capturas de `gallery.spec.ts` sin referencia de Linux),
+`svelte-check` 0 errores, `eslint` limpio, inspección visual de todos los símbolos y de la cinta a 1280 y
+1024 px.
+
+**Siguiente tarea concreta**: galerías plegables en la cinta (una
+galería angosta muestra una fila y un botón que despliega el resto),
+porque con más bibliotecas la pestaña Diagrama ya no cabe. Después
+Dinámica y Control, Termodinámica y mejoras de flechas (ruteo
 ortogonal, etiquetas en conectores). M14 (abajo) sigue en pausa.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
