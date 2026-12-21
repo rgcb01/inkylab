@@ -325,9 +325,30 @@ pub fn format_moment(q: Quantity) -> Option<(f64, String)> {
     Some(with_engineering_prefix(q.value, "N·m"))
 }
 
+/// Carga distribuida (fuerza por unidad de largo, `kg/s²`): se muestra en
+/// N/m con el prefijo sobre el newton ("kN/m"), nunca en unidades base ni
+/// como "N/m" de tensión superficial sin prefijo (M14, ADR-0015). `None`
+/// si `q` no tiene esa dimensión.
+pub fn format_line_load(q: Quantity) -> Option<(f64, String)> {
+    if q.dim != d(0, 1, -2, 0, 0, 0, 0) {
+        return None;
+    }
+    Some(with_engineering_prefix(q.value, "N/m"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_loads_are_shown_in_newtons_per_metre() {
+        let npm = unit("N").unwrap().dim.per(unit("m").unwrap().dim).unwrap();
+        assert_eq!(
+            format_line_load(Quantity { value: 2500.0, dim: npm }),
+            Some((2.5, "kN/m".to_string()))
+        );
+        assert_eq!(format_line_load(Quantity { value: 1.0, dim: unit("N").unwrap().dim }), None);
+    }
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() <= 1e-9 * b.abs().max(1.0)

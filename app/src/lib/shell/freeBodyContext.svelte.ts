@@ -8,7 +8,7 @@ import { activeEditorState } from "./activeEditorState.svelte";
  * actúan sus comandos y el Inspector.
  */
 
-export type FreeBodyItemKind = "force" | "couple" | "pin" | "roller" | "fixed";
+export type FreeBodyItemKind = "force" | "couple" | "distributed" | "pin" | "roller" | "fixed";
 
 /** Lo que el Inspector edita: una carga o apoyo seleccionado, o — sin
     nada seleccionado dentro del bloque — el propio cuerpo (su largo). */
@@ -19,8 +19,12 @@ export type FreeBodySelection =
       /** Magnitud (fuerza) o momento (par); vacío en un apoyo. */
       valueExpr: string;
       positionExpr: string;
-      /** Grados: dirección de una fuerza o de la reacción de un rodillo. */
+      /** Grados: dirección de una fuerza o distribuida, o de la reacción
+          de un rodillo. */
       angle: number;
+      /** Solo distribuida: intensidad final (vacía = uniforme) y fin. */
+      endValueExpr: string;
+      endPositionExpr: string;
     }
   | { kind: "body"; lengthExpr: string };
 
@@ -29,6 +33,8 @@ export type FreeBodyField = Partial<{
   valueExpr: string;
   positionExpr: string;
   angle: number;
+  endValueExpr: string;
+  endPositionExpr: string;
   lengthExpr: string;
 }>;
 

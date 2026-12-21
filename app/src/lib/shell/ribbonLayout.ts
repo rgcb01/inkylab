@@ -509,6 +509,7 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "freeBody.addForce", size: "large" },
             { command: "freeBody.addCouple", size: "large" },
+            { command: "freeBody.addDistributed", size: "large" },
           ],
         },
         {

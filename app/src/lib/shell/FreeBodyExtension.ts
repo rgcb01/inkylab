@@ -6,6 +6,8 @@ import { m, i18n } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import {
   collectDocumentSheet,
+  freeBodyEndPositionId,
+  freeBodyEndValueId,
   freeBodyLengthId,
   freeBodyPositionId,
   freeBodyValueId,
@@ -15,6 +17,7 @@ import {
 import { calculationResults, formatResult, formatValue } from "./calculationResults.svelte";
 import {
   freeBodySolutions,
+  type BeamDiagram,
   type FreeBodySolution,
   type ShownQuantity,
 } from "./freeBodySolutions.svelte";
@@ -58,13 +61,23 @@ export type FreeBodyItem = {
   name: string;
   valueExpr: string;
   positionExpr: string;
-  /** Grados desde +x, antihorario. Fuerza: su dirección. Rodillo: la
-      dirección de su reacción (90 = vertical hacia arriba). */
+  /** Grados desde +x, antihorario. Fuerza o distribuida: su dirección.
+      Rodillo: la dirección de su reacción (90 = vertical hacia arriba). */
   angle: number;
+  /** Solo distribuida (segunda porción): intensidad final (vacía =
+      uniforme, igual a `valueExpr`) y fin del tramo (`positionExpr` es el
+      inicio). Ausentes en documentos de la primera porción. */
+  endValueExpr?: string;
+  endPositionExpr?: string;
 };
 
 const VIEW_W = 480;
-const VIEW_H = 300;
+/** Alto de cada diagrama (V y M) y separación entre bloques. */
+const DIAGRAM_H = 64;
+const DIAGRAM_GAP = 30;
+const LINE_H = 18;
+/** Largo de la flecha más larga de una distribuida (la de mayor |w|). */
+const SPREAD_LEN = 36;
 const BAR_X0 = 60;
 const BAR_X1 = 420;
 const BAR_Y = 120;
@@ -73,7 +86,7 @@ const ARROW_LEN = 56;
 const REACTION_LEN = 40;
 const svgNS = "http://www.w3.org/2000/svg";
 
-const isLoad = (k: FreeBodyItemKind) => k === "force" || k === "couple";
+const isLoad = (k: FreeBodyItemKind) => k === "force" || k === "couple" || k === "distributed";
 
 function defaultItems(): FreeBodyItem[] {
   return [
@@ -92,12 +105,13 @@ function parseItems(raw: string | null): FreeBodyItem[] {
   }
 }
 
-/** Nombre libre siguiente: fuerzas F1, F2…; pares M1, M2…; apoyos A, B,
-    C… (convención de estática). Nunca repite uno en uso en este bloque. */
+/** Nombre libre siguiente: fuerzas F1, F2…; pares M1, M2…; distribuidas
+    q1, q2…; apoyos A, B, C… (convención de estática). Nunca repite uno en
+    uso en este bloque. */
 function nextName(items: FreeBodyItem[], kind: FreeBodyItemKind): string {
   const used = new Set(items.map((i) => i.name));
   if (isLoad(kind)) {
-    const letter = kind === "force" ? "F" : "M";
+    const letter = kind === "force" ? "F" : kind === "couple" ? "M" : "q";
     let n = 1;
     while (used.has(`${letter}${n}`)) n++;
     return `${letter}${n}`;
@@ -111,9 +125,22 @@ function nextName(items: FreeBodyItem[], kind: FreeBodyItemKind): string {
   return `S${n}`;
 }
 
-function defaultItem(items: FreeBodyItem[], kind: FreeBodyItemKind): FreeBodyItem {
+function defaultItem(
+  items: FreeBodyItem[],
+  kind: FreeBodyItemKind,
+  lengthExpr: string,
+): FreeBodyItem {
   const base = { id: newId(), kind, name: nextName(items, kind), positionExpr: "0 m" };
   switch (kind) {
+    case "distributed":
+      // Sobre toda la barra, uniforme: el caso más común.
+      return {
+        ...base,
+        valueExpr: "1 kN/m",
+        angle: 270,
+        endValueExpr: "",
+        endPositionExpr: lengthExpr || "1 m",
+      };
     case "force":
       return { ...base, valueExpr: "1 kN", angle: 270 };
     case "couple":
@@ -134,7 +161,7 @@ const SOLVE_DEBOUNCE_MS = 150;
 type ShownDto = { value: number; displayValue: number; unit: string };
 type FreeBodyResultDto = {
   id: string;
-  loads: { id: string; value: ShownDto | null }[];
+  loads: { id: string; value: ShownDto | null; endValue: ShownDto | null }[];
   reactions: {
     id: string;
     fx: ShownDto;
@@ -144,6 +171,7 @@ type FreeBodyResultDto = {
   }[];
   residualForce: ShownDto | null;
   residualMoment: ShownDto | null;
+  diagram: BeamDiagram | null;
   error: string | null;
 };
 
@@ -158,6 +186,7 @@ async function solveFreeBodies(
       reactions: [],
       residualForce: null,
       residualMoment: null,
+      diagram: null,
       error,
     }));
   if (!(typeof window !== "undefined" && isTauri())) return failed(m.math.evaluationDesktopOnly);
@@ -243,7 +272,7 @@ function createFreeBodyNodeView() {
 
     const svg = document.createElementNS(svgNS, "svg") as SVGSVGElement;
     svg.setAttribute("class", "freebody-canvas");
-    svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
+    svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${BAR_Y + 110}`);
     // `group` y no `img`: tiene controles enfocables adentro (mismo motivo
     // que el circuito, ADR-0014 §Cuarta porción).
     svg.setAttribute("role", "group");
@@ -452,7 +481,7 @@ function createFreeBodyNodeView() {
       const px = (x: number) =>
         length && length > 0 ? BAR_X0 + (x / length) * (BAR_X1 - BAR_X0) : BAR_X0;
       const reactionsById = new Map((solution?.reactions ?? []).map((r) => [r.id, r]));
-      const loadValues = new Map((solution?.loads ?? []).map((l) => [l.id, l.value]));
+      const loadValues = new Map((solution?.loads ?? []).map((l) => [l.id, l]));
 
       items.forEach((item, index) => {
         const x = si(freeBodyPositionId(bodyId, item.id));
@@ -460,6 +489,7 @@ function createFreeBodyNodeView() {
         if (x === null || length === null) return;
         const at = { x: px(x), y: BAR_Y };
         let labelAt = { x: at.x, y: at.y + 52 };
+        let anchor: "start" | "middle" = "middle";
         let hit = { x: at.x, y: at.y + 18 };
 
         if (item.kind === "force") {
@@ -472,6 +502,22 @@ function createFreeBodyNodeView() {
           svg.append(arrow(tail, tip, `freebody-load${isSelected ? " freebody-selected" : ""}`));
           labelAt = { x: tail.x - dir.x * 6, y: tail.y - dir.y * 6 - (dir.y > 0.3 ? 4 : -12) };
           hit = { x: (tail.x + tip.x) / 2, y: (tail.y + tip.y) / 2 };
+        } else if (item.kind === "distributed") {
+          const end = si(freeBodyEndPositionId(bodyId, item.id));
+          const w1 = si(freeBodyValueId(bodyId, item.id));
+          const w2 = item.endValueExpr?.trim() ? si(freeBodyEndValueId(bodyId, item.id)) : w1;
+          if (end !== null && w1 !== null && w2 !== null && end > x) {
+            const top = drawSpread(px(x), px(end), w1, w2, item.angle, isSelected);
+            // Rótulo sobre el comienzo del tramo, alineado a la izquierda, y
+            // blanco de clic a un cuarto: el centro suele estar ocupado por
+            // una fuerza puntual.
+            labelAt = { x: top.x, y: top.y - 8 };
+            anchor = "start";
+            hit = top.hit;
+          } else {
+            labelAt = { x: at.x, y: at.y - 30 };
+            hit = { x: at.x, y: at.y - 14 };
+          }
         } else if (item.kind === "couple") {
           const moment = si(freeBodyValueId(bodyId, item.id));
           svg.append(
@@ -493,8 +539,8 @@ function createFreeBodyNodeView() {
           const fromSolver = loadValues.get(item.id);
           const text = r?.error
             ? r.error
-            : fromSolver
-              ? `${item.name} = ${shown(fromSolver)}`
+            : fromSolver?.value
+              ? `${item.name} = ${loadText(fromSolver.value, fromSolver.endValue)}`
               : item.name;
           svg.append(
             el(
@@ -503,7 +549,7 @@ function createFreeBodyNodeView() {
                 class: r?.error ? "freebody-value freebody-value-error" : "freebody-value",
                 x: labelAt.x,
                 y: labelAt.y,
-                "text-anchor": "middle",
+                "text-anchor": anchor,
                 "aria-hidden": "true",
               },
               text,
@@ -585,27 +631,33 @@ function createFreeBodyNodeView() {
         svg.append(target);
       });
 
-      // Resultados en texto: una línea por apoyo, debajo del dibujo.
+      // Resultados en texto: una línea por apoyo y una por extremo de los
+      // diagramas, debajo del dibujo. El alto del lienzo crece con ellos.
+      let y = BAR_Y + 104;
       const lines = reactionLines(solution);
-      lines.forEach((line, i) => {
-        svg.append(
-          el(
-            "text",
-            { class: "freebody-result", x: 10, y: BAR_Y + 104 + i * 18, "aria-hidden": "true" },
-            line,
-          ),
-        );
-      });
+      const diagram = solution && !solution.error ? solution.diagram : null;
+      const extremes = diagram ? extremeLines(diagram) : [];
+      for (const line of [...lines, ...extremes]) {
+        svg.append(el("text", { class: "freebody-result", x: 10, y, "aria-hidden": "true" }, line));
+        y += LINE_H;
+      }
+      if (diagram) {
+        y += DIAGRAM_GAP - LINE_H;
+        y = drawDiagram(diagram, "shear", y, px) + DIAGRAM_GAP;
+        y = drawDiagram(diagram, "moment", y, px) + DIAGRAM_GAP - 6;
+      }
       if (solution && !solution.error && solution.residualForce && solution.residualMoment) {
         svg.append(
           el(
             "text",
-            { class: "freebody-residual", x: 10, y: VIEW_H - 8, "aria-hidden": "true" },
+            { class: "freebody-residual", x: 10, y, "aria-hidden": "true" },
             m.freeBody.residual(shown(solution.residualForce), shown(solution.residualMoment)),
           ),
         );
+        y += LINE_H;
       }
-      liveRegion.textContent = solution?.error ?? lines.join("; ");
+      svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${Math.max(y, BAR_Y + 110)}`);
+      liveRegion.textContent = solution?.error ?? [...lines, ...extremes].join("; ");
       if (focusedItem) {
         (svg.querySelector(`[data-item-id="${focusedItem}"]`) as SVGElement | null)?.focus({
           preventScroll: true,
@@ -623,6 +675,131 @@ function createFreeBodyNodeView() {
         if (r.moment) parts.push(`M${name} = ${shown(r.moment)}`);
         return `${name}: ${parts.join(" · ")}`;
       });
+    }
+
+    function extremeLines(d: BeamDiagram): string[] {
+      const at = (e: BeamDiagram["maxShear"]) => `${shown(e.value)} (x = ${shown(e.x)})`;
+      // Solo los extremos que existen: "Mmín = 0" en una viga sin momento
+      // negativo es ruido. Sin ningún momento, se dice "Mmáx = 0".
+      const moments: string[] = [];
+      if (d.maxMoment.value.value > 0) moments.push(m.freeBody.momentMax(at(d.maxMoment)));
+      if (d.minMoment.value.value < 0) moments.push(m.freeBody.momentMin(at(d.minMoment)));
+      if (!moments.length) moments.push(m.freeBody.momentMax(at(d.maxMoment)));
+      return [m.freeBody.shearExtreme(at(d.maxShear)), moments.join(" · ")];
+    }
+
+    /** Rótulo de una carga: "2 kN/m" (uniforme) o "1 → 3 kN/m". */
+    function loadText(value: ShownQuantity, end: ShownQuantity | null): string {
+      if (!end || end.value === value.value) return shown(value);
+      return end.unit === value.unit
+        ? `${formatValue(value.displayValue)} → ${shown(end)}`
+        : `${shown(value)} → ${shown(end)}`;
+    }
+
+    /** Carga distribuida entre `xa` y `xb` (px): flechas a lo largo de su
+        dirección, de largo proporcional a la intensidad, y la línea que une
+        sus colas. Devuelve dónde rotularla (su comienzo, a la altura de la
+        flecha más alta) y dónde poner su blanco de clic. */
+    function drawSpread(
+      xa: number,
+      xb: number,
+      w1: number,
+      w2: number,
+      angle: number,
+      selected: boolean,
+    ): { x: number; y: number; hit: { x: number; y: number } } {
+      const g = el("g", {
+        class: `freebody-load freebody-spread${selected ? " freebody-selected" : ""}`,
+        "aria-hidden": "true",
+      });
+      const dir = svgDirection(angle);
+      const wmax = Math.max(Math.abs(w1), Math.abs(w2)) || 1;
+      const count = Math.max(2, Math.round((xb - xa) / 24) + 1);
+      const tails: { x: number; y: number }[] = [];
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        const w = w1 + (w2 - w1) * t;
+        // Intensidad negativa = sentido opuesto, igual que una fuerza.
+        const sign = w < 0 ? -1 : 1;
+        const len = (Math.abs(w) / wmax) * SPREAD_LEN;
+        const base = { x: xa + (xb - xa) * t, y: BAR_Y };
+        const tip = { x: base.x - sign * dir.x * BAR_HALF, y: base.y - sign * dir.y * BAR_HALF };
+        const tail = { x: tip.x - sign * dir.x * len, y: tip.y - sign * dir.y * len };
+        tails.push(tail);
+        if (len > 10) g.append(arrow(tail, tip, ""));
+      }
+      g.append(
+        el("polyline", {
+          points: tails.map((p) => `${p.x},${p.y}`).join(" "),
+          fill: "none",
+        }),
+      );
+      svg.append(g);
+      const topY = Math.min(...tails.map((p) => p.y), BAR_Y - BAR_HALF);
+      const quarter = tails[Math.floor((tails.length - 1) / 4)];
+      return { x: xa, y: topY, hit: { x: quarter.x, y: (quarter.y + BAR_Y) / 2 } };
+    }
+
+    /** Un diagrama (V o M) desde `top` (px), con el eje x alineado a la
+        barra: línea base en 0, área sombreada y rótulo. Positivo hacia
+        arriba. Devuelve el borde inferior. */
+    function drawDiagram(
+      d: BeamDiagram,
+      which: "shear" | "moment",
+      top: number,
+      px: (x: number) => number,
+    ): number {
+      const values = d.points.map((p) => p[which]);
+      const peak = Math.max(...values.map(Math.abs));
+      const base = top + DIAGRAM_H / 2;
+      const yOf = (v: number) => (peak > 0 ? base - (v / peak) * (DIAGRAM_H / 2) : base);
+      const g = el("g", {
+        class: `freebody-diagram freebody-diagram-${which}`,
+        "aria-hidden": "true",
+      });
+      const path = d.points.map((p, i) => `${i ? "L" : "M"} ${px(p.x)} ${yOf(p[which])}`).join(" ");
+      const first = d.points[0];
+      const last = d.points[d.points.length - 1];
+      g.append(
+        el("path", {
+          class: "freebody-diagram-area",
+          d: `M ${px(first.x)} ${base} ${path.replace(/^M/, "L")} L ${px(last.x)} ${base} Z`,
+        }),
+        el("line", { class: "freebody-diagram-axis", x1: BAR_X0, y1: base, x2: BAR_X1, y2: base }),
+        el("path", { class: "freebody-diagram-curve", d: path, fill: "none" }),
+        el(
+          "text",
+          { class: "freebody-diagram-label", x: 10, y: base + 4 },
+          which === "shear" ? m.freeBody.shearShort : m.freeBody.momentShort,
+        ),
+      );
+      // Valor de los extremos junto a la curva (el texto completo, con su
+      // posición, ya está arriba: esto solo orienta la lectura).
+      const marks =
+        which === "shear"
+          ? [d.maxShear]
+          : [d.maxMoment, d.minMoment].filter((e) => e.value.value !== 0);
+      const seen = new Set<string>();
+      for (const e of marks) {
+        const key = `${e.x.value}:${e.value.value}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const above = e.value.value >= 0;
+        g.append(
+          el(
+            "text",
+            {
+              class: "freebody-diagram-value",
+              x: Math.min(Math.max(px(e.x.value), BAR_X0 + 24), BAR_X1 - 24),
+              y: yOf(e.value.value) + (above ? -4 : 12),
+              "text-anchor": "middle",
+            },
+            shown(e.value),
+          ),
+        );
+      }
+      svg.append(g);
+      return top + DIAGRAM_H;
     }
 
     const render = () => {
@@ -650,7 +827,7 @@ function createFreeBodyNodeView() {
 
     const handle: FreeBodyHandle = {
       addItem(kind) {
-        const item = defaultItem(items, kind);
+        const item = defaultItem(items, kind, String(node.attrs.length ?? ""));
         setSelected(item.id);
         commit([...items, item]);
         render();
@@ -678,6 +855,8 @@ function createFreeBodyNodeView() {
           valueExpr: item.valueExpr,
           positionExpr: item.positionExpr,
           angle: item.angle,
+          endValueExpr: item.endValueExpr ?? "",
+          endPositionExpr: item.endPositionExpr ?? "",
         };
       },
       setSelectedField(patch: FreeBodyField) {

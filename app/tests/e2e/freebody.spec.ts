@@ -24,6 +24,8 @@ type LoadReq = {
   valueId: string;
   positionId: string;
   angle: number;
+  endValueId?: string;
+  endPositionId?: string;
 };
 type SupportReq = { id: string; kind: string; name: string; positionId: string; angle: number };
 type BodyReq = { id: string; lengthId: string; loads: LoadReq[]; supports: SupportReq[] };
@@ -39,6 +41,9 @@ const SI: Record<string, [number, number, string]> = {
   "F1 := 20 kN": [20000, 20, "kN"],
   "F2 := 1 kN": [1000, 1, "kN"],
   "M1 := 1 kN·m": [1000, 1, "kN·m"],
+  "q1 := 1 kN/m": [1000, 1, "kN/m"],
+  "q1 := 2 kN/m": [2000, 2, "kN/m"],
+  "3 kN/m": [3000, 3, "kN/m"],
 };
 
 async function installMock(page: Page) {
@@ -84,11 +89,15 @@ async function installMock(page: Page) {
             unit,
           });
           return req.bodies.map((b) => {
-            const loads = b.loads.map((l) => {
-              const src = req.blocks.find((x) => x.id === l.valueId)?.source ?? "";
-              const r = SI[src];
-              return { id: l.id, value: r ? q(r[0], r[1], r[2]) : null };
-            });
+            const shownOf = (id: string) => {
+              const r = SI[req.blocks.find((x) => x.id === id)?.source ?? ""];
+              return r ? q(r[0], r[1], r[2]) : null;
+            };
+            const loads = b.loads.map((l) => ({
+              id: l.id,
+              value: shownOf(l.valueId),
+              endValue: l.kind === "distributed" ? shownOf(l.endValueId ?? l.valueId) : null,
+            }));
             if (b.supports.length < 2) {
               return {
                 id: b.id,
@@ -96,6 +105,7 @@ async function installMock(page: Page) {
                 reactions: [],
                 residualForce: null,
                 residualMoment: null,
+                diagram: null,
                 error: "mecanismo (mock)",
               };
             }
@@ -112,6 +122,20 @@ async function installMock(page: Page) {
               })),
               residualForce: q(0, 0, "N"),
               residualMoment: q(0, 0, "N·m"),
+              // Forma fija "de juguete" (viga de 4 m con 10 kN al centro).
+              diagram: {
+                points: [
+                  { x: 0, shear: 0, moment: 0 },
+                  { x: 0, shear: 5000, moment: 0 },
+                  { x: 2, shear: 5000, moment: 10000 },
+                  { x: 2, shear: -5000, moment: 10000 },
+                  { x: 4, shear: -5000, moment: 0 },
+                  { x: 4, shear: 0, moment: 0 },
+                ],
+                maxShear: { x: q(0, 0, "m"), value: q(5000, 5, "kN") },
+                maxMoment: { x: q(2, 2, "m"), value: q(10000, 10, "kN·m") },
+                minMoment: { x: q(0, 0, "m"), value: q(0, 0, "N·m") },
+              },
               error: null,
             };
           });
@@ -231,4 +255,62 @@ test("sin violaciones de axe con un cuerpo libre resuelto", async ({ page }) => 
   await expect(block(page).locator(".freebody-result").first()).toBeVisible();
   const results = await new AxeBuilder({ page }).include(".freebody-block").analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("una carga distribuida se agrega sobre toda la barra y se manda con su tramo", async ({
+  page,
+}) => {
+  await insertFreeBody(page);
+  await clickRibbonCommand(page, "Distribuida", "Cargas");
+  await expect(block(page).getByRole("button", { name: "Carga distribuida q1" })).toBeVisible();
+  await expect(inspector(page).getByRole("textbox", { name: "Intensidad inicial" })).toHaveValue(
+    "1 kN/m",
+  );
+  await expect(inspector(page).getByRole("textbox", { name: "Inicio", exact: true })).toHaveValue(
+    "0 m",
+  );
+  await expect(inspector(page).getByRole("textbox", { name: "Fin", exact: true })).toHaveValue(
+    "4 m",
+  );
+  await expect(block(page).locator(".freebody-value", { hasText: "q1 = 1 kN/m" })).toBeVisible();
+
+  let req = await lastSolve(page);
+  let load = req.bodies[0].loads.find((l) => l.kind === "distributed")!;
+  const sourceOf = (id: string | undefined) => req.blocks.find((b) => b.id === id)?.source;
+  expect(sourceOf(load.valueId)).toBe("q1 := 1 kN/m");
+  expect(sourceOf(load.positionId)).toBe("0 m");
+  expect(sourceOf(load.endPositionId)).toBe("4 m");
+  // Intensidad final vacía: uniforme, no se manda.
+  expect(load.endValueId).toBeUndefined();
+  expect(load.angle).toBe(270);
+
+  // Trapezoidal: la intensidad final viaja como su propia expresión.
+  await inspector(page).getByRole("textbox", { name: "Intensidad final" }).fill("3 kN/m");
+  await expect(
+    block(page).locator(".freebody-value", { hasText: "q1 = 1 → 3 kN/m" }),
+  ).toBeVisible();
+  req = await lastSolve(page);
+  load = req.bodies[0].loads.find((l) => l.kind === "distributed")!;
+  expect(sourceOf(load.endValueId)).toBe("3 kN/m");
+});
+
+test("los diagramas de cortante y momento se dibujan con sus extremos en texto", async ({
+  page,
+}) => {
+  await insertFreeBody(page);
+  await expect(block(page).locator(".freebody-diagram")).toHaveCount(2);
+  await expect(
+    block(page).locator(".freebody-result", { hasText: "Vmáx = 5 kN (x = 0 m)" }),
+  ).toBeVisible();
+  await expect(
+    block(page).locator(".freebody-result", { hasText: "Mmáx = 10 kN·m (x = 2 m)" }),
+  ).toBeVisible();
+  await expect(block(page).getByRole("status")).toContainText("Mmáx = 10 kN·m");
+  await expect(
+    block(page).locator(".freebody-diagram-value", { hasText: "10 kN·m" }),
+  ).toBeVisible();
+  // Sin solución, no hay diagramas.
+  await block(page).getByRole("button", { name: "Rodillo B" }).click();
+  await clickRibbonCommand(page, "Eliminar elemento", "Edición");
+  await expect(block(page).locator(".freebody-diagram")).toHaveCount(0);
 });

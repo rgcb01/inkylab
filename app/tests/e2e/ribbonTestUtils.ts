@@ -85,6 +85,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Eliminar forma": { tab: DIAGRAM_TAB, group: "Edición" },
   Fuerza: { tab: FREEBODY_TAB, group: "Cargas" },
   Par: { tab: FREEBODY_TAB, group: "Cargas" },
+  Distribuida: { tab: FREEBODY_TAB, group: "Cargas" },
   Articulación: { tab: FREEBODY_TAB, group: "Apoyos" },
   Rodillo: { tab: FREEBODY_TAB, group: "Apoyos" },
   Empotramiento: { tab: FREEBODY_TAB, group: "Apoyos" },

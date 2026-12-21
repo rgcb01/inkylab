@@ -544,15 +544,48 @@
               />
             </PropertyField>
           {/if}
-          <PropertyField label={m.freeBody.fieldPosition} for="inspector-freebody-position">
+          {#if fb.kind === "distributed"}
+            <PropertyField label={m.freeBody.fieldStartIntensity} for="inspector-freebody-value">
+              <TextInput
+                id="inspector-freebody-value"
+                compact
+                ariaLabel={m.freeBody.fieldStartIntensity}
+                bind:value={() => fb.valueExpr, (v) => setFreeBodyField({ valueExpr: v })}
+              />
+            </PropertyField>
+            <PropertyField label={m.freeBody.fieldEndIntensity} for="inspector-freebody-end-value">
+              <TextInput
+                id="inspector-freebody-end-value"
+                compact
+                placeholder={m.freeBody.endIntensityPlaceholder}
+                ariaLabel={m.freeBody.fieldEndIntensity}
+                bind:value={() => fb.endValueExpr, (v) => setFreeBodyField({ endValueExpr: v })}
+              />
+            </PropertyField>
+          {/if}
+          {@const positionLabel =
+            fb.kind === "distributed" ? m.freeBody.fieldStart : m.freeBody.fieldPosition}
+          <PropertyField label={positionLabel} for="inspector-freebody-position">
             <TextInput
               id="inspector-freebody-position"
               compact
-              ariaLabel={m.freeBody.fieldPosition}
+              ariaLabel={positionLabel}
               bind:value={() => fb.positionExpr, (v) => setFreeBodyField({ positionExpr: v })}
             />
           </PropertyField>
-          {#if fb.kind === "force" || fb.kind === "roller"}
+          {#if fb.kind === "distributed"}
+            <PropertyField label={m.freeBody.fieldEnd} for="inspector-freebody-end">
+              <TextInput
+                id="inspector-freebody-end"
+                compact
+                ariaLabel={m.freeBody.fieldEnd}
+                bind:value={
+                  () => fb.endPositionExpr, (v) => setFreeBodyField({ endPositionExpr: v })
+                }
+              />
+            </PropertyField>
+          {/if}
+          {#if fb.kind === "force" || fb.kind === "roller" || fb.kind === "distributed"}
             <PropertyField label={m.freeBody.fieldAngle} for="inspector-freebody-angle">
               <NumericInput
                 id="inspector-freebody-angle"

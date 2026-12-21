@@ -5,7 +5,9 @@
 Aceptada la arquitectura y la primera porción (2026-12-21): bloque
 "Cuerpo libre" con una barra rígida, fuerzas a cualquier ángulo, pares
 y apoyos (articulación, rodillo, empotramiento). Rust calcula las
-reacciones con ΣFx = 0, ΣFy = 0, ΣM = 0.
+reacciones con ΣFx = 0, ΣFy = 0, ΣM = 0. Segunda porción (2026-12-21):
+cargas distribuidas y diagramas de cortante y momento (ver "Segunda
+porción" abajo).
 
 ## Contexto
 
@@ -113,12 +115,86 @@ diagnóstico, para que el dibujo los siga rotulando.
   pestaña contextual con diagnóstico, teclado, axe).
 - Inspección visual de capturas en Chromium.
 
+## Segunda porción: cargas distribuidas y diagramas V/M
+
+### Modelo
+
+- Nuevo `kind: "distributed"`. `positionExpr` es el inicio del tramo y
+  `endPositionExpr` el fin. `valueExpr` es la intensidad inicial (N/m) y
+  lleva el nombre (`q1 := 2 kN/m`). `endValueExpr` es la final; vacía
+  significa uniforme y no se manda. El ángulo es su dirección (270° por
+  defecto). Una intensidad negativa invierte el sentido.
+- Al agregarla desde la cinta cubre toda la barra (de `0 m` al largo
+  actual) con `1 kN/m`.
+- Documentos de la primera porción siguen abriendo igual: los campos
+  nuevos son opcionales.
+
+### Núcleo
+
+- `LoadKind::Distributed`. La resultante y su momento respecto del
+  origen se calculan exactos para una intensidad lineal:
+  `∫w dx = (w1 + w2)(b − a)/2` y
+  `∫x·w dx = (b − a)[w1(2a + b) + w2(a + 2b)]/6`.
+- Diagnóstico nuevo `EmptySpan` si el fin no está después del inicio.
+  Unidad esperada: N/m.
+- `BeamDiagram`: se mira el tramo a la izquierda del corte. `V` es la
+  suma de fuerzas transversales hacia arriba; `M` es positivo con la
+  concavidad hacia arriba. Así `dV/dx = q` y `dM/dx = V`. Las
+  componentes axiales no entran.
+- Cálculo exacto por tramos entre puntos notables (extremos, cargas,
+  apoyos, bordes de distribuidas): `V` es de grado ≤ 2 y `M` de grado
+  ≤ 3. Las fuerzas puntuales hacen saltar `V`; los pares y el momento
+  de un empotramiento hacen saltar `M`. En cada salto hay dos puntos
+  con el mismo `x`.
+- Los extremos son exactos: se agregan los puntos donde `V = 0` (extremo
+  de `M`) y donde `q = 0` (extremo de `V`) dentro de cada tramo. Hay 16
+  muestras intermedias por tramo cargado, solo para dibujar.
+- Valores que son cero salvo el error de coma flotante (relativo 1e-9
+  al mayor del diagrama) se muestran como cero.
+- `units::format_line_load` presenta N/m con prefijo ("kN/m").
+
+### Comando e interfaz
+
+- `solve_free_bodies` acepta `endValueId`/`endPositionId` y devuelve
+  `diagram` (puntos en SI para dibujar, y extremos ya presentados con su
+  posición en m) y `endValue` de cada distribuida.
+- Botón "Distribuida" en Cargas. El Inspector muestra Intensidad
+  inicial, Intensidad final (vacía = igual a la inicial), Inicio, Fin y
+  Ángulo.
+- La distribuida se dibuja como flechas de largo proporcional a la
+  intensidad, unidas por la línea de sus colas. Su rótulo va sobre el
+  comienzo del tramo ("q1 = 1 → 3 kN/m"), porque el centro suele tener
+  una fuerza puntual.
+- Debajo de los resultados, los diagramas V y M alineados en x con la
+  barra, positivo hacia arriba, con área tenue y el valor de cada
+  extremo junto a la curva. En texto: "Vmáx = … (x = …)" y "Mmáx/Mmín"
+  solo si existen (sin momento negativo no se dice "Mmín = 0"). También
+  se anuncian en la región en vivo. El alto del lienzo crece con su
+  contenido.
+
+### Pruebas
+
+- `statics.rs`: 9 pruebas nuevas contra resultados analíticos. Viga
+  simplemente apoyada con carga uniforme (Mmáx = wL²/8 al centro);
+  triangular (Mmáx = wL²/(9√3) en L/√3); trapezoidal parcial contra su
+  resultante; voladizo (M = −PL en el empotramiento); salto de M por un
+  par; los diagramas cierran en cero en el extremo derecho; una
+  distribuida axial no flexiona; diagnósticos; raíces cuadráticas.
+- `units.rs`: una prueba de `format_line_load`.
+- `solve_free_bodies`: 2 pruebas nuevas (uniforme con diagramas, fin
+  faltante).
+- `freebody.spec.ts`: 2 pruebas E2E nuevas.
+- Inspección visual con el resultado real del núcleo para una viga de
+  4 m con F = 10 kN al centro y q de 1 a 3 kN/m. R_A = 8.333 kN,
+  R_B = 9.667 kN y Mmáx = 14 kN·m en x = 2 m, verificados a mano.
+
 ## Pendiente
 
 - Validación nativa en Windows (WebView2) con el núcleo real.
 - Prueba de guardar y reabrir un documento con un cuerpo libre.
 - Puntos fuera del eje de la barra (cuerpos 2D generales).
-- Cargas distribuidas, diagramas de cortante y momento (vigas).
+- Diagrama de fuerza axial N(x).
+- Valor de V o M en un x elegido por el usuario.
 - Reacciones como variables del documento, para usarlas en cálculos.
 - Que un cálculo ordinario muestre un momento en N·m y no en J.
 - Estructuras hiperestáticas (requieren rigidez, no solo equilibrio).

@@ -786,15 +786,23 @@ fn solve_circuits(
 #[serde(rename_all = "camelCase")]
 struct FreeBodyLoadDto {
     id: String,
-    /// "force" | "couple".
+    /// "force" | "couple" | "distributed".
     kind: String,
     #[serde(default)]
     name: String,
+    /// Magnitud (fuerza), momento (par) o intensidad inicial (distribuida).
     value_id: String,
+    /// Punto de aplicación, o inicio del tramo de una distribuida.
     position_id: String,
-    /// Grados desde +x, antihorario (solo fuerzas).
+    /// Grados desde +x, antihorario (fuerzas y distribuidas).
     #[serde(default)]
     angle: f64,
+    /// Solo distribuida: intensidad final (sin ella, uniforme).
+    #[serde(default)]
+    end_value_id: Option<String>,
+    /// Solo distribuida: fin del tramo.
+    #[serde(default)]
+    end_position_id: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -848,6 +856,35 @@ struct FreeBodyReactionDto {
 struct FreeBodyLoadValueDto {
     id: String,
     value: Option<ShownQuantityDto>,
+    /// Solo distribuida: intensidad final ya presentada.
+    end_value: Option<ShownQuantityDto>,
+}
+
+/// Punto de los diagramas de cortante y momento, en SI (m, N, N·m). Solo
+/// para dibujar la forma; los valores que se leen como texto son los
+/// extremos, ya presentados por el núcleo.
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct DiagramPointDto {
+    x: f64,
+    shear: f64,
+    moment: f64,
+}
+
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct DiagramExtremeDto {
+    x: ShownQuantityDto,
+    value: ShownQuantityDto,
+}
+
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct BeamDiagramDto {
+    points: Vec<DiagramPointDto>,
+    max_shear: DiagramExtremeDto,
+    max_moment: DiagramExtremeDto,
+    min_moment: DiagramExtremeDto,
 }
 
 #[derive(serde::Serialize, Debug)]
@@ -859,6 +896,8 @@ struct FreeBodyResultDto {
     /// Desequilibrio final (reporte de confiabilidad, SCIENTIFIC_VALIDATION.md).
     residual_force: Option<ShownQuantityDto>,
     residual_moment: Option<ShownQuantityDto>,
+    /// Diagramas de cortante y momento (solo con solución).
+    diagram: Option<BeamDiagramDto>,
     error: Option<String>,
 }
 
@@ -895,7 +934,7 @@ fn solve_free_bodies(
     use engineering_core::statics::{
         solve_rigid_bar, Evaluated, Load, LoadKind, RigidBar, Support, SupportKind,
     };
-    use engineering_core::units::{format, format_moment, Quantity};
+    use engineering_core::units::{format, format_line_load, format_moment, Quantity};
     use std::collections::HashMap;
 
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
@@ -938,15 +977,25 @@ fn solve_free_bodies(
                 .loads
                 .iter()
                 .map(|l| {
-                    let kind = if l.kind == "couple" {
-                        LoadKind::Couple { moment: value_of(&l.value_id) }
-                    } else {
-                        LoadKind::Force { magnitude: value_of(&l.value_id), angle_deg: l.angle }
+                    let kind = match l.kind.as_str() {
+                        "couple" => LoadKind::Couple { moment: value_of(&l.value_id) },
+                        "distributed" => LoadKind::Distributed {
+                            start_intensity: value_of(&l.value_id),
+                            // Sin intensidad final: uniforme.
+                            end_intensity: value_of(l.end_value_id.as_deref().unwrap_or(&l.value_id)),
+                            end_position: l
+                                .end_position_id
+                                .as_deref()
+                                .map(&value_of)
+                                .unwrap_or_else(|| Err(undefined.to_string())),
+                            angle_deg: l.angle,
+                        },
+                        _ => LoadKind::Force { magnitude: value_of(&l.value_id), angle_deg: l.angle },
                     };
-                    let label = if l.kind == "couple" {
-                        fallback_label(&l.name, "par", "couple")
-                    } else {
-                        fallback_label(&l.name, "fuerza", "force")
+                    let label = match l.kind.as_str() {
+                        "couple" => fallback_label(&l.name, "par", "couple"),
+                        "distributed" => fallback_label(&l.name, "carga distribuida", "distributed load"),
+                        _ => fallback_label(&l.name, "fuerza", "force"),
                     };
                     Load { id: l.id.clone(), label, position: value_of(&l.position_id), kind }
                 })
@@ -975,17 +1024,25 @@ fn solve_free_bodies(
                 .loads
                 .iter()
                 .map(|l| {
-                    let value = value_of(&l.value_id).ok().and_then(|q| {
-                        if l.kind == "couple" {
-                            format_moment(q)
-                                .map(|(display_value, unit)| ShownQuantityDto { value: q.value, display_value, unit })
-                        } else if q.dim == engineering_core::units::unit("N").expect("N registrada").dim {
-                            Some(shown_force(q))
-                        } else {
-                            None
-                        }
-                    });
-                    FreeBodyLoadValueDto { id: l.id.clone(), value }
+                    let present = |id: &str| {
+                        value_of(id).ok().and_then(|q| {
+                            let pair = match l.kind.as_str() {
+                                "couple" => format_moment(q),
+                                "distributed" => format_line_load(q),
+                                _ if q.dim == engineering_core::units::unit("N").expect("N registrada").dim => {
+                                    Some(format(q))
+                                }
+                                _ => None,
+                            };
+                            pair.map(|(display_value, unit)| ShownQuantityDto { value: q.value, display_value, unit })
+                        })
+                    };
+                    let end_value = if l.kind == "distributed" {
+                        present(l.end_value_id.as_deref().unwrap_or(&l.value_id))
+                    } else {
+                        None
+                    };
+                    FreeBodyLoadValueDto { id: l.id.clone(), value: present(&l.value_id), end_value }
                 })
                 .collect();
             let bar = RigidBar { length: value_of(&req.length_id), loads, supports };
@@ -1006,6 +1063,25 @@ fn solve_free_bodies(
                         .collect(),
                     residual_force: Some(shown_force(sol.residual_force)),
                     residual_moment: Some(shown(sol.residual_moment)),
+                    diagram: Some({
+                        // La posición en m, sin prefijo: la misma unidad en que
+                        // se escriben las posiciones ("0.5 m", no "500 mm").
+                        let extreme = |e: engineering_core::statics::Extreme| DiagramExtremeDto {
+                            x: ShownQuantityDto { value: e.x, display_value: e.x, unit: "m".into() },
+                            value: shown(e.value),
+                        };
+                        let d = sol.diagram;
+                        BeamDiagramDto {
+                            points: d
+                                .points
+                                .iter()
+                                .map(|p| DiagramPointDto { x: p.x, shear: p.shear, moment: p.moment })
+                                .collect(),
+                            max_shear: extreme(d.max_shear),
+                            max_moment: extreme(d.max_moment),
+                            min_moment: extreme(d.min_moment),
+                        }
+                    }),
                     error: None,
                 },
                 Err(e) => FreeBodyResultDto {
@@ -1014,6 +1090,7 @@ fn solve_free_bodies(
                     reactions: Vec::new(),
                     residual_force: None,
                     residual_moment: None,
+                    diagram: None,
                     error: Some(e.message(lang)),
                 },
             }
@@ -1055,6 +1132,8 @@ mod solve_free_bodies_tests {
                 value_id: "vf".into(),
                 position_id: "pf".into(),
                 angle: 270.0,
+                end_value_id: None,
+                end_position_id: None,
             }],
             supports: vec![
                 FreeBodySupportDto {
@@ -1109,6 +1188,8 @@ mod solve_free_bodies_tests {
                 value_id: "vf".into(),
                 position_id: "pf".into(),
                 angle: 270.0,
+                end_value_id: None,
+                end_position_id: None,
             }],
             supports: vec![FreeBodySupportDto {
                 id: "a".into(),
@@ -1137,6 +1218,8 @@ mod solve_free_bodies_tests {
             value_id: "vc".into(),
             position_id: "pc".into(),
             angle: 0.0,
+            end_value_id: None,
+            end_position_id: None,
         }];
         let got = solve_free_bodies(blocks, vec![body], None);
         assert_eq!(got[0].error, None);
@@ -1168,6 +1251,55 @@ mod solve_free_bodies_tests {
         blocks.retain(|b| b.id != "vf");
         let got = solve_free_bodies(blocks, vec![body], None);
         assert_eq!(got[0].error.as_deref(), Some("«F1»: no definido"));
+    }
+
+    fn uniform_load_body() -> (Vec<SheetBlockDto>, FreeBodyRequestDto) {
+        let (mut blocks, mut body) = simply_supported();
+        blocks.push(block("vq", "q1 := 2 kN/m"));
+        blocks.push(block("qa", "0 m"));
+        blocks.push(block("qb", "4 m"));
+        body.loads = vec![FreeBodyLoadDto {
+            id: "q1".into(),
+            kind: "distributed".into(),
+            name: "q1".into(),
+            value_id: "vq".into(),
+            position_id: "qa".into(),
+            angle: 270.0,
+            end_value_id: None,
+            end_position_id: Some("qb".into()),
+        }];
+        (blocks, body)
+    }
+
+    #[test]
+    fn a_uniform_distributed_load_comes_back_with_its_diagrams() {
+        let (blocks, body) = uniform_load_body();
+        let got = solve_free_bodies(blocks, vec![body], None);
+        assert_eq!(got[0].error, None);
+        let a = got[0].reactions.iter().find(|r| r.id == "a").unwrap();
+        assert!((a.fy.value - 4000.0).abs() < 1e-9);
+        let load = &got[0].loads[0];
+        let shown = load.value.as_ref().unwrap();
+        assert_eq!((shown.display_value, shown.unit.as_str()), (2.0, "kN/m"));
+        assert_eq!(load.end_value.as_ref().unwrap().unit, "kN/m");
+        let d = got[0].diagram.as_ref().unwrap();
+        assert_eq!(d.max_moment.value.unit, "kN·m");
+        assert!((d.max_moment.value.display_value - 4.0).abs() < 1e-9);
+        assert_eq!(d.max_moment.x.unit, "m");
+        assert!((d.max_moment.x.display_value - 2.0).abs() < 1e-9);
+        assert_eq!(d.max_shear.value.unit, "kN");
+        assert!(d.points.len() > 4);
+    }
+
+    #[test]
+    fn a_distributed_load_without_an_end_is_diagnosed() {
+        let (blocks, mut body) = uniform_load_body();
+        body.loads[0].end_position_id = None;
+        let got = solve_free_bodies(blocks, vec![body], Some("es".into()));
+        assert_eq!(got[0].error.as_deref(), Some("«q1»: no definido"));
+        assert!(got[0].diagram.is_none());
+        // El rótulo de la carga llega igual.
+        assert_eq!(got[0].loads[0].value.as_ref().unwrap().unit, "kN/m");
     }
 }
 

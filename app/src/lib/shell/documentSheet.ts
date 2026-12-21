@@ -121,6 +121,12 @@ export const freeBodyValueId = (bodyId: string, itemId: string) => `freebody:${b
 export const freeBodyPositionId = (bodyId: string, itemId: string) =>
   `freebody-pos:${bodyId}:${itemId}`;
 export const freeBodyLengthId = (bodyId: string) => `freebody-len:${bodyId}`;
+/** Carga distribuida (segunda porción): intensidad final y fin del tramo,
+    también sin nombre (la intensidad inicial es la que lleva el nombre). */
+export const freeBodyEndValueId = (bodyId: string, itemId: string) =>
+  `freebody-end:${bodyId}:${itemId}`;
+export const freeBodyEndPositionId = (bodyId: string, itemId: string) =>
+  `freebody-endpos:${bodyId}:${itemId}`;
 
 /** Un bloque `freeBody` listo para `solve_free_bodies` (Rust). Los valores
     viajan como ids de la hoja (`valueId`/`positionId`/`lengthId`), nunca
@@ -130,11 +136,14 @@ export type FreeBodyRequest = {
   lengthId: string;
   loads: {
     id: string;
-    kind: "force" | "couple";
+    kind: "force" | "couple" | "distributed";
     name: string;
     valueId: string;
     positionId: string;
     angle: number;
+    /** Solo distribuida; sin `endValueId` es uniforme. */
+    endValueId?: string;
+    endPositionId?: string;
   }[];
   supports: {
     id: string;
@@ -322,6 +331,8 @@ export function collectDocumentSheet(
             valueExpr?: string;
             positionExpr?: string;
             angle?: number;
+            endValueExpr?: string;
+            endPositionExpr?: string;
           };
           if (!item.id) continue;
           const name = item.name ?? "";
@@ -333,6 +344,29 @@ export function collectDocumentSheet(
             const expr = item.valueExpr ?? "";
             push(valueId, name ? `${name} := ${expr}` : expr);
             request.loads.push({ id: item.id, kind: item.kind, name, valueId, positionId, angle });
+          } else if (item.kind === "distributed") {
+            const valueId = freeBodyValueId(bodyId, item.id);
+            const expr = item.valueExpr ?? "";
+            push(valueId, name ? `${name} := ${expr}` : expr);
+            const endPositionId = freeBodyEndPositionId(bodyId, item.id);
+            push(endPositionId, item.endPositionExpr ?? "");
+            const load: FreeBodyRequest["loads"][number] = {
+              id: item.id,
+              kind: "distributed",
+              name,
+              valueId,
+              positionId,
+              angle,
+              endPositionId,
+            };
+            // Intensidad final vacía: carga uniforme (no se manda, y el
+            // núcleo usa la inicial).
+            const endExpr = (item.endValueExpr ?? "").trim();
+            if (endExpr) {
+              load.endValueId = freeBodyEndValueId(bodyId, item.id);
+              push(load.endValueId, endExpr);
+            }
+            request.loads.push(load);
           } else if (item.kind === "pin" || item.kind === "roller" || item.kind === "fixed") {
             request.supports.push({ id: item.id, kind: item.kind, name, positionId, angle });
           }

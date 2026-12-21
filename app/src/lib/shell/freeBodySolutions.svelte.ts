@@ -22,14 +22,27 @@ export type FreeBodyReaction = {
   normal: ShownQuantity | null;
 };
 
+/** Punto de los diagramas, en SI (m, N, N·m): solo para dibujar la forma. */
+export type DiagramPoint = { x: number; shear: number; moment: number };
+/** Extremo de un diagrama con su posición, ambos ya presentados por Rust. */
+export type DiagramExtreme = { x: ShownQuantity; value: ShownQuantity };
+export type BeamDiagram = {
+  points: DiagramPoint[];
+  maxShear: DiagramExtreme;
+  maxMoment: DiagramExtreme;
+  minMoment: DiagramExtreme;
+};
+
 export type FreeBodySolution = {
   id: string;
   /** Valor ya presentado de cada carga (un par en N·m, nunca en J); `null`
       si su definición falló. Llega aunque la estática dé un diagnóstico. */
-  loads: { id: string; value: ShownQuantity | null }[];
+  loads: { id: string; value: ShownQuantity | null; endValue: ShownQuantity | null }[];
   reactions: FreeBodyReaction[];
   residualForce: ShownQuantity | null;
   residualMoment: ShownQuantity | null;
+  /** Diagramas de cortante y momento (solo con solución). */
+  diagram: BeamDiagram | null;
   error: string | null;
 };
 

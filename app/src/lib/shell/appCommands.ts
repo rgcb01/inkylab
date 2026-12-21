@@ -687,6 +687,7 @@ export function registerAppCommands() {
     });
   freeBodyItemCommand("freeBody.addForce", () => m.freeBody.addForce, "force");
   freeBodyItemCommand("freeBody.addCouple", () => m.freeBody.addCouple, "couple");
+  freeBodyItemCommand("freeBody.addDistributed", () => m.freeBody.addDistributed, "distributed");
   freeBodyItemCommand("freeBody.addPin", () => m.freeBody.addPin, "pin");
   freeBodyItemCommand("freeBody.addRoller", () => m.freeBody.addRoller, "roller");
   freeBodyItemCommand("freeBody.addFixed", () => m.freeBody.addFixed, "fixed");

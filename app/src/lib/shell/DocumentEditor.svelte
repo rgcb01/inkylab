@@ -1297,6 +1297,32 @@
     font-weight: 600;
     fill: var(--document-error-text);
   }
+  /* Diagramas de cortante y momento (segunda porción): resultado, así que
+     en el acento como las reacciones; área tenue para leer el signo. */
+  .editor-slot :global(.freebody-diagram-area) {
+    fill: var(--document-accent);
+    fill-opacity: 0.12;
+    stroke: none;
+  }
+  .editor-slot :global(.freebody-diagram-curve) {
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+  }
+  .editor-slot :global(.freebody-diagram-axis) {
+    stroke: var(--document-text-secondary);
+    stroke-width: 1;
+  }
+  .editor-slot :global(.freebody-diagram-label) {
+    font-family: var(--font-family-ui);
+    font-size: 12px;
+    font-weight: 600;
+    fill: var(--document-text);
+  }
+  .editor-slot :global(.freebody-diagram-value) {
+    font-family: var(--font-family-ui);
+    font-size: 10px;
+    fill: var(--document-accent);
+  }
   .editor-slot :global(.freebody-live-region) {
     position: absolute;
     width: 1px;
