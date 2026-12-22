@@ -66,12 +66,19 @@ señal. Etiquetas adentro de masas y bloques. Verificado:
 (solo las 6 capturas de `gallery.spec.ts`) e inspección visual del
 lienzo y de la cinta a 1920, 1366 y 700 px.
 
-**Siguiente tarea concreta**: biblioteca **Termodinámica** (cilindro con
-pistón, recipiente o sistema con frontera punteada, turbina, compresor,
-bomba, intercambiador de calor, caldera o fuente de calor, condensador,
-válvula de estrangulamiento, flechas de calor Q̇ y trabajo Ẇ). Después
-mejoras de flechas (ruteo ortogonal, etiquetas en conectores). M14
-(abajo) sigue en pausa.
+Séptima porción hecha (ADR-0016 §Biblioteca Termodinámica): cilindro con
+pistón, frontera del sistema, recipiente, turbina, compresor, bomba,
+intercambiador de calor, válvula, depósito térmico, máquina térmica y
+flechas Q̇, Ẇ, ṁ. Con ella están las seis disciplinas pedidas (flujo,
+estática, dinámica, eléctrica, control, termodinámica). Verificado:
+`diagram-thermo.spec.ts` 6/6, Playwright completo 593/599 (solo las 6
+capturas de `gallery.spec.ts`) e inspección visual de un ciclo Rankine y
+un diagrama de Carnot, y de la cinta a 1600, 1024 y 700 px.
+
+**Siguiente tarea concreta**: mejoras de flechas y conectores: ruteo
+ortogonal (codos a 90°, como en los diagramas de bloques y de ciclos),
+etiqueta en un conector, elegir punta o sin punta (cables y tuberías).
+M14 (abajo) sigue en pausa.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

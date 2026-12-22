@@ -28,26 +28,32 @@ import {
 export type { LinePreset, SymbolDef, SymbolPrimitive } from "./diagramLibraries/primitives";
 import { DYNAMICS_ITEMS, DYNAMICS_LINES, DYNAMICS_SYMBOLS } from "./diagramLibraries/dynamics";
 import { CONTROL_ITEMS, CONTROL_LINES, CONTROL_SYMBOLS } from "./diagramLibraries/control";
+import { THERMO_ITEMS, THERMO_LINES, THERMO_SYMBOLS } from "./diagramLibraries/thermo";
 export { STATICS_ITEMS } from "./diagramLibraries/statics";
 
 /** Bibliotecas en el orden de sus galerías en la cinta. */
 export const LIBRARIES: {
-  id: "statics" | "electrical" | "dynamics" | "control";
+  id: "statics" | "electrical" | "dynamics" | "control" | "thermo";
   items: string[];
 }[] = [
   { id: "statics", items: STATICS_ITEMS },
   { id: "dynamics", items: DYNAMICS_ITEMS },
   { id: "electrical", items: ELECTRICAL_ITEMS },
   { id: "control", items: CONTROL_ITEMS },
+  { id: "thermo", items: THERMO_ITEMS },
 ];
 
 const SYMBOLS = new Map(
-  [...STATICS_SYMBOLS, ...DYNAMICS_SYMBOLS, ...ELECTRICAL_SYMBOLS, ...CONTROL_SYMBOLS].map(
-    (s) => [s.id, s] as const,
-  ),
+  [
+    ...STATICS_SYMBOLS,
+    ...DYNAMICS_SYMBOLS,
+    ...ELECTRICAL_SYMBOLS,
+    ...CONTROL_SYMBOLS,
+    ...THERMO_SYMBOLS,
+  ].map((s) => [s.id, s] as const),
 );
 const LINES = new Map(
-  [...STATICS_LINES, ...DYNAMICS_LINES, ...ELECTRICAL_LINES, ...CONTROL_LINES].map(
+  [...STATICS_LINES, ...DYNAMICS_LINES, ...ELECTRICAL_LINES, ...CONTROL_LINES, ...THERMO_LINES].map(
     (l) => [l.id, l] as const,
   ),
 );
@@ -161,6 +167,12 @@ export function plainLabel(source: string): string {
     .join("");
 }
 
+/** Letras con punto encima precompuestas en Unicode: se ven mejor que
+    letra + punto combinable, que en cursiva queda corrido. */
+const DOTTED: Record<string, string> = Object.fromEntries(
+  [..."ABCDEFGHIMNOPRSTWXYZabcdefghmnoprstwxyz"].map((c) => [c, `${c}\u0307`.normalize("NFC")]),
+);
+
 export type LabelRun = { text: string; kind: "normal" | "sub" | "sup" };
 
 /** Notación mínima de libro para etiquetas, al estilo de LaTeX pero sin
@@ -177,7 +189,7 @@ export function parseLabel(source: string): LabelRun[] {
   };
   const symbols = (text: string) =>
     text
-      .replace(/\\dot\{(.)\}/g, "$1\u0307")
+      .replace(/\\dot\{(.)\}/g, (_, c: string) => DOTTED[c] ?? `${c}\u0307`)
       .replace(/\\([A-Za-z]+)/g, (all, name: string) => GREEK[name] ?? all);
   let i = 0;
   let plain = "";
@@ -274,6 +286,7 @@ export function primitiveElements(
       el.setAttribute("class", `diagram-sym-${p.style}`);
     } else {
       el.style.stroke = p.style === "fill" ? "none" : "currentColor";
+      if (p.style === "dash") el.style.strokeDasharray = "4 3";
       el.style.fill =
         p.style === "fill"
           ? "currentColor"
@@ -304,7 +317,7 @@ export function symbolIcon(id: string, width = 32, height = 24): SVGSVGElement |
     const prims = def.draw(w, h).filter((p) => !(p.tag === "text" && p.canvasOnly));
     // La etiqueta de adentro distingue miniaturas de igual forma
     // (G(s) e 1/s son el mismo rectángulo).
-    if (def.labelInside && def.defaultLabel) {
+    if (def.labelInside && def.defaultLabel && !def.hideIconLabel) {
       prims.push({
         tag: "text",
         x: def.labelAt.x * w,

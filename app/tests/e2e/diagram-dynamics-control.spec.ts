@@ -66,6 +66,9 @@ for (const [group, names] of [
   ["Control", CONTROL],
 ] as const) {
   test(`la galería ${group} de la cinta ofrece sus símbolos`, async ({ page }) => {
+    // Desplegada entera hace falta el ancho de un monitor grande: con
+    // menos, las bibliotecas se compactan (ribbon-compact-gallery.spec.ts).
+    await page.setViewportSize({ width: 1920, height: 900 });
     await emptyDiagram(page);
     const gallery = page
       .getByRole("region", { name: "Cinta de opciones" })

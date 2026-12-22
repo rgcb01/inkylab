@@ -8,7 +8,8 @@ flechas en líneas, estilo de tinta) y la biblioteca **Estática**.
 Segunda porción hecha: biblioteca **Eléctrica** (ver abajo). Tercera
 porción hecha: galerías compactas en la cinta (ver abajo). Cuarta
 porción hecha: bibliotecas **Dinámica** y **Control** (ver abajo).
-Siguen pendientes, en este orden:
+Quinta porción hecha: biblioteca **Termodinámica** (ver abajo); con
+ella están las seis disciplinas pedidas. Sigue pendiente:
 Termodinámica; mejoras de flechas (ruteo ortogonal, etiquetas en
 conectores).
 
@@ -196,6 +197,39 @@ A 1366 px caben todas desplegadas; a 700 px todas se compactan con su
 botón "Más" y siguen a la vista.
 
 Pruebas: `app/tests/e2e/diagram-dynamics-control.spec.ts` (10).
+
+### Biblioteca Termodinámica (quinta porción)
+
+Figuras de Çengel–Boles y Moran–Shapiro: cilindro con pistón (la
+etiqueta va adentro, en el gas), frontera del sistema (rectángulo
+punteado), recipiente (esquinas redondeadas), turbina (se abre hacia la
+salida, eje de trabajo a la derecha), compresor (se cierra hacia la
+salida, eje a la izquierda), bomba (con su boquilla tangente),
+intercambiador de calor (carcasa con tubo en zigzag; sirve de caldera,
+condensador o evaporador), válvula de estrangulamiento, depósito térmico
+(doble borde, T_H adentro), máquina térmica (círculo, MT adentro) y
+flechas de calor Q̇, trabajo Ẇ y flujo másico ṁ.
+
+Cambios de base:
+- Estilo de primitiva `dash` (trazo punteado sin relleno).
+- `hideIconLabel`: la miniatura no escribe la etiqueta cuando ese texto
+  no está en el nombre del botón (T_H en "Depósito térmico"; WCAG
+  2.5.3).
+- `\dot{X}` usa la letra precompuesta de Unicode cuando existe (ṁ, Ẇ,
+  ẋ…): letra + punto combinable queda corrida en cursiva. Q̇ no tiene
+  precompuesta y sigue combinable.
+
+Con seis galerías, la pestaña Diagrama solo cabe desplegada en un
+monitor grande (1920 px). Orden de compactación: primero las bibliotecas
+(prioridad 9: cada una queda con cuatro fichas y su panel "Más"),
+después Formas y Edición (10), que mantiene sus botones con nombre
+(pedido de la porción "primero un editor"). A 1024 px todas las galerías
+están compactas; por debajo, las primeras bibliotecas pasan a menú de
+texto (se agrega con clic, sin arrastre). El helper de pruebas
+`clickRibbonCommand` abre el panel "Más" cuando la ficha no está a la
+vista.
+
+Pruebas: `app/tests/e2e/diagram-thermo.spec.ts` (6).
 
 ## Consecuencias
 

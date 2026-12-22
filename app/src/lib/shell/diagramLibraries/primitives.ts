@@ -26,7 +26,8 @@ export type SymbolPrimitive =
           visible debe estar en el nombre del botón, WCAG 2.5.3). */
       canvasOnly?: boolean;
     };
-export type SymbolStyle = "ink" | "solid" | "fill" | "hatch";
+/** "dash": trazo punteado sin relleno (la frontera de un sistema). */
+export type SymbolStyle = "ink" | "solid" | "fill" | "hatch" | "dash";
 
 export type SymbolDef = {
   id: string;
@@ -44,6 +45,10 @@ export type SymbolDef = {
   /** La etiqueta va adentro, centrada en `labelAt` (la "m" de una masa,
       la "G(s)" de un bloque), en vez de afuera. */
   labelInside?: boolean;
+  /** No escribir la etiqueta en la miniatura de la cinta: el texto
+      visible de un botón tiene que estar en su nombre (WCAG 2.5.3), y
+      "T_H" no está en "Depósito térmico". */
+  hideIconLabel?: boolean;
 };
 
 /** Ítems de línea de una biblioteca (fuerza, cota): son líneas con

@@ -557,8 +557,9 @@ export function ribbonTabs(): TabSpec[] {
           ],
         },
         // Una galería por biblioteca de símbolos (ADR-0016).
-        // Con poco ancho se compactan antes que "Formas" (las figuras
-        // básicas) y después que "Edición" (que solo pierde sus textos).
+        // Con poco ancho son lo primero que se compacta (cada una queda
+        // con sus primeras fichas y un panel "Más"); "Formas" y "Edición"
+        // (botones con nombre visible) aguantan más.
         ...LIBRARIES.map((library) => ({
           id: `diagram-${library.id}`,
           label: m.diagram.libraries[library.id],
@@ -580,7 +581,7 @@ export function ribbonTabs(): TabSpec[] {
         {
           id: "diagram-editing",
           label: m.ribbon.groups.editing,
-          priority: 8,
+          priority: 10,
           items: [
             { command: "diagram.toggleConnect", size: "large" },
             { command: "diagram.rotate", size: "large" },

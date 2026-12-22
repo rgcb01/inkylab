@@ -1037,6 +1037,12 @@
     fill: var(--document-text);
     stroke: none;
   }
+  .editor-slot :global(.diagram-sym-dash) {
+    fill: none;
+    stroke: var(--document-text);
+    stroke-width: 1.25;
+    stroke-dasharray: 6 4;
+  }
   .editor-slot :global(.diagram-sym-hatch) {
     fill: none;
     stroke: var(--document-text);

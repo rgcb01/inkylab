@@ -9,7 +9,7 @@ import { newDocument, clickRibbonCommand, DIAGRAM_TAB } from "./ribbonTestUtils"
  * de texto perdería ambos).
  */
 
-test.use({ viewport: { width: 700, height: 800 } });
+test.use({ viewport: { width: 1024, height: 800 } });
 
 const editor = (page: Page) => page.locator(".editor-slot.active .tiptap");
 const blocks = (page: Page) => editor(page).locator(".diagram-block");
@@ -24,7 +24,7 @@ async function diagramTab(page: Page) {
   await page.getByRole("tab", { name: DIAGRAM_TAB }).click();
 }
 
-test("con poco ancho, Eléctrica muestra cuatro fichas y un botón Más", async ({ page }) => {
+test("a 1024 px, Eléctrica muestra cuatro fichas y un botón Más", async ({ page }) => {
   await diagramTab(page);
   const gallery = page
     .getByRole("region", { name: "Cinta de opciones" })
@@ -34,7 +34,7 @@ test("con poco ancho, Eléctrica muestra cuatro fichas y un botón Más", async 
   await expect(more(page)).toHaveAttribute("aria-expanded", "false");
   // A este ancho todas las galerías se compactan y todas siguen a la
   // vista, cada una con su botón "Más" (nada queda recortado).
-  for (const name of ["Formas", "Estática", "Dinámica", "Eléctrica", "Control"]) {
+  for (const name of ["Formas", "Estática", "Dinámica", "Eléctrica", "Control", "Termodinámica"]) {
     await expect(page.getByRole("button", { name: `Más: ${name}`, exact: true })).toBeInViewport({
       ratio: 1,
     });

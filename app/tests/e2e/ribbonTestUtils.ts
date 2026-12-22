@@ -137,6 +137,20 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Sumador: { tab: DIAGRAM_TAB, group: "Control" },
   "Punto de bifurcación": { tab: DIAGRAM_TAB, group: "Control" },
   Señal: { tab: DIAGRAM_TAB, group: "Control" },
+  // Galería "Termodinámica" de la pestaña Diagrama (ADR-0016).
+  "Cilindro con pistón": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Frontera del sistema": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  Recipiente: { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  Turbina: { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  Compresor: { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  Bomba: { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Intercambiador de calor": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Válvula de estrangulamiento": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Depósito térmico": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Máquina térmica": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Calor Q̇": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Trabajo Ẇ": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Flujo másico ṁ": { tab: DIAGRAM_TAB, group: "Termodinámica" },
   "Eliminar forma": { tab: DIAGRAM_TAB, group: "Edición" },
   Fuerza: { tab: FREEBODY_TAB, group: "Cargas" },
   Par: { tab: FREEBODY_TAB, group: "Cargas" },
@@ -201,12 +215,29 @@ async function selectTabFor(page: Page, name: string, groupLabel: string) {
   return loc.group;
 }
 
+/**
+ * Galería compacta (ADR-0016 §Galerías compactas): la ficha no está a la
+ * vista sino en el panel del botón "Más: <galería>". Lo abre y devuelve
+ * la ficha, o `null` si el grupo no es una galería compacta.
+ */
+async function fromCompactGallery(page: Page, name: string, group: string) {
+  const more = page.getByRole("button", { name: `Más: ${group}`, exact: true });
+  if (!(await more.isVisible())) return null;
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  return page.locator(".gallery-panel").getByRole("button", { name, exact: true });
+}
+
 export async function clickRibbonCommand(page: Page, name: string, groupLabel: string) {
   if (FILE_VIEW[name]) return (await fileViewButton(page, name)).click();
   const group = await selectTabFor(page, name, groupLabel);
   const direct = page.getByRole("button", { name, exact: true });
   if (await isVisibleRetrying(direct, 1500)) {
     await direct.click();
+    return;
+  }
+  const inPanel = await fromCompactGallery(page, name, group);
+  if (inPanel) {
+    await inPanel.click();
     return;
   }
   const alreadyOpenInMenu = menuItem(page, name);
@@ -226,6 +257,8 @@ export async function ribbonCommandLocator(page: Page, name: string, groupLabel:
   const group = await selectTabFor(page, name, groupLabel);
   const direct = page.getByRole("button", { name, exact: true });
   if (await isVisibleRetrying(direct, 1500)) return direct;
+  const inPanel = await fromCompactGallery(page, name, group);
+  if (inPanel) return inPanel;
   const inMenu = menuItem(page, name);
   if (await isVisibleRetrying(inMenu, 200)) return inMenu;
   await page.getByRole("button", { name: group, exact: true }).click();
