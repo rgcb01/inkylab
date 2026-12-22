@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
@@ -60,6 +60,23 @@ async function dragRectHandle(page: Page, dir: string, dx: number, dy: number) {
   await page.mouse.down();
   await page.mouse.move(startX + dx, startY + dy, { steps: 5 });
   await page.mouse.up();
+}
+
+/** Las dos puntas de un conector, sea recto (`<line>`) o con codos a 90°
+    (`<polyline>`, ADR-0016 §Conectores). */
+async function connectorEnds(connector: Locator) {
+  return connector.evaluate((el) => {
+    if (el.tagName === "line") {
+      const n = (a: string) => Number(el.getAttribute(a));
+      return { x1: n("x1"), y1: n("y1"), x2: n("x2"), y2: n("y2") };
+    }
+    const pts = (el.getAttribute("points") ?? "")
+      .trim()
+      .split(/\s+/)
+      .map((p) => p.split(",").map(Number));
+    const [a, b] = [pts[0], pts[pts.length - 1]];
+    return { x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+  });
 }
 
 test.use({ viewport: { width: 1600, height: 900 } });
@@ -478,15 +495,13 @@ test("redimensionar un rectángulo con un conector enganchado mueve el conector 
   // x2/y2 es el lado de la línea, que no cambia al redimensionar el
   // rectángulo (es su propio punto medio, sin recorte — ADR-0011 §Cuarta
   // porción, punto 1).
-  const beforeX1 = await connector.getAttribute("x1");
-  const beforeY1 = await connector.getAttribute("y1");
+  const { x1: beforeX1, y1: beforeY1 } = await connectorEnds(connector);
 
   await blocks(page).locator("rect.diagram-shape").first().click();
   await page.waitForTimeout(600);
   await dragRectHandle(page, "se", 60, 60);
 
-  const afterX1 = await connector.getAttribute("x1");
-  const afterY1 = await connector.getAttribute("y1");
+  const { x1: afterX1, y1: afterY1 } = await connectorEnds(connector);
   expect(afterX1 === beforeX1 && afterY1 === beforeY1).toBe(false);
 });
 
@@ -798,7 +813,7 @@ test("Conectar crea un conector recortado en el borde de cada forma, no de centr
   await blocks(page).locator("rect.diagram-shape").first().click();
   await blocks(page).locator("rect.diagram-shape").nth(1).click();
 
-  const connector = blocks(page).locator("line.diagram-connector");
+  const connector = blocks(page).locator(".diagram-connector");
   await expect(connector).toHaveCount(1);
   await expect(connector).toHaveAttribute("x1", "200");
   await expect(connector).toHaveAttribute("y1", "90");
@@ -869,7 +884,7 @@ test("conectar una forma consigo misma no crea ningún conector y el modo sigue 
   await rect1.click();
   await rect1.click();
 
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(0);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(0);
   await expect(await ribbonCommandLocator(page, "Conectar", "Edición")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -878,7 +893,7 @@ test("conectar una forma consigo misma no crea ningún conector y el modo sigue 
   // El modo sigue activo y el origen pendiente sigue siendo rect1: completar
   // con la segunda forma crea el conector con normalidad.
   await blocks(page).locator("rect.diagram-shape").nth(1).click();
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(1);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(1);
 });
 
 test("clic en el lienzo vacío durante el modo Conectar cancela el origen pendiente sin salir del modo", async ({
@@ -903,12 +918,12 @@ test("clic en el lienzo vacío durante el modo Conectar cancela el origen pendie
     "aria-pressed",
     "true",
   );
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(0);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(0);
 
   // El modo sigue activo: un nuevo primer clic + segundo clic conecta igual.
   await rect1.click();
   await blocks(page).locator("rect.diagram-shape").nth(1).click();
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(1);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(1);
 });
 
 test("borrar una forma con DOS conectores los borra a ambos, en un solo paso de deshacer", async ({
@@ -934,7 +949,7 @@ test("borrar una forma con DOS conectores los borra a ambos, en un solo paso de 
   await clickRibbonCommand(page, "Conectar", "Edición");
   await blocks(page).locator("rect.diagram-shape").first().click();
   await blocks(page).locator("rect.diagram-shape").nth(2).click();
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(2);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(2);
 
   // Pasado el `newGroupDelay` (500 ms) de prosemirror-history: el borrado
   // debe quedar como su PROPIO paso de deshacer, separado de los commits
@@ -945,11 +960,11 @@ test("borrar una forma con DOS conectores los borra a ambos, en un solo paso de 
 
   await expect(blocks(page).locator("rect.diagram-shape")).toHaveCount(2);
   // Los DOS conectores desaparecieron, no solo el primero encontrado.
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(0);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(0);
 
   await page.keyboard.press("Control+z");
   await expect(blocks(page).locator("rect.diagram-shape")).toHaveCount(3);
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(2);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(2);
 });
 
 test("seleccionar un conector habilita Eliminar forma, y borrarlo deja las formas intactas", async ({
@@ -975,7 +990,7 @@ test("seleccionar un conector habilita Eliminar forma, y borrarlo deja las forma
   await expect(inspector(page).getByText("Conector entre dos formas")).toBeVisible();
 
   await clickRibbonCommand(page, "Eliminar forma", "Edición");
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(0);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(0);
   await expect(blocks(page).locator("rect.diagram-shape")).toHaveCount(2);
 });
 
@@ -1019,7 +1034,7 @@ test("deshacer la creación de la forma pendiente a mitad del modo Conectar no d
   await blocks(page).locator("rect.diagram-shape").first().click();
   await blocks(page).locator("rect.diagram-shape").nth(1).click();
 
-  await expect(blocks(page).locator("line.diagram-connector")).toHaveCount(1);
+  await expect(blocks(page).locator(".diagram-connector")).toHaveCount(1);
 });
 
 test("sin violaciones de axe con el modo Conectar activo y con un conector seleccionado", async ({
@@ -1495,10 +1510,7 @@ test("arrastrar desde un punto de conexión hasta otra forma crea un conector co
   await expect(inspector(page).getByText("Conector entre dos formas")).toBeVisible();
 
   // La punta cae sobre el contorno de la elipse, no en su caja.
-  const [x2, y2] = await Promise.all([
-    connector.getAttribute("x2").then(Number),
-    connector.getAttribute("y2").then(Number),
-  ]);
+  const { x2, y2 } = await connectorEnds(connector);
   const [cx, cy, rx, ry] = await Promise.all(
     ["cx", "cy", "rx", "ry"].map((a) => ellipse.getAttribute(a).then(Number)),
   );

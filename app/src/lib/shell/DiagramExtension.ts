@@ -216,7 +216,70 @@ export type ConnectorShape = {
       `ports`); sin él, el conector se recorta en el contorno. */
   fromPort?: number;
   toPort?: number;
+  /** Trazado: recto (lo que tenían todos antes) o con codos a 90°. Los
+      conectores nuevos son ortogonales; sin el campo, rectos. */
+  route?: "straight" | "orthogonal";
+  /** Punta al final (sin el campo: sí, como antes) y al inicio. */
+  arrowEnd?: boolean;
+  arrowStart?: boolean;
+  dashed?: boolean;
+  text?: string;
 };
+
+type Point = { x: number; y: number };
+
+/** Camino ortogonal de `s` a `e`: sale de `s` en la dirección `ds` (eje,
+    hacia afuera de su forma) y llega a `e` desde la dirección `de` (eje,
+    hacia afuera de la forma de llegada), con un tramo recto corto en cada
+    punta y codos a 90° en el medio. Sin codos de más: los puntos
+    repetidos o alineados se quitan, así dos puertos a la misma altura se
+    unen con un solo tramo recto. */
+export function orthogonalRoute(s: Point, ds: Point, e: Point, de: Point, stub = 14): Point[] {
+  const p1 = { x: s.x + ds.x * stub, y: s.y + ds.y * stub };
+  const p2 = { x: e.x + de.x * stub, y: e.y + de.y * stub };
+  const pts: Point[] = [s, p1];
+  if (ds.x !== 0) {
+    if (de.x !== 0) {
+      const mx = (p1.x + p2.x) / 2;
+      pts.push({ x: mx, y: p1.y }, { x: mx, y: p2.y });
+    } else {
+      pts.push({ x: p2.x, y: p1.y });
+    }
+  } else if (de.y !== 0) {
+    const my = (p1.y + p2.y) / 2;
+    pts.push({ x: p1.x, y: my }, { x: p2.x, y: my });
+  } else {
+    pts.push({ x: p1.x, y: p2.y });
+  }
+  pts.push(p2, e);
+  return simplifyPath(pts);
+}
+
+/** Quita puntos repetidos y los del medio de tres alineados. */
+function simplifyPath(pts: Point[]): Point[] {
+  const same = (a: Point, b: Point) => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9;
+  const out: Point[] = [];
+  for (const p of pts) {
+    if (out.length && same(out[out.length - 1], p)) continue;
+    out.push(p);
+    while (out.length >= 3) {
+      const [a, b, c] = out.slice(-3);
+      const vertical = Math.abs(a.x - b.x) < 1e-9 && Math.abs(b.x - c.x) < 1e-9;
+      const horizontal = Math.abs(a.y - b.y) < 1e-9 && Math.abs(b.y - c.y) < 1e-9;
+      if (!vertical && !horizontal) break;
+      out.splice(out.length - 2, 1);
+    }
+  }
+  return out;
+}
+
+/** Dirección de eje hacia `to` desde `from` (la dominante). */
+function axisToward(from: Point, to: Point): Point {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return { x: dx >= 0 ? 1 : -1, y: 0 };
+  return { x: 0, y: dy >= 0 ? 1 : -1 };
+}
 
 /** La figura de caja con que se dibuja una forma: un símbolo de
     biblioteca o una figura desconocida se trata como rectángulo para el
@@ -542,26 +605,38 @@ function createDiagramNodeView() {
         const endpoints = connectorEndpoints(shape, preview);
         if (!endpoints) continue;
         const selected = shape.id === currentSelection;
-        const hit = document.createElementNS(svgNS, "line");
-        hit.setAttribute("x1", String(endpoints.from.x));
-        hit.setAttribute("y1", String(endpoints.from.y));
-        hit.setAttribute("x2", String(endpoints.to.x));
-        hit.setAttribute("y2", String(endpoints.to.y));
+        const route = connectorRoute(shape, preview) ?? [endpoints.from, endpoints.to];
+        // Recto (dos puntos): una <line>, como siempre; con codos, una
+        // <polyline> (las puntas se orientan con su primer y último tramo).
+        const makePath = () => {
+          if (route.length === 2) {
+            const el = document.createElementNS(svgNS, "line");
+            el.setAttribute("x1", String(route[0].x));
+            el.setAttribute("y1", String(route[0].y));
+            el.setAttribute("x2", String(route[1].x));
+            el.setAttribute("y2", String(route[1].y));
+            return el;
+          }
+          const el = document.createElementNS(svgNS, "polyline");
+          el.setAttribute("points", route.map((p) => `${p.x},${p.y}`).join(" "));
+          return el;
+        };
+        const hit = makePath();
         hit.setAttribute("class", "diagram-shape-hitarea");
         hit.setAttribute("data-shape-id", shape.id);
         svg.appendChild(hit);
-        const el = document.createElementNS(svgNS, "line");
-        el.setAttribute("x1", String(endpoints.from.x));
-        el.setAttribute("y1", String(endpoints.from.y));
-        el.setAttribute("x2", String(endpoints.to.x));
-        el.setAttribute("y2", String(endpoints.to.y));
+        const el = makePath();
         el.setAttribute(
           "class",
-          selected ? "diagram-connector diagram-shape-selected" : "diagram-connector",
+          `diagram-connector${shape.dashed ? " diagram-dashed" : ""}${selected ? " diagram-shape-selected" : ""}`,
         );
-        el.setAttribute("marker-end", `url(#${arrowMarkerId})`);
+        if (shape.arrowEnd !== false) el.setAttribute("marker-end", `url(#${arrowMarkerId})`);
+        if (shape.arrowStart) el.setAttribute("marker-start", `url(#${arrowMarkerId})`);
         el.setAttribute("data-shape-id", shape.id);
         svg.appendChild(el);
+        if (shape.text && shape.id !== editingTextId) {
+          svg.appendChild(labelElement(shape.text, routeLabelBox(route)));
+        }
       }
 
       for (const shape of preview) {
@@ -1190,6 +1265,71 @@ function createDiagramNodeView() {
       };
     }
 
+    /** Puntos del trazado de un conector: dos si es recto, más si tiene
+        codos. `undefined` si falta alguna de sus formas. */
+    function connectorRoute(
+      connector: ConnectorShape,
+      allShapes: DiagramShape[],
+    ): Point[] | undefined {
+      const ends = connectorEndpoints(connector, allShapes);
+      if (!ends) return undefined;
+      if (connector.route !== "orthogonal") return [ends.from, ends.to];
+      const from = allShapes.find((s) => s.id === connector.fromId) as RectShape | LineShape;
+      const to = allShapes.find((s) => s.id === connector.toId) as RectShape | LineShape;
+      const fromPort = portPoint(from, connector.fromPort);
+      const toPort = portPoint(to, connector.toPort);
+      // Sin punto de conexión, sale del medio del lado que mira a la otra
+      // forma (no del recorte en diagonal, que daría un codo torcido).
+      const fromRef = toPort ?? shapeCenter(to);
+      const toRef = fromPort ?? shapeCenter(from);
+      const start = fromPort ?? sideAnchor(from, fromRef);
+      const end = toPort ?? sideAnchor(to, toRef);
+      return orthogonalRoute(start, exitDir(from, start, end), end, exitDir(to, end, start));
+    }
+
+    /** Medio del lado de una forma que mira hacia `toward`, sobre su
+        contorno real; el centro para una línea. */
+    function sideAnchor(shape: RectShape | LineShape, toward: Point): Point {
+      const center = shapeCenter(shape);
+      if (shape.kind === "line") return center;
+      const dir = axisToward(center, toward);
+      return connectorAnchor(shape, { x: center.x + dir.x * 1e4, y: center.y + dir.y * 1e4 });
+    }
+
+    /** Dirección en que un conector sale de `point` de una forma: hacia
+        afuera del lado de la caja en que está el punto; si el punto no
+        está en un lado (el eje de una polea, una línea), hacia la otra
+        punta. */
+    function exitDir(shape: RectShape | LineShape, point: Point, other: Point): Point {
+      if (shape.kind === "rect") {
+        const sides = [
+          { d: Math.abs(point.x - shape.x), dir: { x: -1, y: 0 } },
+          { d: Math.abs(shape.x + shape.width - point.x), dir: { x: 1, y: 0 } },
+          { d: Math.abs(point.y - shape.y), dir: { x: 0, y: -1 } },
+          { d: Math.abs(shape.y + shape.height - point.y), dir: { x: 0, y: 1 } },
+        ].sort((a, b) => a.d - b.d);
+        const tolerance = Math.max(2, 0.15 * Math.min(shape.width, shape.height));
+        if (sides[0].d <= tolerance) return sides[0].dir;
+      }
+      return axisToward(point, other);
+    }
+
+    /** Caja de la etiqueta de un conector: junto al medio de su tramo
+        más largo. */
+    function routeLabelBox(route: Point[]): LabelBox {
+      let best = 0;
+      let bestLen = -1;
+      for (let i = 0; i + 1 < route.length; i++) {
+        const len = Math.hypot(route[i + 1].x - route[i].x, route[i + 1].y - route[i].y);
+        if (len > bestLen) {
+          bestLen = len;
+          best = i;
+        }
+      }
+      const [a, b] = [route[best], route[best + 1]];
+      return labelBox({ id: "", kind: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+    }
+
     /** Punto de conexión `index` de un símbolo, si existe. */
     function portPoint(
       shape: RectShape | LineShape,
@@ -1257,6 +1397,7 @@ function createDiagramNodeView() {
         kind: "connector",
         fromId: pendingConnectFrom,
         toId: id,
+        route: "orthogonal",
       };
       setConnectMode(false);
       commit([...shapes, connector]);
@@ -1335,15 +1476,18 @@ function createDiagramNodeView() {
       render();
       if (!id) return;
       const shape = shapes.find((s) => s.id === id);
-      if (!shape || shape.kind === "connector") return;
-      event.preventDefault();
+      if (!shape) return;
       // Doble clic: el mousedown redibuja las formas y reemplaza el nodo
       // bajo el puntero, así que el navegador no emite `dblclick`; se
-      // detecta con el contador de clics del propio mousedown.
+      // detecta con el contador de clics del propio mousedown. En un
+      // conector edita su etiqueta.
       if (event.detail >= 2) {
+        event.preventDefault();
         startTextEdit(id);
         return;
       }
+      if (shape.kind === "connector") return;
+      event.preventDefault();
       const endpointTarget = (event.target as Element).closest("[data-endpoint]");
       const endpoint =
         shape.kind === "line" && endpointTarget
@@ -1374,7 +1518,9 @@ function createDiagramNodeView() {
 
     function startTextEdit(id: string) {
       const shape = shapes.find((s) => s.id === id);
-      if (!shape || shape.kind === "connector") return;
+      if (!shape) return;
+      const route = shape.kind === "connector" ? connectorRoute(shape, shapes) : undefined;
+      if (shape.kind === "connector" && !route) return;
       if (editingTextId) finishTextEdit(true);
       editingTextId = id;
       setSelected(id);
@@ -1387,14 +1533,17 @@ function createDiagramNodeView() {
       // Una figura se escribe adentro; un símbolo o una línea, en su
       // etiqueta (afuera).
       const inside = shape.kind === "rect" && !symbolDef(shape.figure);
-      const box = inside
-        ? {
-            x: shape.x,
-            y: shape.y,
-            width: Math.max(shape.width, 40),
-            height: Math.max(shape.height, 24),
-          }
-        : labelBox(shape);
+      let box: { x: number; y: number; width: number; height: number };
+      if (route) box = routeLabelBox(route);
+      else if (shape.kind === "connector") return;
+      else if (shape.kind === "rect" && inside) {
+        box = {
+          x: shape.x,
+          y: shape.y,
+          width: Math.max(shape.width, 40),
+          height: Math.max(shape.height, 24),
+        };
+      } else box = labelBox(shape);
       ta.style.left = pct(box.x, VIEW_W);
       ta.style.top = pct(box.y, VIEW_H);
       ta.style.width = pct(box.width, VIEW_W);
@@ -1425,7 +1574,7 @@ function createDiagramNodeView() {
       textEditor = null;
       ta.remove();
       const shape = shapes.find((s) => s.id === id);
-      if (save && shape && shape.kind !== "connector" && (shape.text ?? "") !== ta.value) {
+      if (save && shape && (shape.text ?? "") !== ta.value) {
         commit(shapes.map((s) => (s.id === id ? { ...shape, text: ta.value } : s)));
       }
       render();
@@ -1504,6 +1653,7 @@ function createDiagramNodeView() {
           kind: "connector",
           fromId,
           toId: targetId,
+          route: "orthogonal",
           ...(fromPort !== undefined ? { fromPort } : {}),
           ...(toPort !== undefined ? { toPort } : {}),
         };
@@ -1770,7 +1920,17 @@ function createDiagramNodeView() {
       get selected(): DiagramSelection | null {
         const shape = selectedShape();
         if (!shape) return null;
-        if (shape.kind === "connector") return { kind: "connector" };
+        if (shape.kind === "connector") {
+          return {
+            kind: "connector",
+            id: shape.id,
+            text: shape.text ?? "",
+            orthogonal: shape.route === "orthogonal",
+            arrowStart: !!shape.arrowStart,
+            arrowEnd: shape.arrowEnd !== false,
+            dashed: !!shape.dashed,
+          };
+        }
         return shape.kind === "rect"
           ? {
               kind: "rect",
@@ -1798,7 +1958,23 @@ function createDiagramNodeView() {
       },
       setSelectedField(patch: DiagramField) {
         const shape = selectedShape();
-        if (!shape || shape.kind === "connector") return;
+        if (!shape) return;
+        if (shape.kind === "connector") {
+          // Solo lo que un conector tiene: no coordenadas (salen de sus
+          // formas).
+          const { orthogonal, text, arrowStart, arrowEnd, dashed } = patch;
+          const next: ConnectorShape = {
+            ...shape,
+            ...(text !== undefined ? { text } : {}),
+            ...(arrowStart !== undefined ? { arrowStart } : {}),
+            ...(arrowEnd !== undefined ? { arrowEnd } : {}),
+            ...(dashed !== undefined ? { dashed } : {}),
+            ...(orthogonal !== undefined ? { route: orthogonal ? "orthogonal" : "straight" } : {}),
+          };
+          commit(shapes.map((s) => (s.id === shape.id ? next : s)));
+          renderShapes();
+          return;
+        }
         for (const v of Object.values(patch)) {
           if (typeof v === "number" && !Number.isFinite(v)) return;
         }

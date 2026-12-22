@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { newDocument, clickRibbonCommand, ribbonCommandLocator } from "./ribbonTestUtils";
 
@@ -29,6 +29,23 @@ const STATICS = [
   "Carga triangular",
   "Cota",
 ];
+
+/** Las dos puntas de un conector, sea recto (`<line>`) o con codos a 90°
+    (`<polyline>`, ADR-0016 §Conectores). */
+async function connectorEnds(connector: Locator) {
+  return connector.evaluate((el) => {
+    if (el.tagName === "line") {
+      const n = (a: string) => Number(el.getAttribute(a));
+      return { x1: n("x1"), y1: n("y1"), x2: n("x2"), y2: n("y2") };
+    }
+    const pts = (el.getAttribute("points") ?? "")
+      .trim()
+      .split(/\s+/)
+      .map((p) => p.split(",").map(Number));
+    const [a, b] = [pts[0], pts[pts.length - 1]];
+    return { x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+  });
+}
 
 test.use({ viewport: { width: 1600, height: 900 } });
 
@@ -239,13 +256,11 @@ test("conectar desde el extremo de la viga sale exactamente de ese punto", async
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
   await page.mouse.up();
 
-  const connector = blocks(page).locator("line.diagram-connector");
+  const connector = blocks(page).locator(".diagram-connector");
   await expect(connector).toHaveCount(1);
-  await expect(connector).toHaveAttribute("x1", "300");
-  await expect(connector).toHaveAttribute("y1", "106");
-  // Llega al centro del nudo (su único punto de conexión).
-  await expect(connector).toHaveAttribute("x2", "406");
-  await expect(connector).toHaveAttribute("y2", "206");
+  // Sale del extremo de la viga y llega al centro del nudo (su único
+  // punto de conexión), con codos a 90° entre medio.
+  expect(await connectorEnds(connector)).toEqual({ x1: 300, y1: 106, x2: 406, y2: 206 });
 });
 
 test("un diagrama de estática no tiene violaciones de accesibilidad", async ({ page }) => {

@@ -615,6 +615,7 @@ export const es = {
     arrowStart: "Flecha al inicio",
     arrowEnd: "Flecha al final",
     dashed: "Línea punteada",
+    orthogonal: "Codos a 90°",
     paletteHint: "Arrastrá una forma al lienzo, o hacé clic para agregarla",
     figures: {
       rect: "Rectángulo",

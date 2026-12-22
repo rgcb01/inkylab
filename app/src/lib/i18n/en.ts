@@ -606,6 +606,7 @@ export const en: Messages = {
     arrowStart: "Arrow at start",
     arrowEnd: "Arrow at end",
     dashed: "Dashed line",
+    orthogonal: "Right-angle elbows",
     paletteHint: "Drag a shape onto the canvas, or click to add it",
     figures: {
       rect: "Rectangle",

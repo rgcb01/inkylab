@@ -75,10 +75,17 @@ estática, dinámica, eléctrica, control, termodinámica). Verificado:
 capturas de `gallery.spec.ts`) e inspección visual de un ciclo Rankine y
 un diagrama de Carnot, y de la cinta a 1600, 1024 y 700 px.
 
-**Siguiente tarea concreta**: mejoras de flechas y conectores: ruteo
-ortogonal (codos a 90°, como en los diagramas de bloques y de ciclos),
-etiqueta en un conector, elegir punta o sin punta (cables y tuberías).
-M14 (abajo) sigue en pausa.
+Octava porción hecha (ADR-0016 §Conectores): conectores con codos a
+90° (los nuevos; los guardados antes siguen rectos), etiqueta con doble
+clic o desde el Inspector, y puntas al inicio y al final y punteado a
+elección. Verificado: `diagram-connectors.spec.ts` 6/6, Playwright completo 599/605 (solo las 6
+capturas de `gallery.spec.ts`) e inspección
+visual de un lazo de control realimentado armado arrastrando.
+
+**Siguiente tarea concreta**: que un codo no atraviese otras formas y
+que el tramo del medio de un conector se pueda arrastrar a mano; después,
+selección múltiple por recuadro y mover varias formas a la vez. M14
+(abajo) sigue en pausa.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

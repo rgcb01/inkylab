@@ -34,7 +34,16 @@ export type DiagramSelection =
       arrowEnd: boolean;
       dashed: boolean;
     }
-  | { kind: "connector" };
+  | {
+      kind: "connector";
+      id: string;
+      text: string;
+      /** Codos a 90° (si no, recto). */
+      orthogonal: boolean;
+      arrowStart: boolean;
+      arrowEnd: boolean;
+      dashed: boolean;
+    };
 
 export type DiagramField = Partial<{
   x: number;
@@ -49,6 +58,7 @@ export type DiagramField = Partial<{
   arrowStart: boolean;
   arrowEnd: boolean;
   dashed: boolean;
+  orthogonal: boolean;
 }>;
 
 /** Formas de la galería "Formas" de la pestaña Diagrama, en su orden. */

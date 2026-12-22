@@ -159,7 +159,7 @@ test("una señal del bloque al sumador sale y llega a sus puntos de conexión", 
   await page.mouse.down();
   await page.mouse.move(target.x + 4, target.y + target.height / 2, { steps: 6 });
   await page.mouse.up();
-  const connector = blocks(page).locator("line.diagram-connector");
+  const connector = blocks(page).locator(".diagram-connector");
   await expect(connector).toHaveAttribute("x1", "136");
   await expect(connector).toHaveAttribute("y1", "122");
   await expect(connector).toHaveAttribute("x2", "200");

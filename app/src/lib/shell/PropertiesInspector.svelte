@@ -537,7 +537,35 @@
         {#if !diagramSelection}
           <p class="inspector-hint">{m.diagram.noSelection}</p>
         {:else if diagramSelection.kind === "connector"}
+          {@const c = diagramSelection}
           <p class="inspector-hint">{m.diagram.connectorSelected}</p>
+          <PropertyField label={m.diagram.label} for="inspector-diagram-text">
+            <TextInput
+              id="inspector-diagram-text"
+              compact
+              ariaLabel={m.diagram.label}
+              bind:value={() => c.text, (v) => setDiagramField({ text: v })}
+            />
+          </PropertyField>
+          <p class="inspector-hint">{m.diagram.labelHint}</p>
+          <div class="inspector-checks">
+            <Checkbox
+              label={m.diagram.orthogonal}
+              bind:checked={() => c.orthogonal, (v) => setDiagramField({ orthogonal: v })}
+            />
+            <Checkbox
+              label={m.diagram.arrowStart}
+              bind:checked={() => c.arrowStart, (v) => setDiagramField({ arrowStart: v })}
+            />
+            <Checkbox
+              label={m.diagram.arrowEnd}
+              bind:checked={() => c.arrowEnd, (v) => setDiagramField({ arrowEnd: v })}
+            />
+            <Checkbox
+              label={m.diagram.dashed}
+              bind:checked={() => c.dashed, (v) => setDiagramField({ dashed: v })}
+            />
+          </div>
         {:else if diagramSelection.kind === "rect"}
           {@const r = diagramSelection}
           {@const textLabel = r.symbol ? m.diagram.label : m.diagram.text}

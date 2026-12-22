@@ -9,9 +9,11 @@ Segunda porción hecha: biblioteca **Eléctrica** (ver abajo). Tercera
 porción hecha: galerías compactas en la cinta (ver abajo). Cuarta
 porción hecha: bibliotecas **Dinámica** y **Control** (ver abajo).
 Quinta porción hecha: biblioteca **Termodinámica** (ver abajo); con
-ella están las seis disciplinas pedidas. Sigue pendiente:
-Termodinámica; mejoras de flechas (ruteo ortogonal, etiquetas en
-conectores).
+ella están las seis disciplinas pedidas. Sexta porción hecha:
+conectores con codos a 90°, etiqueta y puntas a elección (ver
+"Conectores" abajo). Pendiente: evitar que un codo atraviese otras
+formas (hoy el ruteo solo mira las dos puntas) y mover a mano el tramo
+del medio.
 
 ## Contexto
 
@@ -230,6 +232,39 @@ texto (se agrega con clic, sin arrastre). El helper de pruebas
 vista.
 
 Pruebas: `app/tests/e2e/diagram-thermo.spec.ts` (6).
+
+### Conectores (sexta porción)
+
+Un diagrama de bloques o un ciclo de libro se dibuja con flechas en
+ángulo recto. `ConnectorShape` gana `route` ("straight" u
+"orthogonal"), `arrowStart`, `arrowEnd` (sin el campo: punta al final,
+como antes), `dashed` y `text`. Los conectores nuevos son ortogonales;
+uno guardado antes, sin `route`, sigue recto.
+
+Ruteo (`orthogonalRoute`, puro): sale de la punta de origen en la
+dirección del lado de la caja en que está (un punto de conexión en el
+lado derecho sale a la derecha; uno que no está en un lado, como el eje
+de una polea, sale hacia la otra punta), avanza un tramo corto, une con
+codos a 90° (un codo si las direcciones son perpendiculares, dos con el
+tramo del medio a mitad de camino si son paralelas) y entra a la otra
+punta desde afuera de su lado. Se quitan puntos repetidos y alineados:
+dos puertos a la misma altura quedan unidos por un solo tramo. Sin
+punto de conexión, el conector sale del medio del lado que mira a la
+otra forma, sobre su contorno real.
+
+Dibujo: un trazado de dos puntos sigue siendo `<line>`; con codos,
+`<polyline>` (las puntas se orientan con el primer y el último tramo).
+La etiqueta va junto al medio del tramo más largo, con la misma
+notación de libro, y se edita con doble clic sobre el conector o en el
+Inspector, que además ofrece "Codos a 90°", "Flecha al inicio", "Flecha
+al final" y "Línea punteada".
+
+Límite conocido: el ruteo solo mira las dos puntas; un codo puede pasar
+por encima de una tercera forma.
+
+Pruebas: `app/tests/e2e/diagram-connectors.spec.ts` (6). Las pruebas
+anteriores que leían `x1`/`y2` de un conector leen ahora sus puntas con
+un helper que entiende `<line>` y `<polyline>`.
 
 ## Consecuencias
 
