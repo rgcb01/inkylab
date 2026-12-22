@@ -54,6 +54,9 @@ async function place(page: Page, values: Record<string, number>) {
 }
 
 test("la galería Eléctrica de la cinta ofrece los símbolos de circuitos", async ({ page }) => {
+  // Desplegada entera hace falta el ancho de un monitor grande: con
+  // menos, las bibliotecas se compactan (ribbon-compact-gallery.spec.ts).
+  await page.setViewportSize({ width: 2560, height: 900 });
   await emptyDiagram(page);
   const gallery = page
     .getByRole("region", { name: "Cinta de opciones" })

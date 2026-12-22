@@ -82,10 +82,20 @@ elección. Verificado: `diagram-connectors.spec.ts` 6/6, Playwright completo 599
 capturas de `gallery.spec.ts`) e inspección
 visual de un lazo de control realimentado armado arrastrando.
 
-**Siguiente tarea concreta**: que un codo no atraviese otras formas y
-que el tramo del medio de un conector se pueda arrastrar a mano; después,
-selección múltiple por recuadro y mover varias formas a la vez. M14
-(abajo) sigue en pausa.
+Novena porción hecha (ADR-0016 §Selección múltiple): selección por
+recuadro y Mayús/Ctrl+clic, mover en grupo, Supr (antes borraba el
+bloque entero), flechas, Ctrl+C/X/V/D, Duplicar y grupo Organizar
+(Alinear, Repartir) en la cinta; conectores que esquivan las formas y
+tramo del medio que se corre arrastrando. Verificado:
+`diagram-arrange.spec.ts` 12/12, Playwright completo 611/617 (solo las 6
+capturas de `gallery.spec.ts`) e
+inspección visual (conector rodeando un bloque, grupo seleccionado,
+manija del tramo, cinta a 1920, 1600 y 1024 px).
+
+**Siguiente tarea concreta**: por definir con el usuario. Candidatas:
+texto y etiquetas más ricos en el lienzo (tamaño, negrita), capas
+adelante/atrás, agrupar formas de forma permanente, exportar un
+diagrama como imagen (SVG/PNG). M14 (abajo) sigue en pausa.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

@@ -1178,6 +1178,35 @@
   .editor-slot :global(.diagram-rect-handle[data-resize-handle="w"]) {
     cursor: ew-resize;
   }
+  /* Tramo del medio de un conector con codos: se corre en un solo eje. */
+  .editor-slot :global(.diagram-mid-handle) {
+    fill: var(--document-accent);
+    stroke: var(--document-page-bg);
+    stroke-width: 1.5;
+  }
+  .editor-slot :global(.diagram-mid-handle[data-axis="x"]) {
+    cursor: ew-resize;
+  }
+  .editor-slot :global(.diagram-mid-handle[data-axis="y"]) {
+    cursor: ns-resize;
+  }
+  /* Cada forma de una selección múltiple. */
+  .editor-slot :global(.diagram-group-outline) {
+    fill: none;
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
+  }
+  /* Recuadro de selección (arrastrar sobre el lienzo vacío). */
+  .editor-slot :global(.diagram-marquee) {
+    fill: var(--document-accent);
+    fill-opacity: 0.08;
+    stroke: var(--document-accent);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
+  }
 
   /* Circuito eléctrico (M13, primera porción, ADR-0014) — mismas reglas
      visuales que un diagrama (M12), prefijo propio porque es un bloque

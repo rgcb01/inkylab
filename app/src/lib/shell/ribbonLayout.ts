@@ -5,7 +5,7 @@ import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapter
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
-import { DIAGRAM_FIGURES } from "./diagramContext.svelte";
+import { DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES } from "./diagramSymbols";
 import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
@@ -586,7 +586,27 @@ export function ribbonTabs(): TabSpec[] {
             { command: "diagram.toggleConnect", size: "large" },
             { command: "diagram.rotate", size: "large" },
             { command: "diagram.flip", size: "large" },
+            { command: "diagram.duplicate", size: "large" },
             { command: "diagram.delete", size: "large" },
+          ],
+        },
+        {
+          id: "diagram-arrange",
+          label: m.diagram.arrange,
+          priority: 9,
+          items: [
+            {
+              menu: "diagram.menu.align",
+              label: m.diagram.align,
+              icon: "alignLeft",
+              commands: DIAGRAM_ALIGN_MODES.map((mode) => `diagram.align.${mode}`),
+            },
+            {
+              menu: "diagram.menu.distribute",
+              label: m.diagram.distribute,
+              icon: "distributeHorizontal",
+              commands: ["diagram.distribute.horizontal", "diagram.distribute.vertical"],
+            },
           ],
         },
       ],

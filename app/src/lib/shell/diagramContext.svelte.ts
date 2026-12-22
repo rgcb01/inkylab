@@ -35,6 +35,11 @@ export type DiagramSelection =
       dashed: boolean;
     }
   | {
+      /** Varias formas a la vez (recuadro o Mayús+clic). */
+      kind: "multiple";
+      count: number;
+    }
+  | {
       kind: "connector";
       id: string;
       text: string;
@@ -60,6 +65,9 @@ export type DiagramField = Partial<{
   dashed: boolean;
   orthogonal: boolean;
 }>;
+
+/** Modos de "Alinear" de la pestaña Diagrama, en el orden del menú. */
+export const DIAGRAM_ALIGN_MODES = ["left", "center", "right", "top", "middle", "bottom"] as const;
 
 /** Formas de la galería "Formas" de la pestaña Diagrama, en su orden. */
 export const DIAGRAM_FIGURES = [
@@ -88,6 +96,15 @@ export type DiagramHandle = {
   toggleConnectMode(): void;
   readonly canDelete: boolean;
   deleteSelected(): void;
+  /** Hay figuras, símbolos o líneas seleccionados (se pueden duplicar). */
+  readonly canDuplicate: boolean;
+  duplicateSelected(): void;
+  /** Dos o más formas seleccionadas. */
+  readonly canAlign: boolean;
+  alignSelected(mode: "left" | "center" | "right" | "top" | "middle" | "bottom"): void;
+  /** Tres o más formas seleccionadas. */
+  readonly canDistribute: boolean;
+  distributeSelected(axis: "horizontal" | "vertical"): void;
   readonly selected: DiagramSelection | null;
   setSelectedField(patch: DiagramField): void;
 };

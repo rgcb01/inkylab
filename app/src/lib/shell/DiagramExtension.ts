@@ -1,4 +1,16 @@
-import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
+import {
+  avoidingRoute,
+  axisToward,
+  orthogonalRoute,
+  parallelAxes,
+  routeHitsBoxes,
+  insideBox,
+  STUB,
+  type Box,
+  type Point,
+} from "./diagramRouting";
+import { Extension, Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
+import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { m } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
@@ -224,62 +236,11 @@ export type ConnectorShape = {
   arrowStart?: boolean;
   dashed?: boolean;
   text?: string;
+  /** Coordenada del tramo del medio, fijada a mano arrastrándolo (x si el
+      conector sale y entra en horizontal, y si en vertical). Sin ella, el
+      tramo va a mitad de camino y el trazado esquiva las otras formas. */
+  mid?: number;
 };
-
-type Point = { x: number; y: number };
-
-/** Camino ortogonal de `s` a `e`: sale de `s` en la dirección `ds` (eje,
-    hacia afuera de su forma) y llega a `e` desde la dirección `de` (eje,
-    hacia afuera de la forma de llegada), con un tramo recto corto en cada
-    punta y codos a 90° en el medio. Sin codos de más: los puntos
-    repetidos o alineados se quitan, así dos puertos a la misma altura se
-    unen con un solo tramo recto. */
-export function orthogonalRoute(s: Point, ds: Point, e: Point, de: Point, stub = 14): Point[] {
-  const p1 = { x: s.x + ds.x * stub, y: s.y + ds.y * stub };
-  const p2 = { x: e.x + de.x * stub, y: e.y + de.y * stub };
-  const pts: Point[] = [s, p1];
-  if (ds.x !== 0) {
-    if (de.x !== 0) {
-      const mx = (p1.x + p2.x) / 2;
-      pts.push({ x: mx, y: p1.y }, { x: mx, y: p2.y });
-    } else {
-      pts.push({ x: p2.x, y: p1.y });
-    }
-  } else if (de.y !== 0) {
-    const my = (p1.y + p2.y) / 2;
-    pts.push({ x: p1.x, y: my }, { x: p2.x, y: my });
-  } else {
-    pts.push({ x: p1.x, y: p2.y });
-  }
-  pts.push(p2, e);
-  return simplifyPath(pts);
-}
-
-/** Quita puntos repetidos y los del medio de tres alineados. */
-function simplifyPath(pts: Point[]): Point[] {
-  const same = (a: Point, b: Point) => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9;
-  const out: Point[] = [];
-  for (const p of pts) {
-    if (out.length && same(out[out.length - 1], p)) continue;
-    out.push(p);
-    while (out.length >= 3) {
-      const [a, b, c] = out.slice(-3);
-      const vertical = Math.abs(a.x - b.x) < 1e-9 && Math.abs(b.x - c.x) < 1e-9;
-      const horizontal = Math.abs(a.y - b.y) < 1e-9 && Math.abs(b.y - c.y) < 1e-9;
-      if (!vertical && !horizontal) break;
-      out.splice(out.length - 2, 1);
-    }
-  }
-  return out;
-}
-
-/** Dirección de eje hacia `to` desde `from` (la dominante). */
-function axisToward(from: Point, to: Point): Point {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (Math.abs(dx) >= Math.abs(dy)) return { x: dx >= 0 ? 1 : -1, y: 0 };
-  return { x: 0, y: dy >= 0 ? 1 : -1 };
-}
 
 /** La figura de caja con que se dibuja una forma: un símbolo de
     biblioteca o una figura desconocida se trata como rectángulo para el
@@ -477,6 +438,101 @@ function paletteIcon(figure: Figure | "line"): SVGSVGElement {
     algo que seguía ahí. */
 const selectionByDiagram = new Map<string, string | null>();
 
+/** Selección de varias formas a la vez (recuadro, o Mayús/Ctrl+clic), por
+    id de bloque, con el mismo criterio que `selectionByDiagram`. Con dos o
+    más formas aquí, la selección simple queda vacía (no hay manijas ni
+    puntos de conexión: se mueven, alinean, copian o borran juntas). */
+const groupByDiagram = new Map<string, string[]>();
+
+/** Portapapeles de formas: interno de la aplicación (no el del sistema,
+    que no sabe de formas), compartido entre diagramas para poder copiar
+    de uno y pegar en otro. Guarda copias, no referencias. */
+let shapeClipboard: DiagramShape[] = [];
+
+/** Teclado de cada diagrama (por id de bloque): lo consulta
+    `DiagramKeys` cuando el bloque es la selección del documento. */
+const keyHandlers = new Map<string, (event: KeyboardEvent) => boolean>();
+
+/** La forma trasladada `dx`, `dy` (sin ajuste a grilla). */
+function translatedShape<T extends RectShape | LineShape>(shape: T, dx: number, dy: number): T {
+  if (shape.kind === "rect") return { ...shape, x: shape.x + dx, y: shape.y + dy };
+  return {
+    ...shape,
+    x1: shape.x1 + dx,
+    y1: shape.y1 + dy,
+    x2: shape.x2 + dx,
+    y2: shape.y2 + dy,
+  };
+}
+
+/** Caja que ocupa una forma (una línea, la de sus dos extremos). */
+function shapeBounds(shape: RectShape | LineShape) {
+  if (shape.kind === "rect") {
+    return { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
+  }
+  const x = Math.min(shape.x1, shape.x2);
+  const y = Math.min(shape.y1, shape.y2);
+  return { x, y, width: Math.abs(shape.x2 - shape.x1), height: Math.abs(shape.y2 - shape.y1) };
+}
+
+export type AlignMode = "left" | "center" | "right" | "top" | "middle" | "bottom";
+
+/** Alinea las formas por el borde o el centro de la caja que las
+    contiene a todas (como Word y draw.io). */
+export function alignedShapes<T extends RectShape | LineShape>(items: T[], mode: AlignMode): T[] {
+  const boxes = items.map(shapeBounds);
+  const left = Math.min(...boxes.map((b) => b.x));
+  const top = Math.min(...boxes.map((b) => b.y));
+  const right = Math.max(...boxes.map((b) => b.x + b.width));
+  const bottom = Math.max(...boxes.map((b) => b.y + b.height));
+  return items.map((shape, i) => {
+    const b = boxes[i];
+    const dx =
+      mode === "left"
+        ? left - b.x
+        : mode === "right"
+          ? right - (b.x + b.width)
+          : mode === "center"
+            ? (left + right) / 2 - (b.x + b.width / 2)
+            : 0;
+    const dy =
+      mode === "top"
+        ? top - b.y
+        : mode === "bottom"
+          ? bottom - (b.y + b.height)
+          : mode === "middle"
+            ? (top + bottom) / 2 - (b.y + b.height / 2)
+            : 0;
+    return translatedShape(shape, dx, dy);
+  });
+}
+
+/** Reparte las formas con el mismo espacio entre una y otra: las de los
+    extremos quedan donde están (en el orden de sus centros). */
+export function distributedShapes<T extends RectShape | LineShape>(
+  items: T[],
+  axis: "horizontal" | "vertical",
+): T[] {
+  const h = axis === "horizontal";
+  const entries = items.map((shape) => {
+    const b = shapeBounds(shape);
+    return { shape, start: h ? b.x : b.y, size: h ? b.width : b.height };
+  });
+  const order = [...entries].sort((a, b) => a.start + a.size / 2 - (b.start + b.size / 2));
+  const first = order[0];
+  const last = order[order.length - 1];
+  const span = last.start + last.size - first.start;
+  const gap = (span - order.reduce((sum, e) => sum + e.size, 0)) / (order.length - 1);
+  const moved = new Map<T, T>();
+  let cursor = first.start;
+  for (const e of order) {
+    const d = cursor - e.start;
+    moved.set(e.shape, translatedShape(e.shape, h ? d : 0, h ? 0 : d));
+    cursor += e.size + gap;
+  }
+  return items.map((shape) => moved.get(shape)!);
+}
+
 /** Punto del cliente (coordenadas de pantalla) al espacio del `viewBox` del
     SVG, independiente de a qué tamaño esté renderizado — necesario porque
     el arrastre ocurre en píxeles de pantalla pero las formas se guardan en
@@ -497,7 +553,28 @@ function createDiagramNodeView() {
     let node = initialNode;
     let shapes = parseShapes(node.attrs.shapes);
     const getSelected = () => selectionByDiagram.get(node.attrs.id) ?? null;
-    const setSelected = (id: string | null) => selectionByDiagram.set(node.attrs.id, id);
+    const getGroup = () => groupByDiagram.get(node.attrs.id) ?? [];
+    /** Selecciona UNA forma (o ninguna): deshace cualquier grupo. */
+    const setSelected = (id: string | null) => {
+      groupByDiagram.delete(node.attrs.id);
+      selectionByDiagram.set(node.attrs.id, id);
+    };
+    /** Las formas seleccionadas: el grupo, o la única forma. */
+    const selectedIds = (): string[] => {
+      const group = getGroup();
+      if (group.length) return group;
+      const one = getSelected();
+      return one ? [one] : [];
+    };
+    /** Selecciona varias formas; con una o ninguna, es selección simple. */
+    const selectMany = (ids: string[]) => {
+      if (ids.length <= 1) {
+        setSelected(ids[0] ?? null);
+        return;
+      }
+      setSelected(null);
+      groupByDiagram.set(node.attrs.id, ids);
+    };
 
     // Estado del modo "Conectar" (ADR-0011 §Cuarta porción): ninguno de los
     // dos es un atributo del nodo — son efímeros, como `dragging` más
@@ -593,6 +670,7 @@ function createDiagramNodeView() {
       svg.appendChild(border);
 
       const currentSelection = getSelected();
+      const group = new Set(getGroup());
       let selectedLineForHandles: LineShape | undefined;
       let selectedRectForHandles: RectShape | undefined;
 
@@ -604,7 +682,7 @@ function createDiagramNodeView() {
         if (shape.kind !== "connector") continue;
         const endpoints = connectorEndpoints(shape, preview);
         if (!endpoints) continue;
-        const selected = shape.id === currentSelection;
+        const selected = shape.id === currentSelection || group.has(shape.id);
         const route = connectorRoute(shape, preview) ?? [endpoints.from, endpoints.to];
         // Recto (dos puntos): una <line>, como siempre; con codos, una
         // <polyline> (las puntas se orientan con su primer y último tramo).
@@ -641,7 +719,7 @@ function createDiagramNodeView() {
 
       for (const shape of preview) {
         if (shape.kind === "connector") continue;
-        const selected = shape.id === currentSelection;
+        const selected = shape.id === currentSelection || group.has(shape.id);
         const pending = shape.id === pendingConnectFrom;
         // `pending` gana sobre una selección que sobrevivió de antes de
         // activar el modo Conectar: sin esto, marcar como origen una
@@ -684,7 +762,7 @@ function createDiagramNodeView() {
             svg.appendChild(el);
             if (shape.text && shape.id !== editingTextId) svg.appendChild(rectText(shape));
           }
-          if (selected) selectedRectForHandles = shape;
+          if (shape.id === currentSelection) selectedRectForHandles = shape;
         } else {
           const el = document.createElementNS(svgNS, "line");
           el.setAttribute("x1", String(shape.x1));
@@ -714,7 +792,7 @@ function createDiagramNodeView() {
             svg.appendChild(labelElement(shape.text, labelBox(shape)));
           }
 
-          if (selected) selectedLineForHandles = shape;
+          if (shape.id === currentSelection) selectedLineForHandles = shape;
         }
       }
 
@@ -794,6 +872,41 @@ function createDiagramNodeView() {
             if (def) dot.setAttribute("data-connect-port", String(index));
             svg.appendChild(dot);
           });
+        }
+      }
+
+      // Varias formas seleccionadas: un recuadro punteado, un poco más
+      // grande, alrededor de cada una (su propio borde lo taparía).
+      for (const shape of preview) {
+        if (shape.kind === "connector" || !group.has(shape.id)) continue;
+        const b = shapeBounds(shape);
+        const outline = document.createElementNS(svgNS, "rect");
+        outline.setAttribute("x", String(b.x - 4));
+        outline.setAttribute("y", String(b.y - 4));
+        outline.setAttribute("width", String(b.width + 8));
+        outline.setAttribute("height", String(b.height + 8));
+        outline.setAttribute("class", "diagram-group-outline");
+        svg.appendChild(outline);
+      }
+
+      // Tramo del medio de un conector con codos seleccionado: una manija
+      // para correrlo a mano, como en draw.io (ADR-0016 §Conectores).
+      const selectedConnector = preview.find(
+        (s): s is ConnectorShape => s.kind === "connector" && s.id === currentSelection,
+      );
+      if (selectedConnector?.route === "orthogonal" && !connectMode) {
+        const mid = middleSegment(selectedConnector, preview);
+        if (mid) {
+          const h = document.createElementNS(svgNS, "rect");
+          h.setAttribute("x", String(mid.x - 5));
+          h.setAttribute("y", String(mid.y - 5));
+          h.setAttribute("width", "10");
+          h.setAttribute("height", "10");
+          h.setAttribute("class", "diagram-mid-handle");
+          h.setAttribute("data-connector-mid", selectedConnector.id);
+          h.setAttribute("data-axis", mid.axis);
+          h.setAttribute("data-value", String(mid.value));
+          svg.appendChild(h);
         }
       }
     }
@@ -1274,6 +1387,19 @@ function createDiagramNodeView() {
       const ends = connectorEndpoints(connector, allShapes);
       if (!ends) return undefined;
       if (connector.route !== "orthogonal") return [ends.from, ends.to];
+      const { start, ds, end, de } = connectorGeometry(connector, allShapes);
+      // Tramo del medio fijado a mano: se respeta tal cual.
+      if (connector.mid !== undefined && parallelAxes(ds, de)) {
+        return orthogonalRoute(start, ds, end, de, connector.mid);
+      }
+      const boxes = obstacleBoxes(allShapes, start, ds, end, de);
+      if (!routeHitsBoxes(start, ds, end, de, boxes)) return orthogonalRoute(start, ds, end, de);
+      return avoidingRoute(start, ds, end, de, boxes) ?? orthogonalRoute(start, ds, end, de);
+    }
+
+    /** Puntas de un conector con codos y la dirección en que sale y entra
+        en cada una. Solo con sus dos formas presentes. */
+    function connectorGeometry(connector: ConnectorShape, allShapes: DiagramShape[]) {
       const from = allShapes.find((s) => s.id === connector.fromId) as RectShape | LineShape;
       const to = allShapes.find((s) => s.id === connector.toId) as RectShape | LineShape;
       const fromPort = portPoint(from, connector.fromPort);
@@ -1284,7 +1410,65 @@ function createDiagramNodeView() {
       const toRef = fromPort ?? shapeCenter(from);
       const start = fromPort ?? sideAnchor(from, fromRef);
       const end = toPort ?? sideAnchor(to, toRef);
-      return orthogonalRoute(start, exitDir(from, start, end), end, exitDir(to, end, start));
+      return { start, ds: exitDir(from, start, end), end, de: exitDir(to, end, start) };
+    }
+
+    /** El tramo del medio de un conector con codos, que se puede correr a
+        mano: solo si sale y entra por el mismo eje (dos codos). Es el
+        tramo interior más largo perpendicular a ese eje; `value` es su
+        coordenada (x si es vertical, y si es horizontal). */
+    function middleSegment(
+      connector: ConnectorShape,
+      allShapes: DiagramShape[],
+    ): { x: number; y: number; axis: "x" | "y"; value: number } | undefined {
+      const route = connectorRoute(connector, allShapes);
+      if (!route) return undefined;
+      const { ds, de } = connectorGeometry(connector, allShapes);
+      if (!parallelAxes(ds, de)) return undefined;
+      const axis = ds.x !== 0 ? "x" : "y";
+      let best: { x: number; y: number; axis: "x" | "y"; value: number } | undefined;
+      let bestLen = 0;
+      for (let i = 1; i + 2 < route.length; i++) {
+        const [a, b] = [route[i], route[i + 1]];
+        const len = axis === "x" ? Math.abs(b.y - a.y) : Math.abs(b.x - a.x);
+        const perpendicular = axis === "x" ? a.x === b.x : a.y === b.y;
+        if (perpendicular && len > bestLen) {
+          bestLen = len;
+          best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, axis, value: axis === "x" ? a.x : a.y };
+        }
+      }
+      return best;
+    }
+
+    /** Las cajas que un conector debe esquivar: las de las figuras y
+        símbolos, agrandadas un margen. La forma de una punta no cuenta
+        si esa punta queda adentro de su caja (un nudo, el eje de una
+        polea): ahí el conector tiene que salir de adentro. */
+    function obstacleBoxes(
+      allShapes: DiagramShape[],
+      s: Point,
+      ds: Point,
+      e: Point,
+      de: Point,
+    ): Box[] {
+      const MARGIN = 12;
+      const exits = [
+        { x: s.x + ds.x * STUB, y: s.y + ds.y * STUB },
+        { x: e.x + de.x * STUB, y: e.y + de.y * STUB },
+      ];
+      const boxes: Box[] = [];
+      for (const shape of allShapes) {
+        if (shape.kind !== "rect") continue;
+        const box = {
+          x0: shape.x - MARGIN,
+          y0: shape.y - MARGIN,
+          x1: shape.x + shape.width + MARGIN,
+          y1: shape.y + shape.height + MARGIN,
+        };
+        if (exits.some((p) => insideBox(p, box))) continue;
+        boxes.push(box);
+      }
+      return boxes;
     }
 
     /** Medio del lado de una forma que mira hacia `toward`, sobre su
@@ -1449,7 +1633,22 @@ function createDiagramNodeView() {
       activeEditorState.bumpVersion();
     };
 
+    /** Un clic en el lienzo deja el bloque como selección del documento
+        y el foco en el documento (aunque viniera de un campo del
+        Inspector): así el teclado del diagrama (`DiagramKeys`) actúa. */
+    function focusDiagram() {
+      const pos = getPos();
+      if (typeof pos !== "number") return;
+      const { state } = editor.view;
+      const current = state.selection;
+      if (!(current instanceof NodeSelection) || current.from !== pos) {
+        editor.view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+      }
+      if (!editor.view.hasFocus()) editor.view.focus();
+    }
+
     svg.addEventListener("mousedown", (event) => {
+      if (event.button === 0) focusDiagram();
       const connectHandle = (event.target as Element).closest("[data-connect-from]");
       if (connectHandle && !connectMode && event.button === 0) {
         event.preventDefault();
@@ -1458,6 +1657,15 @@ function createDiagramNodeView() {
           connectHandle.getAttribute("data-connect-from")!,
           port === null ? undefined : Number(port),
         );
+        return;
+      }
+      const midHandle = (event.target as Element).closest("[data-connector-mid]");
+      if (midHandle && !connectMode && event.button === 0) {
+        event.preventDefault();
+        // La manija está sobre el conector: el doble clic sigue siendo
+        // escribir su etiqueta.
+        if (event.detail >= 2) startTextEdit(midHandle.getAttribute("data-connector-mid")!);
+        else startMidDrag(event, midHandle);
         return;
       }
       const target = (event.target as Element).closest("[data-shape-id]");
@@ -1472,9 +1680,33 @@ function createDiagramNodeView() {
         return;
       }
       if (editingTextId) finishTextEdit(true);
+      if (!id) {
+        // Lienzo vacío: deselecciona y, si se arrastra, un recuadro
+        // selecciona lo que quede adentro.
+        setSelected(null);
+        render();
+        if (event.button === 0) {
+          event.preventDefault();
+          startMarquee(event);
+        }
+        return;
+      }
+      if (event.shiftKey || event.ctrlKey || event.metaKey) {
+        // Mayús o Ctrl+clic: agrega la forma a la selección o la quita.
+        event.preventDefault();
+        const current = selectedIds();
+        selectMany(current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+        render();
+        return;
+      }
+      if (getGroup().includes(id) && event.detail < 2 && event.button === 0) {
+        // Arrastrar una forma del grupo mueve el grupo entero.
+        event.preventDefault();
+        startGroupDrag(event, id);
+        return;
+      }
       setSelected(id);
       render();
-      if (!id) return;
       const shape = shapes.find((s) => s.id === id);
       if (!shape) return;
       // Doble clic: el mousedown redibuja las formas y reemplaza el nodo
@@ -1508,6 +1740,304 @@ function createDiagramNodeView() {
       window.addEventListener("mousemove", onMouseMove);
       window.addEventListener("mouseup", onMouseUp);
     });
+
+    // Recuadro de selección (arrastrar sobre el lienzo vacío): selecciona
+    // las figuras, símbolos y líneas que queden enteras adentro.
+    let marquee: { start: Point; el: SVGRectElement } | undefined;
+
+    function startMarquee(event: MouseEvent) {
+      const el = document.createElementNS(svgNS, "rect");
+      el.setAttribute("class", "diagram-marquee");
+      marquee = { start: clientToSvg(svg, event.clientX, event.clientY), el };
+      window.addEventListener("mousemove", onMarqueeMove);
+      window.addEventListener("mouseup", onMarqueeUp);
+    }
+
+    function marqueeBox(event: MouseEvent) {
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      const a = marquee!.start;
+      return {
+        x: Math.min(a.x, p.x),
+        y: Math.min(a.y, p.y),
+        width: Math.abs(p.x - a.x),
+        height: Math.abs(p.y - a.y),
+      };
+    }
+
+    const onMarqueeMove = (event: MouseEvent) => {
+      if (!marquee) return;
+      const box = marqueeBox(event);
+      marquee.el.setAttribute("x", String(box.x));
+      marquee.el.setAttribute("y", String(box.y));
+      marquee.el.setAttribute("width", String(box.width));
+      marquee.el.setAttribute("height", String(box.height));
+      if (!marquee.el.isConnected) svg.appendChild(marquee.el);
+    };
+
+    const onMarqueeUp = (event: MouseEvent) => {
+      if (!marquee) return;
+      const box = marqueeBox(event);
+      endMarquee();
+      if (box.width < 3 && box.height < 3) return;
+      const inside = (b: { x: number; y: number; width: number; height: number }) =>
+        b.x >= box.x &&
+        b.y >= box.y &&
+        b.x + b.width <= box.x + box.width &&
+        b.y + b.height <= box.y + box.height;
+      selectMany(
+        shapes
+          .filter((s): s is RectShape | LineShape => s.kind !== "connector")
+          .filter((s) => inside(shapeBounds(s)))
+          .map((s) => s.id),
+      );
+      render();
+    };
+
+    function endMarquee() {
+      marquee?.el.remove();
+      marquee = undefined;
+      window.removeEventListener("mousemove", onMarqueeMove);
+      window.removeEventListener("mouseup", onMarqueeUp);
+    }
+
+    // Mover varias formas: la que se agarró se ajusta a la grilla y las
+    // demás se trasladan lo mismo (los conectores las siguen solos).
+    let groupDrag:
+      | { anchorId: string; start: Point; originals: (RectShape | LineShape)[] }
+      | undefined;
+
+    function startGroupDrag(event: MouseEvent, anchorId: string) {
+      const ids = new Set(getGroup());
+      groupDrag = {
+        anchorId,
+        start: clientToSvg(svg, event.clientX, event.clientY),
+        originals: shapes.filter(
+          (s): s is RectShape | LineShape => s.kind !== "connector" && ids.has(s.id),
+        ),
+      };
+      window.addEventListener("mousemove", onGroupMove);
+      window.addEventListener("mouseup", onGroupUp);
+    }
+
+    function groupMoved(event: MouseEvent): DiagramShape[] | undefined {
+      const drag = groupDrag!;
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      const dx = p.x - drag.start.x;
+      const dy = p.y - drag.start.y;
+      if (dx === 0 && dy === 0) return undefined;
+      const anchor = drag.originals.find((s) => s.id === drag.anchorId);
+      const [ax, ay] = !anchor
+        ? [0, 0]
+        : anchor.kind === "rect"
+          ? [anchor.x, anchor.y]
+          : [anchor.x1, anchor.y1];
+      const ddx = snap(ax + dx) - ax;
+      const ddy = snap(ay + dy) - ay;
+      const byId = new Map(drag.originals.map((s) => [s.id, translatedShape(s, ddx, ddy)]));
+      return shapes.map((s) => byId.get(s.id) ?? s);
+    }
+
+    const onGroupMove = (event: MouseEvent) => {
+      if (!groupDrag) return;
+      renderShapes(groupMoved(event) ?? shapes);
+    };
+
+    const onGroupUp = (event: MouseEvent) => {
+      if (!groupDrag) return;
+      const next = groupMoved(event);
+      const anchorId = groupDrag.anchorId;
+      endGroupDrag();
+      if (next) {
+        commit(next);
+        activeEditorState.bumpVersion();
+      } else {
+        // Un clic sin arrastre sobre una forma del grupo la deja sola.
+        setSelected(anchorId);
+        render();
+      }
+    };
+
+    function endGroupDrag() {
+      groupDrag = undefined;
+      window.removeEventListener("mousemove", onGroupMove);
+      window.removeEventListener("mouseup", onGroupUp);
+    }
+
+    // Correr a mano el tramo del medio de un conector con codos.
+    let midDrag: { id: string; axis: "x" | "y"; start: Point; value: number } | undefined;
+
+    function startMidDrag(event: MouseEvent, handleEl: Element) {
+      midDrag = {
+        id: handleEl.getAttribute("data-connector-mid")!,
+        axis: handleEl.getAttribute("data-axis") === "x" ? "x" : "y",
+        start: clientToSvg(svg, event.clientX, event.clientY),
+        value: Number(handleEl.getAttribute("data-value")),
+      };
+      window.addEventListener("mousemove", onMidMove);
+      window.addEventListener("mouseup", onMidUp);
+    }
+
+    function midMoved(event: MouseEvent): DiagramShape[] | undefined {
+      const drag = midDrag!;
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      const delta = drag.axis === "x" ? p.x - drag.start.x : p.y - drag.start.y;
+      if (delta === 0) return undefined;
+      const mid = snap(drag.value + delta);
+      return shapes.map((s) => (s.id === drag.id && s.kind === "connector" ? { ...s, mid } : s));
+    }
+
+    const onMidMove = (event: MouseEvent) => {
+      if (!midDrag) return;
+      renderShapes(midMoved(event) ?? shapes);
+    };
+
+    const onMidUp = (event: MouseEvent) => {
+      if (!midDrag) return;
+      const next = midMoved(event);
+      endMidDrag();
+      if (next) commit(next);
+      renderShapes();
+    };
+
+    function endMidDrag() {
+      midDrag = undefined;
+      window.removeEventListener("mousemove", onMidMove);
+      window.removeEventListener("mouseup", onMidUp);
+    }
+
+    /** Las formas seleccionadas que se pueden mover (no los conectores,
+        que siguen a las suyas). */
+    function movableSelection(): (RectShape | LineShape)[] {
+      const ids = new Set(selectedIds());
+      return shapes.filter(
+        (s): s is RectShape | LineShape => s.kind !== "connector" && ids.has(s.id),
+      );
+    }
+
+    /** Reemplaza formas por sus versiones nuevas, en un paso de deshacer. */
+    function commitReplaced(changed: (RectShape | LineShape)[]) {
+      const byId = new Map(changed.map((s) => [s.id, s]));
+      commit(shapes.map((s) => byId.get(s.id) ?? s));
+      render();
+    }
+
+    /** Lo que se copia de la selección: sus formas y los conectores que
+        unen dos de ellas (un conector suelto no tendría a qué pegarse). */
+    function copyableSelection(): DiagramShape[] {
+      const chosen = movableSelection();
+      const ids = new Set(chosen.map((s) => s.id));
+      const connectors = shapes.filter(
+        (s) => s.kind === "connector" && ids.has(s.fromId) && ids.has(s.toId),
+      );
+      return [...chosen, ...connectors];
+    }
+
+    /** Pega copias de `source`, corridas una celda de la grilla, y las deja
+        seleccionadas. Devuelve las copias. */
+    function pasteShapes(source: DiagramShape[]): DiagramShape[] {
+      const ids = new Map(source.map((s) => [s.id, newId()]));
+      const copies: DiagramShape[] = source.map((s) => {
+        const id = ids.get(s.id)!;
+        if (s.kind !== "connector") return { ...translatedShape(s, GRID_SIZE, GRID_SIZE), id };
+        return {
+          ...s,
+          id,
+          fromId: ids.get(s.fromId)!,
+          toId: ids.get(s.toId)!,
+          ...(s.mid !== undefined ? { mid: s.mid + GRID_SIZE } : {}),
+        };
+      });
+      commit([...shapes, ...copies]);
+      selectMany(copies.filter((c) => c.kind !== "connector").map((c) => c.id));
+      render();
+      return copies;
+    }
+
+    function copySelected(): boolean {
+      const copy = copyableSelection();
+      if (!copy.length) return false;
+      shapeClipboard = structuredClone(copy);
+      return true;
+    }
+
+    function pasteClipboard(): boolean {
+      if (!shapeClipboard.length) return false;
+      // Lo pegado pasa a ser lo copiado: pegar otra vez sigue en escalera.
+      shapeClipboard = structuredClone(pasteShapes(shapeClipboard));
+      return true;
+    }
+
+    function duplicateSelected() {
+      const copy = copyableSelection();
+      if (copy.length) pasteShapes(copy);
+    }
+
+    function alignSelected(mode: AlignMode) {
+      const items = movableSelection();
+      if (items.length >= 2) commitReplaced(alignedShapes(items, mode));
+    }
+
+    function distributeSelected(axis: "horizontal" | "vertical") {
+      const items = movableSelection();
+      if (items.length >= 3) commitReplaced(distributedShapes(items, axis));
+    }
+
+    /** Teclado con el bloque seleccionado en el documento y formas
+        seleccionadas en el lienzo. `true` si la tecla era para el diagrama
+        (no llega al documento). */
+    function handleKey(event: KeyboardEvent): boolean {
+      if (editingTextId || event.altKey) return false;
+      const ids = selectedIds();
+      if (event.ctrlKey || event.metaKey) {
+        switch (event.key.toLowerCase()) {
+          case "c":
+            return copySelected();
+          case "x":
+            if (!copySelected()) return false;
+            deleteSelected();
+            return true;
+          case "v":
+            return pasteClipboard();
+          case "d":
+            if (!ids.length) return false;
+            duplicateSelected();
+            return true;
+          case "a":
+            if (!ids.length) return false;
+            selectMany(shapes.filter((s) => s.kind !== "connector").map((s) => s.id));
+            render();
+            return true;
+        }
+        return false;
+      }
+      if (!ids.length) return false;
+      const arrows: Record<string, [number, number]> = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      };
+      if (event.key in arrows) {
+        // Una celda de la grilla; con Mayús, una unidad (ajuste fino).
+        const step = event.shiftKey ? 1 : GRID_SIZE;
+        const [x, y] = arrows[event.key];
+        const items = movableSelection();
+        if (!items.length) return false;
+        commitReplaced(items.map((s) => translatedShape(s, x * step, y * step)));
+        return true;
+      }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        deleteSelected();
+        return true;
+      }
+      if (event.key === "Escape") {
+        setSelected(null);
+        render();
+        return true;
+      }
+      return false;
+    }
+    keyHandlers.set(node.attrs.id, handleKey);
 
     // Edición de texto en el lugar (doble clic sobre un rectángulo): un
     // <textarea> encima del rectángulo. Enter confirma, Mayús+Enter salta
@@ -1890,13 +2420,26 @@ function createDiagramNodeView() {
     }
 
     function deleteSelected() {
-      const selected = getSelected();
-      if (!selected) return;
-      if (selected === pendingConnectFrom) pendingConnectFrom = null;
-      commit(withoutShape(shapes, selected));
+      const ids = selectedIds();
+      if (!ids.length) return;
+      if (pendingConnectFrom && ids.includes(pendingConnectFrom)) pendingConnectFrom = null;
+      commit(ids.reduce((rest, id) => withoutShape(rest, id), shapes));
       setSelected(null);
       render();
     }
+
+    /** Tras un comando de la cinta, el foco vuelve al documento (como en
+        Word): así Supr, las flechas y Ctrl+D siguen actuando sobre las
+        formas seleccionadas. Después del cierre del menú, que devuelve el
+        foco a su botón. */
+    const fromRibbon =
+      <A extends unknown[]>(action: (...args: A) => void) =>
+      (...args: A) => {
+        action(...args);
+        setTimeout(() => {
+          if (!editor.isDestroyed) editor.view.focus();
+        }, 0);
+      };
 
     // Puente hacia la pestaña contextual "Diagrama" del ribbon — mismo
     // patrón que CircuitExtension.ts/circuitContext.svelte.ts.
@@ -1907,17 +2450,31 @@ function createDiagramNodeView() {
         const shape = selectedShape();
         return shape?.kind === "rect" && !!symbolDef(shape.figure);
       },
-      rotateSelected,
-      flipSelected,
+      rotateSelected: fromRibbon(rotateSelected),
+      flipSelected: fromRibbon(flipSelected),
       get connectMode() {
         return connectMode;
       },
       toggleConnectMode,
       get canDelete() {
-        return !!getSelected();
+        return selectedIds().length > 0;
       },
-      deleteSelected,
+      deleteSelected: fromRibbon(deleteSelected),
+      get canDuplicate() {
+        return movableSelection().length > 0;
+      },
+      duplicateSelected: fromRibbon(duplicateSelected),
+      get canAlign() {
+        return movableSelection().length >= 2;
+      },
+      alignSelected: fromRibbon(alignSelected),
+      get canDistribute() {
+        return movableSelection().length >= 3;
+      },
+      distributeSelected: fromRibbon(distributeSelected),
       get selected(): DiagramSelection | null {
+        const group = getGroup();
+        if (group.length) return { kind: "multiple", count: group.length };
         const shape = selectedShape();
         if (!shape) return null;
         if (shape.kind === "connector") {
@@ -1963,8 +2520,10 @@ function createDiagramNodeView() {
           // Solo lo que un conector tiene: no coordenadas (salen de sus
           // formas).
           const { orthogonal, text, arrowStart, arrowEnd, dashed } = patch;
+          // Cambiar el trazado vuelve el tramo del medio a automático.
+          const { mid: _mid, ...rest } = shape;
           const next: ConnectorShape = {
-            ...shape,
+            ...(orthogonal !== undefined ? rest : shape),
             ...(text !== undefined ? { text } : {}),
             ...(arrowStart !== undefined ? { arrowStart } : {}),
             ...(arrowEnd !== undefined ? { arrowEnd } : {}),
@@ -1996,6 +2555,8 @@ function createDiagramNodeView() {
         }
         const selected = getSelected();
         if (selected && !shapes.some((s) => s.id === selected)) setSelected(null);
+        const group = getGroup();
+        if (group.length) selectMany(group.filter((id) => shapes.some((s) => s.id === id)));
         render();
         return true;
       },
@@ -2003,6 +2564,10 @@ function createDiagramNodeView() {
         textEditor?.remove();
         endPaletteDrag();
         endConnectDrag();
+        endMarquee();
+        endGroupDrag();
+        endMidDrag();
+        if (keyHandlers.get(node.attrs.id) === handleKey) keyHandlers.delete(node.attrs.id);
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
         unregisterDiagramHandle(dom, handle);
@@ -2011,6 +2576,31 @@ function createDiagramNodeView() {
     };
   };
 }
+
+/** Teclado de los diagramas: con un diagrama seleccionado en el documento
+    y formas seleccionadas en su lienzo, Supr borra las formas (no el
+    bloque), las flechas las mueven, Ctrl+C/X/V/D copian, cortan, pegan y
+    duplican, y Ctrl+A selecciona todas. Extensión aparte con prioridad
+    alta: tiene que ver la tecla antes que el mapa de teclas base del
+    documento, que con el bloque seleccionado lo borraría entero. */
+export const DiagramKeys = Extension.create({
+  name: "diagramKeys",
+  priority: 1000,
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleKeyDown(view, event) {
+            const { selection } = view.state;
+            if (!(selection instanceof NodeSelection)) return false;
+            if (selection.node.type.name !== "diagram") return false;
+            return keyHandlers.get(selection.node.attrs.id)?.(event) ?? false;
+          },
+        },
+      }),
+    ];
+  },
+});
 
 export const Diagram = Node.create({
   name: "diagram",

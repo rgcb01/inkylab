@@ -529,16 +529,23 @@
                 ? (m.diagram.figures[diagramSelection.figure] ??
                     m.diagram.symbols[diagramSelection.figure] ??
                     m.diagram.kinds.rect)
-                : m.diagram.kinds[diagramSelection.kind],
+                : diagramSelection.kind === "multiple"
+                  ? m.diagram.multipleTitle(diagramSelection.count)
+                  : m.diagram.kinds[diagramSelection.kind],
             )
           : m.diagram.name}
         bind:open={openDiagram}
       >
         {#if !diagramSelection}
           <p class="inspector-hint">{m.diagram.noSelection}</p>
+        {:else if diagramSelection.kind === "multiple"}
+          <p class="inspector-hint">{m.diagram.multipleHint}</p>
         {:else if diagramSelection.kind === "connector"}
           {@const c = diagramSelection}
           <p class="inspector-hint">{m.diagram.connectorSelected}</p>
+          {#if c.orthogonal}
+            <p class="inspector-hint">{m.diagram.connectorHint}</p>
+          {/if}
           <PropertyField label={m.diagram.label} for="inspector-diagram-text">
             <TextInput
               id="inspector-diagram-text"

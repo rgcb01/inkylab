@@ -10,7 +10,7 @@
   import { MathBlock } from "./MathBlockExtension";
   import { Calculation } from "./CalculationExtension";
   import { Plot } from "./PlotExtension";
-  import { Diagram } from "./DiagramExtension";
+  import { Diagram, DiagramKeys } from "./DiagramExtension";
   import { Circuit } from "./CircuitExtension";
   import { FreeBody } from "./FreeBodyExtension";
   import { FindReplace } from "./FindReplaceExtension";
@@ -82,6 +82,7 @@
         Calculation,
         Plot,
         Diagram,
+        DiagramKeys,
         Circuit,
         FreeBody,
         FindReplace,

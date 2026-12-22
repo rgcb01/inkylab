@@ -46,7 +46,11 @@ import "./PageStartExtension";
 import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { circuitContext, type CircuitComponentKind } from "./circuitContext.svelte";
 import { freeBodyContext, type FreeBodyItemKind } from "./freeBodyContext.svelte";
-import { diagramContext, DIAGRAM_FIGURES } from "./diagramContext.svelte";
+import {
+  diagramContext,
+  DIAGRAM_ALIGN_MODES,
+  DIAGRAM_FIGURES,
+} from "./diagramContext.svelte";
 import { LIBRARIES } from "./diagramSymbols";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
@@ -833,6 +837,52 @@ export function registerAppCommands() {
       diagramContext.active ? m.reason.notWithSelection : m.reason.notInDiagram,
     execute: () => diagramContext.active?.deleteSelected(),
   });
+
+  // Sin `shortcut`: Ctrl+D lo atiende el teclado del diagrama
+  // (`DiagramKeys`), solo con formas seleccionadas en el lienzo.
+  commandRegistry.register({
+    id: "diagram.duplicate",
+    label: () => m.diagram.duplicate,
+    icon: "duplicate",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canDuplicate ?? false,
+    disabledReason: () =>
+      diagramContext.active ? m.reason.notWithSelection : m.reason.notInDiagram,
+    execute: () => diagramContext.active?.duplicateSelected(),
+  });
+
+  const alignIcons = {
+    left: "alignLeft",
+    center: "alignCenter",
+    right: "alignRight",
+    top: "alignTop",
+    middle: "alignMiddle",
+    bottom: "alignBottom",
+  } as const;
+  for (const mode of DIAGRAM_ALIGN_MODES) {
+    commandRegistry.register({
+      id: `diagram.align.${mode}`,
+      label: () => m.diagram.alignModes[mode],
+      icon: alignIcons[mode],
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: () => diagramContext.active?.canAlign ?? false,
+      disabledReason: () =>
+        diagramContext.active ? m.reason.needsTwoShapes : m.reason.notInDiagram,
+      execute: () => diagramContext.active?.alignSelected(mode),
+    });
+  }
+  for (const axis of ["horizontal", "vertical"] as const) {
+    commandRegistry.register({
+      id: `diagram.distribute.${axis}`,
+      label: () => m.diagram.distributeModes[axis],
+      icon: axis === "horizontal" ? "distributeHorizontal" : "distributeVertical",
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: () => diagramContext.active?.canDistribute ?? false,
+      disabledReason: () =>
+        diagramContext.active ? m.reason.needsThreeShapes : m.reason.notInDiagram,
+      execute: () => diagramContext.active?.distributeSelected(axis),
+    });
+  }
 
   registerRibbonRefinementCommands();
   registerHeaderFooterCommands();

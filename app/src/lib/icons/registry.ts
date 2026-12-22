@@ -43,6 +43,14 @@ import ColumnsPlusLeftIcon from "phosphor-svelte/lib/ColumnsPlusLeftIcon";
 import ColumnsPlusRightIcon from "phosphor-svelte/lib/ColumnsPlusRightIcon";
 import ClipboardIcon from "phosphor-svelte/lib/ClipboardIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
+import AlignLeftIcon from "phosphor-svelte/lib/AlignLeftIcon";
+import AlignRightIcon from "phosphor-svelte/lib/AlignRightIcon";
+import AlignTopIcon from "phosphor-svelte/lib/AlignTopIcon";
+import AlignBottomIcon from "phosphor-svelte/lib/AlignBottomIcon";
+import AlignCenterHorizontalIcon from "phosphor-svelte/lib/AlignCenterHorizontalIcon";
+import AlignCenterVerticalIcon from "phosphor-svelte/lib/AlignCenterVerticalIcon";
+import ArrowsOutLineVerticalIcon from "phosphor-svelte/lib/ArrowsOutLineVerticalIcon";
+import CopySimpleIcon from "phosphor-svelte/lib/CopySimpleIcon";
 import FilePlusIcon from "phosphor-svelte/lib/FilePlusIcon";
 import FloppyDiskBackIcon from "phosphor-svelte/lib/FloppyDiskBackIcon";
 import FloppyDiskIcon from "phosphor-svelte/lib/FloppyDiskIcon";
@@ -91,8 +99,6 @@ import MinusIcon from "phosphor-svelte/lib/MinusIcon";
 import FrameCornersIcon from "phosphor-svelte/lib/FrameCornersIcon";
 import RulerIcon from "phosphor-svelte/lib/RulerIcon";
 import LayoutIcon from "phosphor-svelte/lib/LayoutIcon";
-import AlignTopIcon from "phosphor-svelte/lib/AlignTopIcon";
-import AlignBottomIcon from "phosphor-svelte/lib/AlignBottomIcon";
 import HashIcon from "phosphor-svelte/lib/HashIcon";
 import PrinterIcon from "phosphor-svelte/lib/PrinterIcon";
 import FilePdfIcon from "phosphor-svelte/lib/FilePdfIcon";
@@ -116,6 +122,15 @@ export const iconRegistry = {
   undo: ArrowCounterClockwiseIcon,
   redo: ArrowClockwiseIcon,
   copy: CopyIcon,
+  duplicate: CopySimpleIcon,
+  alignLeft: AlignLeftIcon,
+  alignCenter: AlignCenterVerticalIcon,
+  alignRight: AlignRightIcon,
+  alignTop: AlignTopIcon,
+  alignMiddle: AlignCenterHorizontalIcon,
+  alignBottom: AlignBottomIcon,
+  distributeHorizontal: ArrowsOutLineHorizontalIcon,
+  distributeVertical: ArrowsOutLineVerticalIcon,
   cut: ScissorsIcon,
   paste: ClipboardIcon,
   // Fuente / párrafo

@@ -11,9 +11,9 @@ porción hecha: bibliotecas **Dinámica** y **Control** (ver abajo).
 Quinta porción hecha: biblioteca **Termodinámica** (ver abajo); con
 ella están las seis disciplinas pedidas. Sexta porción hecha:
 conectores con codos a 90°, etiqueta y puntas a elección (ver
-"Conectores" abajo). Pendiente: evitar que un codo atraviese otras
-formas (hoy el ruteo solo mira las dos puntas) y mover a mano el tramo
-del medio.
+"Conectores" abajo). Séptima porción hecha: los conectores esquivan
+las formas y su tramo del medio se corre a mano, y se editan varias
+formas a la vez (ver "Selección múltiple" abajo).
 
 ## Contexto
 
@@ -259,12 +259,79 @@ notación de libro, y se edita con doble clic sobre el conector o en el
 Inspector, que además ofrece "Codos a 90°", "Flecha al inicio", "Flecha
 al final" y "Línea punteada".
 
-Límite conocido: el ruteo solo mira las dos puntas; un codo puede pasar
-por encima de una tercera forma.
+Límite conocido (resuelto en la séptima porción, ver abajo): el ruteo
+solo miraba las dos puntas; un codo podía pasar por encima de una
+tercera forma.
 
 Pruebas: `app/tests/e2e/diagram-connectors.spec.ts` (6). Las pruebas
 anteriores que leían `x1`/`y2` de un conector leen ahora sus puntas con
 un helper que entiende `<line>` y `<polyline>`.
+
+### Selección múltiple y conectores que esquivan (séptima porción)
+
+Lo que más se extrañaba frente a draw.io: mover un circuito armado pieza
+por pieza.
+
+**Selección múltiple.** Un recuadro sobre el lienzo vacío selecciona las
+figuras, símbolos y líneas que quedan enteros adentro; Mayús o Ctrl+clic
+agrega o quita una forma. La selección de varias formas es, como la
+simple, estado de interfaz por id de bloque (`groupByDiagram`), nunca un
+atributo del nodo. Cada forma del grupo se marca con un recuadro
+punteado un poco más grande (el contorno de la propia caja quedaba
+tapado por el borde de un bloque). Con varias formas no hay manijas ni
+puntos de conexión; el Inspector dice cuántas son y qué se puede hacer.
+
+**Mover, borrar, copiar.** Arrastrar una forma del grupo mueve el grupo:
+la que se agarró se ajusta a la grilla y las demás se trasladan lo
+mismo, en un solo paso de deshacer (un clic sin arrastre la deja sola).
+Supr borra la selección y sus conectores. Ctrl+C copia las formas y los
+conectores que unen dos de ellas a un portapapeles interno de la
+aplicación (el del sistema no sabe de formas), compartido entre
+diagramas; Ctrl+V pega corrido una celda, deja lo pegado seleccionado y
+pegar de nuevo sigue en escalera; Ctrl+D (o Duplicar en la cinta) hace
+lo mismo sin tocar el portapapeles. Las flechas mueven una celda; con
+Mayús, una unidad.
+
+**Teclado.** Antes, con una figura seleccionada, Supr borraba el bloque
+entero: la tecla iba al documento, que tenía el bloque como selección.
+Ahora una extensión aparte (`DiagramKeys`, prioridad alta, para ver la
+tecla antes que el mapa de teclas base) pasa la tecla al diagrama cuando
+el bloque es la selección del documento y hay formas seleccionadas en
+su lienzo; si no, la tecla sigue su camino. Un clic en el lienzo deja el
+bloque seleccionado y el foco en el documento (aunque viniera de un
+campo del Inspector), y los comandos del diagrama en la cinta devuelven
+el foco al documento después de cerrar su menú.
+
+**Alinear y Repartir** (grupo Organizar): alinean por el borde o el
+centro de la caja que contiene a todas (como Word y draw.io); Repartir
+deja las de los extremos y pone las demás a igual distancia, en el orden
+de sus centros. Funciones puras (`alignedShapes`, `distributedShapes`).
+Son dos menús chicos con nombre y prioridad 9: con poco ancho se
+compactan antes que Edición. Con siete grupos, la pestaña entera solo
+cabe desplegada en un monitor de 2560 px; a 1920 px Estática ya muestra
+cuatro fichas y su panel "Más".
+
+**Conectores que esquivan.** El trazado de siempre (tramo del medio a
+mitad de camino) se usa si no pasa por ninguna forma. Si pasa, se busca
+el camino ortogonal más corto, con cada codo penalizado (40 unidades,
+para preferir menos codos), sobre la grilla que forman los bordes de las
+otras formas, agrandadas 12 unidades, y las dos puntas (Dijkstra con
+estado nodo y dirección; módulo puro `diagramRouting.ts`). La forma de
+una punta no cuenta como obstáculo si esa punta sale de adentro (un
+nudo, el eje de una polea). Sin camino, queda el trazado de siempre.
+
+**Tramo del medio a mano.** Un conector con codos seleccionado que sale
+y entra por el mismo eje muestra un cuadrito en su tramo del medio;
+arrastrarlo lo corre (ajustado a la grilla) y queda guardado en `mid`
+(x si sale en horizontal, y si en vertical): fijado a mano, ya no
+esquiva solo. Apagar y prender "Codos a 90°" lo vuelve a automático. El
+doble clic sobre el cuadrito sigue editando la etiqueta.
+
+Límites: el recuadro no selecciona conectores sueltos (siguen a sus
+formas); un conector con un solo codo no tiene tramo del medio que
+correr.
+
+Pruebas: `app/tests/e2e/diagram-arrange.spec.ts` (12).
 
 ## Consecuencias
 
