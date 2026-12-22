@@ -349,6 +349,7 @@ export const es = {
 
   ribbon: {
     region: "Cinta de opciones",
+    galleryMore: (label: string) => `Más: ${label}`,
     displayOptions: "Opciones de presentación de la cinta",
     displayOptionsTitle: "Opciones de presentación de la cinta (Ctrl+F1 contrae o expande)",
     quickAccessBar: "Barra de acceso rápido",

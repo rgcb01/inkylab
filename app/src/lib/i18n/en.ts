@@ -341,6 +341,7 @@ export const en: Messages = {
 
   ribbon: {
     region: "Ribbon",
+    galleryMore: (label: string) => `More: ${label}`,
     displayOptions: "Ribbon display options",
     displayOptionsTitle: "Ribbon display options (Ctrl+F1 collapses or expands)",
     quickAccessBar: "Quick access toolbar",

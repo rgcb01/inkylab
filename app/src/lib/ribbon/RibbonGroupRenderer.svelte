@@ -114,6 +114,10 @@
   {:else if cmd.kind === "gallery"}
     {#if mode === "full"}
       <RibbonGallery gallery={cmd} {keytips} />
+    {:else if mode === "compact" && cmd.layout === "tile" && cmd.items.some((i) => i.onDragStart)}
+      <!-- Fichas que se arrastran al lienzo (símbolos de diagrama): un
+           menú de texto perdería el dibujo y el arrastre. -->
+      <RibbonGallery gallery={cmd} {keytips} compact />
     {:else}
       <!-- Galería de notación compacta: el desplegable muestra la primera
            muestra (p. ej. la fracción) en vez de un icono genérico. -->

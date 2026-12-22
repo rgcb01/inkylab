@@ -5,9 +5,9 @@
 Aceptada (2026-12-21). Primera porción hecha: la base del sistema
 (símbolos con puntos de conexión, giro, volteo, etiquetas de libro,
 flechas en líneas, estilo de tinta) y la biblioteca **Estática**.
-Segunda porción hecha: biblioteca **Eléctrica** (ver abajo). Siguen
-pendientes, en este orden: galerías plegables en la cinta (con más
-bibliotecas no caben todas desplegadas); Dinámica y Control;
+Segunda porción hecha: biblioteca **Eléctrica** (ver abajo). Tercera
+porción hecha: galerías compactas en la cinta (ver abajo). Siguen
+pendientes, en este orden: Dinámica y Control;
 Termodinámica; mejoras de flechas (ruteo ortogonal, etiquetas en
 conectores).
 
@@ -142,6 +142,27 @@ tres terminales; un amperímetro girado conserva la A derecha; una
 fuente girada pone la terminal positiva arriba en el punto exacto; el
 extremo de un conductor se engancha exacto a una terminal; axe sin
 violaciones.
+
+### Galerías compactas (tercera porción)
+
+Con varias bibliotecas, la pestaña Diagrama no cabe desplegada. La
+cinta ya pasaba cada grupo por tres modos según el ancho (completo,
+compacto, plegado; `CollapsibleRibbon.svelte`), pero en modo compacto
+una galería se volvía un menú de texto: se perdía el dibujo de cada
+símbolo y el arrastre al lienzo. Ahora, en modo compacto, una galería de
+fichas que se arrastran (`items` con `onDragStart`) se muestra como en
+Word: las primeras cuatro fichas y un botón "Más: <galería>" que abre un
+panel con todas. Las fichas del panel se arrastran igual; el panel se
+cierra al agregar con un clic, en cuanto empieza un arrastre (para
+dejar el lienzo a la vista), con Escape (el foco vuelve al botón), con
+un clic fuera o cuando el foco sale. Las galerías de notación
+matemática no cambian.
+
+Orden de compactación de la pestaña Diagrama: primero Edición
+(prioridad 8; solo pierde los textos), después las bibliotecas
+(prioridad 9) y al final Formas (10).
+
+Pruebas: `app/tests/e2e/ribbon-compact-gallery.spec.ts` (6) a 700 px.
 
 ## Consecuencias
 

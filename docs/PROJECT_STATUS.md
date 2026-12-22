@@ -50,10 +50,18 @@ fallan las 6 capturas de `gallery.spec.ts` sin referencia de Linux),
 `svelte-check` 0 errores, `eslint` limpio, inspección visual de todos los símbolos y de la cinta a 1280 y
 1024 px.
 
-**Siguiente tarea concreta**: galerías plegables en la cinta (una
-galería angosta muestra una fila y un botón que despliega el resto),
-porque con más bibliotecas la pestaña Diagrama ya no cabe. Después
-Dinámica y Control, Termodinámica y mejoras de flechas (ruteo
+Quinta porción hecha (ADR-0016 §Galerías compactas): con poco ancho,
+una galería de símbolos muestra cuatro fichas y un botón "Más" que abre
+un panel con todas, desde el que también se arrastra al lienzo.
+Verificado: `ribbon-compact-gallery.spec.ts` 6/6, Playwright completo
+577/583 (solo las 6 capturas de `gallery.spec.ts`) e inspección visual a
+1024, 900 y 700 px.
+
+**Siguiente tarea concreta**: bibliotecas **Dinámica** (masa, resorte,
+amortiguador, polea, plano inclinado, cuerda, péndulo, vectores de
+velocidad y aceleración) y **Control** (bloque de función de
+transferencia, sumador con signos, punto de bifurcación, flechas de
+señal con etiqueta). Después Termodinámica y mejoras de flechas (ruteo
 ortogonal, etiquetas en conectores). M14 (abajo) sigue en pausa.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
