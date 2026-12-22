@@ -796,6 +796,16 @@ function createDiagramNodeView() {
         const def = symbolDef(shape.figure);
         const at = def?.labelAt ?? { x: 0.5, y: 0 };
         anchor = placedPoint(shape, at.x, at.y);
+        if (def?.labelInside) {
+          // Adentro: centrada en el punto, no girada.
+          return {
+            x: anchor.x - LABEL_W / 2,
+            y: anchor.y - LABEL_H / 2,
+            width: LABEL_W,
+            height: LABEL_H,
+            align: "center",
+          };
+        }
         const cx = shape.x + shape.width / 2;
         const cy = shape.y + shape.height / 2;
         const len = Math.hypot(anchor.x - cx, anchor.y - cy);

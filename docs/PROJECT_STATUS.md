@@ -57,12 +57,21 @@ Verificado: `ribbon-compact-gallery.spec.ts` 6/6, Playwright completo
 577/583 (solo las 6 capturas de `gallery.spec.ts`) e inspección visual a
 1024, 900 y 700 px.
 
-**Siguiente tarea concreta**: bibliotecas **Dinámica** (masa, resorte,
-amortiguador, polea, plano inclinado, cuerda, péndulo, vectores de
-velocidad y aceleración) y **Control** (bloque de función de
-transferencia, sumador con signos, punto de bifurcación, flechas de
-señal con etiqueta). Después Termodinámica y mejoras de flechas (ruteo
-ortogonal, etiquetas en conectores). M14 (abajo) sigue en pausa.
+Sexta porción hecha (ADR-0016 §Bibliotecas Dinámica y Control): masa,
+resorte, amortiguador, polea, cuerda, plano inclinado, techo, péndulo,
+velocidad, aceleración, velocidad angular y ejes; bloque G(s),
+integrador 1/s, ganancia, sumador con signos, punto de bifurcación y
+señal. Etiquetas adentro de masas y bloques. Verificado:
+`diagram-dynamics-control.spec.ts` 10/10, Playwright completo 587/593
+(solo las 6 capturas de `gallery.spec.ts`) e inspección visual del
+lienzo y de la cinta a 1920, 1366 y 700 px.
+
+**Siguiente tarea concreta**: biblioteca **Termodinámica** (cilindro con
+pistón, recipiente o sistema con frontera punteada, turbina, compresor,
+bomba, intercambiador de calor, caldera o fuente de calor, condensador,
+válvula de estrangulamiento, flechas de calor Q̇ y trabajo Ẇ). Después
+mejoras de flechas (ruteo ortogonal, etiquetas en conectores). M14
+(abajo) sigue en pausa.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

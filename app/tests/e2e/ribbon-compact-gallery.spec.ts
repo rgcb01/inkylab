@@ -32,8 +32,13 @@ test("con poco ancho, Eléctrica muestra cuatro fichas y un botón Más", async 
     .first();
   await expect(gallery.locator(".gallery-item")).toHaveCount(4);
   await expect(more(page)).toHaveAttribute("aria-expanded", "false");
-  // Formas, la de figuras básicas, sigue completa.
-  await expect(page.getByRole("button", { name: "Línea", exact: true })).toBeVisible();
+  // A este ancho todas las galerías se compactan y todas siguen a la
+  // vista, cada una con su botón "Más" (nada queda recortado).
+  for (const name of ["Formas", "Estática", "Dinámica", "Eléctrica", "Control"]) {
+    await expect(page.getByRole("button", { name: `Más: ${name}`, exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+  }
 });
 
 test("el panel muestra todas las fichas; un clic agrega el símbolo y lo cierra", async ({

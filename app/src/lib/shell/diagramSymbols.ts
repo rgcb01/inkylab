@@ -26,16 +26,31 @@ import {
 } from "./diagramLibraries/electrical";
 
 export type { LinePreset, SymbolDef, SymbolPrimitive } from "./diagramLibraries/primitives";
+import { DYNAMICS_ITEMS, DYNAMICS_LINES, DYNAMICS_SYMBOLS } from "./diagramLibraries/dynamics";
+import { CONTROL_ITEMS, CONTROL_LINES, CONTROL_SYMBOLS } from "./diagramLibraries/control";
 export { STATICS_ITEMS } from "./diagramLibraries/statics";
 
 /** Bibliotecas en el orden de sus galerías en la cinta. */
-export const LIBRARIES: { id: "statics" | "electrical"; items: string[] }[] = [
+export const LIBRARIES: {
+  id: "statics" | "electrical" | "dynamics" | "control";
+  items: string[];
+}[] = [
   { id: "statics", items: STATICS_ITEMS },
+  { id: "dynamics", items: DYNAMICS_ITEMS },
   { id: "electrical", items: ELECTRICAL_ITEMS },
+  { id: "control", items: CONTROL_ITEMS },
 ];
 
-const SYMBOLS = new Map([...STATICS_SYMBOLS, ...ELECTRICAL_SYMBOLS].map((s) => [s.id, s] as const));
-const LINES = new Map([...STATICS_LINES, ...ELECTRICAL_LINES].map((l) => [l.id, l] as const));
+const SYMBOLS = new Map(
+  [...STATICS_SYMBOLS, ...DYNAMICS_SYMBOLS, ...ELECTRICAL_SYMBOLS, ...CONTROL_SYMBOLS].map(
+    (s) => [s.id, s] as const,
+  ),
+);
+const LINES = new Map(
+  [...STATICS_LINES, ...DYNAMICS_LINES, ...ELECTRICAL_LINES, ...CONTROL_LINES].map(
+    (l) => [l.id, l] as const,
+  ),
+);
 
 export function symbolDef(id: string | undefined): SymbolDef | undefined {
   return id ? SYMBOLS.get(id) : undefined;
@@ -138,6 +153,14 @@ const GREEK: Record<string, string> = {
   Omega: "Ω",
 };
 
+/** Una etiqueta como texto plano (griegas resueltas, sin sub/sup), para
+    las miniaturas de la cinta. */
+export function plainLabel(source: string): string {
+  return parseLabel(source)
+    .map((r) => r.text)
+    .join("");
+}
+
 export type LabelRun = { text: string; kind: "normal" | "sub" | "sup" };
 
 /** Notación mínima de libro para etiquetas, al estilo de LaTeX pero sin
@@ -233,6 +256,7 @@ export function primitiveElements(
         el.setAttribute("text-anchor", "middle");
         el.setAttribute("dominant-baseline", "central");
         el.textContent = p.text;
+        if (p.italic) el.setAttribute("font-style", "italic");
         // Una letra de un libro siempre se lee derecha: se deshace el giro
         // y el volteo del símbolo alrededor de su propio punto.
         const r = placement?.rotation ?? 0;
@@ -277,7 +301,21 @@ export function symbolIcon(id: string, width = 32, height = 24): SVGSVGElement |
     const { width: w, height: h } = def.preview ?? def.size;
     const pad = 4;
     icon.setAttribute("viewBox", `${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}`);
-    icon.append(...primitiveElements(def.draw(w, h), "icon"));
+    const prims = def.draw(w, h).filter((p) => !(p.tag === "text" && p.canvasOnly));
+    // La etiqueta de adentro distingue miniaturas de igual forma
+    // (G(s) e 1/s son el mismo rectángulo).
+    if (def.labelInside && def.defaultLabel) {
+      prims.push({
+        tag: "text",
+        x: def.labelAt.x * w,
+        y: def.labelAt.y * h,
+        text: plainLabel(def.defaultLabel),
+        size: h * 0.6,
+        style: "fill",
+        italic: true,
+      });
+    }
+    icon.append(...primitiveElements(prims, "icon"));
     return icon;
   }
   if (line) {
@@ -285,14 +323,21 @@ export function symbolIcon(id: string, width = 32, height = 24): SVGSVGElement |
     const len = 40;
     const ux = line.dx === 0 ? 0 : Math.sign(line.dx);
     const uy = line.dy === 0 ? 0 : Math.sign(line.dy);
+    // Con etiqueta (v, a, F, L) se la escribe al lado: distingue flechas
+    // de igual forma, como velocidad y aceleración.
+    const label = line.defaultLabel ? plainLabel(line.defaultLabel) : "";
     const x1 = ux ? 0 : len / 2;
-    const y1 = uy ? 0 : len / 4;
+    const y1 = uy ? 0 : label ? len / 2 - 4 : len / 4;
     const x2 = x1 + ux * len;
     const y2 = y1 + uy * (len / 2);
     const angle = Math.atan2(y2 - y1, x2 - x1);
     const prims: SymbolPrimitive[] = [{ tag: "line", x1, y1, x2, y2, style: "ink" }];
     if (line.arrowEnd) prims.push(arrowHead(x2, y2, angle, 6));
     if (line.arrowStart) prims.push(arrowHead(x1, y1, angle + Math.PI, 6));
+    if (label) {
+      const at = uy && !ux ? { x: x1 + 11, y: len / 4 } : { x: len / 2, y: 5 };
+      prims.push({ tag: "text", ...at, text: label, size: 18, style: "fill", italic: true });
+    }
     icon.setAttribute("viewBox", `-4 -4 ${len + 8} ${len / 2 + 8}`);
     icon.append(...primitiveElements(prims, "icon"));
     return icon;

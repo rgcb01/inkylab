@@ -109,9 +109,11 @@ español).
 | **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC, tierra |
 | | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |
 | **Diagrama** (G, contextual) | Formas (10) | Galería: rectángulo, redondeado, elipse, rombo, paralelogramo, texto, línea (clic o arrastrar al lienzo) |
-| | Estática (10) | Galería (ADR-0016): viga, apoyos articulado/rodillo/empotrado, suelo, nudo, fuerza, par, carga distribuida, carga triangular, cota |
-| | Eléctrica (10) | Galería (ADR-0016): resistencia, capacitor, inductor, batería, fuentes de voltaje/corriente/CA, tierra, interruptor, diodo, amperímetro, voltímetro, amplificador operacional, nodo, conductor |
-| | Edición (9) | Conectar (alterna el modo "Conectar"), Girar 90°, Voltear (solo con un símbolo seleccionado), Eliminar forma |
+| | Estática (9) | Galería (ADR-0016): viga, apoyos articulado/rodillo/empotrado, suelo, nudo, fuerza, par, carga distribuida, carga triangular, cota |
+| | Dinámica (9) | Galería (ADR-0016): masa, resorte, amortiguador, polea, cuerda, plano inclinado, techo, péndulo, velocidad, aceleración, velocidad angular, ejes |
+| | Eléctrica (9) | Galería (ADR-0016): resistencia, capacitor, inductor, batería, fuentes de voltaje/corriente/CA, tierra, interruptor, diodo, amperímetro, voltímetro, amplificador operacional, nodo, conductor |
+| | Control (9) | Galería (ADR-0016): bloque G(s), integrador 1/s, ganancia, sumador, punto de bifurcación, señal |
+| | Edición (8) | Conectar (alterna el modo "Conectar"), Girar 90°, Voltear (solo con un símbolo seleccionado), Eliminar forma |
 
 Nuevo, Abrir, Guardar, Guardar como y Cerrar **no** están en Inicio:
 viven en la vista Archivo (pestaña Archivo), en la barra de acceso rápido

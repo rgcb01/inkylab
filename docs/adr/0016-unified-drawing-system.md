@@ -6,8 +6,9 @@ Aceptada (2026-12-21). Primera porción hecha: la base del sistema
 (símbolos con puntos de conexión, giro, volteo, etiquetas de libro,
 flechas en líneas, estilo de tinta) y la biblioteca **Estática**.
 Segunda porción hecha: biblioteca **Eléctrica** (ver abajo). Tercera
-porción hecha: galerías compactas en la cinta (ver abajo). Siguen
-pendientes, en este orden: Dinámica y Control;
+porción hecha: galerías compactas en la cinta (ver abajo). Cuarta
+porción hecha: bibliotecas **Dinámica** y **Control** (ver abajo).
+Siguen pendientes, en este orden:
 Termodinámica; mejoras de flechas (ruteo ortogonal, etiquetas en
 conectores).
 
@@ -163,6 +164,38 @@ Orden de compactación de la pestaña Diagrama: primero Edición
 (prioridad 9) y al final Formas (10).
 
 Pruebas: `app/tests/e2e/ribbon-compact-gallery.spec.ts` (6) a 700 px.
+
+### Bibliotecas Dinámica y Control (cuarta porción)
+
+**Dinámica** (figuras de Hibbeler, Beer–Johnston, Meriam): masa (con la
+*m* adentro), resorte (*k*), amortiguador (*c*), polea (eje y cuatro
+puntos de tangencia), cuerda (línea sin puntas), plano inclinado con su
+arco de ángulo (*θ*), techo o soporte rayado, péndulo (*L*), velocidad
+(*v*) y aceleración (*a*) como flechas, velocidad angular (*ω*, el mismo
+arco que el par de Estática) y ejes coordenados *x*, *y*.
+
+**Control** (diagramas de bloques de Ogata, Nise, Dorf): bloque G(s),
+integrador 1/s, ganancia (triángulo con *K*), sumador (círculo con ×,
+signo + en la entrada izquierda y − en la de abajo, la realimentación
+negativa del libro; girar o voltear lo adapta), punto de bifurcación y
+señal (flecha).
+
+Cambios de base:
+- `labelInside`: la etiqueta va adentro, centrada en `labelAt` (masa,
+  bloques, ganancia), y se edita ahí con doble clic.
+- Primitiva `text` con `italic` y `canvasOnly`.
+- Las miniaturas de la cinta muestran la etiqueta por defecto de los
+  símbolos con etiqueta interior y de las flechas (G(s) e 1/s, *v* y *a*
+  serían iguales sin ella). El texto que se ve en una miniatura forma
+  parte del nombre del botón ("Bloque G(s)", "Integrador 1/s"), como
+  pide WCAG 2.5.3 (axe `label-content-name-mismatch`); las letras de
+  los ejes van solo en el lienzo.
+
+Orden de las galerías: Formas, Estática, Dinámica, Eléctrica, Control.
+A 1366 px caben todas desplegadas; a 700 px todas se compactan con su
+botón "Más" y siguen a la vista.
+
+Pruebas: `app/tests/e2e/diagram-dynamics-control.spec.ts` (10).
 
 ## Consecuencias
 

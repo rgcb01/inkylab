@@ -13,7 +13,19 @@ export type SymbolPrimitive =
   | { tag: "circle"; cx: number; cy: number; r: number; style: SymbolStyle }
   | { tag: "polygon"; points: { x: number; y: number }[]; style: SymbolStyle }
   | { tag: "path"; d: string; style: SymbolStyle }
-  | { tag: "text"; x: number; y: number; text: string; size: number; style: SymbolStyle };
+  | {
+      tag: "text";
+      x: number;
+      y: number;
+      text: string;
+      size: number;
+      style: SymbolStyle;
+      /** Cursiva, como una variable (los ejes x, y). */
+      italic?: boolean;
+      /** Solo en el lienzo, no en la miniatura de la cinta (ahí el texto
+          visible debe estar en el nombre del botón, WCAG 2.5.3). */
+      canvasOnly?: boolean;
+    };
 export type SymbolStyle = "ink" | "solid" | "fill" | "hatch";
 
 export type SymbolDef = {
@@ -29,6 +41,9 @@ export type SymbolDef = {
       etiqueta se aleja del centro en esa dirección y nunca gira. */
   labelAt: { x: number; y: number };
   defaultLabel?: string;
+  /** La etiqueta va adentro, centrada en `labelAt` (la "m" de una masa,
+      la "G(s)" de un bloque), en vez de afuera. */
+  labelInside?: boolean;
 };
 
 /** Ítems de línea de una biblioteca (fuerza, cota): son líneas con
