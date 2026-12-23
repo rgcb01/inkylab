@@ -945,9 +945,10 @@
   /* Los valores de la forma se editan en el Inspector (como circuito y
      cuerpo libre); en el bloque solo queda el lienzo y, al escribir en un
      rectángulo, su editor de texto encima. */
+  /* El ancho máximo es el del lienzo de cada diagrama (en línea, ADR-0016
+     §Tamaño del lienzo): a tamaño natural, o más chico si no cabe. */
   .editor-slot :global(.diagram-stage) {
     position: relative;
-    max-width: 560px;
   }
   .editor-slot :global(.diagram-text-box) {
     pointer-events: none;
@@ -988,7 +989,6 @@
   .editor-slot :global(.diagram-canvas) {
     display: block;
     width: 100%;
-    max-width: 560px;
     height: auto;
   }
   .editor-slot :global(.diagram-border) {
@@ -1199,6 +1199,21 @@
     pointer-events: none;
   }
   /* Caja entera de un grupo (Agrupar) seleccionado. */
+  /* Manijas del lienzo: agrandarlo o achicarlo arrastrando su borde. */
+  .editor-slot :global(.diagram-canvas-handle) {
+    fill: var(--document-page-bg);
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+  }
+  .editor-slot :global(.diagram-canvas-handle-e) {
+    cursor: ew-resize;
+  }
+  .editor-slot :global(.diagram-canvas-handle-s) {
+    cursor: ns-resize;
+  }
+  .editor-slot :global(.diagram-canvas-handle-se) {
+    cursor: nwse-resize;
+  }
   /* Guía de alineación al arrastrar (ADR-0016 §Guías de alineación). */
   .editor-slot :global(.diagram-guide) {
     stroke: var(--document-accent);

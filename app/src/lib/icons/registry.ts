@@ -43,6 +43,7 @@ import ColumnsPlusLeftIcon from "phosphor-svelte/lib/ColumnsPlusLeftIcon";
 import ColumnsPlusRightIcon from "phosphor-svelte/lib/ColumnsPlusRightIcon";
 import ClipboardIcon from "phosphor-svelte/lib/ClipboardIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
+import CornersInIcon from "phosphor-svelte/lib/CornersInIcon";
 import LinkBreakIcon from "phosphor-svelte/lib/LinkBreakIcon";
 import FilePngIcon from "phosphor-svelte/lib/FilePngIcon";
 import FileSvgIcon from "phosphor-svelte/lib/FileSvgIcon";
@@ -131,6 +132,7 @@ export const iconRegistry = {
   undo: ArrowCounterClockwiseIcon,
   redo: ArrowClockwiseIcon,
   copy: CopyIcon,
+  fitCanvas: CornersInIcon,
   unglue: LinkBreakIcon,
   exportImage: ExportIcon,
   exportSvg: FileSvgIcon,

@@ -300,6 +300,7 @@ export const en: Messages = {
     needsThreeShapes: "Select at least three shapes (box or Shift+click)",
     needsGroupable: "Select two or more shapes that are not already a group",
     needsGroup: "Select a group",
+    needsDrawing: "The diagram is empty",
     needsGlued: "Select a shape glued to another",
     notHere: "Not possible at this position",
     noPageNumbers: "The document has no page numbers",
@@ -557,9 +558,14 @@ export const en: Messages = {
     },
     grouping: "Grouping",
     unglue: "Unglue",
+    canvasGroup: "Canvas",
+    fitCanvas: "Fit to drawing",
+    canvasWidth: "Canvas width",
+    canvasHeight: "Canvas height",
+    canvasHint:
+      "You can also drag the canvas's right edge, bottom edge or corner. It never gets smaller than the drawing.",
     gluedTo: (names: string) =>
       `Glued to ${names}: it follows when that moves. Drag it away or use Unglue (Arrange, Grouping) to release it.`,
-    exportGroup: "Image",
     exportImage: "Export image",
     exportAs: { svg: "Export as SVG", png: "Export as PNG" },
     exportName: (title: string) => `${title} - diagram`,

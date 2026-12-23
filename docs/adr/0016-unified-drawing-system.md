@@ -19,7 +19,8 @@ orden y grupos" abajo). Novena porción hecha: exportar un diagrama como
 imagen SVG o PNG (ver "Exportar como imagen" abajo). Décima porción
 hecha: pegado de una forma a otra (ver "Pegado" abajo). Undécima
 porción hecha: guías de alineación al arrastrar (ver "Guías de
-alineación" abajo).
+alineación" abajo). Duodécima porción hecha: tamaño del lienzo a medida
+(ver "Tamaño del lienzo" abajo).
 
 ## Contexto
 
@@ -382,7 +383,7 @@ Pruebas: `app/tests/e2e/diagram-text-order-group.spec.ts` (7).
 
 ### Exportar como imagen (novena porción)
 
-El grupo Imagen de la pestaña Diagrama tiene el menú **Exportar imagen**
+El grupo Lienzo (antes Imagen) de la pestaña Diagrama tiene el menú **Exportar imagen**
 con dos comandos: Exportar como SVG (vectorial, para un informe, una
 presentación o editarlo en otro programa) y Exportar como PNG (al triple
 del tamaño del dibujo, nítido al imprimir, sobre blanco como la hoja).
@@ -469,6 +470,34 @@ el enganche a ángulos). Función pura `alignToOthers` en
 `diagramGuides.ts`. La imagen exportada no lleva las guías.
 
 Pruebas: `app/tests/e2e/diagram-guides.spec.ts` (3).
+
+### Tamaño del lienzo (duodécima porción)
+
+Cada diagrama guarda su ancho y alto (atributos `width` y `height` del
+nodo, en unidades; 1 unidad = 1 px a tamaño natural). Uno anterior no
+los tiene y mide 560 × 360, como siempre. Se cambian de tres maneras:
+
+- En el Inspector, sin ninguna forma seleccionada: Ancho del lienzo y
+  Alto del lienzo.
+- Arrastrando las manijas del borde derecho, del de abajo o de la
+  esquina, que aparecen con el bloque seleccionado y ninguna forma.
+- Con **Ajustar al dibujo** (grupo Lienzo de la cinta): corre el dibujo
+  para dejar dos celdas de margen arriba y a la izquierda y deja el
+  lienzo justo alrededor, con otras dos abajo y a la derecha.
+
+Siempre en la grilla (múltiplos de 20), entre 160 × 100 y 2000 × 3000, y
+nunca más chico que lo dibujado: achicar no recorta ni borra nada. Cada
+cambio es un paso de deshacer. El lienzo se ve a tamaño natural; si es
+más ancho que la columna de texto, se achica entero para caber, con las
+mismas proporciones (y la imagen exportada sale a su tamaño). Achicar
+desde la izquierda o desde arriba no se ofrece: Ajustar al dibujo cubre
+ese caso sin mover coordenadas a mano.
+
+**Cinta.** Ajustar al dibujo y Exportar imagen comparten el grupo Lienzo
+(prioridad 8): un grupo aparte para cada uno no cabía a 1024 px sin
+recoger las bibliotecas.
+
+Pruebas: `app/tests/e2e/diagram-canvas.spec.ts` (7).
 
 ## Consecuencias
 

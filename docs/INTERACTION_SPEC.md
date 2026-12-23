@@ -83,7 +83,9 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
   de otra forma queda pegado y la sigue; arrastrarlo lejos lo despega
   (ADR-0016 §Pegado). Al arrastrar, cerca del borde o del centro de otra
   forma se alinea exacto y lo muestra una guía punteada (ADR-0016 §Guías
-  de alineación). Mayús o Ctrl+clic agrega o quita una forma; un
+  de alineación). Con el bloque seleccionado y ninguna forma, las
+  manijas del borde derecho, del de abajo y de la esquina cambian el
+  tamaño del lienzo (ADR-0016 §Tamaño del lienzo). Mayús o Ctrl+clic agrega o quita una forma; un
   recuadro sobre el lienzo vacío selecciona lo que queda adentro. Los
   comandos del diagrama en la cinta, incluidos los de un menú (Alinear,
   Orden, Grupos), devuelven el foco al documento. Sin formas seleccionadas,

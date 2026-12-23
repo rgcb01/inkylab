@@ -185,7 +185,7 @@ test("copiar la viga con su apoyo pega la copia del apoyo a la copia de la viga"
 test("el aviso de pegado no tiene violaciones de accesibilidad", async ({ page }) => {
   await pinGluedToBeam(page);
   const results = await new AxeBuilder({ page })
-    .include('[role="complementary"]')
+    .include(".inspector")
     .include(".editor-slot.active")
     .analyze();
   expect(results.violations).toEqual([]);

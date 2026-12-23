@@ -307,6 +307,7 @@ export const es = {
     needsThreeShapes: "Seleccioná al menos tres formas (recuadro o Mayús+clic)",
     needsGroupable: "Seleccioná dos o más formas que no sean ya un grupo",
     needsGroup: "Seleccioná un grupo",
+    needsDrawing: "El diagrama está vacío",
     needsGlued: "Seleccioná una forma pegada a otra",
     notHere: "No se puede en esta posición",
     noPageNumbers: "El documento no tiene números de página",
@@ -566,9 +567,14 @@ export const es = {
     },
     grouping: "Grupos",
     unglue: "Despegar",
+    canvasGroup: "Lienzo",
+    fitCanvas: "Ajustar al dibujo",
+    canvasWidth: "Ancho del lienzo",
+    canvasHeight: "Alto del lienzo",
+    canvasHint:
+      "También podés arrastrar el borde derecho, el de abajo o la esquina del lienzo. Nunca queda más chico que lo dibujado.",
     gluedTo: (names: string) =>
       `Pegado a ${names}: lo sigue al moverlo. Arrastralo lejos o usá Despegar (Organizar, Grupos) para soltarlo.`,
-    exportGroup: "Imagen",
     exportImage: "Exportar imagen",
     exportAs: { svg: "Exportar como SVG", png: "Exportar como PNG" },
     exportName: (title: string) => `${title} - diagrama`,

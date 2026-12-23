@@ -625,11 +625,14 @@ export function ribbonTabs(): TabSpec[] {
             },
           ],
         },
+        // Lienzo: su tamaño y sacarlo como imagen. Un solo grupo para que
+        // con poco ancho se recoja en un solo menú.
         {
-          id: "diagram-export",
-          label: m.diagram.exportGroup,
+          id: "diagram-canvas",
+          label: m.diagram.canvasGroup,
           priority: 8,
           items: [
+            { command: "diagram.fitCanvas", size: "large" },
             {
               menu: "diagram.menu.export",
               label: m.diagram.exportImage,

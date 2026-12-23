@@ -124,9 +124,17 @@ todas las pruebas de diagramas (142), Playwright completo 633/639 sin
 contar las 6 capturas de `gallery.spec.ts` (sin referencia en Linux) e
 inspección visual de la guía.
 
-**Siguiente tarea concreta**: por definir con el usuario. Candidatas:
-más símbolos por biblioteca; retomar M14 (abajo, en pausa) sobre el
-dibujo nuevo.
+Decimocuarta porción hecha (ADR-0016 §Tamaño del lienzo): cada
+diagrama tiene su ancho y alto, que se cambian en el Inspector,
+arrastrando el borde del lienzo o con Ajustar al dibujo; nunca recorta
+lo dibujado. Verificado: `diagram-canvas.spec.ts` 7/7, pruebas de
+diagramas y de la cinta, Playwright completo 640/646 sin contar las 6
+capturas de `gallery.spec.ts` (sin referencia en Linux) e inspección
+visual.
+
+**Siguiente tarea concreta**: curvas y gráficas de libro (ejes, puntos,
+curvas entre ellos, zonas sombreadas), que el usuario dejó para después
+del tamaño del lienzo; luego giro libre de los símbolos.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

@@ -116,7 +116,7 @@ español).
 | | Termodinámica (9) | Galería (ADR-0016): cilindro con pistón, frontera del sistema, recipiente, turbina, compresor, bomba, intercambiador de calor, válvula, depósito térmico, máquina térmica, calor Q̇, trabajo Ẇ, flujo ṁ |
 | | Edición (10) | Conectar (alterna el modo "Conectar"), Girar 90°, Voltear (solo con un símbolo seleccionado), Duplicar, Eliminar forma (borra toda la selección) |
 | | Organizar (8) | Menús chicos con nombre (ADR-0016 §Selección múltiple, §Texto, orden y grupos): Alinear (izquierda, centro horizontal, derecha, arriba, centro vertical, abajo, con dos o más formas; Repartir en horizontal y en vertical, con tres o más), Orden (Traer al frente, Traer adelante, Enviar atrás, Enviar al fondo) y Grupos (Agrupar, Desagrupar, Despegar; ADR-0016 §Pegado) |
-| | Imagen (8) | Menú grande Exportar imagen: Exportar como SVG, Exportar como PNG (ADR-0016 §Exportar como imagen) |
+| | Lienzo (8) | Ajustar al dibujo (ADR-0016 §Tamaño del lienzo) y menú grande Exportar imagen: Exportar como SVG, Exportar como PNG (ADR-0016 §Exportar como imagen) |
 
 Nuevo, Abrir, Guardar, Guardar como y Cerrar **no** están en Inicio:
 viven en la vista Archivo (pestaña Archivo), en la barra de acceso rápido

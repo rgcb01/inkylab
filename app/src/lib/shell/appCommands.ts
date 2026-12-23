@@ -918,6 +918,15 @@ export function registerAppCommands() {
     disabledReason: () => (diagramContext.active ? m.reason.needsGlued : m.reason.notInDiagram),
     execute: () => diagramContext.active?.unglueSelected(),
   });
+  commandRegistry.register({
+    id: "diagram.fitCanvas",
+    label: () => m.diagram.fitCanvas,
+    icon: "fitCanvas",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canFitCanvas ?? false,
+    disabledReason: () => (diagramContext.active ? m.reason.needsDrawing : m.reason.notInDiagram),
+    execute: () => diagramContext.active?.fitCanvas(),
+  });
   // Exportar el diagrama como imagen: también en el navegador (descarga).
   for (const format of ["svg", "png"] as const) {
     commandRegistry.register({

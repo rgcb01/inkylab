@@ -321,8 +321,48 @@ function boxFigure(shape: RectShape): Figure {
 
 export type DiagramShape = RectShape | LineShape | ConnectorShape;
 
-const VIEW_W = 560;
-const VIEW_H = 360;
+/** Tamaño del lienzo de un diagrama, en unidades (1 unidad = 1 px a
+    tamaño natural). Cada diagrama tiene el suyo (ADR-0016 §Tamaño del
+    lienzo); sin los atributos, el de siempre. */
+export const DEFAULT_CANVAS = { width: 560, height: 360 };
+/** Límites del tamaño del lienzo: más chico no sirve; más grande que esto
+    ya no cabe en ninguna hoja ni a la mitad de escala. */
+export const CANVAS_MIN = { width: 160, height: 100 };
+export const CANVAS_MAX = { width: 2000, height: 3000 };
+
+/** Ancho y alto del lienzo: en la grilla, dentro de los límites y nunca
+    menos que `atLeast` (lo dibujado, que no se recorta). */
+export function canvasSize(
+  width: number,
+  height: number,
+  atLeast: { width: number; height: number } = { width: 0, height: 0 },
+): { width: number; height: number } {
+  const fit = (v: number, min: number, max: number, content: number) => {
+    const n = Number.isFinite(v) ? v : min;
+    const lower = Math.max(min, Math.ceil(content / GRID_SIZE) * GRID_SIZE);
+    return Math.min(Math.max(Math.round(n / GRID_SIZE) * GRID_SIZE, lower), Math.max(max, lower));
+  };
+  return {
+    width: fit(width, CANVAS_MIN.width, CANVAS_MAX.width, atLeast.width),
+    height: fit(height, CANVAS_MIN.height, CANVAS_MAX.height, atLeast.height),
+  };
+}
+
+/** Hasta dónde llega lo dibujado (borde derecho y de abajo). */
+export function drawingExtent(shapes: readonly DiagramShape[]): { width: number; height: number } {
+  let width = 0;
+  let height = 0;
+  for (const s of shapes) {
+    if (s.kind === "rect") {
+      width = Math.max(width, s.x + s.width);
+      height = Math.max(height, s.y + s.height);
+    } else if (s.kind === "line") {
+      width = Math.max(width, s.x1, s.x2);
+      height = Math.max(height, s.y1, s.y2);
+    }
+  }
+  return { width, height };
+}
 /** Tamaño de la grilla (unidades del diagrama): el rectángulo por defecto
     (40, 40, 160×100) cae justo en ella a propósito, para que el primer
     diagrama ya se vea alineado. */
@@ -338,6 +378,7 @@ export function freeSlot(
   existing: readonly DiagramShape[],
   width: number,
   height: number,
+  canvas: { width: number; height: number } = DEFAULT_CANVAS,
 ): { x: number; y: number } {
   const margin = GRID_SIZE;
   const boxes = existing.flatMap((shape) => {
@@ -355,8 +396,8 @@ export function freeSlot(
     return [];
   });
   const start = 2 * GRID_SIZE;
-  for (let y = start; y + height <= VIEW_H - GRID_SIZE; y += GRID_SIZE) {
-    for (let x = start; x + width <= VIEW_W - GRID_SIZE; x += GRID_SIZE) {
+  for (let y = start; y + height <= canvas.height - GRID_SIZE; y += GRID_SIZE) {
+    for (let x = start; x + width <= canvas.width - GRID_SIZE; x += GRID_SIZE) {
       const clear = boxes.every(
         (b) =>
           x + width + margin <= b.x0 ||
@@ -533,6 +574,9 @@ function translatedShape<T extends RectShape | LineShape>(shape: T, dx: number, 
   };
 }
 
+/** Borde del lienzo que se arrastra: derecho, de abajo o la esquina. */
+type CanvasEdge = "e" | "s" | "se";
+
 /** La caja que encierra varias cajas. */
 function unionBox(boxes: { x: number; y: number; width: number; height: number }[]) {
   const x0 = Math.min(...boxes.map((b) => b.x));
@@ -699,6 +743,15 @@ function createDiagramNodeView() {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
     let shapes = parseShapes(node.attrs.shapes);
+    /** Tamaño del lienzo guardado en el nodo (ADR-0016 §Tamaño del lienzo). */
+    const storedCanvas = () =>
+      canvasSize(
+        Number(node.attrs.width ?? DEFAULT_CANVAS.width),
+        Number(node.attrs.height ?? DEFAULT_CANVAS.height),
+      );
+    let canvas = storedCanvas();
+    /** El bloque está seleccionado en el documento: se ven las manijas del lienzo. */
+    let blockSelected = false;
     const getSelected = () => selectionByDiagram.get(node.attrs.id) ?? null;
     const getGroup = () => groupByDiagram.get(node.attrs.id) ?? [];
     /** Selecciona UNA forma (o ninguna): deshace cualquier grupo. */
@@ -755,12 +808,19 @@ function createDiagramNodeView() {
 
     const svg = document.createElementNS(svgNS, "svg") as SVGSVGElement;
     svg.setAttribute("class", "diagram-canvas");
-    svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
+    /** Lleva el tamaño del lienzo al SVG: a tamaño natural, salvo que no
+        quepa en el ancho de la columna (ahí se achica entero). */
+    function applyCanvasSize(size: { width: number; height: number }) {
+      svg.setAttribute("viewBox", `0 0 ${size.width} ${size.height}`);
+      svg.style.maxWidth = `${size.width}px`;
+      stage.style.maxWidth = `${size.width}px`;
+    }
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", m.diagram.name);
 
     stage.append(svg);
     dom.append(stage);
+    applyCanvasSize(canvas);
 
     /** Guarda las formas nuevas en el documento (un paso de deshacer), con
         los pegados asentados: las formas pegadas siguen a sus madres
@@ -836,16 +896,16 @@ function createDiagramNodeView() {
       const gridBg = document.createElementNS(svgNS, "rect");
       gridBg.setAttribute("x", "0.5");
       gridBg.setAttribute("y", "0.5");
-      gridBg.setAttribute("width", String(VIEW_W - 1));
-      gridBg.setAttribute("height", String(VIEW_H - 1));
+      gridBg.setAttribute("width", String(canvas.width - 1));
+      gridBg.setAttribute("height", String(canvas.height - 1));
       gridBg.setAttribute("fill", `url(#${gridPatternId})`);
       svg.appendChild(gridBg);
 
       const border = document.createElementNS(svgNS, "rect");
       border.setAttribute("x", "0.5");
       border.setAttribute("y", "0.5");
-      border.setAttribute("width", String(VIEW_W - 1));
-      border.setAttribute("height", String(VIEW_H - 1));
+      border.setAttribute("width", String(canvas.width - 1));
+      border.setAttribute("height", String(canvas.height - 1));
       border.setAttribute("class", "diagram-border");
       svg.appendChild(border);
 
@@ -1089,6 +1149,27 @@ function createDiagramNodeView() {
         bounds.setAttribute("height", String(y1 - y0));
         bounds.setAttribute("class", "diagram-group-bounds");
         svg.appendChild(bounds);
+      }
+
+      // Manijas del lienzo (ADR-0016 §Tamaño del lienzo): con el bloque
+      // seleccionado y ninguna forma, en el borde derecho, el de abajo y la
+      // esquina, para agrandarlo o achicarlo arrastrando.
+      if (!cleanRender && blockSelected && !currentSelection && !group.size && !connectMode) {
+        const spots: [CanvasEdge, number, number][] = [
+          ["e", canvas.width, canvas.height / 2],
+          ["s", canvas.width / 2, canvas.height],
+          ["se", canvas.width, canvas.height],
+        ];
+        for (const [edge, x, y] of spots) {
+          const h = document.createElementNS(svgNS, "rect");
+          h.setAttribute("x", String(x - 10));
+          h.setAttribute("y", String(y - 10));
+          h.setAttribute("width", "10");
+          h.setAttribute("height", "10");
+          h.setAttribute("class", `diagram-canvas-handle diagram-canvas-handle-${edge}`);
+          h.setAttribute("data-canvas-handle", edge);
+          svg.appendChild(h);
+        }
       }
 
       // Guías de alineación (ADR-0016 §Guías de alineación), mientras se
@@ -1945,6 +2026,12 @@ function createDiagramNodeView() {
         );
         return;
       }
+      const canvasHandle = (event.target as Element).closest("[data-canvas-handle]");
+      if (canvasHandle && event.button === 0) {
+        event.preventDefault();
+        startCanvasResize(event, canvasHandle.getAttribute("data-canvas-handle") as CanvasEdge);
+        return;
+      }
       const midHandle = (event.target as Element).closest("[data-connector-mid]");
       if (midHandle && !connectMode && event.button === 0) {
         event.preventDefault();
@@ -2476,10 +2563,10 @@ function createDiagramNodeView() {
           height: Math.max(shape.height, 24),
         };
       } else box = labelBox(shape);
-      ta.style.left = pct(box.x, VIEW_W);
-      ta.style.top = pct(box.y, VIEW_H);
-      ta.style.width = pct(box.width, VIEW_W);
-      ta.style.height = pct(box.height, VIEW_H);
+      ta.style.left = pct(box.x, canvas.width);
+      ta.style.top = pct(box.y, canvas.height);
+      ta.style.width = pct(box.width, canvas.width);
+      ta.style.height = pct(box.height, canvas.height);
       if (!inside) ta.classList.add("diagram-label-editor");
       applyTextStyle(ta, shape, inside ? 13 : 15, !inside);
       ta.addEventListener("keydown", (event) => {
@@ -2772,7 +2859,7 @@ function createDiagramNodeView() {
         }
       } else {
         const { width, height } = itemSize(item);
-        const { x, y } = freeSlot(shapes, width, height);
+        const { x, y } = freeSlot(shapes, width, height, canvas);
         shape = itemShape(item, id, x, y);
       }
       commit([...shapes, shape]);
@@ -2785,8 +2872,8 @@ function createDiagramNodeView() {
     function dropPosition(center: { x: number; y: number }, width: number, height: number) {
       const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), Math.max(0, max));
       return {
-        x: clamp(snap(center.x - width / 2), VIEW_W - width),
-        y: clamp(snap(center.y - height / 2), VIEW_H - height),
+        x: clamp(snap(center.x - width / 2), canvas.width - width),
+        y: clamp(snap(center.y - height / 2), canvas.height - height),
       };
     }
 
@@ -2853,6 +2940,98 @@ function createDiagramNodeView() {
           if (!editor.isDestroyed) editor.view.focus();
         }, 0);
       };
+
+    /** Guarda el tamaño del lienzo (y, si cambian, las formas) en el
+        documento, en un paso de deshacer. */
+    function commitCanvas(size: { width: number; height: number }, next = shapes) {
+      const pos = getPos();
+      if (typeof pos !== "number") return;
+      shapes = next;
+      canvas = size;
+      editor.view.dispatch(
+        editor.view.state.tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          shapes: JSON.stringify(next),
+          width: size.width,
+          height: size.height,
+        }),
+      );
+    }
+
+    /** Tamaño del lienzo pedido (Inspector o manijas), ajustado a la
+        grilla y sin recortar nada de lo dibujado. */
+    function setCanvasSize(width: number, height: number) {
+      const size = canvasSize(width, height, drawingExtent(shapes));
+      if (size.width === canvas.width && size.height === canvas.height) {
+        render();
+        return;
+      }
+      commitCanvas(size);
+      applyCanvasSize(size);
+      render();
+    }
+
+    /** Lienzo justo alrededor del dibujo: lo corre para dejar dos celdas
+        de margen arriba y a la izquierda, y otras dos abajo y a la derecha. */
+    function fitCanvas() {
+      const items = shapes.filter((s): s is RectShape | LineShape => s.kind !== "connector");
+      if (!items.length) return;
+      const box = unionBox(items.map(shapeBounds));
+      const margin = 2 * GRID_SIZE;
+      const dx = margin - Math.floor(box.x / GRID_SIZE) * GRID_SIZE;
+      const dy = margin - Math.floor(box.y / GRID_SIZE) * GRID_SIZE;
+      const moved = shapes.map((s) => (s.kind === "connector" ? s : translatedShape(s, dx, dy)));
+      const extent = drawingExtent(moved);
+      const size = canvasSize(extent.width + margin, extent.height + margin, extent);
+      commitCanvas(size, moved);
+      applyCanvasSize(size);
+      render();
+    }
+
+    let canvasDrag:
+      | { edge: CanvasEdge; start: Point; size: { width: number; height: number } }
+      | undefined;
+
+    function startCanvasResize(event: MouseEvent, edge: CanvasEdge) {
+      canvasDrag = { edge, start: clientToSvg(svg, event.clientX, event.clientY), size: canvas };
+      window.addEventListener("mousemove", onCanvasMove);
+      window.addEventListener("mouseup", onCanvasUp);
+    }
+
+    function draggedCanvas(event: MouseEvent) {
+      const drag = canvasDrag!;
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      const dx = drag.edge === "s" ? 0 : p.x - drag.start.x;
+      const dy = drag.edge === "e" ? 0 : p.y - drag.start.y;
+      return canvasSize(drag.size.width + dx, drag.size.height + dy, drawingExtent(shapes));
+    }
+
+    const onCanvasMove = (event: MouseEvent) => {
+      if (!canvasDrag) return;
+      // Vista previa: el SVG cambia de tamaño, pero las coordenadas del
+      // arrastre se miden contra el lienzo del comienzo (el SVG no se
+      // reescala mientras crece, porque el tamaño natural es 1:1).
+      canvas = draggedCanvas(event);
+      applyCanvasSize(canvas);
+      renderShapes();
+    };
+
+    const onCanvasUp = (event: MouseEvent) => {
+      if (!canvasDrag) return;
+      const size = draggedCanvas(event);
+      const before = canvasDrag.size;
+      endCanvasResize();
+      canvas = before;
+      if (size.width !== before.width || size.height !== before.height) commitCanvas(size);
+      applyCanvasSize(canvas);
+      render();
+    };
+
+    function endCanvasResize() {
+      canvasDrag = undefined;
+      window.removeEventListener("mousemove", onCanvasMove);
+      window.removeEventListener("mouseup", onCanvasUp);
+    }
 
     /** Exporta el diagrama como imagen (ADR-0016 §Exportar como imagen):
         lo dibuja un instante sin selección, toma la imagen y lo vuelve a
@@ -2927,6 +3106,14 @@ function createDiagramNodeView() {
       },
       unglueSelected: fromRibbon(unglueSelected),
       exportImage,
+      get canvas() {
+        return canvas;
+      },
+      setCanvasSize,
+      get canFitCanvas() {
+        return shapes.some((s) => s.kind !== "connector");
+      },
+      fitCanvas: fromRibbon(fitCanvas),
       get selected(): DiagramSelection | null {
         const group = getGroup();
         if (group.length) {
@@ -3040,6 +3227,10 @@ function createDiagramNodeView() {
         if (updatedNode.type.name !== node.type.name) return false;
         node = updatedNode;
         shapes = parseShapes(node.attrs.shapes);
+        if (!canvasDrag) {
+          canvas = storedCanvas();
+          applyCanvasSize(canvas);
+        }
         if (pendingConnectFrom && !shapes.some((s) => s.id === pendingConnectFrom)) {
           pendingConnectFrom = null;
         }
@@ -3057,10 +3248,19 @@ function createDiagramNodeView() {
         endMarquee();
         endGroupDrag();
         endMidDrag();
+        endCanvasResize();
         if (keyHandlers.get(node.attrs.id) === handleKey) keyHandlers.delete(node.attrs.id);
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);
         unregisterDiagramHandle(dom, handle);
+      },
+      selectNode() {
+        blockSelected = true;
+        renderShapes();
+      },
+      deselectNode() {
+        blockSelected = false;
+        renderShapes();
       },
       stopEvent: () => true,
     };
@@ -3106,6 +3306,20 @@ export const Diagram = Node.create({
         default: "[]",
         parseHTML: (element: HTMLElement) => element.getAttribute("data-shapes") ?? "[]",
         renderHTML: (attributes: { shapes: string }) => ({ "data-shapes": attributes.shapes }),
+      },
+      // Tamaño del lienzo (ADR-0016 §Tamaño del lienzo); un diagrama
+      // anterior no los tiene y usa el de siempre.
+      width: {
+        default: DEFAULT_CANVAS.width,
+        parseHTML: (element: HTMLElement) =>
+          Number(element.getAttribute("data-width")) || DEFAULT_CANVAS.width,
+        renderHTML: (attributes: { width: number }) => ({ "data-width": attributes.width }),
+      },
+      height: {
+        default: DEFAULT_CANVAS.height,
+        parseHTML: (element: HTMLElement) =>
+          Number(element.getAttribute("data-height")) || DEFAULT_CANVAS.height,
+        renderHTML: (attributes: { height: number }) => ({ "data-height": attributes.height }),
       },
     };
   },

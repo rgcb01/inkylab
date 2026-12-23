@@ -187,6 +187,16 @@
   function setDiagramField(patch: DiagramField) {
     diagramContext.active?.setSelectedField(patch);
   }
+  /** Tamaño del lienzo del diagrama activo (ADR-0016 §Tamaño del lienzo). */
+  const diagramCanvas = $derived.by(() => {
+    void activeEditorState.version;
+    const c = diagramContext.active?.canvas;
+    return c ? { width: c.width, height: c.height } : null;
+  });
+  function setCanvasSize(width: number, height: number) {
+    diagramContext.active?.setCanvasSize(width, height);
+    activeEditorState.bumpVersion();
+  }
   const storedDataset = $derived.by((): StoredDataset => {
     const table = tableSnapshot;
     const editor = activeEditorState.editor;
@@ -569,6 +579,26 @@
       >
         {#if !diagramSelection}
           <p class="inspector-hint">{m.diagram.noSelection}</p>
+          {#if diagramCanvas}
+            {@const size = diagramCanvas}
+            <PropertyField label={m.diagram.canvasWidth} for="inspector-diagram-canvas-width">
+              <NumericInput
+                id="inspector-diagram-canvas-width"
+                compact
+                ariaLabel={m.diagram.canvasWidth}
+                bind:value={() => size.width, (v) => setCanvasSize(v, size.height)}
+              />
+            </PropertyField>
+            <PropertyField label={m.diagram.canvasHeight} for="inspector-diagram-canvas-height">
+              <NumericInput
+                id="inspector-diagram-canvas-height"
+                compact
+                ariaLabel={m.diagram.canvasHeight}
+                bind:value={() => size.height, (v) => setCanvasSize(size.width, v)}
+              />
+            </PropertyField>
+            <p class="inspector-hint">{m.diagram.canvasHint}</p>
+          {/if}
         {:else if diagramSelection.kind === "multiple"}
           <p class="inspector-hint">
             {diagramSelection.grouped ? m.diagram.groupHint : m.diagram.multipleHint}

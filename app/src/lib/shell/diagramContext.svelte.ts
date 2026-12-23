@@ -139,6 +139,13 @@ export type DiagramHandle = {
   /** Guarda el diagrama como imagen SVG o PNG (`baseName`: nombre de
       archivo sugerido, sin extensión). */
   exportImage(format: "svg" | "png", baseName: string): Promise<void>;
+  /** Tamaño del lienzo (ADR-0016 §Tamaño del lienzo), en unidades. */
+  readonly canvas: { width: number; height: number };
+  /** Cambia el tamaño del lienzo (a la grilla, sin recortar lo dibujado). */
+  setCanvasSize(width: number, height: number): void;
+  /** Hay algo dibujado / ajustar el lienzo alrededor del dibujo. */
+  readonly canFitCanvas: boolean;
+  fitCanvas(): void;
   readonly selected: DiagramSelection | null;
   setSelectedField(patch: DiagramField): void;
 };
