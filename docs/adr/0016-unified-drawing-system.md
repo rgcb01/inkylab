@@ -22,6 +22,8 @@ porción hecha: guías de alineación al arrastrar (ver "Guías de
 alineación" abajo). Duodécima porción hecha: tamaño del lienzo a medida
 (ver "Tamaño del lienzo" abajo). Decimotercera porción hecha: curvas y
 piezas de gráficas de libro (ver "Curvas y gráficas" abajo).
+Decimocuarta porción hecha: giro libre de los símbolos (ver "Giro libre"
+abajo).
 
 ## Contexto
 
@@ -539,6 +541,28 @@ panza; para formas más complejas se encadenan varias, pegadas por sus
 extremos).
 
 Pruebas: `app/tests/e2e/diagram-curves.spec.ts` (6).
+
+### Giro libre (decimocuarta porción)
+
+Un símbolo gira cualquier ángulo sobre su centro (un bloque sobre un
+plano inclinado a 30°, una fuerza oblicua): con el campo **Ángulo (°)**
+del Inspector, o arrastrando la **manija redonda** de arriba del símbolo
+seleccionado (de a 15°; con Alt, de a 1°). Girar 90° y Voltear siguen:
+Girar suma 90° y Voltear, como un espejo, invierte la inclinación.
+
+Modelo: el ángulo total se reparte en el cuarto de vuelta más cercano
+(`rotation`, como antes: la caja intercambia ancho y alto, exacta) y lo
+que sobra entre −45° y 45° (`tilt`, nuevo y opcional). Así los diagramas
+anteriores no cambian y a 0/90/180/270° todo sigue exacto sin coma
+flotante. Con `tilt`, los puntos de conexión se giran y se redondean a
+milésimas (el pegado sigue coincidiendo); la caja de guías, ajustar el
+lienzo y seleccionar es la que encierra la forma girada; las manijas de
+tamaño giran con el símbolo y, al arrastrarlas, la esquina o el lado
+opuesto queda quieto. Las etiquetas siguen derechas (se leen), en su
+punto girado. Solo símbolos: las figuras (rectángulo, elipse…) no giran
+todavía.
+
+Pruebas: `app/tests/e2e/diagram-rotate.spec.ts` (5).
 
 ## Consecuencias
 

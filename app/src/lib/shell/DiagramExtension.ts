@@ -33,6 +33,10 @@ import {
   linePreset,
   parseLabel,
   placedPoint,
+  angleOf,
+  rotateAround,
+  splitAngle,
+  tiltedBounds,
   placedPorts,
   primitiveElements,
   symbolDef,
@@ -204,6 +208,9 @@ export type RectShape = {
       símbolos; la caja guardada ya tiene ancho y alto girados). */
   rotation?: Rotation;
   flip?: boolean;
+  /** Giro libre (ADR-0016 §Giro libre): grados de más sobre `rotation`,
+      entre −45 y 45, sobre el centro de la caja (solo símbolos). */
+  tilt?: number;
   x: number;
   y: number;
   width: number;
@@ -359,8 +366,9 @@ export function drawingExtent(shapes: readonly DiagramShape[]): { width: number;
   let height = 0;
   for (const s of shapes) {
     if (s.kind === "rect") {
-      width = Math.max(width, s.x + s.width);
-      height = Math.max(height, s.y + s.height);
+      const b = tiltedBounds(s);
+      width = Math.max(width, b.x + b.width);
+      height = Math.max(height, b.y + b.height);
     } else if (s.kind === "line") {
       const b = curveBounds(s);
       width = Math.max(width, b.x + b.width);
@@ -456,6 +464,14 @@ function parseShapes(raw: string | null): DiagramShape[] {
 }
 
 const svgNS = "http://www.w3.org/2000/svg";
+
+/** Distancia de la manija de girar al borde de arriba del símbolo. */
+const ROTATE_HANDLE_GAP = 24;
+
+/** Transformación SVG que inclina algo con un símbolo (`tilt`). */
+function tiltTransform(shape: RectShape): string {
+  return `rotate(${shape.tilt ?? 0} ${shape.x + shape.width / 2} ${shape.y + shape.height / 2})`;
+}
 
 /** Ancho y alto del marco natural (sin girar) de un símbolo colocado. */
 function naturalSizeOf(shape: RectShape): { w: number; h: number } {
@@ -594,9 +610,7 @@ function unionBox(boxes: { x: number; y: number; width: number; height: number }
 
 /** Caja que ocupa una forma (una línea, la de sus dos extremos). */
 function shapeBounds(shape: RectShape | LineShape) {
-  if (shape.kind === "rect") {
-    return { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
-  }
+  if (shape.kind === "rect") return tiltedBounds(shape);
   if (shape.bend) return curveBounds(shape);
   const x = Math.min(shape.x1, shape.x2);
   const y = Math.min(shape.y1, shape.y2);
@@ -997,6 +1011,7 @@ function createDiagramNodeView() {
             hit.setAttribute("class", `diagram-symbol-hit${extraClass}`);
             hit.setAttribute("data-shape-id", shape.id);
             hit.setAttribute("data-figure", def.id);
+            if (shape.tilt) hit.setAttribute("transform", tiltTransform(shape));
             svg.appendChild(hit);
             if (shape.text && shape.id !== editingTextId) {
               if (def.labelSlots) {
@@ -1110,11 +1125,33 @@ function createDiagramNodeView() {
           h.setAttribute("class", "diagram-rect-handle");
           h.setAttribute("data-shape-id", shape.id);
           h.setAttribute("data-resize-handle", dir);
+          // Inclinado: las manijas giran con el símbolo.
+          if (shape.tilt) h.setAttribute("transform", tiltTransform(shape));
           svg.appendChild(h);
         };
         const { x, y, width, height } = shape;
         const midX = x + width / 2;
         const midY = y + height / 2;
+        // Giro libre (ADR-0016 §Giro libre): una manija redonda arriba
+        // del símbolo; arrastrarla lo gira sobre su centro.
+        if (symbolDef(shape.figure)) {
+          const top = rotateAround({ x: midX, y: y - ROTATE_HANDLE_GAP }, { x: midX, y: midY }, shape.tilt ?? 0);
+          const stem = rotateAround({ x: midX, y }, { x: midX, y: midY }, shape.tilt ?? 0);
+          const line = document.createElementNS(svgNS, "line");
+          line.setAttribute("x1", String(stem.x));
+          line.setAttribute("y1", String(stem.y));
+          line.setAttribute("x2", String(top.x));
+          line.setAttribute("y2", String(top.y));
+          line.setAttribute("class", "diagram-rotate-stem");
+          svg.appendChild(line);
+          const knob = document.createElementNS(svgNS, "circle");
+          knob.setAttribute("cx", String(top.x));
+          knob.setAttribute("cy", String(top.y));
+          knob.setAttribute("r", "5");
+          knob.setAttribute("class", "diagram-rotate-handle");
+          knob.setAttribute("data-rotate", shape.id);
+          svg.appendChild(knob);
+        }
         handle(x, y, "nw");
         handle(x + width, y, "ne");
         handle(x, y + height, "sw");
@@ -1980,7 +2017,7 @@ function createDiagramNodeView() {
       dy: number,
     ): RectShape | LineShape {
       if (dx === 0 && dy === 0) return original;
-      if (resizeHandle) return resizedShape(original as RectShape, resizeHandle, dx, dy);
+      if (resizeHandle) return tiltedResize(original as RectShape, resizeHandle, dx, dy);
       return endpoint
         ? draggedEndpoint(original as LineShape, endpoint, dx, dy)
         : draggedShape(original, dx, dy);
@@ -2071,6 +2108,12 @@ function createDiagramNodeView() {
           connectHandle.getAttribute("data-connect-from")!,
           port === null ? undefined : Number(port),
         );
+        return;
+      }
+      const rotateHandle = (event.target as Element).closest("[data-rotate]");
+      if (rotateHandle && event.button === 0) {
+        event.preventDefault();
+        startRotateDrag(rotateHandle.getAttribute("data-rotate")!);
         return;
       }
       const bendHandle = (event.target as Element).closest("[data-bend]");
@@ -2931,6 +2974,81 @@ function createDiagramNodeView() {
       };
     }
 
+    /** Cambiar el tamaño de un símbolo inclinado: el arrastre se lleva al
+        marco del símbolo y, al final, la caja se corre para que la
+        esquina (o el lado) opuesta quede donde estaba. */
+    function tiltedResize(original: RectShape, handle: ResizeHandle, dx: number, dy: number): RectShape {
+      const tilt = original.tilt ?? 0;
+      if (!tilt) return resizedShape(original, handle, dx, dy);
+      const local = rotateAround({ x: dx, y: dy }, { x: 0, y: 0 }, -tilt);
+      const r = resizedShape(original, handle, local.x, local.y);
+      const c0 = { x: original.x + original.width / 2, y: original.y + original.height / 2 };
+      const c1 = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      const real = rotateAround(c1, c0, tilt);
+      return { ...r, x: r.x + real.x - c1.x, y: r.y + real.y - c1.y };
+    }
+
+    /** El símbolo con su ángulo total en `angle` grados: el cuarto de
+        vuelta más cercano va a `rotation` (la caja intercambia ancho y
+        alto sobre su centro, como Girar 90°) y el resto a `tilt`. */
+    function withAngle(shape: RectShape, angle: number): RectShape {
+      const { rotation, tilt } = splitAngle(angle);
+      const swap = ((shape.rotation ?? 0) % 180 !== 0) !== (rotation % 180 !== 0);
+      const { tilt: _tilt, ...rest } = shape;
+      const cx = shape.x + shape.width / 2;
+      const cy = shape.y + shape.height / 2;
+      return {
+        ...rest,
+        ...(swap
+          ? { x: cx - shape.height / 2, y: cy - shape.width / 2, width: shape.height, height: shape.width }
+          : {}),
+        rotation,
+        ...(tilt ? { tilt } : {}),
+      };
+    }
+
+    // Girar libremente arrastrando la manija redonda de arriba.
+    let rotateDrag: { id: string; original: RectShape } | undefined;
+
+    function startRotateDrag(id: string) {
+      const shape = shapes.find((s) => s.id === id);
+      if (shape?.kind !== "rect") return;
+      rotateDrag = { id, original: { ...shape } };
+      window.addEventListener("mousemove", onRotateMove);
+      window.addEventListener("mouseup", onRotateUp);
+    }
+
+    function rotatedShapes(event: MouseEvent): DiagramShape[] {
+      const { id, original } = rotateDrag!;
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      const cx = original.x + original.width / 2;
+      const cy = original.y + original.height / 2;
+      let angle = (Math.atan2(p.y - cy, p.x - cx) * 180) / Math.PI + 90;
+      // De a 15° (30° de un plano inclinado, 45°…); con Alt, de a 1°.
+      angle = event.altKey ? Math.round(angle) : Math.round(angle / 15) * 15;
+      return shapes.map((s) => (s.id === id ? withAngle(original, angle) : s));
+    }
+
+    const onRotateMove = (event: MouseEvent) => {
+      if (!rotateDrag) return;
+      renderShapes(resolveGlue(rotatedShapes(event) as GlueShape[], portsOf) as DiagramShape[]);
+    };
+
+    const onRotateUp = (event: MouseEvent) => {
+      if (!rotateDrag) return;
+      const next = rotatedShapes(event);
+      const id = rotateDrag.id;
+      endRotateDrag();
+      commit(next, { keep: new Set([id]) });
+      render();
+    };
+
+    function endRotateDrag() {
+      rotateDrag = undefined;
+      window.removeEventListener("mousemove", onRotateMove);
+      window.removeEventListener("mouseup", onRotateUp);
+    }
+
     /** Gira el símbolo seleccionado 90° (horario) sobre su centro: la caja
         intercambia ancho y alto, exacto, sin coma flotante. */
     function rotateSelected() {
@@ -2964,6 +3082,8 @@ function createDiagramNodeView() {
       const flipped: RectShape = {
         ...shape,
         flip: !shape.flip,
+        // Visto en un espejo, una inclinación se invierte.
+        ...(shape.tilt ? { tilt: -shape.tilt } : {}),
         rotation: quarter ? ((((shape.rotation ?? 0) + 180) % 360) as Rotation) : shape.rotation,
       };
       commit(
@@ -3239,6 +3359,7 @@ function createDiagramNodeView() {
               id: shape.id,
               figure: shape.figure ?? "rect",
               symbol: !!symbolDef(shape.figure),
+              angle: angleOf(shape),
               x: shape.x,
               y: shape.y,
               width: shape.width,
@@ -3303,6 +3424,16 @@ function createDiagramNodeView() {
         for (const v of Object.values(patch)) {
           if (typeof v === "number" && !Number.isFinite(v)) return;
         }
+        if (patch.angle !== undefined) {
+          // Ángulo de un símbolo (ADR-0016 §Giro libre).
+          if (shape.kind !== "rect" || !symbolDef(shape.figure)) return;
+          commit(
+            shapes.map((s) => (s.id === shape.id ? withAngle(shape, patch.angle!) : s)),
+            { keep: new Set([shape.id]) },
+          );
+          renderShapes();
+          return;
+        }
         commit(shapes.map((s) => (s.id === shape.id ? ({ ...s, ...patch } as DiagramShape) : s)));
         renderShapes();
       },
@@ -3339,6 +3470,7 @@ function createDiagramNodeView() {
         endMidDrag();
         endCanvasResize();
         endBendDrag();
+        endRotateDrag();
         if (keyHandlers.get(node.attrs.id) === handleKey) keyHandlers.delete(node.attrs.id);
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);

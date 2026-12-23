@@ -1148,6 +1148,18 @@
     stroke: var(--document-accent);
   }
   /* Manijas de extremo de una línea (M12, quinta porción, ADR-0011) */
+  /* Giro libre: la manija redonda arriba del símbolo y su palito. */
+  .editor-slot :global(.diagram-rotate-handle) {
+    fill: var(--document-page-bg);
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    cursor: grab;
+  }
+  .editor-slot :global(.diagram-rotate-stem) {
+    stroke: var(--document-accent);
+    stroke-width: 1;
+    pointer-events: none;
+  }
   /* Punto del medio de una curva: arrastrarlo la dobla. */
   .editor-slot :global(.diagram-bend-handle) {
     fill: var(--document-accent);

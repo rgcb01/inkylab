@@ -140,8 +140,14 @@ cinta (203), Playwright completo 646/652 sin contar las 6 capturas de
 `gallery.spec.ts` (sin referencia en Linux) e inspección visual de un
 diagrama T-s armado con ellas.
 
-**Siguiente tarea concreta**: giro libre de los símbolos (plano
-inclinado); después, zonas sombreadas bajo una curva.
+Decimosexta porción hecha (ADR-0016 §Giro libre): los símbolos giran
+cualquier ángulo (Ángulo en el Inspector o la manija redonda, de a 15°).
+Verificado: `diagram-rotate.spec.ts` 5/5, Playwright completo 651/657
+sin contar las 6 capturas de `gallery.spec.ts` (sin referencia en Linux)
+e inspección visual de un bloque a −30° sobre un plano inclinado.
+
+**Siguiente tarea concreta**: zonas sombreadas bajo una curva (área de
+trabajo en P-v, calor en T-s).
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

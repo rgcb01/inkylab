@@ -26,6 +26,8 @@ const UI_CLASSES = [
   "diagram-glue-mark",
   "diagram-guide",
   "diagram-bend-handle",
+  "diagram-rotate-handle",
+  "diagram-rotate-stem",
   "diagram-group-bounds",
   "diagram-marquee",
   "diagram-connect-preview",

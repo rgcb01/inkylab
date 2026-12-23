@@ -87,7 +87,8 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
   manijas del borde derecho, del de abajo y de la esquina cambian el
   tamaño del lienzo (ADR-0016 §Tamaño del lienzo). En una curva
   seleccionada, el punto de su medio se arrastra para doblarla (ADR-0016
-  §Curvas y gráficas). Mayús o Ctrl+clic agrega o quita una forma; un
+  §Curvas y gráficas). En un símbolo seleccionado, la manija redonda de
+  arriba lo gira (de a 15°; con Alt, de a 1°; ADR-0016 §Giro libre). Mayús o Ctrl+clic agrega o quita una forma; un
   recuadro sobre el lienzo vacío selecciona lo que queda adentro. Los
   comandos del diagrama en la cinta, incluidos los de un menú (Alinear,
   Orden, Grupos), devuelven el foco al documento. Sin formas seleccionadas,

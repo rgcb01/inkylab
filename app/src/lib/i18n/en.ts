@@ -559,6 +559,9 @@ export const en: Messages = {
     grouping: "Grouping",
     unglue: "Unglue",
     canvasGroup: "Canvas",
+    angle: "Angle (°)",
+    angleHint:
+      "Turns the symbol about its center, clockwise. Or drag the round handle above it (15° steps; hold Alt for 1°).",
     bend: "Curvature",
     bendHint: "0 is straight. Drag the curve's middle point to bend it; the sign picks the side.",
     fitCanvas: "Fit to drawing",

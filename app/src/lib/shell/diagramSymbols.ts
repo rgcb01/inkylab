@@ -91,7 +91,63 @@ export type PlacedBox = {
   height: number;
   rotation?: Rotation;
   flip?: boolean;
+  /** Giro libre (ADR-0016 §Giro libre), en grados, entre −45 y 45,
+      además de `rotation`; sobre el centro de la caja. */
+  tilt?: number;
 };
+
+/** Ángulo total de un símbolo colocado, en grados, de 0 a 360. */
+export function angleOf(box: PlacedBox): number {
+  const a = ((box.rotation ?? 0) + (box.tilt ?? 0)) % 360;
+  return Math.round((a < 0 ? a + 360 : a) * 10) / 10;
+}
+
+/** Reparte un ángulo cualquiera en el cuarto de vuelta más cercano y lo
+    que sobra (entre −45 y 45), redondeado a décimas de grado. */
+export function splitAngle(angle: number): { rotation: Rotation; tilt: number } {
+  const a = ((angle % 360) + 360) % 360;
+  const rotation = ((Math.round(a / 90) * 90) % 360) as Rotation;
+  let tilt = a - rotation;
+  if (tilt > 180) tilt -= 360;
+  return { rotation, tilt: Math.round(tilt * 10) / 10 };
+}
+
+/** Un punto girado `deg` grados (horario, como SVG) alrededor de `c`. */
+export function rotateAround(
+  p: { x: number; y: number },
+  c: { x: number; y: number },
+  deg: number,
+): { x: number; y: number } {
+  if (!deg) return p;
+  const r = (deg * Math.PI) / 180;
+  const cos = Math.cos(r);
+  const sin = Math.sin(r);
+  const dx = p.x - c.x;
+  const dy = p.y - c.y;
+  return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
+}
+
+/** Caja alineada a los ejes que encierra la caja girada `tilt`. */
+export function tiltedBounds(box: PlacedBox): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+} {
+  if (!box.tilt) return { x: box.x, y: box.y, width: box.width, height: box.height };
+  const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const corners = [
+    { x: box.x, y: box.y },
+    { x: box.x + box.width, y: box.y },
+    { x: box.x, y: box.y + box.height },
+    { x: box.x + box.width, y: box.y + box.height },
+  ].map((p) => rotateAround(p, c, box.tilt!));
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
 
 /** Ancho y alto del marco natural (sin girar) para una caja colocada: a
     90° o 270° la caja tiene ancho y alto intercambiados. */
@@ -107,7 +163,8 @@ export function symbolTransform(box: PlacedBox): string {
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   const flip = box.flip ? -1 : 1;
-  return `translate(${cx} ${cy}) rotate(${box.rotation ?? 0}) scale(${flip} 1) translate(${-w / 2} ${-h / 2})`;
+  const angle = (box.rotation ?? 0) + (box.tilt ?? 0);
+  return `translate(${cx} ${cy}) rotate(${angle}) scale(${flip} 1) translate(${-w / 2} ${-h / 2})`;
 }
 
 /** Un punto del marco natural (en fracciones) llevado al diagrama, con
@@ -128,7 +185,12 @@ export function placedPoint(box: PlacedBox, fx: number, fy: number): { x: number
       [px, py] = [py, -px];
       break;
   }
-  return { x: box.x + box.width / 2 + px, y: box.y + box.height / 2 + py };
+  const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  if (!box.tilt) return { x: c.x + px, y: c.y + py };
+  // Giro libre: con coma flotante, redondeado a milésimas para que dos
+  // puntos que coinciden sigan coincidiendo.
+  const p = rotateAround({ x: c.x + px, y: c.y + py }, c, box.tilt);
+  return { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 };
 }
 
 /** Puntos de conexión de un símbolo colocado, en el diagrama. */

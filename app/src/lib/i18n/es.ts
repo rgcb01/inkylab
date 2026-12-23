@@ -568,6 +568,9 @@ export const es = {
     grouping: "Grupos",
     unglue: "Despegar",
     canvasGroup: "Lienzo",
+    angle: "Ángulo (°)",
+    angleHint:
+      "Gira el símbolo sobre su centro, en sentido horario. También: arrastrá la manija redonda de arriba (de a 15°; con Alt, de a 1°).",
     bend: "Curvatura",
     bendHint:
       "0 es recta. Arrastrá el punto del medio de la curva para doblarla; el signo elige el costado.",

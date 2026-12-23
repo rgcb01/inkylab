@@ -16,6 +16,8 @@ export type DiagramSelection = { style: TextStyleValue } & (
       figure: string;
       /** Es un símbolo de biblioteca: el texto es su etiqueta (afuera). */
       symbol: boolean;
+      /** Ángulo total de un símbolo, en grados (ADR-0016 §Giro libre). */
+      angle: number;
       x: number;
       y: number;
       width: number;
@@ -87,6 +89,7 @@ export type DiagramField = Partial<{
   dashed: boolean;
   orthogonal: boolean;
   bend: number;
+  angle: number;
 }>;
 
 /** Modos de "Alinear" de la pestaña Diagrama, en el orden del menú. */
