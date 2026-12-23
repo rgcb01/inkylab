@@ -52,6 +52,7 @@ import {
   DIAGRAM_FIGURES,
 } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
+import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
 import {
@@ -918,6 +919,17 @@ export function registerAppCommands() {
     disabledReason: () => (diagramContext.active ? m.reason.needsGlued : m.reason.notInDiagram),
     execute: () => diagramContext.active?.unglueSelected(),
   });
+  for (const template of DIAGRAM_TEMPLATES) {
+    commandRegistry.register({
+      id: `diagram.template.${template.id}`,
+      label: () => m.diagram.templates[template.id as keyof typeof m.diagram.templates],
+      icon: "template",
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: () => !!diagramContext.active,
+      disabledReason: () => m.reason.notInDiagram,
+      execute: () => diagramContext.active?.insertTemplate(template.id),
+    });
+  }
   commandRegistry.register({
     id: "diagram.shadeCycle",
     label: () => m.diagram.shadeCycle,

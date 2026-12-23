@@ -14,6 +14,7 @@ import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExport";
 import { alignToOthers, type Box as GuideBox, type Guide } from "./diagramGuides";
+import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import {
   bendToward,
   curveBounds,
@@ -2494,6 +2495,41 @@ function createDiagramNodeView() {
       );
     }
 
+    /** Agrega una plantilla (ADR-0016 §Plantillas): con ids nuevos,
+        debajo de lo que ya haya, pegando las piezas que se tocan y
+        agrandando el lienzo si hace falta; queda seleccionada. */
+    function insertTemplate(templateId: string) {
+      const template = DIAGRAM_TEMPLATES.find((t) => t.id === templateId);
+      if (!template) return;
+      const ids = new Map(template.shapes.map((s) => [s.id, newId()]));
+      const below = shapes.some((s) => s.kind !== "connector")
+        ? Math.ceil((drawingExtent(shapes).height + GRID_SIZE) / GRID_SIZE) * GRID_SIZE
+        : 0;
+      let added: DiagramShape[] = template.shapes.map((s) => {
+        const id = ids.get(s.id)!;
+        if (s.kind === "connector") {
+          return { ...s, id, fromId: ids.get(s.fromId)!, toId: ids.get(s.toId)! };
+        }
+        return { ...translatedShape(s, 0, below), id };
+      });
+      const all = () => [...shapes, ...added] as GlueShape[];
+      added = added.map((s) => {
+        if (s.kind === "connector") return s;
+        const glue = detectGlue(s as GlueShape, "whole", all(), portsOf);
+        return glue.length ? { ...s, glue } : s;
+      });
+      const next = [...shapes, ...added];
+      const size = canvasSize(canvas.width, canvas.height, drawingExtent(next));
+      if (size.width !== canvas.width || size.height !== canvas.height) {
+        commitCanvas(size, next);
+        applyCanvasSize(size);
+      } else {
+        commit(next);
+      }
+      selectMany(added.filter((s) => s.kind !== "connector").map((s) => s.id));
+      render();
+    }
+
     /** Contorno del ciclo que cierra `host` con sus `cycle`, si cierra. */
     function cycleOf(host: LineShape, all: DiagramShape[]): string | undefined {
       const edges = [host.id, ...(host.cycle ?? [])].map((id) =>
@@ -3465,6 +3501,7 @@ function createDiagramNodeView() {
         return !!cycleCandidates();
       },
       shadeCycle: fromRibbon(shadeCycle),
+      insertTemplate: fromRibbon(insertTemplate),
       exportImage,
       get canvas() {
         return canvas;

@@ -622,6 +622,25 @@ el Inspector de esa línea.
 
 Pruebas: en `app/tests/e2e/diagram-curves.spec.ts` (2 más, 10 en total).
 
+### Plantillas (decimoctava porción)
+
+Menú **Plantilla** del grupo Lienzo: dibujos de libro ya armados con las
+piezas de siempre (`diagramTemplates.ts`), para empezar de ahí: Diagrama
+P-v (expansión 1→2 con W_b sombreado), Diagrama T-s con campana, Viga
+simplemente apoyada (apoyos A y B, carga F y cota L), Bloque en plano
+inclinado (30°, con su peso mg) y Circuito RC en serie (fuente,
+resistencia y capacitor unidos por conectores entre terminales). Al
+insertarla: ids nuevos, debajo de lo que ya haya (si hay algo), las
+piezas que se tocan quedan pegadas (`detectGlue`), el lienzo crece si
+hace falta y la plantilla queda seleccionada; todo en un paso de
+deshacer. Son solo dibujo, sin cálculos.
+
+Cinta: el menú suma ancho al grupo Lienzo; a 1600 px las galerías ya se
+compactan (con botón "Más") para que Edición conserve los nombres de sus
+botones; a 1920 px todo se ve entero.
+
+Pruebas: `app/tests/e2e/diagram-templates.spec.ts` (4).
+
 ## Consecuencias
 
 - Agregar una biblioteca es agregar datos y una galería, no tocar la

@@ -1404,6 +1404,9 @@ async function dragFromPalette(page: Page, figure: string, x: number, y: number)
 test("la galería Formas de la cinta ofrece las figuras; el bloque solo tiene el lienzo", async ({
   page,
 }) => {
+  // Con ancho de sobra la galería se ve entera (con menos, el resto está
+  // en su botón "Más"; ver ribbon-compact-gallery.spec.ts).
+  await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();

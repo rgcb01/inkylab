@@ -7,6 +7,7 @@ import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
 import { DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
+import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
@@ -637,8 +638,8 @@ export function ribbonTabs(): TabSpec[] {
             },
           ],
         },
-        // Lienzo: su tamaño y sacarlo como imagen. Un solo grupo para que
-        // con poco ancho se recoja en un solo menú.
+        // Lienzo: su tamaño, sacarlo como imagen y las plantillas. Un solo
+        // grupo para que con poco ancho se recoja en un solo menú.
         {
           id: "diagram-canvas",
           label: m.diagram.canvasGroup,
@@ -651,6 +652,14 @@ export function ribbonTabs(): TabSpec[] {
               icon: "exportImage",
               size: "large",
               commands: ["diagram.export.svg", "diagram.export.png"],
+            },
+            // Plantillas de libro (ADR-0016 §Plantillas).
+            {
+              menu: "diagram.menu.templates",
+              label: m.diagram.template,
+              icon: "template",
+              size: "large",
+              commands: DIAGRAM_TEMPLATES.map((t) => `diagram.template.${t.id}`),
             },
           ],
         },

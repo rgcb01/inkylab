@@ -585,6 +585,14 @@ export const es = {
     angleHint:
       "Gira el símbolo sobre su centro, en sentido horario. También: arrastrá la manija redonda de arriba (de a 15°; con Alt, de a 1°).",
     shadeCycle: "Sombrear ciclo",
+    template: "Plantilla",
+    templates: {
+      pv: "Diagrama P-v (trabajo de frontera)",
+      ts: "Diagrama T-s con campana",
+      beam: "Viga simplemente apoyada",
+      incline: "Bloque en plano inclinado",
+      rc: "Circuito RC en serie",
+    },
     cycleShaded: "Área del ciclo sombreada",
     shade: "Sombrear debajo",
     shadeTo: "Sombra hasta y",

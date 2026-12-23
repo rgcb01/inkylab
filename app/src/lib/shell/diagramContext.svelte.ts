@@ -136,6 +136,8 @@ export type DiagramHandle = {
   /** Las líneas seleccionadas cierran un ciclo (ADR-0016 §Área de un ciclo). */
   readonly canShadeCycle: boolean;
   shadeCycle(): void;
+  /** Agrega una plantilla de libro (ADR-0016 §Plantillas). */
+  insertTemplate(id: string): void;
   /** Hay un símbolo o una figura seleccionada (se puede girar). */
   readonly canRotate: boolean;
   rotateSelected(): void;

@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Diagramas, plantillas (ADR-0016, decimoctava porción): menú Plantilla con Diagrama P-v, T-s con campana, viga simplemente apoyada, bloque en plano inclinado y circuito RC. 4 pruebas E2E nuevas (`diagram-templates.spec.ts`).
 - Diagramas, área de un ciclo (ADR-0016, decimoséptima porción): Grupos > Sombrear ciclo sombrea lo que encierran las líneas y curvas seleccionadas, y la sombra las sigue al moverlas. 2 pruebas E2E más.
 - Diagramas, trazo y relleno (ADR-0016, decimosexta porción): Grosor de línea (fino, normal, grueso) y Relleno (siete opciones) en el Inspector, también para varias formas a la vez; salen en la imagen exportada. 5 pruebas E2E nuevas.
 - Diagramas: las figuras básicas (rectángulo, elipse, rombo…) también giran cualquier ángulo, con su texto (ADR-0016 §Giro libre).

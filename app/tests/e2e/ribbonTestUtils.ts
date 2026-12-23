@@ -178,6 +178,12 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Desagrupar: { tab: DIAGRAM_TAB, group: "Grupos" },
   Despegar: { tab: DIAGRAM_TAB, group: "Grupos" },
   "Sombrear ciclo": { tab: DIAGRAM_TAB, group: "Grupos" },
+  // Plantillas de libro (ADR-0016 §Plantillas), en el menú Plantilla.
+  "Diagrama P-v (trabajo de frontera)": { tab: DIAGRAM_TAB, group: "Plantilla" },
+  "Diagrama T-s con campana": { tab: DIAGRAM_TAB, group: "Plantilla" },
+  "Viga simplemente apoyada": { tab: DIAGRAM_TAB, group: "Plantilla" },
+  "Bloque en plano inclinado": { tab: DIAGRAM_TAB, group: "Plantilla" },
+  "Circuito RC en serie": { tab: DIAGRAM_TAB, group: "Plantilla" },
   "Ajustar al dibujo": { tab: DIAGRAM_TAB, group: "Lienzo" },
   "Exportar como SVG": { tab: DIAGRAM_TAB, group: "Exportar imagen" },
   "Exportar como PNG": { tab: DIAGRAM_TAB, group: "Exportar imagen" },

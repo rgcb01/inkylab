@@ -152,9 +152,15 @@ Termodinámica. Verificado: `diagram-curves.spec.ts` 8/8, Playwright
 completo 653/659 sin contar las 6 capturas de `gallery.spec.ts` (sin
 referencia en Linux) e inspección visual de un P-v con W_b sombreado.
 
-**Siguiente tarea concreta**: a elección del usuario; candidatos: área
-de un ciclo, giro de figuras básicas, estilo de trazo y relleno,
-plantillas de diagramas de libro.
+Porciones 18–21 hechas (ADR-0016): giro libre de las figuras básicas,
+grosor de línea y relleno, área de un ciclo y plantillas de libro.
+Verificado: pruebas de diagramas, cinta y circuitos (291), Playwright
+completo 671/671 (las 6 capturas de `gallery.spec.ts` pasaron contra
+referencias Linux generadas en esta misma máquina por una corrida
+anterior, así que no cuentan como verificación visual) e inspección
+visual de cada plantilla, los rellenos y un ciclo sombreado.
+
+**Siguiente tarea concreta**: a elección del usuario.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a
