@@ -136,6 +136,34 @@ test("los puntos de conexión giran con el símbolo y un deshacer vuelve el giro
   await expect(symbol(page)).toHaveAttribute("transform", /rotate\(0\)/);
 });
 
+test("una figura básica gira con su texto y sus conectores", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await clickRibbonCommand(page, "Diagrama", "Contenido científico");
+  // El rectángulo de entrada: (40, 40) de 160 × 100, centro (120, 90).
+  const rect = blocks(page).locator("rect.diagram-shape").first();
+  await rect.click();
+  await field(page, "text").fill("Bloque");
+  await set(page, { angle: 30 });
+  await expect(rect).toHaveAttribute("transform", "rotate(30 120 90)");
+  await expect(blocks(page).locator(".diagram-text-box")).toHaveAttribute(
+    "transform",
+    "rotate(30 120 90)",
+  );
+  // La caja no cambia; Girar 90° suma 90.
+  expect(await box(page)).toEqual([40, 40, 160, 100]);
+  await clickRibbonCommand(page, "Girar 90°", "Edición");
+  await expect(field(page, "angle")).toHaveValue("120");
+  await expect(rect).toHaveAttribute("transform", "rotate(120 120 90)");
+  // Arriba del centro a 90° de giro horario: el punto de conexión de "arriba"
+  // queda a la derecha.
+  await set(page, { angle: 90 });
+  const top = blocks(page).locator(".diagram-connect-handle").first();
+  await expect(top).toHaveAttribute("cx", "188");
+  await expect(top).toHaveAttribute("cy", "90");
+});
+
 test("un símbolo inclinado no tiene violaciones de accesibilidad", async ({ page }) => {
   await massAt(page);
   await set(page, { angle: 30 });

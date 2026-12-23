@@ -170,10 +170,10 @@ test("Girar 90° y Voltear transforman el símbolo sobre su centro; deshacer los
   await expect(field(page, "width")).toHaveValue("40");
 });
 
-test("Girar y Voltear no se ofrecen para una figura de flujo", async ({ page }) => {
+test("una figura de flujo se gira (ADR-0016 §Giro libre) pero no se voltea", async ({ page }) => {
   await emptyDiagram(page);
   await clickRibbonCommand(page, "Rectángulo", "Formas");
-  await expect(await ribbonCommandLocator(page, "Girar 90°", "Edición")).toBeDisabled();
+  await expect(await ribbonCommandLocator(page, "Girar 90°", "Edición")).toBeEnabled();
   await expect(await ribbonCommandLocator(page, "Voltear", "Edición")).toBeDisabled();
 });
 

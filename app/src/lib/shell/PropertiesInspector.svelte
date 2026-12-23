@@ -667,17 +667,15 @@
               />
             </PropertyField>
           {/each}
-          {#if r.symbol}
-            <PropertyField label={m.diagram.angle} for="inspector-diagram-angle">
-              <NumericInput
-                id="inspector-diagram-angle"
-                compact
-                ariaLabel={m.diagram.angle}
-                bind:value={() => r.angle, (v) => setDiagramField({ angle: v })}
-              />
-            </PropertyField>
-            <p class="inspector-hint">{m.diagram.angleHint}</p>
-          {/if}
+          <PropertyField label={m.diagram.angle} for="inspector-diagram-angle">
+            <NumericInput
+              id="inspector-diagram-angle"
+              compact
+              ariaLabel={m.diagram.angle}
+              bind:value={() => r.angle, (v) => setDiagramField({ angle: v })}
+            />
+          </PropertyField>
+          <p class="inspector-hint">{m.diagram.angleHint}</p>
         {:else}
           {@const l = diagramSelection}
           {#if l.gluedTo.length}

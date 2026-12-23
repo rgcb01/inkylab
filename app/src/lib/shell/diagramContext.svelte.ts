@@ -120,6 +120,8 @@ export type DiagramHandle = {
   beginFigureDrag(item: string, event: MouseEvent): void;
   /** Hay un símbolo seleccionado (se puede girar o voltear). */
   readonly canTransform: boolean;
+  /** Hay un símbolo o una figura seleccionada (se puede girar). */
+  readonly canRotate: boolean;
   rotateSelected(): void;
   flipSelected(): void;
   readonly connectMode: boolean;

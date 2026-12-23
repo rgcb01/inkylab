@@ -560,8 +560,13 @@ milésimas (el pegado sigue coincidiendo); la caja de guías, ajustar el
 lienzo y seleccionar es la que encierra la forma girada; las manijas de
 tamaño giran con el símbolo y, al arrastrarlas, la esquina o el lado
 opuesto queda quieto. Las etiquetas siguen derechas (se leen), en su
-punto girado. Solo símbolos: las figuras (rectángulo, elipse…) no giran
-todavía.
+punto girado.
+
+Figuras básicas (rectángulo, elipse, rombo…; porción posterior): no
+tienen marco natural, así que todo el ángulo es `tilt` (entre −180° y
+180°) y la caja no cambia; su texto gira con ellas; Girar 90° suma 90°;
+Voltear no aplica. Un conector recto se recorta contra el borde girado;
+uno con codos sale del medio del lado de la caja sin girar (pendiente).
 
 Pruebas: `app/tests/e2e/diagram-rotate.spec.ts` (5).
 

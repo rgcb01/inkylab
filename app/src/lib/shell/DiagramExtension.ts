@@ -1061,8 +1061,14 @@ function createDiagramNodeView() {
             el.setAttribute("class", `diagram-shape${figureClass}${extraClass}`);
             el.setAttribute("data-shape-id", shape.id);
             el.setAttribute("data-figure", shape.figure ?? "rect");
+            // Giro libre de una figura: la figura y su texto, juntos.
+            if (shape.tilt) el.setAttribute("transform", tiltTransform(shape));
             svg.appendChild(el);
-            if (shape.text && shape.id !== editingTextId) svg.appendChild(rectText(shape));
+            if (shape.text && shape.id !== editingTextId) {
+              const text = rectText(shape);
+              if (shape.tilt) text.setAttribute("transform", tiltTransform(shape));
+              svg.appendChild(text);
+            }
           }
           if (shape.id === currentSelection) selectedRectForHandles = shape;
         } else {
@@ -1167,8 +1173,8 @@ function createDiagramNodeView() {
         const midX = x + width / 2;
         const midY = y + height / 2;
         // Giro libre (ADR-0016 §Giro libre): una manija redonda arriba
-        // del símbolo; arrastrarla lo gira sobre su centro.
-        if (symbolDef(shape.figure)) {
+        // de la forma; arrastrarla la gira sobre su centro.
+        {
           const top = rotateAround({ x: midX, y: y - ROTATE_HANDLE_GAP }, { x: midX, y: midY }, shape.tilt ?? 0);
           const stem = rotateAround({ x: midX, y }, { x: midX, y: midY }, shape.tilt ?? 0);
           const line = document.createElementNS(svgNS, "line");
@@ -1210,7 +1216,7 @@ function createDiagramNodeView() {
                 { x: x + width + off, y: midY },
                 { x: midX, y: y + height + off },
                 { x: x - off, y: midY },
-              ];
+              ].map((p) => rotateAround(p, { x: midX, y: midY }, shape.tilt ?? 0));
           points.forEach((p, index) => {
             const dot = document.createElementNS(svgNS, "circle");
             dot.setAttribute("cx", String(p.x));
@@ -1796,12 +1802,14 @@ function createDiagramNodeView() {
     ): { x: number; y: number } {
       const center = shapeCenter(shape);
       if (shape.kind === "line") return center;
-      return figureOutlinePoint(
-        boxFigure(shape),
-        shape,
-        toward.x - center.x,
-        toward.y - center.y,
+      // Inclinada: el recorte se hace en el marco de la figura.
+      const dir = rotateAround(
+        { x: toward.x - center.x, y: toward.y - center.y },
+        { x: 0, y: 0 },
+        -(shape.tilt ?? 0),
       );
+      const p = figureOutlinePoint(boxFigure(shape), shape, dir.x, dir.y);
+      return rotateAround(p, center, shape.tilt ?? 0);
     }
 
     /** Los dos puntos visibles de un conector, calculados a partir de las
@@ -3046,6 +3054,14 @@ function createDiagramNodeView() {
         vuelta más cercano va a `rotation` (la caja intercambia ancho y
         alto sobre su centro, como Girar 90°) y el resto a `tilt`. */
     function withAngle(shape: RectShape, angle: number): RectShape {
+      if (!symbolDef(shape.figure)) {
+        // Una figura no tiene marco natural: todo el ángulo es inclinación
+        // (entre −180 y 180), la caja no cambia.
+        const { tilt: _old, ...base } = shape;
+        let tilt = Math.round((((angle % 360) + 360) % 360) * 10) / 10;
+        if (tilt > 180) tilt -= 360;
+        return tilt ? { ...base, tilt } : base;
+      }
       const { rotation, tilt } = splitAngle(angle);
       const swap = ((shape.rotation ?? 0) % 180 !== 0) !== (rotation % 180 !== 0);
       const { tilt: _tilt, ...rest } = shape;
@@ -3107,7 +3123,16 @@ function createDiagramNodeView() {
         intercambia ancho y alto, exacto, sin coma flotante. */
     function rotateSelected() {
       const shape = selectedShape();
-      if (shape?.kind !== "rect" || !symbolDef(shape.figure)) return;
+      if (shape?.kind !== "rect") return;
+      if (!symbolDef(shape.figure)) {
+        // Una figura: 90° más de inclinación.
+        commit(
+          shapes.map((s) => (s.id === shape.id ? withAngle(shape, angleOf(shape) + 90) : s)),
+          { keep: new Set([shape.id]) },
+        );
+        render();
+        return;
+      }
       const cx = shape.x + shape.width / 2;
       const cy = shape.y + shape.height / 2;
       const rotated: RectShape = {
@@ -3329,6 +3354,9 @@ function createDiagramNodeView() {
         const shape = selectedShape();
         return shape?.kind === "rect" && !!symbolDef(shape.figure);
       },
+      get canRotate() {
+        return selectedShape()?.kind === "rect";
+      },
       rotateSelected: fromRibbon(rotateSelected),
       flipSelected: fromRibbon(flipSelected),
       get connectMode() {
@@ -3490,8 +3518,8 @@ function createDiagramNodeView() {
           return;
         }
         if (patch.angle !== undefined) {
-          // Ángulo de un símbolo (ADR-0016 §Giro libre).
-          if (shape.kind !== "rect" || !symbolDef(shape.figure)) return;
+          // Ángulo de un símbolo o una figura (ADR-0016 §Giro libre).
+          if (shape.kind !== "rect") return;
           commit(
             shapes.map((s) => (s.id === shape.id ? withAngle(shape, patch.angle!) : s)),
             { keep: new Set([shape.id]) },

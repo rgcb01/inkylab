@@ -799,7 +799,7 @@ export function registerAppCommands() {
     label: () => m.diagram.rotate,
     icon: "rotate",
     isAvailable: () => !!diagramContext.active,
-    isEnabled: () => diagramContext.active?.canTransform ?? false,
+    isEnabled: () => diagramContext.active?.canRotate ?? false,
     disabledReason: () =>
       diagramContext.active ? m.reason.notWithSelection : m.reason.notInDiagram,
     execute: () => diagramContext.active?.rotateSelected(),
