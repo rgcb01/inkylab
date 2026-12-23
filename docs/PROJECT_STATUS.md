@@ -12,8 +12,10 @@ para que esto sea un editor de libros de ingeniería: "Figura 3.2", "Tabla
 3.1" y "(3.5)" por capítulo, y "ver Figura 3.2" que se actualiza sola.
 Esquema de archivo 16 → 17 (todo aditivo). Verificado:
 `numbering.spec.ts` 5/5, `project.spec.ts` (con la prueba nueva de
-esquema 17), `svelte-check` 0 errores, `cargo test` del core y suite
-completa de Playwright (ver resultado abajo, en esta misma sección), más
+esquema 17), `svelte-check` 0 errores, `cargo test` del core (237), suite
+completa de Playwright 671/677 (las 6 que faltan son las capturas de
+`gallery.spec.ts` sin referencia de Linux, como antes) y, tras el último
+ajuste de la cinta, las 136 pruebas de cinta, accesibilidad y proyecto, más
 inspección visual de una página con capítulo, ecuación numerada, figura
 con pie y dos referencias. **Siguiente sugerido:** cajas de Ejemplo y
 Problemas, índice general automático, lista de figuras, bibliografía,
