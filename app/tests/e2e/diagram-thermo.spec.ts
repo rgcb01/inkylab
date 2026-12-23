@@ -30,6 +30,7 @@ const THERMO = [
   "Trabajo Ẇ",
   "Flujo másico ṁ",
   "Curva de proceso",
+  "Área bajo la curva",
   "Campana de saturación",
 ];
 

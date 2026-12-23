@@ -122,11 +122,51 @@ test("un punto se numera y se pega a los ejes por su centro", async ({ page }) =
   await expect(labels(page).filter({ hasText: /^2$/ })).toHaveCount(1);
 });
 
+test("Sombrear debajo llena el área entre la curva y el eje de los Ejes", async ({ page }) => {
+  await emptyDiagram(page);
+  await clickRibbonCommand(page, "Ejes", "Formas");
+  // El eje horizontal queda en y = 60 + 180 = 240.
+  await place(page, { x: 60, y: 60 });
+  await clickRibbonCommand(page, "Curva de proceso", "Termodinámica");
+  await place(page, { x1: 100, y1: 100, x2: 300, y2: 160, bend: 0 });
+  const shade = blocks(page).locator("path.diagram-shade");
+  await expect(shade).toHaveCount(0);
+  await inspector(page).getByRole("checkbox", { name: "Sombrear debajo" }).check();
+  await expect(shade).toHaveAttribute("d", "M 100 100 L 300 160 L 300 240 L 100 240 Z");
+  await expect(field(page, "shadeTo")).toHaveValue("240");
+  // Hasta otra altura.
+  await place(page, { shadeTo: 200 });
+  await expect(shade).toHaveAttribute("d", "M 100 100 L 300 160 L 300 200 L 100 200 Z");
+  // Se apaga.
+  await inspector(page).getByRole("checkbox", { name: "Sombrear debajo" }).uncheck();
+  await expect(shade).toHaveCount(0);
+  await expect(field(page, "shadeTo")).toHaveCount(0);
+});
+
+test("Área bajo la curva llega sombreada y su sombra se mueve con ella", async ({ page }) => {
+  await emptyDiagram(page);
+  await clickRibbonCommand(page, "Área bajo la curva", "Termodinámica");
+  const shade = blocks(page).locator("path.diagram-shade");
+  await expect(shade).toHaveCount(1);
+  // Sin Ejes debajo: 40 más abajo que su punto más bajo.
+  const y1 = Number(await field(page, "y1").inputValue());
+  const y2 = Number(await field(page, "y2").inputValue());
+  await expect(field(page, "shadeTo")).toHaveValue(String(Math.max(y1, y2) + 40));
+  // Mover la curva entera mueve también su sombra.
+  await place(page, { y1: y1 + 20, y2: y2 + 20 });
+  await expect(field(page, "shadeTo")).toHaveValue(String(Math.max(y1, y2) + 40));
+  await editor(page).press("ArrowDown");
+  await expect(field(page, "y1")).not.toHaveValue(String(y1 + 20));
+  const moved = Number(await field(page, "y1").inputValue()) - (y1 + 20);
+  await expect(field(page, "shadeTo")).toHaveValue(String(Math.max(y1, y2) + 40 + moved));
+});
+
 test("una gráfica de libro no tiene violaciones de accesibilidad", async ({ page }) => {
   await emptyDiagram(page);
   await clickRibbonCommand(page, "Ejes", "Formas");
   await clickRibbonCommand(page, "Campana de saturación", "Termodinámica");
   await clickRibbonCommand(page, "Curva de proceso", "Termodinámica");
+  await inspector(page).getByRole("checkbox", { name: "Sombrear debajo" }).check();
   const results = await new AxeBuilder({ page })
     .include(".editor-slot.active")
     .include(".inspector")

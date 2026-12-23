@@ -562,6 +562,9 @@ export const en: Messages = {
     angle: "Angle (°)",
     angleHint:
       "Turns the symbol about its center, clockwise. Or drag the round handle above it (15° steps; hold Alt for 1°).",
+    shade: "Shade below",
+    shadeTo: "Shade down to y",
+    shadeHint: "Shades the area between the line and the axis below it (work in P-v, heat in T-s).",
     bend: "Curvature",
     bendHint: "0 is straight. Drag the curve's middle point to bend it; the sign picks the side.",
     fitCanvas: "Fit to drawing",
@@ -647,6 +650,7 @@ export const en: Messages = {
       "graphs.point": "Point",
       "graphs.curve": "Curve",
       "graphs.process": "Process curve",
+      "graphs.area": "Area under curve",
       "graphs.dome": "Saturation dome",
       "thermo.work": "Work Ẇ",
       "thermo.flow": "Mass flow ṁ",

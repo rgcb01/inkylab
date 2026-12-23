@@ -144,6 +144,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Punto: { tab: DIAGRAM_TAB, group: "Formas" },
   "Curva de proceso": { tab: DIAGRAM_TAB, group: "Termodinámica" },
   "Campana de saturación": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Área bajo la curva": { tab: DIAGRAM_TAB, group: "Termodinámica" },
   // Galería "Termodinámica" de la pestaña Diagrama (ADR-0016).
   "Cilindro con pistón": { tab: DIAGRAM_TAB, group: "Termodinámica" },
   "Frontera del sistema": { tab: DIAGRAM_TAB, group: "Termodinámica" },

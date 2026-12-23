@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Diagramas, zonas sombreadas (ADR-0016, decimoquinta porción): Sombrear debajo (Inspector) llena el área entre una línea o curva y el eje de abajo; Área bajo la curva en Termodinámica. 2 pruebas E2E más en `diagram-curves.spec.ts`.
 - Diagramas, giro libre (ADR-0016, decimocuarta porción): un símbolo gira cualquier ángulo con Ángulo (Inspector) o arrastrando su manija redonda (de a 15°, con Alt de a 1°); Girar 90°, Voltear, cambiar de tamaño y el pegado lo respetan. 5 pruebas E2E nuevas (`diagram-rotate.spec.ts`).
 - Diagramas, curvas y gráficas (ADR-0016, decimotercera porción): una línea se vuelve curva con Curvatura (Inspector) o arrastrando el punto de su medio; en Formas, Curva, Ejes (con nombre de cada eje, "P, v") y Punto numerado; en Termodinámica, Curva de proceso y Campana de saturación, para diagramas P-v y T-s. 6 pruebas E2E nuevas (`diagram-curves.spec.ts`).
 - Diagramas, tamaño del lienzo a medida (ADR-0016, duodécima porción): cada diagrama guarda su ancho y alto; se cambian en el Inspector (sin forma seleccionada), arrastrando el borde derecho, el de abajo o la esquina del lienzo, o con Ajustar al dibujo (grupo Lienzo de la cinta, junto a Exportar imagen). En la grilla y nunca más chico que lo dibujado; un diagrama anterior mide 560 × 360 como antes. 7 pruebas E2E nuevas (`diagram-canvas.spec.ts`).

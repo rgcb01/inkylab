@@ -23,7 +23,8 @@ alineación" abajo). Duodécima porción hecha: tamaño del lienzo a medida
 (ver "Tamaño del lienzo" abajo). Decimotercera porción hecha: curvas y
 piezas de gráficas de libro (ver "Curvas y gráficas" abajo).
 Decimocuarta porción hecha: giro libre de los símbolos (ver "Giro libre"
-abajo).
+abajo). Decimoquinta porción hecha: zonas sombreadas bajo una curva (ver
+"Zonas sombreadas" abajo).
 
 ## Contexto
 
@@ -563,6 +564,28 @@ punto girado. Solo símbolos: las figuras (rectángulo, elipse…) no giran
 todavía.
 
 Pruebas: `app/tests/e2e/diagram-rotate.spec.ts` (5).
+
+### Zonas sombreadas (decimoquinta porción)
+
+Una línea o curva puede llevar `shadeTo`: se sombrea (un tono suave de
+la tinta, debajo del trazo) el área entre ella y la horizontal
+y = `shadeTo`, con sus bordes verticales en los extremos: el trabajo de
+frontera bajo un proceso en un diagrama P-v, el calor en un T-s, la
+integral bajo una función. En el Inspector, **Sombrear debajo** la
+prende hasta el eje horizontal de los **Ejes** que tenga abajo (el más
+cercano que cubra su punto medio; si no hay, 40 más abajo de su punto
+más bajo), y **Sombra hasta y** la ajusta. En Termodinámica, **Área bajo
+la curva** es una curva de proceso que ya llega sombreada.
+
+`shadeTo` es una y absoluta (el eje no se mueve si se edita un extremo);
+mover la línea entera (arrastrar, flechas, el pegado) la corre con ella.
+La caja de la línea (guías, ajustar el lienzo, exportar) incluye la
+sombra.
+
+No se hizo todavía: el área encerrada por un ciclo (varias curvas que
+cierran una figura) y rayado en vez de tono.
+
+Pruebas: en `app/tests/e2e/diagram-curves.spec.ts` (2 más, 8 en total).
 
 ## Consecuencias
 

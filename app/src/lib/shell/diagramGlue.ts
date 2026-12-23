@@ -27,7 +27,15 @@ export type SelfRef = { port: number } | { end: 1 | 2; stretch: boolean };
 export type Glue = { to: string; at: PointRef; self: SelfRef };
 
 type Box = { kind: "rect"; id: string; x: number; y: number; width: number; height: number };
-type Seg = { kind: "line"; id: string; x1: number; y1: number; x2: number; y2: number };
+type Seg = {
+  kind: "line";
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  shadeTo?: number;
+};
 type Other = { kind: "connector"; id: string };
 export type GlueShape = (Box | Seg | Other) & { glue?: Glue[] };
 
@@ -156,7 +164,14 @@ function placed<T extends GlueShape>(child: T, glue: Glue, target: Point, portsO
       ? { ...child, x1: target.x, y1: target.y }
       : { ...child, x2: target.x, y2: target.y };
   }
-  return { ...child, x1: child.x1 + dx, y1: child.y1 + dy, x2: child.x2 + dx, y2: child.y2 + dy };
+  return {
+    ...child,
+    ...(child.shadeTo !== undefined ? { shadeTo: child.shadeTo + dy } : {}),
+    x1: child.x1 + dx,
+    y1: child.y1 + dy,
+    x2: child.x2 + dx,
+    y2: child.y2 + dy,
+  };
 }
 
 /** Las formas pegadas en su lugar, siguiendo a sus madres (en cadena:

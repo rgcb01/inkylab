@@ -267,6 +267,10 @@ export type LineShape = {
       medio a un costado de la recta. Sin el campo, una recta; con él, se
       ve la manija para doblarla. */
   bend?: number;
+  /** Zona sombreada (ADR-0016 §Zonas sombreadas): el área entre la línea
+      o curva y la horizontal y = `shadeTo` (el eje de una gráfica), como
+      el trabajo bajo un proceso en un diagrama P-v. */
+  shadeTo?: number;
 } & TextStyle &
   Grouping;
 
@@ -370,7 +374,7 @@ export function drawingExtent(shapes: readonly DiagramShape[]): { width: number;
       width = Math.max(width, b.x + b.width);
       height = Math.max(height, b.y + b.height);
     } else if (s.kind === "line") {
-      const b = curveBounds(s);
+      const b = withShade(s, curveBounds(s));
       width = Math.max(width, b.x + b.width);
       height = Math.max(height, b.y + b.height);
     }
@@ -589,6 +593,7 @@ function translatedShape<T extends RectShape | LineShape>(shape: T, dx: number, 
   if (shape.kind === "rect") return { ...shape, x: shape.x + dx, y: shape.y + dy };
   return {
     ...shape,
+    ...(shape.shadeTo !== undefined ? { shadeTo: shape.shadeTo + dy } : {}),
     x1: shape.x1 + dx,
     y1: shape.y1 + dy,
     x2: shape.x2 + dx,
@@ -611,10 +616,32 @@ function unionBox(boxes: { x: number; y: number; width: number; height: number }
 /** Caja que ocupa una forma (una línea, la de sus dos extremos). */
 function shapeBounds(shape: RectShape | LineShape) {
   if (shape.kind === "rect") return tiltedBounds(shape);
+  return withShade(shape, lineBounds(shape));
+}
+
+function lineBounds(shape: LineShape) {
   if (shape.bend) return curveBounds(shape);
   const x = Math.min(shape.x1, shape.x2);
   const y = Math.min(shape.y1, shape.y2);
   return { x, y, width: Math.abs(shape.x2 - shape.x1), height: Math.abs(shape.y2 - shape.y1) };
+}
+
+/** La caja de una línea, agrandada hasta su zona sombreada. */
+function withShade(
+  shape: LineShape,
+  b: { x: number; y: number; width: number; height: number },
+) {
+  if (shape.shadeTo === undefined) return b;
+  const top = Math.min(b.y, shape.shadeTo);
+  const bottom = Math.max(b.y + b.height, shape.shadeTo);
+  return { x: b.x, y: top, width: b.width, height: bottom - top };
+}
+
+/** Trayecto de la zona sombreada: la línea o curva y, de vuelta, por la
+    horizontal y = `shadeTo`. */
+function shadePath(shape: LineShape): string {
+  const edge = shape.bend ? curvePath(shape) : `M ${shape.x1} ${shape.y1} L ${shape.x2} ${shape.y2}`;
+  return `${edge} L ${shape.x2} ${shape.shadeTo} L ${shape.x1} ${shape.shadeTo} Z`;
 }
 
 export type OrderMode = "front" | "forward" | "backward" | "back";
@@ -1039,6 +1066,13 @@ function createDiagramNodeView() {
           }
           if (shape.id === currentSelection) selectedRectForHandles = shape;
         } else {
+          // La zona sombreada, debajo del trazo (no se toma con el ratón).
+          if (shape.shadeTo !== undefined) {
+            const area = document.createElementNS(svgNS, "path");
+            area.setAttribute("d", shadePath(shape));
+            area.setAttribute("class", "diagram-shade");
+            svg.appendChild(area);
+          }
           // Una curva es un `<path>`; una recta, `<line>` como siempre.
           const curved = shape.bend !== undefined;
           const stroke = (): SVGElement => {
@@ -2922,6 +2956,9 @@ function createDiagramNodeView() {
           ...(line.arrowEnd ? { arrowEnd: true } : {}),
           ...(line.defaultLabel ? { text: line.defaultLabel } : {}),
           ...(line.bend !== undefined ? { bend: line.bend } : {}),
+          ...(line.shade
+            ? { shadeTo: shadeBaseline({ x1, y1, x2: x1 + line.dx, y2: y1 + line.dy }) }
+            : {}),
         };
       }
       const def = symbolDef(item);
@@ -2986,6 +3023,23 @@ function createDiagramNodeView() {
       const c1 = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       const real = rotateAround(c1, c0, tilt);
       return { ...r, x: r.x + real.x - c1.x, y: r.y + real.y - c1.y };
+    }
+
+    /** Hasta dónde sombrear debajo de una línea: el eje horizontal de los
+        Ejes que tiene abajo (el más cercano), o 40 más abajo que su punto
+        más bajo, dentro del lienzo. */
+    function shadeBaseline(line: { x1: number; y1: number; x2: number; y2: number }): number {
+      const low = Math.max(line.y1, line.y2);
+      const mid = (line.x1 + line.x2) / 2;
+      let best: number | undefined;
+      for (const s of shapes) {
+        if (s.kind !== "rect" || s.figure !== "graphs.axes") continue;
+        const axis = placedPoint(s, 0, 1).y;
+        const b = shapeBounds(s);
+        if (mid < b.x || mid > b.x + b.width || axis < low) continue;
+        if (best === undefined || axis < best) best = axis;
+      }
+      return best ?? Math.min(low + 40, canvas.height);
     }
 
     /** El símbolo con su ángulo total en `angle` grados: el cuarto de
@@ -3378,6 +3432,7 @@ function createDiagramNodeView() {
               text: shape.text ?? "",
               gluedTo: gluedToName(shape),
               bend: shape.bend ?? 0,
+              shadeTo: shape.shadeTo ?? null,
               arrowStart: !!shape.arrowStart,
               arrowEnd: !!shape.arrowEnd,
               dashed: !!shape.dashed,
@@ -3423,6 +3478,16 @@ function createDiagramNodeView() {
         }
         for (const v of Object.values(patch)) {
           if (typeof v === "number" && !Number.isFinite(v)) return;
+        }
+        if (patch.shade !== undefined) {
+          // Sombrear debajo (ADR-0016 §Zonas sombreadas): al prenderlo, hasta
+          // el eje de abajo.
+          if (shape.kind !== "line") return;
+          const { shadeTo: _shadeTo, ...rest } = shape;
+          const next: LineShape = patch.shade ? { ...rest, shadeTo: shadeBaseline(shape) } : rest;
+          commit(shapes.map((s) => (s.id === shape.id ? next : s)));
+          renderShapes();
+          return;
         }
         if (patch.angle !== undefined) {
           // Ángulo de un símbolo (ADR-0016 §Giro libre).

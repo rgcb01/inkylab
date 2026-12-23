@@ -66,6 +66,8 @@ export type LinePreset = {
   defaultLabel?: string;
   /** Curva (ADR-0016 §Curvas y gráficas): ver `LineShape.bend`. */
   bend?: number;
+  /** Sombrear debajo hasta el eje (ver `LineShape.shadeTo`). */
+  shade?: boolean;
 };
 
 export const HATCH = 6;

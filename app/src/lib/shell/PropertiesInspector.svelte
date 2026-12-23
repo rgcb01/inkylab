@@ -726,6 +726,23 @@
             />
           </PropertyField>
           <p class="inspector-hint">{m.diagram.bendHint}</p>
+          <div class="inspector-checks">
+            <Checkbox
+              label={m.diagram.shade}
+              bind:checked={() => l.shadeTo !== null, (v) => setDiagramField({ shade: v })}
+            />
+          </div>
+          {#if l.shadeTo !== null}
+            <PropertyField label={m.diagram.shadeTo} for="inspector-diagram-shadeTo">
+              <NumericInput
+                id="inspector-diagram-shadeTo"
+                compact
+                ariaLabel={m.diagram.shadeTo}
+                bind:value={() => l.shadeTo ?? 0, (v) => setDiagramField({ shadeTo: v })}
+              />
+            </PropertyField>
+          {/if}
+          <p class="inspector-hint">{m.diagram.shadeHint}</p>
         {/if}
       </InspectorSection>
     {/if}

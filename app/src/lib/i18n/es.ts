@@ -571,6 +571,9 @@ export const es = {
     angle: "Ángulo (°)",
     angleHint:
       "Gira el símbolo sobre su centro, en sentido horario. También: arrastrá la manija redonda de arriba (de a 15°; con Alt, de a 1°).",
+    shade: "Sombrear debajo",
+    shadeTo: "Sombra hasta y",
+    shadeHint: "Sombrea el área entre la línea y el eje de abajo (trabajo en P-v, calor en T-s).",
     bend: "Curvatura",
     bendHint:
       "0 es recta. Arrastrá el punto del medio de la curva para doblarla; el signo elige el costado.",
@@ -657,6 +660,7 @@ export const es = {
       "graphs.point": "Punto",
       "graphs.curve": "Curva",
       "graphs.process": "Curva de proceso",
+      "graphs.area": "Área bajo la curva",
       "graphs.dome": "Campana de saturación",
       "thermo.work": "Trabajo Ẇ",
       "thermo.flow": "Flujo másico ṁ",

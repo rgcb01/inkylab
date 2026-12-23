@@ -146,8 +146,15 @@ Verificado: `diagram-rotate.spec.ts` 5/5, Playwright completo 651/657
 sin contar las 6 capturas de `gallery.spec.ts` (sin referencia en Linux)
 e inspección visual de un bloque a −30° sobre un plano inclinado.
 
-**Siguiente tarea concreta**: zonas sombreadas bajo una curva (área de
-trabajo en P-v, calor en T-s).
+Decimoséptima porción hecha (ADR-0016 §Zonas sombreadas): Sombrear
+debajo de una línea o curva hasta el eje, y Área bajo la curva en
+Termodinámica. Verificado: `diagram-curves.spec.ts` 8/8, Playwright
+completo 653/659 sin contar las 6 capturas de `gallery.spec.ts` (sin
+referencia en Linux) e inspección visual de un P-v con W_b sombreado.
+
+**Siguiente tarea concreta**: a elección del usuario; candidatos: área
+de un ciclo, giro de figuras básicas, estilo de trazo y relleno,
+plantillas de diagramas de libro.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

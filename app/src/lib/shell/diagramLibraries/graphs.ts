@@ -72,9 +72,20 @@ export const GRAPHS_LINES: LinePreset[] = [
   { id: "graphs.curve", dx: 120, dy: -60, arrowStart: false, arrowEnd: false, bend: 20 },
   // Proceso de un estado a otro de un diagrama P-v o T-s, con su sentido.
   { id: "graphs.process", dx: 120, dy: 60, arrowStart: false, arrowEnd: true, bend: -20 },
+  // El área bajo un proceso (el trabajo en P-v, el calor en T-s),
+  // sombreada hasta el eje de abajo.
+  {
+    id: "graphs.area",
+    dx: 120,
+    dy: 40,
+    arrowStart: false,
+    arrowEnd: true,
+    bend: -15,
+    shade: true,
+  },
 ];
 
 /** Lo que va al final de la galería "Formas": sirve en cualquier gráfica. */
 export const GRAPHS_SHAPE_ITEMS: string[] = ["graphs.curve", "graphs.axes", "graphs.point"];
 /** Lo que va al final de la galería "Termodinámica". */
-export const GRAPHS_THERMO_ITEMS: string[] = ["graphs.process", "graphs.dome"];
+export const GRAPHS_THERMO_ITEMS: string[] = ["graphs.process", "graphs.area", "graphs.dome"];

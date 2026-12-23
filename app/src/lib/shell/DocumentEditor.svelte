@@ -1148,6 +1148,13 @@
     stroke: var(--document-accent);
   }
   /* Manijas de extremo de una línea (M12, quinta porción, ADR-0011) */
+  /* Zona sombreada bajo una curva: un tono suave de la tinta. */
+  .editor-slot :global(.diagram-shade) {
+    fill: var(--document-text);
+    fill-opacity: 0.14;
+    stroke: none;
+    pointer-events: none;
+  }
   /* Giro libre: la manija redonda arriba del símbolo y su palito. */
   .editor-slot :global(.diagram-rotate-handle) {
     fill: var(--document-page-bg);
