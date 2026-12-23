@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Diagramas, área de un ciclo (ADR-0016, decimoséptima porción): Grupos > Sombrear ciclo sombrea lo que encierran las líneas y curvas seleccionadas, y la sombra las sigue al moverlas. 2 pruebas E2E más.
 - Diagramas, trazo y relleno (ADR-0016, decimosexta porción): Grosor de línea (fino, normal, grueso) y Relleno (siete opciones) en el Inspector, también para varias formas a la vez; salen en la imagen exportada. 5 pruebas E2E nuevas.
 - Diagramas: las figuras básicas (rectángulo, elipse, rombo…) también giran cualquier ángulo, con su texto (ADR-0016 §Giro libre).
 - Diagramas, zonas sombreadas (ADR-0016, decimoquinta porción): Sombrear debajo (Inspector) llena el área entre una línea o curva y el eje de abajo; Área bajo la curva en Termodinámica. 2 pruebas E2E más en `diagram-curves.spec.ts`.

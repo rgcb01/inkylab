@@ -177,6 +177,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Agrupar: { tab: DIAGRAM_TAB, group: "Grupos" },
   Desagrupar: { tab: DIAGRAM_TAB, group: "Grupos" },
   Despegar: { tab: DIAGRAM_TAB, group: "Grupos" },
+  "Sombrear ciclo": { tab: DIAGRAM_TAB, group: "Grupos" },
   "Ajustar al dibujo": { tab: DIAGRAM_TAB, group: "Lienzo" },
   "Exportar como SVG": { tab: DIAGRAM_TAB, group: "Exportar imagen" },
   "Exportar como PNG": { tab: DIAGRAM_TAB, group: "Exportar imagen" },

@@ -68,3 +68,43 @@ export function bendToward(c: CurveLike, p: Point): number {
   const my = (c.y1 + c.y2) / 2;
   return Math.round((p.x - mx) * n.x + (p.y - my) * n.y);
 }
+
+/** Un tramo del contorno de un ciclo: recta o curva hasta `to`. */
+function cycleStep(c: CurveLike): string {
+  if (!c.bend) return `L ${c.x2} ${c.y2}`;
+  const k = curveControl(c);
+  return `Q ${k.x} ${k.y} ${c.x2} ${c.y2}`;
+}
+
+/** La misma recta o curva recorrida al revés (la panza queda igual). */
+function reversed(c: CurveLike): CurveLike {
+  return { x1: c.x2, y1: c.y2, x2: c.x1, y2: c.y1, ...(c.bend ? { bend: -c.bend } : {}) };
+}
+
+/**
+ * Contorno cerrado de un ciclo (ADR-0016 §Área de un ciclo): las líneas y
+ * curvas encadenadas por sus extremos, cada una en el sentido que haga
+ * falta, hasta volver al punto de partida. `undefined` si no cierran
+ * (un extremo suelto, una que no toca a las demás). Extremos a menos de
+ * `near` cuentan como el mismo punto.
+ */
+export function cyclePath(edges: readonly CurveLike[], near = 3): string | undefined {
+  if (edges.length < 2) return undefined;
+  const same = (ax: number, ay: number, bx: number, by: number) =>
+    Math.abs(ax - bx) <= near && Math.abs(ay - by) <= near;
+  const rest = edges.slice(1);
+  let at = edges[0];
+  const steps = [cycleStep(at)];
+  while (rest.length) {
+    const i = rest.findIndex(
+      (c) => same(c.x1, c.y1, at.x2, at.y2) || same(c.x2, c.y2, at.x2, at.y2),
+    );
+    if (i < 0) return undefined;
+    const [c] = rest.splice(i, 1);
+    at = same(c.x1, c.y1, at.x2, at.y2) ? c : reversed(c);
+    steps.push(cycleStep(at));
+  }
+  const start = edges[0];
+  if (!same(at.x2, at.y2, start.x1, start.y1)) return undefined;
+  return `M ${start.x1} ${start.y1} ${steps.join(" ")} Z`;
+}

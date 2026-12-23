@@ -628,7 +628,12 @@ export function ribbonTabs(): TabSpec[] {
               menu: "diagram.menu.group",
               label: m.diagram.grouping,
               icon: "group",
-              commands: ["diagram.group", "diagram.ungroup", "diagram.unglue"],
+              commands: [
+                "diagram.group",
+                "diagram.ungroup",
+                "diagram.unglue",
+                "diagram.shadeCycle",
+              ],
             },
           ],
         },

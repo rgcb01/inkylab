@@ -607,6 +607,21 @@ los lleva como atributos.
 Pruebas: `app/tests/e2e/diagram-style.spec.ts` (4) y una más en
 `diagram-export.spec.ts` (relleno, grosor y sombra en el SVG).
 
+### Área de un ciclo (decimoséptima porción)
+
+Para un ciclo (Carnot, Otto, Rankine en P-v o T-s): se seleccionan las
+líneas y curvas que lo forman y **Grupos > Sombrear ciclo** sombrea lo
+que encierran. El comando solo se habilita si encadenadas por sus
+extremos (a 3 unidades o menos) cierran una figura; el contorno
+(`cyclePath` en `diagramCurves.ts`) recorre cada tramo en el sentido que
+haga falta, curvas incluidas. La primera línea guarda a las demás en
+`cycle`; la sombra se recalcula en cada dibujo, así que sigue a las
+curvas cuando se mueven o se doblan, desaparece si el ciclo se abre y
+vuelve al cerrarlo. Se quita destildando **Área del ciclo sombreada** en
+el Inspector de esa línea.
+
+Pruebas: en `app/tests/e2e/diagram-curves.spec.ts` (2 más, 10 en total).
+
 ## Consecuencias
 
 - Agregar una biblioteca es agregar datos y una galería, no tocar la

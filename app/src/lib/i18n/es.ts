@@ -309,6 +309,7 @@ export const es = {
     needsGroup: "Seleccioná un grupo",
     needsDrawing: "El diagrama está vacío",
     needsGlued: "Seleccioná una forma pegada a otra",
+    needsCycle: "Seleccioná las líneas o curvas que cierran el ciclo",
     notHere: "No se puede en esta posición",
     noPageNumbers: "El documento no tiene números de página",
     notInEquation: "El cursor no está en una ecuación",
@@ -583,6 +584,8 @@ export const es = {
     angle: "Ángulo (°)",
     angleHint:
       "Gira el símbolo sobre su centro, en sentido horario. También: arrastrá la manija redonda de arriba (de a 15°; con Alt, de a 1°).",
+    shadeCycle: "Sombrear ciclo",
+    cycleShaded: "Área del ciclo sombreada",
     shade: "Sombrear debajo",
     shadeTo: "Sombra hasta y",
     shadeHint: "Sombrea el área entre la línea y el eje de abajo (trabajo en P-v, calor en T-s).",

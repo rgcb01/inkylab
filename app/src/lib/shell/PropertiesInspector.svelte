@@ -775,6 +775,14 @@
             </PropertyField>
           {/if}
           <p class="inspector-hint">{m.diagram.shadeHint}</p>
+          {#if l.cycle}
+            <div class="inspector-checks">
+              <Checkbox
+                label={m.diagram.cycleShaded}
+                bind:checked={() => true, (v) => !v && setDiagramField({ cycle: false })}
+              />
+            </div>
+          {/if}
         {/if}
       </InspectorSection>
     {/if}

@@ -161,6 +161,74 @@ test("Área bajo la curva llega sombreada y su sombra se mueve con ella", async 
   await expect(field(page, "shadeTo")).toHaveValue(String(Math.max(y1, y2) + 40 + moved));
 });
 
+/** Cuatro líneas que cierran un cuadrilátero (la de arriba, curva). */
+async function quad(page: Page) {
+  // Cuatro líneas por el Inspector: más lento que el resto.
+  test.slow();
+  const corners = [
+    [100, 80],
+    [300, 120],
+    [320, 260],
+    [120, 220],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = corners[i];
+    const [x2, y2] = corners[(i + 1) % 4];
+    await clickRibbonCommand(page, "Línea", "Formas");
+    await place(page, { x1, y1, x2, y2 });
+  }
+  await place(page, { bend: 0 });
+}
+
+test("Sombrear ciclo llena lo que encierran las líneas y curvas seleccionadas", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  await quad(page);
+  // La primera línea, de (100, 80) a (300, 120), curva.
+  await blocks(page).locator("line.diagram-line").first().click({ force: true });
+  await place(page, { bend: 20 });
+  await page.keyboard.press("Escape");
+  await editor(page).press("ControlOrMeta+a");
+  await clickRibbonCommand(page, "Sombrear ciclo", "Grupos");
+  const area = blocks(page).locator("path.diagram-shade");
+  await expect(area).toHaveCount(1);
+  const d = (await area.getAttribute("d"))!;
+  expect(d.startsWith("M 100 80 Q ")).toBe(true);
+  expect(d).toContain("L 320 260 L 120 220 L 100 80 Z");
+  // Abrir el ciclo (mover un extremo) quita la sombra; cerrarlo la vuelve.
+  await blocks(page).locator("line.diagram-line").last().click({ force: true });
+  const x2 = Number(await field(page, "x2").inputValue());
+  await place(page, { x2: x2 - 40 });
+  await expect(area).toHaveCount(0);
+  await place(page, { x2 });
+  await expect(area).toHaveCount(1);
+});
+
+test("el área del ciclo se quita desde el Inspector", async ({ page }) => {
+  await emptyDiagram(page);
+  await quad(page);
+  await page.keyboard.press("Escape");
+  await editor(page).press("ControlOrMeta+a");
+  await clickRibbonCommand(page, "Sombrear ciclo", "Grupos");
+  const area = blocks(page).locator("path.diagram-shade");
+  await expect(area).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await blocks(page).locator("line.diagram-line").first().click({ force: true });
+  const check = inspector(page).getByRole("checkbox", { name: "Área del ciclo sombreada" });
+  await expect(check).toBeChecked();
+  // Al destildarla, la casilla se va con el área.
+  await check.click();
+  await expect(area).toHaveCount(0);
+  // Con una sola línea no hay ciclo que sombrear: ningún comando del menú
+  // Grupos aplica y el menú entero queda apagado.
+  await expect(
+    page
+      .getByRole("region", { name: "Cinta de opciones" })
+      .getByRole("button", { name: "Grupos", exact: true }),
+  ).toBeDisabled();
+});
+
 test("una gráfica de libro no tiene violaciones de accesibilidad", async ({ page }) => {
   await emptyDiagram(page);
   await clickRibbonCommand(page, "Ejes", "Formas");

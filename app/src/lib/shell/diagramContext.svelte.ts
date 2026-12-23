@@ -39,6 +39,8 @@ export type DiagramSelection = { style: TextStyleValue } & (
       bend: number;
       /** Hasta qué y se sombrea debajo; `null`: sin sombra. */
       shadeTo: number | null;
+      /** Es la que guarda un área de ciclo. */
+      cycle: boolean;
       arrowStart: boolean;
       arrowEnd: boolean;
       dashed: boolean;
@@ -104,6 +106,7 @@ export type DiagramField = Partial<{
   angle: number;
   shade: boolean;
   shadeTo: number;
+  cycle: boolean;
 }>;
 
 /** Modos de "Alinear" de la pestaña Diagrama, en el orden del menú. */
@@ -130,6 +133,9 @@ export type DiagramHandle = {
   beginFigureDrag(item: string, event: MouseEvent): void;
   /** Hay un símbolo seleccionado (se puede girar o voltear). */
   readonly canTransform: boolean;
+  /** Las líneas seleccionadas cierran un ciclo (ADR-0016 §Área de un ciclo). */
+  readonly canShadeCycle: boolean;
+  shadeCycle(): void;
   /** Hay un símbolo o una figura seleccionada (se puede girar). */
   readonly canRotate: boolean;
   rotateSelected(): void;

@@ -919,6 +919,15 @@ export function registerAppCommands() {
     execute: () => diagramContext.active?.unglueSelected(),
   });
   commandRegistry.register({
+    id: "diagram.shadeCycle",
+    label: () => m.diagram.shadeCycle,
+    icon: "shadeCycle",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canShadeCycle ?? false,
+    disabledReason: () => (diagramContext.active ? m.reason.needsCycle : m.reason.notInDiagram),
+    execute: () => diagramContext.active?.shadeCycle(),
+  });
+  commandRegistry.register({
     id: "diagram.fitCanvas",
     label: () => m.diagram.fitCanvas,
     icon: "fitCanvas",

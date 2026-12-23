@@ -14,7 +14,14 @@ import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExport";
 import { alignToOthers, type Box as GuideBox, type Guide } from "./diagramGuides";
-import { bendToward, curveBounds, curveMid, curveNormal, curvePath } from "./diagramCurves";
+import {
+  bendToward,
+  curveBounds,
+  curveMid,
+  curveNormal,
+  curvePath,
+  cyclePath,
+} from "./diagramCurves";
 import {
   detectGlue,
   gluePoints,
@@ -283,6 +290,10 @@ export type LineShape = {
       o curva y la horizontal y = `shadeTo` (el eje de una gráfica), como
       el trabajo bajo un proceso en un diagrama P-v. */
   shadeTo?: number;
+  /** Área de un ciclo (ADR-0016 §Área de un ciclo): las otras líneas o
+      curvas que, con esta, cierran una figura; se sombrea lo encerrado
+      mientras sigan cerrándola. */
+  cycle?: string[];
 } & TextStyle &
   Grouping;
 
@@ -976,6 +987,17 @@ function createDiagramNodeView() {
       const group = new Set(cleanRender ? [] : getGroup());
       let selectedLineForHandles: LineShape | undefined;
       let selectedRectForHandles: RectShape | undefined;
+
+      // Áreas de ciclo, debajo de todo (ADR-0016 §Área de un ciclo).
+      for (const shape of preview) {
+        if (shape.kind !== "line" || !shape.cycle) continue;
+        const d = cycleOf(shape, preview);
+        if (!d) continue;
+        const area = document.createElementNS(svgNS, "path");
+        area.setAttribute("d", d);
+        area.setAttribute("class", "diagram-shade");
+        svg.appendChild(area);
+      }
 
       // Los conectores se dibujan primero (ADR-0011 §Cuarta porción): sus
       // puntos se calculan en cada render a partir de las formas que
@@ -2472,6 +2494,36 @@ function createDiagramNodeView() {
       );
     }
 
+    /** Contorno del ciclo que cierra `host` con sus `cycle`, si cierra. */
+    function cycleOf(host: LineShape, all: DiagramShape[]): string | undefined {
+      const edges = [host.id, ...(host.cycle ?? [])].map((id) =>
+        all.find((s): s is LineShape => s.id === id && s.kind === "line"),
+      );
+      if (edges.some((e) => !e)) return undefined;
+      return cyclePath(edges as LineShape[]);
+    }
+
+    /** Las líneas seleccionadas, si cierran un ciclo. */
+    function cycleCandidates(): LineShape[] | undefined {
+      const lines = movableSelection().filter((s): s is LineShape => s.kind === "line");
+      return lines.length >= 2 && cyclePath(lines) ? lines : undefined;
+    }
+
+    /** Sombrea lo que encierran las líneas y curvas seleccionadas (un
+        ciclo de Carnot en P-v): la primera guarda a las demás. */
+    function shadeCycle() {
+      const lines = cycleCandidates();
+      if (!lines) return;
+      const [host, ...others] = lines;
+      commitReplaced([
+        { ...host, cycle: others.map((l) => l.id) },
+        ...others.map((l) => {
+          const { cycle: _cycle, ...rest } = l;
+          return rest;
+        }),
+      ]);
+    }
+
     /** Reemplaza formas por sus versiones nuevas, en un paso de deshacer. */
     function commitReplaced(changed: (RectShape | LineShape)[]) {
       const byId = new Map(changed.map((s) => [s.id, s]));
@@ -3409,6 +3461,10 @@ function createDiagramNodeView() {
         return canUnglue();
       },
       unglueSelected: fromRibbon(unglueSelected),
+      get canShadeCycle() {
+        return !!cycleCandidates();
+      },
+      shadeCycle: fromRibbon(shadeCycle),
       exportImage,
       get canvas() {
         return canvas;
@@ -3477,6 +3533,7 @@ function createDiagramNodeView() {
               gluedTo: gluedToName(shape),
               bend: shape.bend ?? 0,
               shadeTo: shape.shadeTo ?? null,
+              cycle: !!shape.cycle,
               arrowStart: !!shape.arrowStart,
               arrowEnd: !!shape.arrowEnd,
               dashed: !!shape.dashed,
@@ -3532,6 +3589,14 @@ function createDiagramNodeView() {
         }
         for (const v of Object.values(patch)) {
           if (typeof v === "number" && !Number.isFinite(v)) return;
+        }
+        if (patch.cycle === false) {
+          // Quitar el área del ciclo.
+          if (shape.kind !== "line" || !shape.cycle) return;
+          const { cycle: _cycle, ...rest } = shape;
+          commit(shapes.map((s) => (s.id === shape.id ? rest : s)));
+          renderShapes();
+          return;
         }
         if (patch.shade !== undefined) {
           // Sombrear debajo (ADR-0016 §Zonas sombreadas): al prenderlo, hasta
