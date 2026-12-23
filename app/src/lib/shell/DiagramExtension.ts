@@ -13,6 +13,7 @@ import { Extension, Node, mergeAttributes, type NodeViewRendererProps } from "@t
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExport";
+import { alignToOthers, type Box as GuideBox, type Guide } from "./diagramGuides";
 import {
   detectGlue,
   gluePoints,
@@ -532,6 +533,15 @@ function translatedShape<T extends RectShape | LineShape>(shape: T, dx: number, 
   };
 }
 
+/** La caja que encierra varias cajas. */
+function unionBox(boxes: { x: number; y: number; width: number; height: number }[]) {
+  const x0 = Math.min(...boxes.map((b) => b.x));
+  const y0 = Math.min(...boxes.map((b) => b.y));
+  const x1 = Math.max(...boxes.map((b) => b.x + b.width));
+  const y1 = Math.max(...boxes.map((b) => b.y + b.height));
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
 /** Caja que ocupa una forma (una línea, la de sus dos extremos). */
 function shapeBounds(shape: RectShape | LineShape) {
   if (shape.kind === "rect") {
@@ -782,6 +792,8 @@ function createDiagramNodeView() {
     let cleanRender = false;
     /** Mientras se arrastra: los puntos donde la forma quedaría pegada. */
     let glueHint: GluePoint[] = [];
+    /** Mientras se arrastra: las guías de alineación con otras formas. */
+    let dragGuides: Guide[] = [];
 
     const gridPatternId = `diagram-grid-${node.attrs.id}`;
     const arrowMarkerId = `diagram-arrow-${node.attrs.id}`;
@@ -1079,6 +1091,22 @@ function createDiagramNodeView() {
         svg.appendChild(bounds);
       }
 
+      // Guías de alineación (ADR-0016 §Guías de alineación), mientras se
+      // arrastra: de punta a punta de las formas alineadas.
+      if (!cleanRender) {
+        for (const g of dragGuides) {
+          const line = document.createElementNS(svgNS, "line");
+          const [x1, y1, x2, y2] =
+            g.axis === "x" ? [g.at, g.from - 8, g.at, g.to + 8] : [g.from - 8, g.at, g.to + 8, g.at];
+          line.setAttribute("x1", String(x1));
+          line.setAttribute("y1", String(y1));
+          line.setAttribute("x2", String(x2));
+          line.setAttribute("y2", String(y2));
+          line.setAttribute("class", "diagram-guide");
+          svg.appendChild(line);
+        }
+      }
+
       // Puntos pegados (ADR-0016 §Pegado): los de la forma seleccionada y,
       // mientras se arrastra, dónde quedaría pegada si se suelta ahí.
       if (!cleanRender) {
@@ -1342,17 +1370,30 @@ function createDiagramNodeView() {
         // a un punto de otra forma gana, y todo el símbolo se traslada.
         const ported = snapByPorts({ ...original, x: original.x + dx, y: original.y + dy });
         if (ported) return ported;
-        const anchor = snapAnchor(original.x + dx, original.y + dy, original.id);
-        return { ...original, x: anchor.x, y: anchor.y };
       }
-      const anchor = snapAnchor(original.x1 + dx, original.y1 + dy, original.id);
-      return {
-        ...original,
-        x1: anchor.x,
-        y1: anchor.y,
-        x2: anchor.x + (original.x2 - original.x1),
-        y2: anchor.y + (original.y2 - original.y1),
-      };
+      // Una esquina o un extremo de otra forma gana; si no, las guías de
+      // alineación, y en el eje sin guía, la grilla.
+      const [ax, ay] = original.kind === "rect" ? [original.x, original.y] : [original.x1, original.y1];
+      const corner = nearestTarget(ax + dx, ay + dy, original.id);
+      if (corner) return translatedShape(original, corner.x - ax, corner.y - ay);
+      const raw = translatedShape(original, dx, dy);
+      const aligned = alignToOthers(shapeBounds(raw), guideBoxes(new Set([original.id])));
+      const tx = aligned.dx !== undefined ? dx + aligned.dx : snap(ax + dx) - ax;
+      const ty = aligned.dy !== undefined ? dy + aligned.dy : snap(ay + dy) - ay;
+      return translatedShape(original, tx, ty);
+    }
+
+    /** Cajas de las formas contra las que se alinea lo que se arrastra
+        (todas menos `moving` y los conectores). */
+    function guideBoxes(moving: ReadonlySet<string>): GuideBox[] {
+      return shapes.flatMap((s) =>
+        s.kind === "connector" || moving.has(s.id) ? [] : [shapeBounds(s)],
+      );
+    }
+
+    /** Las guías que muestran con qué quedó alineada `box` (exacto). */
+    function guidesFor(box: GuideBox, moving: ReadonlySet<string>): Guide[] {
+      return alignToOthers(box, guideBoxes(moving), 1e-6).guides;
     }
 
     /** Redimensiona un rectángulo arrastrando una manija (sexta porción,
@@ -1848,8 +1889,13 @@ function createDiagramNodeView() {
           ? []
           : gluePoints(glued as GlueShape, portsOf);
       const moving = new Set([dragging.id]);
+      dragGuides =
+        dragging.endpoint || dragging.resizeHandle || (dx === 0 && dy === 0)
+          ? []
+          : guidesFor(shapeBounds(moved), moving);
       renderShapes(dragging.resizeHandle ? resolveGlue(preview as GlueShape[], portsOf) as DiagramShape[] : previewGlued(preview, moving));
       glueHint = [];
+      dragGuides = [];
     };
     const onMouseUp = (event: MouseEvent) => {
       if (!dragging) return;
@@ -2089,8 +2135,13 @@ function createDiagramNodeView() {
         : anchor.kind === "rect"
           ? [anchor.x, anchor.y]
           : [anchor.x1, anchor.y1];
-      const ddx = snap(ax + dx) - ax;
-      const ddy = snap(ay + dy) - ay;
+      // Toda la selección se alinea como una sola caja; sin guía, la
+      // grilla según la forma tomada.
+      const moving = new Set(drag.originals.map((s) => s.id));
+      const box = unionBox(drag.originals.map((s) => shapeBounds(translatedShape(s, dx, dy))));
+      const aligned = alignToOthers(box, guideBoxes(moving));
+      const ddx = aligned.dx !== undefined ? dx + aligned.dx : snap(ax + dx) - ax;
+      const ddy = aligned.dy !== undefined ? dy + aligned.dy : snap(ay + dy) - ay;
       const byId = new Map(drag.originals.map((s) => [s.id, translatedShape(s, ddx, ddy)]));
       return shapes.map((s) => byId.get(s.id) ?? s);
     }
@@ -2098,7 +2149,15 @@ function createDiagramNodeView() {
     const onGroupMove = (event: MouseEvent) => {
       if (!groupDrag) return;
       const moved = groupMoved(event);
-      renderShapes(moved ? previewGlued(moved, new Set(groupDrag.originals.map((s) => s.id))) : shapes);
+      const moving = new Set(groupDrag.originals.map((s) => s.id));
+      if (moved) {
+        const placedBoxes = moved.flatMap((s) =>
+          s.kind !== "connector" && moving.has(s.id) ? [shapeBounds(s)] : [],
+        );
+        dragGuides = guidesFor(unionBox(placedBoxes), moving);
+      }
+      renderShapes(moved ? previewGlued(moved, moving) : shapes);
+      dragGuides = [];
     };
 
     const onGroupUp = (event: MouseEvent) => {

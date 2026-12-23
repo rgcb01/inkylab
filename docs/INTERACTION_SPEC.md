@@ -81,7 +81,9 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
   Escape deselecciona. Un clic en una forma de un grupo selecciona el
   grupo entero. Un símbolo o una línea que se suelta enganchado al punto
   de otra forma queda pegado y la sigue; arrastrarlo lejos lo despega
-  (ADR-0016 §Pegado). Mayús o Ctrl+clic agrega o quita una forma; un
+  (ADR-0016 §Pegado). Al arrastrar, cerca del borde o del centro de otra
+  forma se alinea exacto y lo muestra una guía punteada (ADR-0016 §Guías
+  de alineación). Mayús o Ctrl+clic agrega o quita una forma; un
   recuadro sobre el lienzo vacío selecciona lo que queda adentro. Los
   comandos del diagrama en la cinta, incluidos los de un menú (Alinear,
   Orden, Grupos), devuelven el foco al documento. Sin formas seleccionadas,

@@ -17,7 +17,9 @@ formas a la vez (ver "Selección múltiple" abajo). Octava porción hecha:
 estilo de texto, orden de las formas y grupos permanentes (ver "Texto,
 orden y grupos" abajo). Novena porción hecha: exportar un diagrama como
 imagen SVG o PNG (ver "Exportar como imagen" abajo). Décima porción
-hecha: pegado de una forma a otra (ver "Pegado" abajo).
+hecha: pegado de una forma a otra (ver "Pegado" abajo). Undécima
+porción hecha: guías de alineación al arrastrar (ver "Guías de
+alineación" abajo).
 
 ## Contexto
 
@@ -446,11 +448,27 @@ siguen a sus madres) y `settleGlue` (después de cualquier cambio, qué
 pegados siguen valiendo), que corre en cada cambio del diagrama, así
 todo queda en un solo paso de deshacer.
 
-No se hizo todavía: guías de alineación al arrastrar (centros y bordes
-de otras formas, como en draw.io) y restricciones de distancia o de
-igual tamaño.
+No se hizo todavía: restricciones de distancia o de igual tamaño.
 
 Pruebas: `app/tests/e2e/diagram-glue.spec.ts` (8).
+
+### Guías de alineación (undécima porción)
+
+Como en draw.io: al arrastrar una forma (o varias juntas), si su borde
+izquierdo, su centro o su borde derecho queda a 6 unidades o menos del
+de otra forma, se alinea exacto; lo mismo arriba, al medio y abajo. Una
+guía punteada de acento une, de punta a punta, todas las formas que
+quedaron sobre esa línea, y desaparece al soltar. El orden de
+preferencia: un punto de enganche de otra forma (esquina, punto de
+conexión, extremo; y el pegado que trae) gana; si no, la guía en cada
+eje; en el eje sin guía, la grilla. El radio (6) es menor que media celda
+de la grilla (20), así que lejos de todo se sigue soltando en la grilla.
+Varias formas arrastradas se alinean como una sola caja. No se aplica
+al cambiar el tamaño ni al arrastrar el extremo de una línea (ahí manda
+el enganche a ángulos). Función pura `alignToOthers` en
+`diagramGuides.ts`. La imagen exportada no lleva las guías.
+
+Pruebas: `app/tests/e2e/diagram-guides.spec.ts` (3).
 
 ## Consecuencias
 

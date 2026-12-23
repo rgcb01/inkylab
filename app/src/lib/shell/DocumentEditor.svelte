@@ -1199,6 +1199,13 @@
     pointer-events: none;
   }
   /* Caja entera de un grupo (Agrupar) seleccionado. */
+  /* Guía de alineación al arrastrar (ADR-0016 §Guías de alineación). */
+  .editor-slot :global(.diagram-guide) {
+    stroke: var(--document-accent);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
+  }
   /* Punto pegado (ADR-0016 §Pegado): de la forma seleccionada y, al
      arrastrar, donde quedaría pegada. */
   .editor-slot :global(.diagram-glue-mark) {

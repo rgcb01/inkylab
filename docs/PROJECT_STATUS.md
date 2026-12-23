@@ -117,10 +117,16 @@ pruebas de diagramas (139), Playwright completo 630/636 sin contar las 6
 capturas de `gallery.spec.ts` (sin referencia en Linux) e inspección
 visual del apoyo pegado.
 
+Decimotercera porción hecha (ADR-0016 §Guías de alineación): al
+arrastrar, bordes y centros se alinean con los de otras formas y una
+guía punteada lo muestra. Verificado: `diagram-guides.spec.ts` 3/3,
+todas las pruebas de diagramas (142), Playwright completo 633/639 sin
+contar las 6 capturas de `gallery.spec.ts` (sin referencia en Linux) e
+inspección visual de la guía.
+
 **Siguiente tarea concreta**: por definir con el usuario. Candidatas:
-guías de alineación al arrastrar (centros y bordes, como draw.io); más
-símbolos por biblioteca; retomar M14 (abajo, en pausa) sobre el dibujo
-nuevo.
+más símbolos por biblioteca; retomar M14 (abajo, en pausa) sobre el
+dibujo nuevo.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a
