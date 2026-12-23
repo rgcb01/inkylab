@@ -43,6 +43,11 @@ import ColumnsPlusLeftIcon from "phosphor-svelte/lib/ColumnsPlusLeftIcon";
 import ColumnsPlusRightIcon from "phosphor-svelte/lib/ColumnsPlusRightIcon";
 import ClipboardIcon from "phosphor-svelte/lib/ClipboardIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
+import SelectionForegroundIcon from "phosphor-svelte/lib/SelectionForegroundIcon";
+import ArrowLineUpIcon from "phosphor-svelte/lib/ArrowLineUpIcon";
+import SelectionBackgroundIcon from "phosphor-svelte/lib/SelectionBackgroundIcon";
+import BoundingBoxIcon from "phosphor-svelte/lib/BoundingBoxIcon";
+import SelectionSlashIcon from "phosphor-svelte/lib/SelectionSlashIcon";
 import AlignLeftIcon from "phosphor-svelte/lib/AlignLeftIcon";
 import AlignRightIcon from "phosphor-svelte/lib/AlignRightIcon";
 import AlignTopIcon from "phosphor-svelte/lib/AlignTopIcon";
@@ -122,6 +127,12 @@ export const iconRegistry = {
   undo: ArrowCounterClockwiseIcon,
   redo: ArrowClockwiseIcon,
   copy: CopyIcon,
+  bringToFront: SelectionForegroundIcon,
+  bringForward: ArrowLineUpIcon,
+  sendBackward: ArrowLineDownIcon,
+  sendToBack: SelectionBackgroundIcon,
+  group: BoundingBoxIcon,
+  ungroup: SelectionSlashIcon,
   duplicate: CopySimpleIcon,
   alignLeft: AlignLeftIcon,
   alignCenter: AlignCenterVerticalIcon,

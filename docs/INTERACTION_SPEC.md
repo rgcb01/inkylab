@@ -76,11 +76,13 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
   bloque seleccionado y el foco en el documento. Con formas seleccionadas,
   Supr o Retroceso las borran (no el bloque); las flechas las mueven una
   celda de la grilla, y con Mayús una unidad; Ctrl+C, Ctrl+X, Ctrl+V y
-  Ctrl+D copian, cortan, pegan y duplican; Ctrl+A selecciona todas;
-  Escape deselecciona. Mayús o Ctrl+clic agrega o quita una forma; un
+  Ctrl+D copian, cortan, pegan y duplican; Ctrl+G agrupa y Ctrl+Mayús+G
+  desagrupa; Ctrl+A selecciona todas;
+  Escape deselecciona. Un clic en una forma de un grupo selecciona el
+  grupo entero. Mayús o Ctrl+clic agrega o quita una forma; un
   recuadro sobre el lienzo vacío selecciona lo que queda adentro. Los
   comandos del diagrama en la cinta, incluidos los de un menú (Alinear,
-  Repartir), devuelven el foco al documento. Sin formas seleccionadas,
+  Orden, Grupos), devuelven el foco al documento. Sin formas seleccionadas,
   las teclas son las del documento (`diagram-arrange.spec.ts`).
 
 ## Foco

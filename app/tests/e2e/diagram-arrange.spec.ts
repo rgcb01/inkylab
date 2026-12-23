@@ -254,18 +254,23 @@ test("Alinear y Repartir piden dos o tres formas", async ({ page }) => {
   await symbols(page).nth(0).click();
   await page.getByRole("tab", { name: "Herramientas de diagrama Diagrama" }).click();
   const ribbon = page.getByRole("region", { name: "Cinta de opciones" });
-  await expect(ribbon.getByRole("button", { name: "Alinear", exact: true })).toBeDisabled();
-  await expect(ribbon.getByRole("button", { name: "Repartir", exact: true })).toBeDisabled();
+  const align = ribbon.getByRole("button", { name: "Alinear", exact: true });
+  await expect(align).toBeDisabled();
   await symbols(page)
     .nth(1)
     .click({ modifiers: ["Shift"] });
-  await expect(ribbon.getByRole("button", { name: "Alinear", exact: true })).toBeEnabled();
-  // Repartir necesita tres.
-  await expect(ribbon.getByRole("button", { name: "Repartir", exact: true })).toBeDisabled();
+  await expect(align).toBeEnabled();
+  // Repartir, en el mismo menú (como en Word), necesita tres.
+  await align.click();
+  await expect(page.getByRole("menuitem", { name: "Alinear arriba" })).toBeEnabled();
+  await expect(page.getByRole("menuitem", { name: "Repartir en horizontal" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await symbols(page)
     .nth(2)
     .click({ modifiers: ["Shift"] });
-  await expect(ribbon.getByRole("button", { name: "Repartir", exact: true })).toBeEnabled();
+  await align.click();
+  await expect(page.getByRole("menuitem", { name: "Repartir en horizontal" })).toBeEnabled();
+  await page.keyboard.press("Escape");
 });
 
 test("un conector con codos rodea la forma que tiene en medio", async ({ page }) => {

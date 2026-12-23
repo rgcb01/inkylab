@@ -8,7 +8,7 @@ import { activeEditorState } from "./activeEditorState.svelte";
 
 /** Forma seleccionada, para el Inspector: sus valores editables (un
     conector no tiene ninguno propio). */
-export type DiagramSelection =
+export type DiagramSelection = { style: TextStyleValue } & (
   | {
       kind: "rect";
       id: string;
@@ -38,6 +38,8 @@ export type DiagramSelection =
       /** Varias formas a la vez (recuadro o Mayús+clic). */
       kind: "multiple";
       count: number;
+      /** Todas son un mismo grupo (Agrupar). */
+      grouped: boolean;
     }
   | {
       kind: "connector";
@@ -48,9 +50,24 @@ export type DiagramSelection =
       arrowStart: boolean;
       arrowEnd: boolean;
       dashed: boolean;
-    };
+    }
+);
+
+/** Tamaños de letra del Inspector, de menor a mayor. */
+export const TEXT_SIZES = ["small", "normal", "large", "huge"] as const;
+
+/** Estilo efectivo del texto de la selección (ADR-0016 §Texto, orden y
+    grupos). */
+export type TextStyleValue = {
+  size: (typeof TEXT_SIZES)[number];
+  bold: boolean;
+  italic: boolean;
+};
 
 export type DiagramField = Partial<{
+  textSize: TextStyleValue["size"];
+  bold: boolean;
+  italic: boolean;
   x: number;
   y: number;
   width: number;
@@ -105,6 +122,14 @@ export type DiagramHandle = {
   /** Tres o más formas seleccionadas. */
   readonly canDistribute: boolean;
   distributeSelected(axis: "horizontal" | "vertical"): void;
+  readonly canReorder: boolean;
+  reorderSelected(mode: "front" | "forward" | "backward" | "back"): void;
+  /** Dos o más formas que no son ya un mismo grupo. */
+  readonly canGroup: boolean;
+  groupSelected(): void;
+  /** Alguna forma seleccionada está en un grupo. */
+  readonly canUngroup: boolean;
+  ungroupSelected(): void;
   readonly selected: DiagramSelection | null;
   setSelectedField(patch: DiagramField): void;
 };

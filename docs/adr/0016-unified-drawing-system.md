@@ -13,7 +13,9 @@ ella están las seis disciplinas pedidas. Sexta porción hecha:
 conectores con codos a 90°, etiqueta y puntas a elección (ver
 "Conectores" abajo). Séptima porción hecha: los conectores esquivan
 las formas y su tramo del medio se corre a mano, y se editan varias
-formas a la vez (ver "Selección múltiple" abajo).
+formas a la vez (ver "Selección múltiple" abajo). Octava porción hecha:
+estilo de texto, orden de las formas y grupos permanentes (ver "Texto,
+orden y grupos" abajo).
 
 ## Contexto
 
@@ -306,7 +308,8 @@ el foco al documento después de cerrar su menú.
 centro de la caja que contiene a todas (como Word y draw.io); Repartir
 deja las de los extremos y pone las demás a igual distancia, en el orden
 de sus centros. Funciones puras (`alignedShapes`, `distributedShapes`).
-Son dos menús chicos con nombre y prioridad 9: con poco ancho se
+Son dos menús chicos con nombre (en la octava porción, Repartir pasa
+adentro de Alinear) y prioridad 9: con poco ancho se
 compactan antes que Edición. Con siete grupos, la pestaña entera solo
 cabe desplegada en un monitor de 2560 px; a 1920 px Estática ya muestra
 cuatro fichas y su panel "Más".
@@ -332,6 +335,46 @@ formas); un conector con un solo codo no tiene tramo del medio que
 correr.
 
 Pruebas: `app/tests/e2e/diagram-arrange.spec.ts` (12).
+
+### Texto, orden y grupos (octava porción)
+
+**Estilo de texto.** Figuras, símbolos, líneas y conectores guardan,
+opcionales, `textSize` (chico 0,8×, normal, grande 1,4×, muy grande
+1,9× del tamaño de siempre), `bold` e `italic`. Sin el campo, todo queda
+como antes: el texto de una figura derecho y la etiqueta de un símbolo,
+una línea o un conector en cursiva, como una variable de libro. La caja
+de una etiqueta crece con la letra, así no la recorta. El editor de
+texto en el lugar usa el mismo estilo. Se elige en el Inspector (tamaño
+de letra, Negrita, Cursiva), junto a los demás datos de la forma; con
+varias formas seleccionadas, cambia el de todas.
+
+**Orden.** El orden del arreglo de formas es el orden de dibujo: lo de
+más adelante tapa lo de atrás. El menú Orden (Traer al frente, Traer
+adelante, Enviar atrás, Enviar al fondo; función pura `reorderedShapes`)
+mueve la selección conservando el orden entre sus formas; los
+conectores siempre van debajo. Se nota en las figuras con relleno
+(rectángulo, elipse, rombo…): los símbolos de libro son de trazo y se
+ven uno a través del otro, como en un libro. Rellenarlos no se hizo:
+varios tienen trazos abiertos (resortes, zigzags) que un relleno
+estropearía.
+
+**Grupos.** Agrupar (Ctrl+G) pone un mismo `group` a la selección (si
+alguna ya estaba en un grupo, el nuevo lo reemplaza); Desagrupar
+(Ctrl+Mayús+G) lo quita. Un clic en una forma de un grupo selecciona el
+grupo entero y arrastrarla lo mueve; el doble clic sigue escribiendo en
+esa forma. Mayús+clic agrega o quita el grupo entero; un recuadro lo
+toma solo si queda entero adentro. Copiar un grupo pega otro grupo,
+independiente. El grupo seleccionado se marca, además, con su caja
+entera. Para cambiar una sola forma de un grupo, se desagrupa.
+
+**Cinta.** El grupo Organizar queda con tres menús chicos con nombre:
+Alinear (que ahora incluye Repartir, como en Word), Orden y Grupos (el
+menú no se llama "Agrupar" para no repetir el nombre de su comando).
+Ocupa dos columnas, así que su prioridad baja a 8: con poco ancho es lo
+primero que se recoge (a 1024 px queda en un solo menú "Organizar") y
+las bibliotecas conservan su panel "Más".
+
+Pruebas: `app/tests/e2e/diagram-text-order-group.spec.ts` (7).
 
 ## Consecuencias
 

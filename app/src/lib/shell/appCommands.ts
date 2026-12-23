@@ -871,6 +871,44 @@ export function registerAppCommands() {
       execute: () => diagramContext.active?.alignSelected(mode),
     });
   }
+  const orderIcons = {
+    front: "bringToFront",
+    forward: "bringForward",
+    backward: "sendBackward",
+    back: "sendToBack",
+  } as const;
+  for (const mode of ["front", "forward", "backward", "back"] as const) {
+    commandRegistry.register({
+      id: `diagram.order.${mode}`,
+      label: () => m.diagram.orderModes[mode],
+      icon: orderIcons[mode],
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: () => diagramContext.active?.canReorder ?? false,
+      disabledReason: () =>
+        diagramContext.active ? m.reason.notWithSelection : m.reason.notInDiagram,
+      execute: () => diagramContext.active?.reorderSelected(mode),
+    });
+  }
+  // Sin `shortcut`: Ctrl+G y Ctrl+Mayús+G los atiende `DiagramKeys`.
+  commandRegistry.register({
+    id: "diagram.group",
+    label: () => m.diagram.group,
+    icon: "group",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canGroup ?? false,
+    disabledReason: () =>
+      diagramContext.active ? m.reason.needsGroupable : m.reason.notInDiagram,
+    execute: () => diagramContext.active?.groupSelected(),
+  });
+  commandRegistry.register({
+    id: "diagram.ungroup",
+    label: () => m.diagram.ungroup,
+    icon: "ungroup",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canUngroup ?? false,
+    disabledReason: () => (diagramContext.active ? m.reason.needsGroup : m.reason.notInDiagram),
+    execute: () => diagramContext.active?.ungroupSelected(),
+  });
   for (const axis of ["horizontal", "vertical"] as const) {
     commandRegistry.register({
       id: `diagram.distribute.${axis}`,

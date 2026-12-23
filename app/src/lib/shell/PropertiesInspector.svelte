@@ -46,7 +46,12 @@
   import type { OpenDocument } from "./workspaceState.svelte";
   import { circuitContext } from "./circuitContext.svelte";
   import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
-  import { diagramContext, type DiagramField } from "./diagramContext.svelte";
+  import {
+    diagramContext,
+    TEXT_SIZES,
+    type DiagramField,
+    type TextStyleValue,
+  } from "./diagramContext.svelte";
 
   const styleProfileOptions = $derived(
     STYLE_PROFILES.map((value) => ({ value, label: m.documentStyles[value] })),
@@ -522,6 +527,30 @@
     {/if}
 
     {#if diagramActive}
+      {#snippet textStyle(style: TextStyleValue)}
+        <PropertyField label={m.diagram.textSize} for="inspector-diagram-text-size">
+          <Select
+            id="inspector-diagram-text-size"
+            compact
+            options={TEXT_SIZES.map((size) => ({ value: size, label: m.diagram.textSizes[size] }))}
+            value={style.size}
+            onchange={(e: Event) =>
+              setDiagramField({
+                textSize: (e.target as HTMLSelectElement).value as TextStyleValue["size"],
+              })}
+          />
+        </PropertyField>
+        <div class="inspector-checks">
+          <Checkbox
+            label={m.diagram.bold}
+            bind:checked={() => style.bold, (v) => setDiagramField({ bold: v })}
+          />
+          <Checkbox
+            label={m.diagram.italic}
+            bind:checked={() => style.italic, (v) => setDiagramField({ italic: v })}
+          />
+        </div>
+      {/snippet}
       <InspectorSection
         title={diagramSelection
           ? m.inspector.selection(
@@ -530,7 +559,9 @@
                     m.diagram.symbols[diagramSelection.figure] ??
                     m.diagram.kinds.rect)
                 : diagramSelection.kind === "multiple"
-                  ? m.diagram.multipleTitle(diagramSelection.count)
+                  ? diagramSelection.grouped
+                    ? m.diagram.groupTitle(diagramSelection.count)
+                    : m.diagram.multipleTitle(diagramSelection.count)
                   : m.diagram.kinds[diagramSelection.kind],
             )
           : m.diagram.name}
@@ -539,13 +570,17 @@
         {#if !diagramSelection}
           <p class="inspector-hint">{m.diagram.noSelection}</p>
         {:else if diagramSelection.kind === "multiple"}
-          <p class="inspector-hint">{m.diagram.multipleHint}</p>
+          <p class="inspector-hint">
+            {diagramSelection.grouped ? m.diagram.groupHint : m.diagram.multipleHint}
+          </p>
+          {@render textStyle(diagramSelection.style)}
         {:else if diagramSelection.kind === "connector"}
           {@const c = diagramSelection}
           <p class="inspector-hint">{m.diagram.connectorSelected}</p>
           {#if c.orthogonal}
             <p class="inspector-hint">{m.diagram.connectorHint}</p>
           {/if}
+          {@render textStyle(c.style)}
           <PropertyField label={m.diagram.label} for="inspector-diagram-text">
             <TextInput
               id="inspector-diagram-text"
@@ -588,6 +623,7 @@
           {#if r.symbol}
             <p class="inspector-hint">{m.diagram.labelHint}</p>
           {/if}
+          {@render textStyle(r.style)}
           {#each [["x", m.diagram.x, r.x], ["y", m.diagram.y, r.y], ["width", m.diagram.width, r.width], ["height", m.diagram.height, r.height]] as const as [key, label, value] (key)}
             <PropertyField {label} for={`inspector-diagram-${key}`}>
               <NumericInput
@@ -609,6 +645,7 @@
             />
           </PropertyField>
           <p class="inspector-hint">{m.diagram.labelHint}</p>
+          {@render textStyle(l.style)}
           <div class="inspector-checks">
             <Checkbox
               label={m.diagram.arrowStart}

@@ -1198,6 +1198,13 @@
     stroke-dasharray: 4 3;
     pointer-events: none;
   }
+  /* Caja entera de un grupo (Agrupar) seleccionado. */
+  .editor-slot :global(.diagram-group-bounds) {
+    fill: none;
+    stroke: var(--document-accent);
+    stroke-width: 1;
+    pointer-events: none;
+  }
   /* Recuadro de selección (arrastrar sobre el lienzo vacío). */
   .editor-slot :global(.diagram-marquee) {
     fill: var(--document-accent);

@@ -34,6 +34,7 @@ import {
   type DiagramField,
   type DiagramHandle,
   type DiagramSelection,
+  type TextStyleValue,
 } from "./diagramContext.svelte";
 
 /**
@@ -197,7 +198,32 @@ export type RectShape = {
       saltos de línea escritos se respetan). Ausente en diagramas
       anteriores: equivale a vacío. */
   text?: string;
+} & TextStyle &
+  Grouping;
+
+/** Estilo del texto de una forma (ADR-0016 §Texto, orden y grupos). Todo
+    opcional: sin él, como antes (texto de figura derecho, etiqueta en
+    cursiva como una variable). */
+export type TextStyle = {
+  textSize?: TextSize;
+  bold?: boolean;
+  /** Sin el campo: cursiva en etiquetas, derecho en figuras. */
+  italic?: boolean;
 };
+
+export type TextSize = "small" | "normal" | "large" | "huge";
+
+/** Factor del tamaño de letra sobre el de siempre. */
+export const TEXT_SCALE: Record<TextSize, number> = {
+  small: 0.8,
+  normal: 1,
+  large: 1.4,
+  huge: 1.9,
+};
+
+/** Pertenencia a un grupo permanente (Agrupar): las formas con el mismo
+    `group` se seleccionan, mueven, copian y borran juntas. */
+type Grouping = { group?: string };
 
 export type LineShape = {
   id: string;
@@ -212,7 +238,8 @@ export type LineShape = {
   arrowEnd?: boolean;
   dashed?: boolean;
   text?: string;
-};
+} & TextStyle &
+  Grouping;
 
 /** Un conector (M12, cuarta porción, ADR-0011 §Cuarta porción): a
     diferencia de `RectShape`/`LineShape`, no tiene coordenadas propias —
@@ -240,7 +267,31 @@ export type ConnectorShape = {
       conector sale y entra en horizontal, y si en vertical). Sin ella, el
       tramo va a mitad de camino y el trazado esquiva las otras formas. */
   mid?: number;
-};
+} & TextStyle;
+
+/** Estilo efectivo del texto de una forma, para el Inspector. */
+function styleOf(shape: DiagramShape): TextStyleValue {
+  const label = shape.kind !== "rect" || !!symbolDef(shape.figure);
+  return {
+    size: shape.textSize ?? "normal",
+    bold: !!shape.bold,
+    italic: shape.italic ?? label,
+  };
+}
+
+const textScale = (shape: TextStyle) => TEXT_SCALE[shape.textSize ?? "normal"] ?? 1;
+
+/** Aplica el estilo de texto de una forma a su caja de texto: `base` es
+    el tamaño de siempre y `italicByDefault`, si va en cursiva sin decir
+    nada (las etiquetas, que son variables). */
+function applyTextStyle(el: HTMLElement, style: TextStyle, base: number, italicByDefault: boolean) {
+  if (style.textSize && style.textSize !== "normal") {
+    el.style.fontSize = `${base * textScale(style)}px`;
+  }
+  if (style.bold) el.style.fontWeight = "bold";
+  const italic = style.italic ?? italicByDefault;
+  if (italic !== italicByDefault) el.style.fontStyle = italic ? "italic" : "normal";
+}
 
 /** La figura de caja con que se dibuja una forma: un símbolo de
     biblioteca o una figura desconocida se trata como rectángulo para el
@@ -475,6 +526,43 @@ function shapeBounds(shape: RectShape | LineShape) {
   return { x, y, width: Math.abs(shape.x2 - shape.x1), height: Math.abs(shape.y2 - shape.y1) };
 }
 
+export type OrderMode = "front" | "forward" | "backward" | "back";
+
+/** Cambia el orden de dibujo (lo de más adelante tapa lo de atrás) de las
+    formas `ids`, conservando el orden entre ellas: al frente, al fondo, o
+    un lugar hacia adelante o hacia atrás (saltando las también
+    seleccionadas). Los conectores no cuentan: siempre van debajo. */
+export function reorderedShapes(
+  all: readonly DiagramShape[],
+  ids: ReadonlySet<string>,
+  mode: OrderMode,
+): DiagramShape[] {
+  const connectors = all.filter((s) => s.kind === "connector");
+  const others = all.filter((s) => s.kind !== "connector");
+  const picked = others.filter((s) => ids.has(s.id));
+  const rest = others.filter((s) => !ids.has(s.id));
+  let next: DiagramShape[];
+  if (mode === "front") next = [...rest, ...picked];
+  else if (mode === "back") next = [...picked, ...rest];
+  else {
+    next = [...others];
+    if (mode === "forward") {
+      for (let i = next.length - 2; i >= 0; i--) {
+        if (ids.has(next[i].id) && !ids.has(next[i + 1].id)) {
+          [next[i], next[i + 1]] = [next[i + 1], next[i]];
+        }
+      }
+    } else {
+      for (let i = 1; i < next.length; i++) {
+        if (ids.has(next[i].id) && !ids.has(next[i - 1].id)) {
+          [next[i], next[i - 1]] = [next[i - 1], next[i]];
+        }
+      }
+    }
+  }
+  return [...next, ...connectors];
+}
+
 export type AlignMode = "left" | "center" | "right" | "top" | "middle" | "bottom";
 
 /** Alinea las formas por el borde o el centro de la caja que las
@@ -574,6 +662,20 @@ function createDiagramNodeView() {
       }
       setSelected(null);
       groupByDiagram.set(node.attrs.id, ids);
+    };
+    /** `ids` más todas las formas de los grupos (Agrupar) a los que
+        pertenezca alguna de ellas, sin repetir. */
+    const withGroups = (ids: string[]): string[] => {
+      const groups = new Set(
+        shapes.flatMap((s) => (s.kind !== "connector" && s.group && ids.includes(s.id) ? [s.group] : [])),
+      );
+      const out = [...ids];
+      for (const s of shapes) {
+        if (s.kind !== "connector" && s.group && groups.has(s.group) && !out.includes(s.id)) {
+          out.push(s.id);
+        }
+      }
+      return out;
     };
 
     // Estado del modo "Conectar" (ADR-0011 §Cuarta porción): ninguno de los
@@ -713,7 +815,7 @@ function createDiagramNodeView() {
         el.setAttribute("data-shape-id", shape.id);
         svg.appendChild(el);
         if (shape.text && shape.id !== editingTextId) {
-          svg.appendChild(labelElement(shape.text, routeLabelBox(route)));
+          svg.appendChild(labelElement(shape.text, routeLabelBox(route, textScale(shape)), shape));
         }
       }
 
@@ -751,7 +853,7 @@ function createDiagramNodeView() {
             hit.setAttribute("data-figure", def.id);
             svg.appendChild(hit);
             if (shape.text && shape.id !== editingTextId) {
-              svg.appendChild(labelElement(shape.text, labelBox(shape)));
+              svg.appendChild(labelElement(shape.text, labelBox(shape), shape));
             }
           } else {
             const el = figureElement(shape);
@@ -789,7 +891,7 @@ function createDiagramNodeView() {
           svg.appendChild(hit);
           svg.appendChild(el);
           if (shape.text && shape.id !== editingTextId) {
-            svg.appendChild(labelElement(shape.text, labelBox(shape)));
+            svg.appendChild(labelElement(shape.text, labelBox(shape), shape));
           }
 
           if (shape.id === currentSelection) selectedLineForHandles = shape;
@@ -888,6 +990,27 @@ function createDiagramNodeView() {
         outline.setAttribute("class", "diagram-group-outline");
         svg.appendChild(outline);
       }
+      // Un grupo (Agrupar) seleccionado: además, su caja entera.
+      const groupIds = new Set(
+        preview.flatMap((s) => (s.kind !== "connector" && group.has(s.id) && s.group ? [s.group] : [])),
+      );
+      for (const g of groupIds) {
+        const members = preview.filter(
+          (s): s is RectShape | LineShape => s.kind !== "connector" && s.group === g,
+        );
+        const boxes = members.map(shapeBounds);
+        const x0 = Math.min(...boxes.map((b) => b.x)) - 9;
+        const y0 = Math.min(...boxes.map((b) => b.y)) - 9;
+        const x1 = Math.max(...boxes.map((b) => b.x + b.width)) + 9;
+        const y1 = Math.max(...boxes.map((b) => b.y + b.height)) + 9;
+        const bounds = document.createElementNS(svgNS, "rect");
+        bounds.setAttribute("x", String(x0));
+        bounds.setAttribute("y", String(y0));
+        bounds.setAttribute("width", String(x1 - x0));
+        bounds.setAttribute("height", String(y1 - y0));
+        bounds.setAttribute("class", "diagram-group-bounds");
+        svg.appendChild(bounds);
+      }
 
       // Tramo del medio de un conector con codos seleccionado: una manija
       // para correrlo a mano, como en draw.io (ADR-0016 §Conectores).
@@ -957,6 +1080,7 @@ function createDiagramNodeView() {
       fo.setAttribute("class", "diagram-text-box");
       const div = document.createElement("div");
       div.className = "diagram-text";
+      applyTextStyle(div, shape, 13, false);
       fillLabel(div, shape.text ?? "");
       fo.appendChild(div);
       return fo;
@@ -965,7 +1089,9 @@ function createDiagramNodeView() {
     /** Caja de la etiqueta de un símbolo o de una línea: junto al punto
         de anclaje, alejada del cuerpo, nunca girada (el texto de un libro
         siempre se lee horizontal). */
-    function labelBox(shape: RectShape | LineShape): LabelBox {
+    function labelBox(shape: RectShape | LineShape, scale = textScale(shape)): LabelBox {
+      const w = LABEL_W * scale;
+      const h = LABEL_H * scale;
       let anchor: { x: number; y: number };
       let dir: { x: number; y: number };
       if (shape.kind === "line") {
@@ -986,13 +1112,7 @@ function createDiagramNodeView() {
         anchor = placedPoint(shape, at.x, at.y);
         if (def?.labelInside) {
           // Adentro: centrada en el punto, no girada.
-          return {
-            x: anchor.x - LABEL_W / 2,
-            y: anchor.y - LABEL_H / 2,
-            width: LABEL_W,
-            height: LABEL_H,
-            align: "center",
-          };
+          return { x: anchor.x - w / 2, y: anchor.y - h / 2, width: w, height: h, align: "center" };
         }
         const cx = shape.x + shape.width / 2;
         const cy = shape.y + shape.height / 2;
@@ -1002,8 +1122,6 @@ function createDiagramNodeView() {
       const gap = 6;
       const px = anchor.x + dir.x * gap;
       const py = anchor.y + dir.y * gap;
-      const w = LABEL_W;
-      const h = LABEL_H;
       if (Math.abs(dir.x) >= Math.abs(dir.y)) {
         return dir.x >= 0
           ? { x: px, y: py - h / 2, width: w, height: h, align: "start" }
@@ -1014,7 +1132,7 @@ function createDiagramNodeView() {
         : { x: px - w / 2, y: py - h, width: w, height: h, align: "center" };
     }
 
-    function labelElement(text: string, box: LabelBox): SVGElement {
+    function labelElement(text: string, box: LabelBox, style: TextStyle = {}): SVGElement {
       const fo = document.createElementNS(svgNS, "foreignObject");
       fo.setAttribute("x", String(box.x));
       fo.setAttribute("y", String(box.y));
@@ -1023,6 +1141,7 @@ function createDiagramNodeView() {
       fo.setAttribute("class", "diagram-text-box");
       const div = document.createElement("div");
       div.className = `diagram-label diagram-label-${box.align}`;
+      applyTextStyle(div, style, 15, true);
       fillLabel(div, text);
       fo.appendChild(div);
       return fo;
@@ -1500,7 +1619,7 @@ function createDiagramNodeView() {
 
     /** Caja de la etiqueta de un conector: junto al medio de su tramo
         más largo. */
-    function routeLabelBox(route: Point[]): LabelBox {
+    function routeLabelBox(route: Point[], scale = 1): LabelBox {
       let best = 0;
       let bestLen = -1;
       for (let i = 0; i + 1 < route.length; i++) {
@@ -1511,7 +1630,7 @@ function createDiagramNodeView() {
         }
       }
       const [a, b] = [route[best], route[best + 1]];
-      return labelBox({ id: "", kind: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      return labelBox({ id: "", kind: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y }, scale);
     }
 
     /** Punto de conexión `index` de un símbolo, si existe. */
@@ -1695,8 +1814,23 @@ function createDiagramNodeView() {
         // Mayús o Ctrl+clic: agrega la forma a la selección o la quita.
         event.preventDefault();
         const current = selectedIds();
-        selectMany(current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+        const members = withGroups([id]);
+        selectMany(
+          current.includes(id)
+            ? current.filter((x) => !members.includes(x))
+            : withGroups([...current, id]),
+        );
         render();
+        return;
+      }
+      const members = withGroups([id]);
+      if (members.length > 1 && event.detail < 2 && event.button === 0) {
+        // Una forma de un grupo (Agrupar): se selecciona y se mueve el
+        // grupo entero (o la selección que ya lo contenía).
+        event.preventDefault();
+        if (!members.every((m) => getGroup().includes(m))) selectMany(members);
+        render();
+        startGroupDrag(event, id);
         return;
       }
       if (getGroup().includes(id) && event.detail < 2 && event.button === 0) {
@@ -1784,10 +1918,13 @@ function createDiagramNodeView() {
         b.y >= box.y &&
         b.x + b.width <= box.x + box.width &&
         b.y + b.height <= box.y + box.height;
+      const movable = shapes.filter((s): s is RectShape | LineShape => s.kind !== "connector");
+      const within = new Set(movable.filter((s) => inside(shapeBounds(s))).map((s) => s.id));
+      // Un grupo entra solo si queda entero adentro.
       selectMany(
-        shapes
-          .filter((s): s is RectShape | LineShape => s.kind !== "connector")
-          .filter((s) => inside(shapeBounds(s)))
+        movable
+          .filter((s) => within.has(s.id))
+          .filter((s) => !s.group || movable.every((o) => o.group !== s.group || within.has(o.id)))
           .map((s) => s.id),
       );
       render();
@@ -1851,8 +1988,9 @@ function createDiagramNodeView() {
         commit(next);
         activeEditorState.bumpVersion();
       } else {
-        // Un clic sin arrastre sobre una forma del grupo la deja sola.
-        setSelected(anchorId);
+        // Un clic sin arrastre sobre una forma de la selección la deja
+        // sola (con su grupo, si tiene).
+        selectMany(withGroups([anchorId]));
         render();
       }
     };
@@ -1936,9 +2074,18 @@ function createDiagramNodeView() {
         seleccionadas. Devuelve las copias. */
     function pasteShapes(source: DiagramShape[]): DiagramShape[] {
       const ids = new Map(source.map((s) => [s.id, newId()]));
+      // Las copias de un grupo forman un grupo nuevo.
+      const groups = new Map<string, string>();
+      const copyGroup = (g: string) => {
+        if (!groups.has(g)) groups.set(g, newId());
+        return groups.get(g)!;
+      };
       const copies: DiagramShape[] = source.map((s) => {
         const id = ids.get(s.id)!;
-        if (s.kind !== "connector") return { ...translatedShape(s, GRID_SIZE, GRID_SIZE), id };
+        if (s.kind !== "connector") {
+          const moved = { ...translatedShape(s, GRID_SIZE, GRID_SIZE), id };
+          return s.group ? { ...moved, group: copyGroup(s.group) } : moved;
+        }
         return {
           ...s,
           id,
@@ -1982,6 +2129,44 @@ function createDiagramNodeView() {
       if (items.length >= 3) commitReplaced(distributedShapes(items, axis));
     }
 
+    function reorderSelected(mode: OrderMode) {
+      const ids = new Set(movableSelection().map((s) => s.id));
+      if (!ids.size) return;
+      commit(reorderedShapes(shapes, ids, mode));
+      render();
+    }
+
+    /** Dos o más formas que no son ya, todas, un mismo grupo. */
+    function canGroup(): boolean {
+      const items = movableSelection();
+      if (items.length < 2) return false;
+      const first = items[0].group;
+      return !first || items.some((s) => s.group !== first);
+    }
+
+    function canUngroup(): boolean {
+      return movableSelection().some((s) => !!s.group);
+    }
+
+    /** Agrupa la selección (si alguna ya estaba en un grupo, el grupo
+        nuevo la reemplaza). */
+    function groupSelected() {
+      if (!canGroup()) return;
+      const group = newId();
+      commitReplaced(movableSelection().map((s) => ({ ...s, group })));
+    }
+
+    function ungroupSelected() {
+      const items = movableSelection().filter((s) => s.group);
+      if (!items.length) return;
+      commitReplaced(
+        items.map((s) => {
+          const { group: _group, ...rest } = s;
+          return rest as typeof s;
+        }),
+      );
+    }
+
     /** Teclado con el bloque seleccionado en el documento y formas
         seleccionadas en el lienzo. `true` si la tecla era para el diagrama
         (no llega al documento). */
@@ -2001,6 +2186,15 @@ function createDiagramNodeView() {
           case "d":
             if (!ids.length) return false;
             duplicateSelected();
+            return true;
+          case "g":
+            if (event.shiftKey) {
+              if (!canUngroup()) return false;
+              ungroupSelected();
+            } else {
+              if (!canGroup()) return false;
+              groupSelected();
+            }
             return true;
           case "a":
             if (!ids.length) return false;
@@ -2064,7 +2258,7 @@ function createDiagramNodeView() {
       // etiqueta (afuera).
       const inside = shape.kind === "rect" && !symbolDef(shape.figure);
       let box: { x: number; y: number; width: number; height: number };
-      if (route) box = routeLabelBox(route);
+      if (route && shape.kind === "connector") box = routeLabelBox(route, textScale(shape));
       else if (shape.kind === "connector") return;
       else if (shape.kind === "rect" && inside) {
         box = {
@@ -2079,6 +2273,7 @@ function createDiagramNodeView() {
       ta.style.width = pct(box.width, VIEW_W);
       ta.style.height = pct(box.height, VIEW_H);
       if (!inside) ta.classList.add("diagram-label-editor");
+      applyTextStyle(ta, shape, inside ? 13 : 15, !inside);
       ta.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
@@ -2472,13 +2667,39 @@ function createDiagramNodeView() {
         return movableSelection().length >= 3;
       },
       distributeSelected: fromRibbon(distributeSelected),
+      get canReorder() {
+        return movableSelection().length > 0;
+      },
+      reorderSelected: fromRibbon(reorderSelected),
+      get canGroup() {
+        return canGroup();
+      },
+      groupSelected: fromRibbon(groupSelected),
+      get canUngroup() {
+        return canUngroup();
+      },
+      ungroupSelected: fromRibbon(ungroupSelected),
       get selected(): DiagramSelection | null {
         const group = getGroup();
-        if (group.length) return { kind: "multiple", count: group.length };
+        if (group.length) {
+          const first = shapes.find((s) => s.id === group[0]);
+          const groupOf = (id: string) => {
+            const s = shapes.find((x) => x.id === id);
+            return s && s.kind !== "connector" ? s.group : undefined;
+          };
+          const g0 = groupOf(group[0]);
+          return {
+            kind: "multiple",
+            count: group.length,
+            grouped: !!g0 && group.every((id) => groupOf(id) === g0),
+            style: first ? styleOf(first) : { size: "normal", bold: false, italic: false },
+          };
+        }
         const shape = selectedShape();
         if (!shape) return null;
         if (shape.kind === "connector") {
           return {
+            style: styleOf(shape),
             kind: "connector",
             id: shape.id,
             text: shape.text ?? "",
@@ -2490,6 +2711,7 @@ function createDiagramNodeView() {
         }
         return shape.kind === "rect"
           ? {
+              style: styleOf(shape),
               kind: "rect",
               id: shape.id,
               figure: shape.figure ?? "rect",
@@ -2501,6 +2723,7 @@ function createDiagramNodeView() {
               text: shape.text ?? "",
             }
           : {
+              style: styleOf(shape),
               kind: "line",
               id: shape.id,
               x1: shape.x1,
@@ -2514,12 +2737,26 @@ function createDiagramNodeView() {
             };
       },
       setSelectedField(patch: DiagramField) {
+        if (getGroup().length) {
+          // Varias formas: solo el estilo del texto, a todas.
+          const { textSize, bold, italic } = patch;
+          const style = {
+            ...(textSize !== undefined ? { textSize } : {}),
+            ...(bold !== undefined ? { bold } : {}),
+            ...(italic !== undefined ? { italic } : {}),
+          };
+          if (!Object.keys(style).length) return;
+          const ids = new Set(getGroup());
+          commit(shapes.map((s) => (ids.has(s.id) ? ({ ...s, ...style } as DiagramShape) : s)));
+          render();
+          return;
+        }
         const shape = selectedShape();
         if (!shape) return;
         if (shape.kind === "connector") {
           // Solo lo que un conector tiene: no coordenadas (salen de sus
           // formas).
-          const { orthogonal, text, arrowStart, arrowEnd, dashed } = patch;
+          const { orthogonal, text, arrowStart, arrowEnd, dashed, textSize, bold, italic } = patch;
           // Cambiar el trazado vuelve el tramo del medio a automático.
           const { mid: _mid, ...rest } = shape;
           const next: ConnectorShape = {
@@ -2528,6 +2765,9 @@ function createDiagramNodeView() {
             ...(arrowStart !== undefined ? { arrowStart } : {}),
             ...(arrowEnd !== undefined ? { arrowEnd } : {}),
             ...(dashed !== undefined ? { dashed } : {}),
+            ...(textSize !== undefined ? { textSize } : {}),
+            ...(bold !== undefined ? { bold } : {}),
+            ...(italic !== undefined ? { italic } : {}),
             ...(orthogonal !== undefined ? { route: orthogonal ? "orthogonal" : "straight" } : {}),
           };
           commit(shapes.map((s) => (s.id === shape.id ? next : s)));

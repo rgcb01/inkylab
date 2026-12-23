@@ -593,19 +593,35 @@ export function ribbonTabs(): TabSpec[] {
         {
           id: "diagram-arrange",
           label: m.diagram.arrange,
-          priority: 9,
+          priority: 8,
           items: [
             {
               menu: "diagram.menu.align",
               label: m.diagram.align,
               icon: "alignLeft",
-              commands: DIAGRAM_ALIGN_MODES.map((mode) => `diagram.align.${mode}`),
+              // Como en Word: Repartir va en el mismo menú.
+              commands: [
+                ...DIAGRAM_ALIGN_MODES.map((mode) => `diagram.align.${mode}`),
+                "diagram.distribute.horizontal",
+                "diagram.distribute.vertical",
+              ],
             },
             {
-              menu: "diagram.menu.distribute",
-              label: m.diagram.distribute,
-              icon: "distributeHorizontal",
-              commands: ["diagram.distribute.horizontal", "diagram.distribute.vertical"],
+              menu: "diagram.menu.order",
+              label: m.diagram.order,
+              icon: "bringToFront",
+              commands: [
+                "diagram.order.front",
+                "diagram.order.forward",
+                "diagram.order.backward",
+                "diagram.order.back",
+              ],
+            },
+            {
+              menu: "diagram.menu.group",
+              label: m.diagram.grouping,
+              icon: "group",
+              commands: ["diagram.group", "diagram.ungroup"],
             },
           ],
         },

@@ -92,10 +92,17 @@ capturas de `gallery.spec.ts`) e
 inspección visual (conector rodeando un bloque, grupo seleccionado,
 manija del tramo, cinta a 1920, 1600 y 1024 px).
 
-**Siguiente tarea concreta**: por definir con el usuario. Candidatas:
-texto y etiquetas más ricos en el lienzo (tamaño, negrita), capas
-adelante/atrás, agrupar formas de forma permanente, exportar un
-diagrama como imagen (SVG/PNG). M14 (abajo) sigue en pausa.
+Décima porción hecha (ADR-0016 §Texto, orden y grupos): tamaño de
+letra, negrita y cursiva en figuras, etiquetas y conectores (Inspector);
+menú Orden (al frente, adelante, atrás, al fondo) y grupos permanentes
+(Agrupar/Desagrupar, Ctrl+G); Repartir pasa adentro de Alinear.
+Verificado: `diagram-text-order-group.spec.ts` 7/7, Playwright completo
+618/624 sin contar las 6 capturas de `gallery.spec.ts` (sin referencia
+en Linux) e inspección visual
+(texto grande y en negrita, grupo seleccionado, menú Orden).
+
+**Siguiente tarea concreta**: exportar un diagrama como imagen (SVG y
+PNG) para usarlo fuera de la app. M14 (abajo) sigue en pausa.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a
