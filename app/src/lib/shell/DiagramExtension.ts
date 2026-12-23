@@ -12,6 +12,8 @@ import {
 import { Extension, Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { insertBlockAtom } from "./insertBlockAtom";
+import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExport";
+import { notices, describeError } from "./notices.svelte";
 import { m } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import { activeEditorState } from "./activeEditorState.svelte";
@@ -717,6 +719,9 @@ function createDiagramNodeView() {
 
     const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
 
+    /** Dibujar sin selección, manijas ni modo Conectar (para exportar). */
+    let cleanRender = false;
+
     const gridPatternId = `diagram-grid-${node.attrs.id}`;
     const arrowMarkerId = `diagram-arrow-${node.attrs.id}`;
 
@@ -771,8 +776,9 @@ function createDiagramNodeView() {
       border.setAttribute("class", "diagram-border");
       svg.appendChild(border);
 
-      const currentSelection = getSelected();
-      const group = new Set(getGroup());
+      // Para exportar, el dibujo sin selección ni manijas.
+      const currentSelection = cleanRender ? null : getSelected();
+      const group = new Set(cleanRender ? [] : getGroup());
       let selectedLineForHandles: LineShape | undefined;
       let selectedRectForHandles: RectShape | undefined;
 
@@ -822,7 +828,7 @@ function createDiagramNodeView() {
       for (const shape of preview) {
         if (shape.kind === "connector") continue;
         const selected = shape.id === currentSelection || group.has(shape.id);
-        const pending = shape.id === pendingConnectFrom;
+        const pending = !cleanRender && shape.id === pendingConnectFrom;
         // `pending` gana sobre una selección que sobrevivió de antes de
         // activar el modo Conectar: sin esto, marcar como origen una
         // forma ya seleccionada no mostraba ningún cambio visual.
@@ -2636,6 +2642,31 @@ function createDiagramNodeView() {
         }, 0);
       };
 
+    /** Exporta el diagrama como imagen (ADR-0016 §Exportar como imagen):
+        lo dibuja un instante sin selección, toma la imagen y lo vuelve a
+        dejar como estaba. */
+    async function exportImage(format: ImageFormat, baseName: string) {
+      if (editingTextId) finishTextEdit(true);
+      let image: ReturnType<typeof diagramSvg>;
+      cleanRender = true;
+      try {
+        renderShapes();
+        image = diagramSvg(svg);
+      } finally {
+        cleanRender = false;
+        renderShapes();
+      }
+      try {
+        const data =
+          format === "svg" ? image.svg : await svgToPng(image.svg, image.width, image.height);
+        if (await saveImage(data, format, baseName)) {
+          notices.reportInfo(m.diagram.exported(format.toUpperCase()));
+        }
+      } catch (e) {
+        notices.reportError(m.diagram.exportFailed(describeError(e)));
+      }
+    }
+
     // Puente hacia la pestaña contextual "Diagrama" del ribbon — mismo
     // patrón que CircuitExtension.ts/circuitContext.svelte.ts.
     const handle: DiagramHandle = {
@@ -2679,6 +2710,7 @@ function createDiagramNodeView() {
         return canUngroup();
       },
       ungroupSelected: fromRibbon(ungroupSelected),
+      exportImage,
       get selected(): DiagramSelection | null {
         const group = getGroup();
         if (group.length) {

@@ -1,0 +1,272 @@
+import { isTauri } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
+import { writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+
+/**
+ * Exportar un diagrama como imagen (ADR-0016 §Exportar como imagen): SVG
+ * (vectorial, para un informe o una presentación) o PNG (para cualquier
+ * programa). La imagen sale de lo que se ve en la hoja, sin la cuadrícula,
+ * el borde del lienzo, las manijas ni la selección, y recortada al
+ * dibujo. Sin red: en escritorio se guarda con el diálogo del sistema; en
+ * el navegador, como una descarga.
+ */
+
+const svgNS = "http://www.w3.org/2000/svg";
+
+/** Clases de lo que es de la interfaz, no del dibujo. */
+const UI_CLASSES = [
+  "diagram-border",
+  "diagram-shape-hitarea",
+  "diagram-symbol-hit",
+  "diagram-line-handle",
+  "diagram-rect-handle",
+  "diagram-connect-handle",
+  "diagram-mid-handle",
+  "diagram-group-outline",
+  "diagram-group-bounds",
+  "diagram-marquee",
+  "diagram-connect-preview",
+];
+
+/** Propiedades de presentación que se copian del estilo calculado: el
+    archivo no lleva la hoja de estilos de la app. */
+const STYLE_PROPS = [
+  "fill",
+  "fill-opacity",
+  "stroke",
+  "stroke-width",
+  "stroke-dasharray",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "opacity",
+];
+
+/** Margen alrededor del dibujo, en unidades del diagrama. */
+const MARGIN = 12;
+
+function isUi(el: Element): boolean {
+  if (el.tagName === "pattern") return true;
+  if ((el.getAttribute("fill") ?? "").startsWith("url(#diagram-grid")) return true;
+  return UI_CLASSES.some((c) => el.classList.contains(c));
+}
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+function grow(box: Box | undefined, x0: number, y0: number, x1: number, y1: number): Box {
+  if (!box) return { x0, y0, x1, y1 };
+  return {
+    x0: Math.min(box.x0, x0),
+    y0: Math.min(box.y0, y0),
+    x1: Math.max(box.x1, x1),
+    y1: Math.max(box.y1, y1),
+  };
+}
+
+/** Descenso de una tipografía (de la línea base al fondo de su caja), en
+    píxeles: con él se ubica la línea base de cada palabra a partir del
+    rectángulo que ocupa en la pantalla. */
+function fontDescent(font: string): number {
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return 0;
+  ctx.font = font;
+  const metrics = ctx.measureText("Hg");
+  return metrics.fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent ?? 0;
+}
+
+/**
+ * El SVG autónomo de un lienzo de diagrama ya dibujado sin selección: el
+ * texto (que en el lienzo es HTML dentro de `foreignObject`) pasa a
+ * `<text>` de SVG, palabra por palabra, en el lugar exacto en que se ve,
+ * con ajuste de línea, subíndices y cursiva incluidos. Así el archivo se
+ * abre igual en cualquier programa y se puede pasar a PNG sin HTML.
+ */
+export function diagramSvg(live: SVGSVGElement): { svg: string; width: number; height: number } {
+  const ctm = live.getScreenCTM();
+  if (!ctm) throw new Error("El diagrama no está a la vista");
+  const inverse = ctm.inverse();
+  const toUser = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(inverse);
+  const unitsPerPx = Math.hypot(inverse.a, inverse.b);
+
+  const out = document.createElementNS(svgNS, "svg");
+  out.setAttribute("xmlns", svgNS);
+  let bounds: Box | undefined;
+
+  const copyStyled = (src: Element): Element | null => {
+    if (isUi(src)) return null;
+    if (src.tagName === "foreignObject") return null;
+    const copy = document.createElementNS(svgNS, src.tagName);
+    for (const attr of Array.from(src.attributes)) {
+      if (attr.name === "class" || attr.name.startsWith("data-") || attr.name === "style") continue;
+      copy.setAttribute(attr.name, attr.value);
+    }
+    const cs = getComputedStyle(src);
+    if (src.tagName !== "g" && src.tagName !== "defs" && src.tagName !== "marker") {
+      for (const prop of STYLE_PROPS) {
+        const value = cs.getPropertyValue(prop);
+        if (value) copy.setAttribute(prop, value);
+      }
+    }
+    if (src.tagName === "text") {
+      copy.textContent = src.textContent;
+      copy.setAttribute("font-family", cs.fontFamily);
+      copy.setAttribute("font-size", String(parseFloat(cs.fontSize)));
+      copy.setAttribute("font-style", cs.fontStyle);
+    }
+    for (const child of Array.from(src.children)) {
+      if (child.tagName === "foreignObject") {
+        for (const t of textOf(child)) copy.appendChild(t);
+        continue;
+      }
+      const c = copyStyled(child);
+      if (c) copy.appendChild(c);
+    }
+    // Lo que ocupa en el dibujo (las puntas de flecha quedan dentro del margen).
+    if (
+      ["line", "polyline", "polygon", "rect", "circle", "ellipse", "path", "text"].includes(
+        src.tagName,
+      ) &&
+      !src.closest("defs")
+    ) {
+      const r = src.getBoundingClientRect();
+      if (r.width || r.height) {
+        const a = toUser(r.left, r.top);
+        const b = toUser(r.right, r.bottom);
+        bounds = grow(bounds, a.x, a.y, b.x, b.y);
+      }
+    }
+    return copy;
+  };
+
+  /** Las palabras del texto de un `foreignObject`, como `<text>` en el
+      lugar en que se ven. */
+  const textOf = (fo: Element): SVGTextElement[] => {
+    const texts: SVGTextElement[] = [];
+    const walker = document.createTreeWalker(fo, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent) continue;
+      const cs = getComputedStyle(parent);
+      const sizePx = parseFloat(cs.fontSize);
+      const descent = fontDescent(
+        `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
+      );
+      const value = node.textContent ?? "";
+      for (const match of value.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index!);
+        range.setEnd(node, match.index! + match[0].length);
+        // Una palabra cortada en dos líneas da dos rectángulos: se toma el
+        // primero (el ajuste corta entre palabras salvo que una sola no
+        // quepa).
+        const r = range.getClientRects()[0];
+        if (!r) continue;
+        const at = toUser(r.left, r.bottom - descent);
+        const end = toUser(r.right, r.top);
+        const text = document.createElementNS(svgNS, "text");
+        text.setAttribute("x", round(at.x));
+        text.setAttribute("y", round(at.y));
+        text.setAttribute("font-family", cs.fontFamily);
+        text.setAttribute("font-size", round(sizePx * unitsPerPx));
+        if (cs.fontStyle !== "normal") text.setAttribute("font-style", cs.fontStyle);
+        if (Number(cs.fontWeight) >= 600) text.setAttribute("font-weight", "bold");
+        text.setAttribute("fill", cs.color);
+        text.textContent = match[0];
+        texts.push(text);
+        const top = toUser(r.left, r.top);
+        bounds = grow(bounds, at.x, top.y, end.x, toUser(r.right, r.bottom).y);
+      }
+    }
+    return texts;
+  };
+
+  for (const child of Array.from(live.children)) {
+    if (child.tagName === "foreignObject") {
+      for (const t of textOf(child)) out.appendChild(t);
+      continue;
+    }
+    const c = copyStyled(child);
+    if (c) out.appendChild(c);
+  }
+
+  const box = bounds ?? { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const x = Math.floor(box.x0 - MARGIN);
+  const y = Math.floor(box.y0 - MARGIN);
+  const width = Math.ceil(box.x1 + MARGIN) - x;
+  const height = Math.ceil(box.y1 + MARGIN) - y;
+  out.setAttribute("viewBox", `${x} ${y} ${width} ${height}`);
+  out.setAttribute("width", String(width));
+  out.setAttribute("height", String(height));
+  const xml = new XMLSerializer().serializeToString(out);
+  return { svg: `<?xml version="1.0" encoding="UTF-8"?>\n${xml}\n`, width, height };
+}
+
+function round(v: number): string {
+  return String(Math.round(v * 100) / 100);
+}
+
+/** PNG del SVG, `scale` veces su tamaño (3: nítido al imprimir), sobre
+    blanco como la hoja. */
+export async function svgToPng(
+  svg: string,
+  width: number,
+  height: number,
+  scale = 3,
+): Promise<Uint8Array> {
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Sin lienzo para dibujar el PNG");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("No se pudo crear el PNG");
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+export type ImageFormat = "svg" | "png";
+
+/** Nombre de archivo sin caracteres que los sistemas no aceptan. */
+export function safeFileName(name: string): string {
+  return name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "diagrama";
+}
+
+/**
+ * Guarda la imagen. En escritorio, con el diálogo del sistema (`false` si
+ * se cancela); en el navegador, como descarga.
+ */
+export async function saveImage(
+  data: string | Uint8Array,
+  format: ImageFormat,
+  baseName: string,
+): Promise<boolean> {
+  const fileName = `${safeFileName(baseName)}.${format}`;
+  if (isTauri()) {
+    const path = await save({
+      defaultPath: fileName,
+      filters: [{ name: format.toUpperCase(), extensions: [format] }],
+    });
+    if (!path) return false;
+    if (typeof data === "string") await writeTextFile(path, data);
+    else await writeFile(path, data);
+    return true;
+  }
+  const type = format === "svg" ? "image/svg+xml" : "image/png";
+  const blob = new Blob([data as BlobPart], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  // Chromium descarta un nombre con acentos y pone "download": en el
+  // navegador se quitan los acentos ("Sin título" → "Sin titulo").
+  a.download = fileName.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Revocar enseguida puede cortar la descarga antes de que tome el nombre.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
+}

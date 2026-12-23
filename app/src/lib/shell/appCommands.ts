@@ -909,6 +909,22 @@ export function registerAppCommands() {
     disabledReason: () => (diagramContext.active ? m.reason.needsGroup : m.reason.notInDiagram),
     execute: () => diagramContext.active?.ungroupSelected(),
   });
+  // Exportar el diagrama como imagen: también en el navegador (descarga).
+  for (const format of ["svg", "png"] as const) {
+    commandRegistry.register({
+      id: `diagram.export.${format}`,
+      label: () => m.diagram.exportAs[format],
+      icon: format === "svg" ? "exportSvg" : "exportPng",
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: () => !!diagramContext.active,
+      disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
+      execute: () =>
+        diagramContext.active?.exportImage(
+          format,
+          m.diagram.exportName(workspace.active?.title ?? m.diagram.name),
+        ),
+    });
+  }
   for (const axis of ["horizontal", "vertical"] as const) {
     commandRegistry.register({
       id: `diagram.distribute.${axis}`,

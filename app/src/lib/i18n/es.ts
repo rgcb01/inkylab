@@ -564,6 +564,12 @@ export const es = {
       back: "Enviar al fondo",
     },
     grouping: "Grupos",
+    exportGroup: "Imagen",
+    exportImage: "Exportar imagen",
+    exportAs: { svg: "Exportar como SVG", png: "Exportar como PNG" },
+    exportName: (title: string) => `${title} - diagrama`,
+    exported: (format: string) => `Diagrama exportado como ${format}.`,
+    exportFailed: (detail: string) => `No se pudo exportar el diagrama: ${detail}`,
     group: "Agrupar",
     ungroup: "Desagrupar",
     multipleHint:

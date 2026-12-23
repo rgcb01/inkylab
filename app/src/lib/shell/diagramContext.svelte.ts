@@ -130,6 +130,9 @@ export type DiagramHandle = {
   /** Alguna forma seleccionada está en un grupo. */
   readonly canUngroup: boolean;
   ungroupSelected(): void;
+  /** Guarda el diagrama como imagen SVG o PNG (`baseName`: nombre de
+      archivo sugerido, sin extensión). */
+  exportImage(format: "svg" | "png", baseName: string): Promise<void>;
   readonly selected: DiagramSelection | null;
   setSelectedField(patch: DiagramField): void;
 };

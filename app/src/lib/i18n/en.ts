@@ -555,6 +555,12 @@ export const en: Messages = {
       back: "Send to back",
     },
     grouping: "Grouping",
+    exportGroup: "Image",
+    exportImage: "Export image",
+    exportAs: { svg: "Export as SVG", png: "Export as PNG" },
+    exportName: (title: string) => `${title} - diagram`,
+    exported: (format: string) => `Diagram exported as ${format}.`,
+    exportFailed: (detail: string) => `Could not export the diagram: ${detail}`,
     group: "Group",
     ungroup: "Ungroup",
     multipleHint:

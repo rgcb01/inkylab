@@ -625,6 +625,20 @@ export function ribbonTabs(): TabSpec[] {
             },
           ],
         },
+        {
+          id: "diagram-export",
+          label: m.diagram.exportGroup,
+          priority: 8,
+          items: [
+            {
+              menu: "diagram.menu.export",
+              label: m.diagram.exportImage,
+              icon: "exportImage",
+              size: "large",
+              commands: ["diagram.export.svg", "diagram.export.png"],
+            },
+          ],
+        },
       ],
     },
   ];

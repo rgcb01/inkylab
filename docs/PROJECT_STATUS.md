@@ -101,8 +101,17 @@ Verificado: `diagram-text-order-group.spec.ts` 7/7, Playwright completo
 en Linux) e inspección visual
 (texto grande y en negrita, grupo seleccionado, menú Orden).
 
-**Siguiente tarea concreta**: exportar un diagrama como imagen (SVG y
-PNG) para usarlo fuera de la app. M14 (abajo) sigue en pausa.
+Undécima porción hecha (ADR-0016 §Exportar como imagen): menú Exportar
+imagen (SVG y PNG al triple) en la pestaña Diagrama; solo el dibujo,
+recortado, con el texto como `<text>` en su lugar. Verificado:
+`diagram-export.spec.ts` 4/4, Playwright completo 622/628 sin contar las
+6 capturas de `gallery.spec.ts` (sin referencia en Linux) e inspección
+visual del PNG y de la cinta a 1920/1366/1024. Guardar con el diálogo
+nativo de Tauri no se probó aquí (sin escritorio en este entorno).
+
+**Siguiente tarea concreta**: por definir con el usuario. Candidatas:
+más símbolos por biblioteca; restricciones entre formas; retomar M14
+(abajo, en pausa) sobre el dibujo nuevo.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

@@ -168,6 +168,8 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Enviar al fondo": { tab: DIAGRAM_TAB, group: "Orden" },
   Agrupar: { tab: DIAGRAM_TAB, group: "Grupos" },
   Desagrupar: { tab: DIAGRAM_TAB, group: "Grupos" },
+  "Exportar como SVG": { tab: DIAGRAM_TAB, group: "Exportar imagen" },
+  "Exportar como PNG": { tab: DIAGRAM_TAB, group: "Exportar imagen" },
   Fuerza: { tab: FREEBODY_TAB, group: "Cargas" },
   Par: { tab: FREEBODY_TAB, group: "Cargas" },
   Distribuida: { tab: FREEBODY_TAB, group: "Cargas" },

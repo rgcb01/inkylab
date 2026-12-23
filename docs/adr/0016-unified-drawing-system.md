@@ -15,7 +15,8 @@ conectores con codos a 90°, etiqueta y puntas a elección (ver
 las formas y su tramo del medio se corre a mano, y se editan varias
 formas a la vez (ver "Selección múltiple" abajo). Octava porción hecha:
 estilo de texto, orden de las formas y grupos permanentes (ver "Texto,
-orden y grupos" abajo).
+orden y grupos" abajo). Novena porción hecha: exportar un diagrama como
+imagen SVG o PNG (ver "Exportar como imagen" abajo).
 
 ## Contexto
 
@@ -375,6 +376,32 @@ primero que se recoge (a 1024 px queda en un solo menú "Organizar") y
 las bibliotecas conservan su panel "Más".
 
 Pruebas: `app/tests/e2e/diagram-text-order-group.spec.ts` (7).
+
+### Exportar como imagen (novena porción)
+
+El grupo Imagen de la pestaña Diagrama tiene el menú **Exportar imagen**
+con dos comandos: Exportar como SVG (vectorial, para un informe, una
+presentación o editarlo en otro programa) y Exportar como PNG (al triple
+del tamaño del dibujo, nítido al imprimir, sobre blanco como la hoja).
+En escritorio se guarda con el diálogo del sistema (permiso nuevo
+`fs:allow-write-file`, para los bytes del PNG); en el navegador, como
+descarga, sin acentos en el nombre porque Chromium descarta un nombre
+con acentos. Nombre sugerido: "<título del documento> - diagrama".
+
+La imagen es lo que se ve en la hoja (`diagramExport.ts`): el lienzo se
+dibuja un instante sin selección, manijas ni modo Conectar, se copia el
+SVG con los colores del estilo calculado puestos como atributos (el
+archivo no lleva la hoja de estilos de la app) y se quitan la
+cuadrícula, el borde y las áreas de clic. Se recorta a lo dibujado con
+un margen de 12. El texto, que en el lienzo es HTML dentro de un
+`foreignObject` (por el ajuste de línea y los subíndices), pasa a
+`<text>` de SVG palabra por palabra, en el lugar exacto en que el
+navegador lo puso; así el SVG se abre igual en cualquier programa y el
+PNG se dibuja sin HTML. Las tipografías se nombran (STIX Two Text, IBM
+Plex Sans, con sus respaldos), no se incrustan: un programa sin ellas usa
+el respaldo. Exportar no cambia el documento.
+
+Pruebas: `app/tests/e2e/diagram-export.spec.ts` (4).
 
 ## Consecuencias
 
