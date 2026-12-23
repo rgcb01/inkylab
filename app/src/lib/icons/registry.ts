@@ -17,6 +17,7 @@ import type { Component } from "svelte";
 import type { IconComponentProps } from "phosphor-svelte";
 
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
+import BookmarkSimpleIcon from "phosphor-svelte/lib/BookmarkSimpleIcon";
 import ShapesIcon from "phosphor-svelte/lib/ShapesIcon";
 import PaintBucketIcon from "phosphor-svelte/lib/PaintBucketIcon";
 import ArrowsLeftRightIcon from "phosphor-svelte/lib/ArrowsLeftRightIcon";
@@ -138,6 +139,7 @@ export const iconRegistry = {
   unglue: LinkBreakIcon,
   shadeCycle: PaintBucketIcon,
   template: ShapesIcon,
+  crossRef: BookmarkSimpleIcon,
   exportImage: ExportIcon,
   exportSvg: FileSvgIcon,
   exportPng: FilePngIcon,

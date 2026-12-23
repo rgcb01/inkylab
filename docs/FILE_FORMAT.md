@@ -26,7 +26,21 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 16, M10.4b: gráficas vinculadas)
+### Esquema actual (versión 17, ADR-0017: numeración y referencias cruzadas)
+
+Atributos optativos nuevos: `data-caption` (pie de figura en
+`diagram`, `plot`, `circuit` y `freeBody`; título de tabla en `<table>`;
+hasta 500 caracteres), `data-numbered="true"` en `div[data-math-block]`,
+id estable `data-table-id` en `<table>` y `data-image-id` en la figura de
+imagen. Nodo en línea nuevo: `<span data-xref="<id>">`, una referencia
+cruzada al bloque con ese id. Los números ("Figura 3.2", "(3.5)") **no**
+se guardan: se recalculan del orden del documento al abrir. Migración
+16 → 17 aditiva: sin pie no hay número, y tablas e imágenes reciben id
+al leerse. Una app anterior perdería las referencias al guardar; por eso
+avisa `newerSchema`. Probado en `project.spec.ts` (abrir, mostrar y
+guardar un archivo de esquema 17).
+
+### Esquema 16 (M10.4b: gráficas vinculadas)
 
 El nodo `div[data-plot]` admite `data-kind="linked"` y los atributos
 `data-dataset-id`, `data-x-column-id` y `data-y-column-id` con UUID.

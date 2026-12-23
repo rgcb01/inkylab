@@ -62,6 +62,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Tabla: { tab: "Insertar", group: "Tablas" },
   "Insertar imagen local": { tab: "Insertar", group: "Imágenes" },
   Hipervínculo: { tab: "Insertar", group: "Texto" },
+  "Referencia cruzada": { tab: "Insertar", group: "Texto" },
   Cálculo: { tab: "Insertar", group: "Contenido científico" },
   Gráfica: { tab: "Insertar", group: "Contenido científico" },
   Diagrama: { tab: "Insertar", group: "Contenido científico" },

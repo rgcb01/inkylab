@@ -257,7 +257,13 @@ export function ribbonTabs(): TabSpec[] {
           id: "text",
           label: m.ribbon.groups.text,
           priority: 6,
-          items: [{ command: "insert.horizontalRule", size: "large" }, { command: "insert.link" }],
+          items: [
+            { command: "insert.horizontalRule", size: "large" },
+            // Referencia cruzada a una figura, tabla o ecuación (ADR-0017):
+            // con nombre visible, como el resto de la cinta.
+            { command: "insert.crossRef", size: "large" },
+            { command: "insert.link" },
+          ],
         },
         {
           id: "media",

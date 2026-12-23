@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 16;
+pub const FILE_SCHEMA_VERSION: u32 = 17;
 
 pub mod circuit;
 pub mod contract;
@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_16_since_linked_plots() {
+    fn file_schema_version_is_17_since_cross_references() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -64,7 +64,11 @@ mod tests {
         // 10 → 11: imágenes raster embebidas en el HTML del documento.
         // 14 → 15: optional dataset metadata and per-cell column identity.
         // 15 → 16: optional linked plot references by dataset and column UUID.
-        assert_eq!(FILE_SCHEMA_VERSION, 16);
+        // 16 → 17 (ADR-0017): pies de figura y tabla (`data-caption`), ecuaciones
+        // numeradas (`data-numbered`), id de tablas e imágenes y referencias
+        // cruzadas (`span[data-xref]`). Sin pie ni número, nada cambia; una app
+        // anterior perdería las referencias al guardar (avisa `newerSchema`).
+        assert_eq!(FILE_SCHEMA_VERSION, 17);
     }
 
     #[test]

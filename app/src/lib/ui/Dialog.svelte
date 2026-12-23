@@ -15,6 +15,9 @@
     children: Snippet;
     onclose?: () => void;
   } = $props();
+  // Id propio por diálogo: con dos montados a la vez (Guardar cambios
+  // siempre está), un id fijo les daba a ambos el mismo nombre accesible.
+  const titleId = `dialog-title-${Math.random().toString(36).slice(2, 9)}`;
 
   let dialogEl: HTMLDialogElement | undefined = $state();
 
@@ -32,9 +35,9 @@
 
 <!-- Usa <dialog> nativo: foco atrapado y cierre con Escape vienen gratis del
      navegador/WebView, en vez de reimplementarlo (ver skill accessibility). -->
-<dialog bind:this={dialogEl} class="dialog" onclose={handleClose} aria-labelledby="dialog-title">
+<dialog bind:this={dialogEl} class="dialog" onclose={handleClose} aria-labelledby={titleId}>
   <header class="dialog-header">
-    <h2 id="dialog-title" class="dialog-title">{title}</h2>
+    <h2 id={titleId} class="dialog-title">{title}</h2>
     <IconButton label={m.common.close} onclick={handleClose}>
       <Icon name="close" size={16} />
     </IconButton>

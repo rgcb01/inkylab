@@ -27,6 +27,8 @@
   import { recoverUnsavedDocuments } from "./crashRecovery";
   import ConfirmCloseDialog from "./ConfirmCloseDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
+  import CrossRefDialog from "./CrossRefDialog.svelte";
+  import { crossRefDialog } from "./crossRefDialogState.svelte";
   import { linkDialog } from "./linkDialogState.svelte";
   import Backstage from "./Backstage.svelte";
   import { backstage } from "./backstageState.svelte";
@@ -381,6 +383,10 @@
     initialHref={linkDialog.draft.href}
     insertion={linkDialog.draft.from === linkDialog.draft.to}
   />
+{/if}
+
+{#if crossRefDialog.editor}
+  <CrossRefDialog />
 {/if}
 
 <CommandPalette bind:open={paletteOpen} commands={toPaletteCommands(commandRegistry.list())} />

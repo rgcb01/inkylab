@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Numeración y referencias cruzadas (ADR-0017, esquema 17): con pie (Inspector > Numeración), un diagrama, gráfica, circuito, cuerpo libre o imagen se numera solo por capítulo ("Figura 3.2. …"), una tabla con título también ("Tabla 3.1"), y una ecuación en bloque lleva "(3.5)" a la derecha con Numerar ecuación. Insertar > Referencia cruzada pone en el texto "Figura 3.2" que se renumera sola y avisa "¿referencia?" si lo citado desaparece. Arreglado: cada diálogo tiene su propio nombre accesible. 6 pruebas E2E nuevas.
 - Diagramas, plantillas (ADR-0016, decimoctava porción): menú Plantilla con Diagrama P-v, T-s con campana, viga simplemente apoyada, bloque en plano inclinado y circuito RC. 4 pruebas E2E nuevas (`diagram-templates.spec.ts`).
 - Diagramas, área de un ciclo (ADR-0016, decimoséptima porción): Grupos > Sombrear ciclo sombrea lo que encierran las líneas y curvas seleccionadas, y la sombra las sigue al moverlas. 2 pruebas E2E más.
 - Diagramas, trazo y relleno (ADR-0016, decimosexta porción): Grosor de línea (fino, normal, grueso) y Relleno (siete opciones) en el Inspector, también para varias formas a la vez; salen en la imagen exportada. 5 pruebas E2E nuevas.

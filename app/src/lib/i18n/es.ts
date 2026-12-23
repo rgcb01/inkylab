@@ -152,6 +152,28 @@ export const es = {
     invalid: "No se pudo abrir la imagen. Usa PNG, JPEG o WebP de hasta 5 MB y 16 megapíxeles.",
   },
 
+  numbering: {
+    section: "Numeración",
+    figure: "Figura",
+    table: "Tabla",
+    equation: "Ecuación",
+    caption: "Pie",
+    tableCaption: "Título",
+    captionHint: "Con pie, la figura se numera sola por capítulo (Figura 3.2) y se puede citar.",
+    tableCaptionHint: "Con título, la tabla se numera sola por capítulo (Tabla 3.1) y se puede citar.",
+    imageHint: "El pie de la imagen está arriba; con pie, se numera sola.",
+    numberedAs: (label: string) => `Numerada como ${label}.`,
+    numberEquation: "Numerar ecuación",
+    equationHint: "La ecuación lleva su número a la derecha, (3.5), y se puede citar.",
+    dialogTitle: "Referencia cruzada",
+    target: "Referirse a",
+    dialogHint: "El número se actualiza solo si la figura, tabla o ecuación cambia de lugar.",
+    insert: "Insertar",
+    unavailable: "Poné el cursor en el texto; hace falta una figura, tabla o ecuación numerada",
+    broken: "¿referencia?",
+    brokenHint: "Lo citado ya no existe o dejó de estar numerado",
+  },
+
   clipboard: {
     invalidTableRange:
       "No se pegó el rango: debe ser rectangular, caber en la tabla y no reemplazar cálculos ni celdas combinadas.",

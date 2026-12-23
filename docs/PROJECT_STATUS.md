@@ -6,6 +6,19 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-23): numeración y referencias cruzadas
+(ADR-0017).** Después de los diagramas, lo primero que pidió el usuario
+para que esto sea un editor de libros de ingeniería: "Figura 3.2", "Tabla
+3.1" y "(3.5)" por capítulo, y "ver Figura 3.2" que se actualiza sola.
+Esquema de archivo 16 → 17 (todo aditivo). Verificado:
+`numbering.spec.ts` 5/5, `project.spec.ts` (con la prueba nueva de
+esquema 17), `svelte-check` 0 errores, `cargo test` del core y suite
+completa de Playwright (ver resultado abajo, en esta misma sección), más
+inspección visual de una página con capítulo, ecuación numerada, figura
+con pie y dos referencias. **Siguiente sugerido:** cajas de Ejemplo y
+Problemas, índice general automático, lista de figuras, bibliografía,
+notas al pie, dos columnas.
+
 **Prioridad vigente (pedido del usuario, 2026-12-21): primero un editor,
 después una calculadora.** Antes de seguir con más cálculo, hacer que
 escribir y dibujar sea fácil y se entienda. Primera porción hecha

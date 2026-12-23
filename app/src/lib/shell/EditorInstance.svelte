@@ -31,6 +31,7 @@
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
   import { PageStart } from "./PageStartExtension";
   import { ChapterStart } from "./ChapterStartExtension";
+  import { CrossRef, Numbering } from "./numbering";
   import { Pagination, requestRelayout } from "./pagination";
   import { PAGE_GAP_PX } from "./pageFormat";
   import { m } from "$lib/i18n/index.svelte";
@@ -90,6 +91,8 @@
         PageBreakKeymap,
         PageStart,
         ChapterStart,
+        Numbering,
+        CrossRef,
         Pagination.configure({
           format: () => ({
             pageSize: doc.pageSize,

@@ -381,6 +381,53 @@
   .editor-slot :global(.ink-image-stage) {
     width: 100%;
   }
+  /* Numeración (ADR-0017): el número lo calcula una decoración (variables
+     --number-label y --number-caption); el pie va debajo de una figura,
+     el título arriba de una tabla y el número de una ecuación a la
+     derecha, como en un libro. */
+  .editor-slot :global(.numbered-figure:not([data-ink-figure])::after),
+  .editor-slot :global(.tableWrapper.numbered-table::before) {
+    display: block;
+    content: var(--number-label) var(--number-caption);
+    text-align: center;
+    font-size: 0.875em;
+    color: var(--document-text-secondary);
+    overflow-wrap: anywhere;
+  }
+  .editor-slot :global(.numbered-figure:not([data-ink-figure])::after) {
+    margin-top: 0.4em;
+  }
+  .editor-slot :global(.tableWrapper.numbered-table::before) {
+    margin-bottom: 0.35em;
+  }
+  .editor-slot :global(figure.numbered-figure figcaption::before) {
+    content: var(--number-label);
+  }
+  .editor-slot :global(.numbered-equation) {
+    position: relative;
+  }
+  .editor-slot :global(.numbered-equation::after) {
+    content: var(--number-label);
+    position: absolute;
+    right: 0;
+    top: 0.6em;
+    color: var(--document-text);
+  }
+  /* Referencia cruzada: el número vigente de lo citado. */
+  .editor-slot :global(.xref::before) {
+    content: var(--xref-label);
+  }
+  .editor-slot :global(.xref) {
+    color: var(--document-accent);
+  }
+  .editor-slot :global(.xref.xref-broken) {
+    color: var(--color-danger, #b3261e);
+    text-decoration: underline wavy;
+  }
+  .editor-slot :global(.xref.ProseMirror-selectednode) {
+    outline: 2px solid var(--document-accent);
+    border-radius: 2px;
+  }
   .editor-slot :global(.ink-image-frame) {
     position: relative;
     margin: 0.65em auto;

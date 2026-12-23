@@ -31,6 +31,7 @@ import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { insertPortableImage } from "./PortableImageExtension";
+import { crossRefDialog } from "./crossRefDialogState.svelte";
 import { linkDialog } from "./linkDialogState.svelte";
 import { chooseLocalImage, IMAGE_WIDTHS, readPortableImage } from "./portableImage";
 import {
@@ -1389,6 +1390,14 @@ function registerRibbonRefinementCommands() {
     isEnabled: linkDialog.canOpen,
     disabledReason: () => m.link.selectionHint,
     execute: () => linkDialog.open(),
+  });
+  commandRegistry.register({
+    id: "insert.crossRef",
+    label: () => m.numbering.dialogTitle,
+    icon: "crossRef",
+    isEnabled: () => crossRefDialog.canOpen(),
+    disabledReason: () => m.numbering.unavailable,
+    execute: () => crossRefDialog.open(),
   });
   commandRegistry.register({
     id: "insert.portableImage",

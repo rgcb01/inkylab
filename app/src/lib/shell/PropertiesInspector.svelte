@@ -45,6 +45,7 @@
   import { inspectorRequest } from "./inspectorRequest.svelte";
   import type { OpenDocument } from "./workspaceState.svelte";
   import { circuitContext } from "./circuitContext.svelte";
+  import { numberTargetOf, setNumberAttrs } from "./numbering";
   import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
   import {
     diagramContext,
@@ -144,6 +145,18 @@
     const editor = activeEditorState.editor;
     return editor ? describeSelection(editor) : undefined;
   });
+  // Numeración (ADR-0017): pie de figura o de tabla, o número de ecuación,
+  // del bloque seleccionado.
+  const numberTarget = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return editor ? numberTargetOf(editor.state) : null;
+  });
+  function setNumbering(attrs: { caption?: string; numbered?: boolean }) {
+    const editor = activeEditorState.editor;
+    if (!editor || !numberTarget) return;
+    setNumberAttrs(editor.view, numberTarget.pos, attrs);
+  }
   const tableSnapshot = $derived.by(() => {
     void activeEditorState.version;
     const editor = activeEditorState.editor;
@@ -783,6 +796,39 @@
               />
             </div>
           {/if}
+        {/if}
+      </InspectorSection>
+    {/if}
+
+    {#if numberTarget}
+      {@const nt = numberTarget}
+      <InspectorSection title={m.numbering.section}>
+        {#if nt.kind === "equation"}
+          <div class="inspector-checks">
+            <Checkbox
+              label={m.numbering.numberEquation}
+              bind:checked={() => nt.numbered, (v) => setNumbering({ numbered: v })}
+            />
+          </div>
+          <p class="inspector-hint">{m.numbering.equationHint}</p>
+        {:else if nt.type === "portableImage"}
+          <p class="inspector-hint">{m.numbering.imageHint}</p>
+        {:else}
+          {@const label = nt.kind === "table" ? m.numbering.tableCaption : m.numbering.caption}
+          <PropertyField {label} for="inspector-number-caption">
+            <TextInput
+              id="inspector-number-caption"
+              compact
+              ariaLabel={label}
+              bind:value={() => nt.caption, (v) => setNumbering({ caption: v })}
+            />
+          </PropertyField>
+          <p class="inspector-hint">
+            {nt.kind === "table" ? m.numbering.tableCaptionHint : m.numbering.captionHint}
+          </p>
+        {/if}
+        {#if nt.label}
+          <p class="inspector-hint">{m.numbering.numberedAs(nt.label)}</p>
         {/if}
       </InspectorSection>
     {/if}

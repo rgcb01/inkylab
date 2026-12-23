@@ -1,0 +1,289 @@
+import { Extension, Node, mergeAttributes } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { m } from "$lib/i18n/index.svelte";
+import { idAttribute, uniqueIdPlugin } from "./uniqueIds";
+
+/**
+ * Numeración de figuras, tablas y ecuaciones y referencias cruzadas
+ * (ADR-0017). Es una proyección del documento, como la paginación: los
+ * números no se guardan, se calculan en orden en cada cambio, por
+ * capítulo ("Figura 3.2": la segunda figura del capítulo 3; sin
+ * capítulos, "Figura 2"). Lo que se guarda es lo que decide el autor: el
+ * pie de cada figura o tabla (`caption`; con pie, se numera, como en
+ * LaTeX), si una ecuación lleva número (`numbered`) y, en una referencia
+ * cruzada, el id del bloque al que apunta.
+ */
+
+export type NumberKind = "figure" | "table" | "equation";
+
+/** Bloques que son figuras: se numeran si tienen pie. */
+export const FIGURE_TYPES = ["diagram", "plot", "circuit", "freeBody", "portableImage"] as const;
+
+export type Numbered = {
+  kind: NumberKind;
+  /** "3.2" (con capítulos) o "2" (sin). */
+  number: string;
+  pos: number;
+  caption: string;
+};
+
+/** Número de cada bloque numerado, por id, en orden del documento. */
+export function computeNumbering(doc: PMNode): Map<string, Numbered> {
+  const out = new Map<string, Numbered>();
+  let hasChapters = false;
+  doc.descendants((node) => {
+    if (node.type.name === "chapterStart") hasChapters = true;
+    return !hasChapters;
+  });
+  let chapter = 0;
+  const counters: Record<NumberKind, number> = { figure: 0, table: 0, equation: 0 };
+  const next = (kind: NumberKind) => {
+    counters[kind] += 1;
+    return hasChapters && chapter > 0 ? `${chapter}.${counters[kind]}` : String(counters[kind]);
+  };
+  doc.descendants((node, pos) => {
+    const type = node.type.name;
+    if (type === "chapterStart") {
+      chapter += 1;
+      counters.figure = counters.table = counters.equation = 0;
+      return false;
+    }
+    const id = node.attrs.id as string | null | undefined;
+    const caption = String(node.attrs.caption ?? "").trim();
+    if ((FIGURE_TYPES as readonly string[]).includes(type)) {
+      if (id && caption) out.set(id, { kind: "figure", number: next("figure"), pos, caption });
+      return false;
+    }
+    if (type === "table") {
+      if (id && caption) out.set(id, { kind: "table", number: next("table"), pos, caption });
+      return false;
+    }
+    if (type === "mathBlock") {
+      // Su "pie" es la propia fórmula, para reconocerla en el diálogo.
+      if (id && node.attrs.numbered)
+        out.set(id, {
+          kind: "equation",
+          number: next("equation"),
+          pos,
+          caption: String(node.attrs.latex ?? "").slice(0, 80),
+        });
+      return false;
+    }
+    return true;
+  });
+  return out;
+}
+
+/** Cómo se nombra un bloque numerado en el texto: "Figura 3.2", "(3.5)". */
+export function referenceLabel(n: Pick<Numbered, "kind" | "number">): string {
+  if (n.kind === "equation") return `(${n.number})`;
+  return `${n.kind === "figure" ? m.numbering.figure : m.numbering.table} ${n.number}`;
+}
+
+/** Texto como cadena de CSS (para `content: var(...)`). */
+function cssString(text: string): string {
+  return `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\A ")}"`;
+}
+
+export const numberingKey = new PluginKey<Map<string, Numbered>>("numbering");
+
+/** Numeración vigente del documento del editor. */
+export function numberingOf(state: EditorState): Map<string, Numbered> {
+  return numberingKey.getState(state) ?? new Map();
+}
+
+function decorations(state: EditorState, numbers: Map<string, Numbered>): DecorationSet {
+  const decos: Decoration[] = [];
+  for (const n of numbers.values()) {
+    const node = state.doc.nodeAt(n.pos);
+    if (!node) continue;
+    const label = referenceLabel(n);
+    decos.push(
+      Decoration.node(n.pos, n.pos + node.nodeSize, {
+        class: `numbered-block numbered-${n.kind}`,
+        style:
+          n.kind === "equation"
+            ? `--number-label: ${cssString(label)}`
+            : `--number-label: ${cssString(`${label}. `)}; --number-caption: ${cssString(n.caption)}`,
+      }),
+    );
+  }
+  // Referencias cruzadas: el número vigente de su destino.
+  state.doc.descendants((node, pos) => {
+    if (node.type.name !== "crossRef") return true;
+    const target = numbers.get(String(node.attrs.target ?? ""));
+    decos.push(
+      Decoration.node(pos, pos + node.nodeSize, {
+        class: target ? "xref-ok" : "xref-broken",
+        style: `--xref-label: ${cssString(target ? referenceLabel(target) : m.numbering.broken)}`,
+        title: target ? referenceLabel(target) : m.numbering.brokenHint,
+      }),
+    );
+    return false;
+  });
+  return DecorationSet.create(state.doc, decos);
+}
+
+/** Atributos de numeración en los bloques que ya existen. */
+export const Numbering = Extension.create({
+  name: "numbering",
+  addGlobalAttributes() {
+    return [
+      {
+        // La imagen ya guardaba su pie (`<figcaption>`, M10): usa el suyo.
+        types: [...FIGURE_TYPES.filter((t) => t !== "portableImage"), "table"],
+        attributes: {
+          caption: {
+            default: "",
+            parseHTML: (el: HTMLElement) => (el.getAttribute("data-caption") ?? "").slice(0, 500),
+            renderHTML: (attrs: Record<string, unknown>) =>
+              attrs.caption ? { "data-caption": String(attrs.caption) } : {},
+          },
+        },
+      },
+      { types: ["table"], attributes: { id: idAttribute("table-id") } },
+      { types: ["portableImage"], attributes: { id: idAttribute("image-id") } },
+      {
+        types: ["mathBlock"],
+        attributes: {
+          numbered: {
+            default: false,
+            parseHTML: (el: HTMLElement) => el.getAttribute("data-numbered") === "true",
+            renderHTML: (attrs: Record<string, unknown>) =>
+              attrs.numbered ? { "data-numbered": "true" } : {},
+          },
+        },
+      },
+    ];
+  },
+  addProseMirrorPlugins() {
+    return [
+      uniqueIdPlugin("table"),
+      uniqueIdPlugin("portableImage"),
+      new Plugin<Map<string, Numbered>>({
+        key: numberingKey,
+        state: {
+          init: (_config, state) => computeNumbering(state.doc),
+          apply: (tr, value, _old, state) => (tr.docChanged ? computeNumbering(state.doc) : value),
+        },
+        props: {
+          decorations: (state) => decorations(state, numberingOf(state)),
+        },
+      }),
+    ];
+  },
+});
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    crossRef: {
+      /** Inserta en el cursor una referencia cruzada al bloque `target`. */
+      insertCrossRef: (target: string) => ReturnType;
+    };
+  }
+}
+
+/**
+ * Referencia cruzada: un átomo en línea que muestra el número vigente de
+ * su destino ("Figura 3.2"); si el destino ya no existe o dejó de estar
+ * numerado, lo dice ("¿referencia?") en vez de mostrar un número viejo.
+ */
+export const CrossRef = Node.create({
+  name: "crossRef",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      target: {
+        default: "",
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-xref") ?? "",
+        renderHTML: (attrs: Record<string, unknown>) => ({
+          "data-xref": String(attrs.target ?? ""),
+        }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "span[data-xref]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ["span", mergeAttributes({ class: "xref" }, HTMLAttributes)];
+  },
+
+  renderText({ node }) {
+    return `[${String(node.attrs.target ?? "")}]`;
+  },
+
+  addCommands() {
+    return {
+      insertCrossRef:
+        (target: string) =>
+        ({ commands }) =>
+          commands.insertContent({ type: this.name, attrs: { target } }),
+    };
+  },
+});
+
+/** Bloque numerable en la selección: el que se ve en la sección
+    "Numeración" del Inspector. */
+export type NumberTarget = {
+  pos: number;
+  type: string;
+  kind: NumberKind;
+  caption: string;
+  numbered: boolean;
+  /** "Figura 3.2" si ya está numerado. */
+  label: string | null;
+};
+
+export function numberTargetOf(state: EditorState): NumberTarget | null {
+  const { selection } = state;
+  const found = (node: PMNode, pos: number): NumberTarget | null => {
+    const type = node.type.name;
+    const kind: NumberKind | null = (FIGURE_TYPES as readonly string[]).includes(type)
+      ? "figure"
+      : type === "table"
+        ? "table"
+        : type === "mathBlock"
+          ? "equation"
+          : null;
+    if (!kind) return null;
+    const n = numberingOf(state).get(String(node.attrs.id ?? ""));
+    return {
+      pos,
+      type,
+      kind,
+      caption: String(node.attrs.caption ?? ""),
+      numbered: !!node.attrs.numbered,
+      label: n ? referenceLabel(n) : null,
+    };
+  };
+  const node = (selection as { node?: PMNode }).node;
+  if (node) return found(node, selection.from);
+  const $from = selection.$from;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name === "table")
+      return found($from.node(depth), $from.before(depth));
+  }
+  return null;
+}
+
+/** Cambia el pie o la numeración del bloque en `pos` (un paso de deshacer). */
+export function setNumberAttrs(
+  view: { state: EditorState; dispatch: (tr: EditorState["tr"]) => void },
+  pos: number,
+  attrs: { caption?: string; numbered?: boolean },
+) {
+  const node = view.state.doc.nodeAt(pos);
+  if (!node) return;
+  const next = { ...node.attrs, ...attrs };
+  if (attrs.caption !== undefined) next.caption = attrs.caption.slice(0, 500);
+  view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, next));
+}

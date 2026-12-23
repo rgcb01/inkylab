@@ -145,6 +145,28 @@ export const en: Messages = {
     invalid: "Could not open the image. Use PNG, JPEG or WebP up to 5 MB and 16 megapixels.",
   },
 
+  numbering: {
+    section: "Numbering",
+    figure: "Figure",
+    table: "Table",
+    equation: "Equation",
+    caption: "Caption",
+    tableCaption: "Title",
+    captionHint: "With a caption, the figure is numbered by chapter (Figure 3.2) and can be cited.",
+    tableCaptionHint: "With a title, the table is numbered by chapter (Table 3.1) and can be cited.",
+    imageHint: "The image caption is above; with a caption, it is numbered.",
+    numberedAs: (label: string) => `Numbered as ${label}.`,
+    numberEquation: "Number equation",
+    equationHint: "The equation shows its number on the right, (3.5), and can be cited.",
+    dialogTitle: "Cross-reference",
+    target: "Refer to",
+    dialogHint: "The number updates by itself if the figure, table or equation moves.",
+    insert: "Insert",
+    unavailable: "Place the cursor in text; a numbered figure, table or equation is needed",
+    broken: "reference?",
+    brokenHint: "The cited item no longer exists or is no longer numbered",
+  },
+
   clipboard: {
     invalidTableRange:
       "The range was not pasted: it must be rectangular, fit the table, and not replace calculations or merged cells.",
