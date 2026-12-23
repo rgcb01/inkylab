@@ -1013,6 +1013,38 @@
   .editor-slot :global(.diagram-dashed) {
     stroke-dasharray: 6 4;
   }
+  /* Trazo y relleno (ADR-0016 §Trazo y relleno); la selección, abajo,
+     los tapa mientras dura. */
+  .editor-slot :global(.diagram-stroke-thin) {
+    stroke-width: 0.9;
+  }
+  .editor-slot :global(.diagram-stroke-thick) {
+    stroke-width: 2.75;
+  }
+  .editor-slot :global(.diagram-stroke-thin :is(.diagram-sym-ink, .diagram-sym-solid, .diagram-sym-dash)) {
+    stroke-width: 0.9;
+  }
+  .editor-slot :global(.diagram-stroke-thick :is(.diagram-sym-ink, .diagram-sym-solid, .diagram-sym-dash)) {
+    stroke-width: 2.75;
+  }
+  .editor-slot :global(.diagram-fill-none) {
+    fill: transparent;
+  }
+  .editor-slot :global(.diagram-fill-gray) {
+    fill: color-mix(in srgb, var(--document-text) 14%, var(--document-page-bg));
+  }
+  .editor-slot :global(.diagram-fill-blue) {
+    fill: color-mix(in srgb, #2f6fd6 20%, var(--document-page-bg));
+  }
+  .editor-slot :global(.diagram-fill-green) {
+    fill: color-mix(in srgb, #2e9e5b 20%, var(--document-page-bg));
+  }
+  .editor-slot :global(.diagram-fill-yellow) {
+    fill: color-mix(in srgb, #e3b41b 26%, var(--document-page-bg));
+  }
+  .editor-slot :global(.diagram-fill-red) {
+    fill: color-mix(in srgb, #d0453a 20%, var(--document-page-bg));
+  }
   .editor-slot :global(.diagram-shape-selected) {
     stroke: var(--document-accent);
     stroke-width: 2.5;

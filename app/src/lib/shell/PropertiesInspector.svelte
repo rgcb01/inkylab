@@ -49,6 +49,8 @@
   import {
     diagramContext,
     TEXT_SIZES,
+    STROKE_WEIGHTS,
+    FILL_COLORS,
     type DiagramField,
     type TextStyleValue,
   } from "./diagramContext.svelte";
@@ -537,6 +539,34 @@
     {/if}
 
     {#if diagramActive}
+      {#snippet paint(style: TextStyleValue)}
+        <PropertyField label={m.diagram.stroke} for="inspector-diagram-stroke">
+          <Select
+            id="inspector-diagram-stroke"
+            compact
+            options={STROKE_WEIGHTS.map((w) => ({ value: w, label: m.diagram.strokes[w] }))}
+            value={style.stroke}
+            onchange={(e: Event) =>
+              setDiagramField({
+                stroke: (e.target as HTMLSelectElement).value as TextStyleValue["stroke"],
+              })}
+          />
+        </PropertyField>
+        {#if style.fill !== null}
+          <PropertyField label={m.diagram.fill} for="inspector-diagram-fill">
+            <Select
+              id="inspector-diagram-fill"
+              compact
+              options={FILL_COLORS.map((c) => ({ value: c, label: m.diagram.fills[c] }))}
+              value={style.fill}
+              onchange={(e: Event) =>
+                setDiagramField({
+                  fill: (e.target as HTMLSelectElement).value as NonNullable<TextStyleValue["fill"]>,
+                })}
+            />
+          </PropertyField>
+        {/if}
+      {/snippet}
       {#snippet textStyle(style: TextStyleValue)}
         <PropertyField label={m.diagram.textSize} for="inspector-diagram-text-size">
           <Select
@@ -604,6 +634,7 @@
             {diagramSelection.grouped ? m.diagram.groupHint : m.diagram.multipleHint}
           </p>
           {@render textStyle(diagramSelection.style)}
+          {@render paint(diagramSelection.style)}
         {:else if diagramSelection.kind === "connector"}
           {@const c = diagramSelection}
           <p class="inspector-hint">{m.diagram.connectorSelected}</p>
@@ -611,6 +642,7 @@
             <p class="inspector-hint">{m.diagram.connectorHint}</p>
           {/if}
           {@render textStyle(c.style)}
+          {@render paint(c.style)}
           <PropertyField label={m.diagram.label} for="inspector-diagram-text">
             <TextInput
               id="inspector-diagram-text"
@@ -657,6 +689,7 @@
             <p class="inspector-hint">{m.diagram.gluedTo(r.gluedTo.join(", "))}</p>
           {/if}
           {@render textStyle(r.style)}
+          {@render paint(r.style)}
           {#each [["x", m.diagram.x, r.x], ["y", m.diagram.y, r.y], ["width", m.diagram.width, r.width], ["height", m.diagram.height, r.height]] as const as [key, label, value] (key)}
             <PropertyField {label} for={`inspector-diagram-${key}`}>
               <NumericInput
@@ -691,6 +724,7 @@
           </PropertyField>
           <p class="inspector-hint">{m.diagram.labelHint}</p>
           {@render textStyle(l.style)}
+          {@render paint(l.style)}
           <div class="inspector-checks">
             <Checkbox
               label={m.diagram.arrowStart}

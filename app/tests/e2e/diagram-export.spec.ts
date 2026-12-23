@@ -215,6 +215,39 @@ test("exportar no cambia el diagrama ni la selección", async ({ page }) => {
   ).toHaveCount(1);
 });
 
+test("el relleno, el grosor y la sombra bajo una curva salen en el SVG", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await clickRibbonCommand(page, "Diagrama", "Contenido científico");
+  await blocks(page).locator("rect.diagram-shape").first().click();
+  await inspector(page).locator("#inspector-diagram-fill").selectOption("blue");
+  await inspector(page).locator("#inspector-diagram-stroke").selectOption("thick");
+  await clickRibbonCommand(page, "Área bajo la curva", "Termodinámica");
+  const { text } = await download(page, "Exportar como SVG");
+  const found = await page.evaluate((svgText) => {
+    const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+    // El archivo no lleva clases: el rectángulo es el único <rect> con
+    // trazo; la sombra, el único trayecto con relleno translúcido.
+    const rect = Array.from(doc.querySelectorAll("rect")).find(
+      (r) => (r.getAttribute("stroke") ?? "none") !== "none",
+    )!;
+    const shade = Array.from(doc.querySelectorAll("path")).find(
+      (p) => (p.getAttribute("fill-opacity") ?? "1") !== "1",
+    );
+    return {
+      fill: rect.getAttribute("fill"),
+      width: rect.getAttribute("stroke-width"),
+      shade: shade?.getAttribute("fill-opacity") ?? null,
+    };
+  }, text);
+  // Un azul claro (no el blanco de la hoja) y el trazo grueso.
+  expect(found.fill).not.toMatch(/rgb\(255, 255, 255\)|#fff/);
+  expect(found.fill).toBeTruthy();
+  expect(found.width).toBe("2.75px");
+  expect(found.shade).toBe("0.14");
+});
+
 test("el menú Exportar imagen no tiene violaciones de accesibilidad", async ({ page }) => {
   await sample(page);
   await page.getByRole("button", { name: "Exportar imagen", exact: true }).click();

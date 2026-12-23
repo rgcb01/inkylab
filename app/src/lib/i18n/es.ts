@@ -568,6 +568,18 @@ export const es = {
     grouping: "Grupos",
     unglue: "Despegar",
     canvasGroup: "Lienzo",
+    stroke: "Grosor de línea",
+    strokes: { thin: "Fino", normal: "Normal", thick: "Grueso" },
+    fill: "Relleno",
+    fills: {
+      paper: "Blanco (hoja)",
+      none: "Sin relleno",
+      gray: "Gris",
+      blue: "Azul",
+      green: "Verde",
+      yellow: "Amarillo",
+      red: "Rojo",
+    },
     angle: "Ángulo (°)",
     angleHint:
       "Gira el símbolo sobre su centro, en sentido horario. También: arrastrá la manija redonda de arriba (de a 15°; con Alt, de a 1°).",

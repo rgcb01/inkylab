@@ -71,9 +71,19 @@ export type TextStyleValue = {
   size: (typeof TEXT_SIZES)[number];
   bold: boolean;
   italic: boolean;
+  /** Grosor del trazo (ADR-0016 §Trazo y relleno). */
+  stroke: (typeof STROKE_WEIGHTS)[number];
+  /** Relleno de una figura; `null` si no tiene (líneas, símbolos). */
+  fill: (typeof FILL_COLORS)[number] | null;
 };
 
+export const STROKE_WEIGHTS = ["thin", "normal", "thick"] as const;
+/** "paper" es el de siempre (el color de la hoja). */
+export const FILL_COLORS = ["paper", "none", "gray", "blue", "green", "yellow", "red"] as const;
+
 export type DiagramField = Partial<{
+  stroke: TextStyleValue["stroke"];
+  fill: NonNullable<TextStyleValue["fill"]>;
   textSize: TextStyleValue["size"];
   bold: boolean;
   italic: boolean;

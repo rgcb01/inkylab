@@ -559,6 +559,18 @@ export const en: Messages = {
     grouping: "Grouping",
     unglue: "Unglue",
     canvasGroup: "Canvas",
+    stroke: "Line weight",
+    strokes: { thin: "Thin", normal: "Normal", thick: "Thick" },
+    fill: "Fill",
+    fills: {
+      paper: "White (page)",
+      none: "No fill",
+      gray: "Gray",
+      blue: "Blue",
+      green: "Green",
+      yellow: "Yellow",
+      red: "Red",
+    },
     angle: "Angle (°)",
     angleHint:
       "Turns the symbol about its center, clockwise. Or drag the round handle above it (15° steps; hold Alt for 1°).",

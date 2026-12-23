@@ -592,6 +592,21 @@ cierran una figura) y rayado en vez de tono.
 
 Pruebas: en `app/tests/e2e/diagram-curves.spec.ts` (2 más, 8 en total).
 
+### Trazo y relleno (decimosexta porción)
+
+En el Inspector, **Grosor de línea** (Fino, Normal, Grueso) para
+figuras, símbolos, líneas, curvas y conectores, y **Relleno** para las
+figuras: Blanco (la hoja, como siempre), Sin relleno (se ve lo de
+atrás; se sigue tomando con el ratón) y cinco tonos claros (gris, azul,
+verde, amarillo, rojo) mezclados con el color de la hoja, para que
+sigan suaves en el tema oscuro. Con varias formas seleccionadas, el
+grosor va a todas y el relleno solo a las figuras. Se guardan como
+`stroke` y `fill` (sin el campo: normal y la hoja); el archivo exportado
+los lleva como atributos.
+
+Pruebas: `app/tests/e2e/diagram-style.spec.ts` (4) y una más en
+`diagram-export.spec.ts` (relleno, grosor y sombra en el SVG).
+
 ## Consecuencias
 
 - Agregar una biblioteca es agregar datos y una galería, no tocar la

@@ -230,7 +230,19 @@ export type TextStyle = {
   bold?: boolean;
   /** Sin el campo: cursiva en etiquetas, derecho en figuras. */
   italic?: boolean;
+  /** Trazo y relleno (ADR-0016 §Trazo y relleno). Sin el campo: trazo
+      normal y el color de la hoja. El relleno solo en figuras. */
+  stroke?: "thin" | "normal" | "thick";
+  fill?: "paper" | "none" | "gray" | "blue" | "green" | "yellow" | "red";
 };
+
+/** Clases del trazo y del relleno de una forma. */
+function paintClasses(shape: TextStyle): string {
+  return (
+    (shape.stroke && shape.stroke !== "normal" ? ` diagram-stroke-${shape.stroke}` : "") +
+    (shape.fill && shape.fill !== "paper" ? ` diagram-fill-${shape.fill}` : "")
+  );
+}
 
 export type TextSize = "small" | "normal" | "large" | "huge";
 
@@ -309,6 +321,8 @@ function styleOf(shape: DiagramShape): TextStyleValue {
     size: shape.textSize ?? "normal",
     bold: !!shape.bold,
     italic: shape.italic ?? label,
+    stroke: shape.stroke ?? "normal",
+    fill: label ? null : (shape.fill ?? "paper"),
   };
 }
 
@@ -995,7 +1009,7 @@ function createDiagramNodeView() {
         const el = makePath();
         el.setAttribute(
           "class",
-          `diagram-connector${shape.dashed ? " diagram-dashed" : ""}${selected ? " diagram-shape-selected" : ""}`,
+          `diagram-connector${shape.dashed ? " diagram-dashed" : ""}${paintClasses(shape)}${selected ? " diagram-shape-selected" : ""}`,
         );
         if (shape.arrowEnd !== false) el.setAttribute("marker-end", `url(#${arrowMarkerId})`);
         if (shape.arrowStart) el.setAttribute("marker-start", `url(#${arrowMarkerId})`);
@@ -1026,7 +1040,7 @@ function createDiagramNodeView() {
             // recibe los clics (el dibujo tiene huecos y trazos finos).
             const { w, h } = naturalSizeOf(shape);
             const g = document.createElementNS(svgNS, "g");
-            g.setAttribute("class", "diagram-symbol");
+            g.setAttribute("class", `diagram-symbol${paintClasses({ stroke: shape.stroke })}`);
             g.setAttribute("transform", symbolTransform(shape));
             g.append(...primitiveElements(def.draw(w, h), "canvas", shape));
             svg.appendChild(g);
@@ -1058,7 +1072,7 @@ function createDiagramNodeView() {
           } else {
             const el = figureElement(shape);
             const figureClass = shape.figure === "text" ? " diagram-shape-text" : "";
-            el.setAttribute("class", `diagram-shape${figureClass}${extraClass}`);
+            el.setAttribute("class", `diagram-shape${figureClass}${paintClasses(shape)}${extraClass}`);
             el.setAttribute("data-shape-id", shape.id);
             el.setAttribute("data-figure", shape.figure ?? "rect");
             // Giro libre de una figura: la figura y su texto, juntos.
@@ -1097,7 +1111,7 @@ function createDiagramNodeView() {
           const el = stroke();
           el.setAttribute(
             "class",
-            `diagram-shape diagram-line${shape.dashed ? " diagram-dashed" : ""}${extraClass}`,
+            `diagram-shape diagram-line${shape.dashed ? " diagram-dashed" : ""}${paintClasses(shape)}${extraClass}`,
           );
           el.setAttribute("data-shape-id", shape.id);
           if (shape.arrowStart) el.setAttribute("marker-start", `url(#${arrowMarkerId})`);
@@ -3417,7 +3431,9 @@ function createDiagramNodeView() {
             kind: "multiple",
             count: group.length,
             grouped: !!g0 && group.every((id) => groupOf(id) === g0),
-            style: first ? styleOf(first) : { size: "normal", bold: false, italic: false },
+            style: first
+              ? styleOf(first)
+              : { size: "normal", bold: false, italic: false, stroke: "normal", fill: null },
           };
         }
         const shape = selectedShape();
@@ -3469,15 +3485,23 @@ function createDiagramNodeView() {
       setSelectedField(patch: DiagramField) {
         if (getGroup().length) {
           // Varias formas: solo el estilo del texto, a todas.
-          const { textSize, bold, italic } = patch;
+          const { textSize, bold, italic, stroke, fill } = patch;
           const style = {
             ...(textSize !== undefined ? { textSize } : {}),
             ...(bold !== undefined ? { bold } : {}),
             ...(italic !== undefined ? { italic } : {}),
+            ...(stroke !== undefined ? { stroke } : {}),
           };
-          if (!Object.keys(style).length) return;
+          if (!Object.keys(style).length && fill === undefined) return;
           const ids = new Set(getGroup());
-          commit(shapes.map((s) => (ids.has(s.id) ? ({ ...s, ...style } as DiagramShape) : s)));
+          // El relleno, solo a las figuras del grupo.
+          const fills = (s: DiagramShape) =>
+            fill !== undefined && s.kind === "rect" && !symbolDef(s.figure) ? { fill } : {};
+          commit(
+            shapes.map((s) =>
+              ids.has(s.id) ? ({ ...s, ...style, ...fills(s) } as DiagramShape) : s,
+            ),
+          );
           render();
           return;
         }
@@ -3486,7 +3510,8 @@ function createDiagramNodeView() {
         if (shape.kind === "connector") {
           // Solo lo que un conector tiene: no coordenadas (salen de sus
           // formas).
-          const { orthogonal, text, arrowStart, arrowEnd, dashed, textSize, bold, italic } = patch;
+          const { orthogonal, text, arrowStart, arrowEnd, dashed, textSize, bold, italic, stroke } =
+            patch;
           // Cambiar el trazado vuelve el tramo del medio a automático.
           const { mid: _mid, ...rest } = shape;
           const next: ConnectorShape = {
@@ -3498,6 +3523,7 @@ function createDiagramNodeView() {
             ...(textSize !== undefined ? { textSize } : {}),
             ...(bold !== undefined ? { bold } : {}),
             ...(italic !== undefined ? { italic } : {}),
+            ...(stroke !== undefined ? { stroke } : {}),
             ...(orthogonal !== undefined ? { route: orthogonal ? "orthogonal" : "straight" } : {}),
           };
           commit(shapes.map((s) => (s.id === shape.id ? next : s)));
