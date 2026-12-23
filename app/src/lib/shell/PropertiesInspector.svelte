@@ -706,6 +706,15 @@
               />
             </PropertyField>
           {/each}
+          <PropertyField label={m.diagram.bend} for="inspector-diagram-bend">
+            <NumericInput
+              id="inspector-diagram-bend"
+              compact
+              ariaLabel={m.diagram.bend}
+              bind:value={() => l.bend, (v) => setDiagramField({ bend: v })}
+            />
+          </PropertyField>
+          <p class="inspector-hint">{m.diagram.bendHint}</p>
         {/if}
       </InspectorSection>
     {/if}

@@ -41,6 +41,9 @@ export type SymbolDef = {
   /** Dónde se ancla la etiqueta, en fracciones del marco natural; la
       etiqueta se aleja del centro en esa dirección y nunca gira. */
   labelAt: { x: number; y: number };
+  /** Varias etiquetas: el texto se separa por comas y cada parte va en
+      su punto (los nombres de los ejes "P, v"). */
+  labelSlots?: { x: number; y: number }[];
   defaultLabel?: string;
   /** La etiqueta va adentro, centrada en `labelAt` (la "m" de una masa,
       la "G(s)" de un bloque), en vez de afuera. */
@@ -61,6 +64,8 @@ export type LinePreset = {
   arrowStart: boolean;
   arrowEnd: boolean;
   defaultLabel?: string;
+  /** Curva (ADR-0016 §Curvas y gráficas): ver `LineShape.bend`. */
+  bend?: number;
 };
 
 export const HATCH = 6;

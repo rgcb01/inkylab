@@ -29,6 +29,15 @@ export type { LinePreset, SymbolDef, SymbolPrimitive } from "./diagramLibraries/
 import { DYNAMICS_ITEMS, DYNAMICS_LINES, DYNAMICS_SYMBOLS } from "./diagramLibraries/dynamics";
 import { CONTROL_ITEMS, CONTROL_LINES, CONTROL_SYMBOLS } from "./diagramLibraries/control";
 import { THERMO_ITEMS, THERMO_LINES, THERMO_SYMBOLS } from "./diagramLibraries/thermo";
+import {
+  GRAPHS_LINES,
+  GRAPHS_SHAPE_ITEMS,
+  GRAPHS_SYMBOLS,
+  GRAPHS_THERMO_ITEMS,
+} from "./diagramLibraries/graphs";
+
+/** Ítems de biblioteca que van al final de la galería "Formas". */
+export const SHAPE_EXTRA_ITEMS = GRAPHS_SHAPE_ITEMS;
 export { STATICS_ITEMS } from "./diagramLibraries/statics";
 
 /** Bibliotecas en el orden de sus galerías en la cinta. */
@@ -40,7 +49,7 @@ export const LIBRARIES: {
   { id: "dynamics", items: DYNAMICS_ITEMS },
   { id: "electrical", items: ELECTRICAL_ITEMS },
   { id: "control", items: CONTROL_ITEMS },
-  { id: "thermo", items: THERMO_ITEMS },
+  { id: "thermo", items: [...THERMO_ITEMS, ...GRAPHS_THERMO_ITEMS] },
 ];
 
 const SYMBOLS = new Map(
@@ -50,12 +59,18 @@ const SYMBOLS = new Map(
     ...ELECTRICAL_SYMBOLS,
     ...CONTROL_SYMBOLS,
     ...THERMO_SYMBOLS,
+    ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );
 const LINES = new Map(
-  [...STATICS_LINES, ...DYNAMICS_LINES, ...ELECTRICAL_LINES, ...CONTROL_LINES, ...THERMO_LINES].map(
-    (l) => [l.id, l] as const,
-  ),
+  [
+    ...STATICS_LINES,
+    ...DYNAMICS_LINES,
+    ...ELECTRICAL_LINES,
+    ...CONTROL_LINES,
+    ...THERMO_LINES,
+    ...GRAPHS_LINES,
+  ].map((l) => [l.id, l] as const),
 );
 
 export function symbolDef(id: string | undefined): SymbolDef | undefined {
@@ -328,6 +343,14 @@ export function symbolIcon(id: string, width = 32, height = 24): SVGSVGElement |
         italic: true,
       });
     }
+    icon.append(...primitiveElements(prims, "icon"));
+    return icon;
+  }
+  if (line?.bend) {
+    // Una curva de proceso: un arco con su punta.
+    const prims: SymbolPrimitive[] = [{ tag: "path", d: "M 2 22 Q 8 2 38 4", style: "ink" }];
+    if (line.arrowEnd) prims.push(arrowHead(38, 4, Math.atan2(2 - 4, 8 - 38) + Math.PI, 6));
+    icon.setAttribute("viewBox", "-4 -4 48 32");
     icon.append(...primitiveElements(prims, "icon"));
     return icon;
   }

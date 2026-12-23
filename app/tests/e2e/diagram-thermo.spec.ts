@@ -29,6 +29,8 @@ const THERMO = [
   "Calor Q̇",
   "Trabajo Ẇ",
   "Flujo másico ṁ",
+  "Curva de proceso",
+  "Campana de saturación",
 ];
 
 test.use({ viewport: { width: 1920, height: 900 } });

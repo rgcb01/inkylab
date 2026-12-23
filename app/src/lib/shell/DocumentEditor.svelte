@@ -1148,6 +1148,13 @@
     stroke: var(--document-accent);
   }
   /* Manijas de extremo de una línea (M12, quinta porción, ADR-0011) */
+  /* Punto del medio de una curva: arrastrarlo la dobla. */
+  .editor-slot :global(.diagram-bend-handle) {
+    fill: var(--document-accent);
+    stroke: var(--document-page-bg);
+    stroke-width: 1.5;
+    cursor: grab;
+  }
   .editor-slot :global(.diagram-line-handle) {
     fill: var(--document-page-bg);
     stroke: var(--document-accent);

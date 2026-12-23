@@ -6,7 +6,7 @@ import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
 import { DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
-import { LIBRARIES } from "./diagramSymbols";
+import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
@@ -549,10 +549,17 @@ export function ribbonTabs(): TabSpec[] {
               icon: "addRect",
               layout: "tile",
               description: m.diagram.paletteHint,
-              items: DIAGRAM_FIGURES.map((figure) => ({
-                command: `diagram.shape.${figure}`,
-                preview: `shape:${figure}`,
-              })),
+              items: [
+                ...DIAGRAM_FIGURES.map((figure) => ({
+                  command: `diagram.shape.${figure}`,
+                  preview: `shape:${figure}`,
+                })),
+                // Curva, ejes y punto (ADR-0016 §Curvas y gráficas).
+                ...SHAPE_EXTRA_ITEMS.map((item) => ({
+                  command: `diagram.symbol.${item}`,
+                  preview: `symbol:${item}`,
+                })),
+              ],
             },
           ],
         },

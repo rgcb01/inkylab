@@ -33,6 +33,8 @@ export type DiagramSelection = { style: TextStyleValue } & (
       y2: number;
       text: string;
       gluedTo: string[];
+      /** Curvatura (0: recta). */
+      bend: number;
       arrowStart: boolean;
       arrowEnd: boolean;
       dashed: boolean;
@@ -84,6 +86,7 @@ export type DiagramField = Partial<{
   arrowEnd: boolean;
   dashed: boolean;
   orthogonal: boolean;
+  bend: number;
 }>;
 
 /** Modos de "Alinear" de la pestaña Diagrama, en el orden del menú. */

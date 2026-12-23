@@ -132,9 +132,16 @@ diagramas y de la cinta, Playwright completo 640/646 sin contar las 6
 capturas de `gallery.spec.ts` (sin referencia en Linux) e inspección
 visual.
 
-**Siguiente tarea concreta**: curvas y gráficas de libro (ejes, puntos,
-curvas entre ellos, zonas sombreadas), que el usuario dejó para después
-del tamaño del lienzo; luego giro libre de los símbolos.
+Decimoquinta porción hecha (ADR-0016 §Curvas y gráficas): curvas que se
+doblan arrastrando su punto del medio; Ejes con nombre, Punto y Curva en
+Formas; Curva de proceso y Campana de saturación en Termodinámica.
+Verificado: `diagram-curves.spec.ts` 6/6, pruebas de diagramas y de la
+cinta (203), Playwright completo 646/652 sin contar las 6 capturas de
+`gallery.spec.ts` (sin referencia en Linux) e inspección visual de un
+diagrama T-s armado con ellas.
+
+**Siguiente tarea concreta**: giro libre de los símbolos (plano
+inclinado); después, zonas sombreadas bajo una curva.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

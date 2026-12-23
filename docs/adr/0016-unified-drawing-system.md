@@ -20,7 +20,8 @@ imagen SVG o PNG (ver "Exportar como imagen" abajo). Décima porción
 hecha: pegado de una forma a otra (ver "Pegado" abajo). Undécima
 porción hecha: guías de alineación al arrastrar (ver "Guías de
 alineación" abajo). Duodécima porción hecha: tamaño del lienzo a medida
-(ver "Tamaño del lienzo" abajo).
+(ver "Tamaño del lienzo" abajo). Decimotercera porción hecha: curvas y
+piezas de gráficas de libro (ver "Curvas y gráficas" abajo).
 
 ## Contexto
 
@@ -498,6 +499,46 @@ ese caso sin mover coordenadas a mano.
 recoger las bibliotecas.
 
 Pruebas: `app/tests/e2e/diagram-canvas.spec.ts` (7).
+
+### Curvas y gráficas (decimotercera porción)
+
+**Curvas.** Una línea puede llevar `bend`: entonces es una curva suave
+(Bézier cuadrática) de un extremo al otro, cuyo punto del medio queda
+`bend` unidades a un costado de la recta (positivo a la izquierda de ir
+del extremo 1 al 2). Se dobla arrastrando el punto de acento de su
+medio, o escribiendo la Curvatura en el Inspector (0 es recta; con el
+campo escrito, cualquier línea se vuelve curva). Conserva todo lo de una
+línea: extremos con manija, puntas de flecha, punteada, etiqueta (que va
+afuera de la panza), pegado de sus extremos, guías y exportar. Sin el
+campo, una línea es una recta como siempre. Geometría pura en
+`diagramCurves.ts` (`curvePath`, `curveMid`, `curveBounds`,
+`bendToward`).
+
+**Piezas de gráficas** (`diagramLibraries/graphs.ts`), para un diagrama
+P-v o T-s de termodinámica o una función de cálculo; solo dibujo, no
+grafican datos (eso es el bloque Gráfica):
+
+- En **Formas**: Curva (sin punta), Ejes (origen abajo a la izquierda,
+  con flechas; la etiqueta "P, v" nombra el eje vertical y el
+  horizontal) y Punto (con su número, "1").
+- En **Termodinámica**: Curva de proceso (con punta, el sentido del
+  proceso) y Campana de saturación (líquido y vapor saturados, con el
+  punto crítico arriba).
+
+Para varias etiquetas en un símbolo, `SymbolDef.labelSlots`: el texto
+se separa por comas y cada parte va en su punto.
+
+**Por qué no una biblioteca "Gráficas" aparte.** Se probó: a 1024 px una
+sexta galería no cabía y Estática y Dinámica se recogían en un menú.
+Repartidas en Formas (lo general) y Termodinámica (lo de termo), no
+ocupan ancho nuevo.
+
+No se hizo todavía: zonas sombreadas (el área bajo una curva) y puntos
+de quiebre en una curva (una curva pasa por sus dos extremos y una
+panza; para formas más complejas se encadenan varias, pegadas por sus
+extremos).
+
+Pruebas: `app/tests/e2e/diagram-curves.spec.ts` (6).
 
 ## Consecuencias
 

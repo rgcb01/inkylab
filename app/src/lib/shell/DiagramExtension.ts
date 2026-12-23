@@ -14,6 +14,7 @@ import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExport";
 import { alignToOthers, type Box as GuideBox, type Guide } from "./diagramGuides";
+import { bendToward, curveBounds, curveMid, curveNormal, curvePath } from "./diagramCurves";
 import {
   detectGlue,
   gluePoints,
@@ -255,6 +256,10 @@ export type LineShape = {
   arrowEnd?: boolean;
   dashed?: boolean;
   text?: string;
+  /** Curva (ADR-0016 §Curvas y gráficas): cuánto se corre el punto del
+      medio a un costado de la recta. Sin el campo, una recta; con él, se
+      ve la manija para doblarla. */
+  bend?: number;
 } & TextStyle &
   Grouping;
 
@@ -357,8 +362,9 @@ export function drawingExtent(shapes: readonly DiagramShape[]): { width: number;
       width = Math.max(width, s.x + s.width);
       height = Math.max(height, s.y + s.height);
     } else if (s.kind === "line") {
-      width = Math.max(width, s.x1, s.x2);
-      height = Math.max(height, s.y1, s.y2);
+      const b = curveBounds(s);
+      width = Math.max(width, b.x + b.width);
+      height = Math.max(height, b.y + b.height);
     }
   }
   return { width, height };
@@ -591,6 +597,7 @@ function shapeBounds(shape: RectShape | LineShape) {
   if (shape.kind === "rect") {
     return { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
   }
+  if (shape.bend) return curveBounds(shape);
   const x = Math.min(shape.x1, shape.x2);
   const y = Math.min(shape.y1, shape.y2);
   return { x, y, width: Math.abs(shape.x2 - shape.x1), height: Math.abs(shape.y2 - shape.y1) };
@@ -992,7 +999,19 @@ function createDiagramNodeView() {
             hit.setAttribute("data-figure", def.id);
             svg.appendChild(hit);
             if (shape.text && shape.id !== editingTextId) {
-              svg.appendChild(labelElement(shape.text, labelBox(shape), shape));
+              if (def.labelSlots) {
+                // Una etiqueta por punto, separadas por comas ("P, v").
+                const parts = shape.text.split(",").map((t) => t.trim());
+                def.labelSlots.forEach((slot, i) => {
+                  if (parts[i]) {
+                    svg.appendChild(
+                      labelElement(parts[i], labelBox(shape, textScale(shape), slot), shape),
+                    );
+                  }
+                });
+              } else {
+                svg.appendChild(labelElement(shape.text, labelBox(shape), shape));
+              }
             }
           } else {
             const el = figureElement(shape);
@@ -1005,11 +1024,22 @@ function createDiagramNodeView() {
           }
           if (shape.id === currentSelection) selectedRectForHandles = shape;
         } else {
-          const el = document.createElementNS(svgNS, "line");
-          el.setAttribute("x1", String(shape.x1));
-          el.setAttribute("y1", String(shape.y1));
-          el.setAttribute("x2", String(shape.x2));
-          el.setAttribute("y2", String(shape.y2));
+          // Una curva es un `<path>`; una recta, `<line>` como siempre.
+          const curved = shape.bend !== undefined;
+          const stroke = (): SVGElement => {
+            if (curved) {
+              const path = document.createElementNS(svgNS, "path");
+              path.setAttribute("d", curvePath(shape));
+              return path;
+            }
+            const line = document.createElementNS(svgNS, "line");
+            line.setAttribute("x1", String(shape.x1));
+            line.setAttribute("y1", String(shape.y1));
+            line.setAttribute("x2", String(shape.x2));
+            line.setAttribute("y2", String(shape.y2));
+            return line;
+          };
+          const el = stroke();
           el.setAttribute(
             "class",
             `diagram-shape diagram-line${shape.dashed ? " diagram-dashed" : ""}${extraClass}`,
@@ -1020,11 +1050,7 @@ function createDiagramNodeView() {
           // Una línea sin grosor propio es difícil de agarrar con el mouse:
           // un trazo invisible más ancho por debajo amplía el área de click
           // sin cambiar lo que se ve.
-          const hit = document.createElementNS(svgNS, "line");
-          hit.setAttribute("x1", String(shape.x1));
-          hit.setAttribute("y1", String(shape.y1));
-          hit.setAttribute("x2", String(shape.x2));
-          hit.setAttribute("y2", String(shape.y2));
+          const hit = stroke();
           hit.setAttribute("class", "diagram-shape-hitarea");
           hit.setAttribute("data-shape-id", shape.id);
           svg.appendChild(hit);
@@ -1057,6 +1083,17 @@ function createDiagramNodeView() {
         };
         handle(shape.x1, shape.y1, 1);
         handle(shape.x2, shape.y2, 2);
+        // Curva: un punto en su medio para doblarla arrastrando.
+        if (shape.bend !== undefined) {
+          const mid = curveMid(shape);
+          const b = document.createElementNS(svgNS, "circle");
+          b.setAttribute("cx", String(mid.x));
+          b.setAttribute("cy", String(mid.y));
+          b.setAttribute("r", "5");
+          b.setAttribute("class", "diagram-bend-handle");
+          b.setAttribute("data-bend", shape.id);
+          svg.appendChild(b);
+        }
       }
 
       // Manijas de redimensionar (sexta porción, ADR-0011): mismo motivo
@@ -1285,12 +1322,22 @@ function createDiagramNodeView() {
     /** Caja de la etiqueta de un símbolo o de una línea: junto al punto
         de anclaje, alejada del cuerpo, nunca girada (el texto de un libro
         siempre se lee horizontal). */
-    function labelBox(shape: RectShape | LineShape, scale = textScale(shape)): LabelBox {
+    function labelBox(
+      shape: RectShape | LineShape,
+      scale = textScale(shape),
+      slot?: { x: number; y: number },
+    ): LabelBox {
       const w = LABEL_W * scale;
       const h = LABEL_H * scale;
       let anchor: { x: number; y: number };
       let dir: { x: number; y: number };
-      if (shape.kind === "line") {
+      if (shape.kind === "line" && shape.bend) {
+        // Curva: la etiqueta afuera de la panza, junto a su punto del medio.
+        anchor = curveMid(shape);
+        const n = curveNormal(shape);
+        const sign = shape.bend > 0 ? 1 : -1;
+        dir = { x: n.x * sign, y: n.y * sign };
+      } else if (shape.kind === "line") {
         anchor = { x: (shape.x1 + shape.x2) / 2, y: (shape.y1 + shape.y2) / 2 };
         const len = Math.hypot(shape.x2 - shape.x1, shape.y2 - shape.y1) || 1;
         // Normal a la línea: hacia arriba si la línea es más bien
@@ -1304,7 +1351,7 @@ function createDiagramNodeView() {
         dir = { x: nx, y: ny };
       } else {
         const def = symbolDef(shape.figure);
-        const at = def?.labelAt ?? { x: 0.5, y: 0 };
+        const at = slot ?? def?.labelAt ?? { x: 0.5, y: 0 };
         anchor = placedPoint(shape, at.x, at.y);
         if (def?.labelInside) {
           // Adentro: centrada en el punto, no girada.
@@ -2024,6 +2071,12 @@ function createDiagramNodeView() {
           connectHandle.getAttribute("data-connect-from")!,
           port === null ? undefined : Number(port),
         );
+        return;
+      }
+      const bendHandle = (event.target as Element).closest("[data-bend]");
+      if (bendHandle && event.button === 0) {
+        event.preventDefault();
+        startBendDrag(bendHandle.getAttribute("data-bend")!);
         return;
       }
       const canvasHandle = (event.target as Element).closest("[data-canvas-handle]");
@@ -2825,6 +2878,7 @@ function createDiagramNodeView() {
           ...(line.arrowStart ? { arrowStart: true } : {}),
           ...(line.arrowEnd ? { arrowEnd: true } : {}),
           ...(line.defaultLabel ? { text: line.defaultLabel } : {}),
+          ...(line.bend !== undefined ? { bend: line.bend } : {}),
         };
       }
       const def = symbolDef(item);
@@ -2940,6 +2994,40 @@ function createDiagramNodeView() {
           if (!editor.isDestroyed) editor.view.focus();
         }, 0);
       };
+
+    // Doblar una curva arrastrando el punto de su medio.
+    let bendDrag: string | undefined;
+
+    function startBendDrag(id: string) {
+      bendDrag = id;
+      window.addEventListener("mousemove", onBendMove);
+      window.addEventListener("mouseup", onBendUp);
+    }
+
+    function bentShapes(event: MouseEvent): DiagramShape[] {
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      return shapes.map((s) =>
+        s.id === bendDrag && s.kind === "line" ? { ...s, bend: bendToward(s, p) } : s,
+      );
+    }
+
+    const onBendMove = (event: MouseEvent) => {
+      if (bendDrag) renderShapes(bentShapes(event));
+    };
+
+    const onBendUp = (event: MouseEvent) => {
+      if (!bendDrag) return;
+      const next = bentShapes(event);
+      endBendDrag();
+      commit(next);
+      render();
+    };
+
+    function endBendDrag() {
+      bendDrag = undefined;
+      window.removeEventListener("mousemove", onBendMove);
+      window.removeEventListener("mouseup", onBendUp);
+    }
 
     /** Guarda el tamaño del lienzo (y, si cambian, las formas) en el
         documento, en un paso de deshacer. */
@@ -3168,6 +3256,7 @@ function createDiagramNodeView() {
               y2: shape.y2,
               text: shape.text ?? "",
               gluedTo: gluedToName(shape),
+              bend: shape.bend ?? 0,
               arrowStart: !!shape.arrowStart,
               arrowEnd: !!shape.arrowEnd,
               dashed: !!shape.dashed,
@@ -3249,6 +3338,7 @@ function createDiagramNodeView() {
         endGroupDrag();
         endMidDrag();
         endCanvasResize();
+        endBendDrag();
         if (keyHandlers.get(node.attrs.id) === handleKey) keyHandlers.delete(node.attrs.id);
         window.removeEventListener("mousemove", onMouseMove);
         window.removeEventListener("mouseup", onMouseUp);

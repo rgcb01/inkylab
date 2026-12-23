@@ -137,6 +137,13 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Sumador: { tab: DIAGRAM_TAB, group: "Control" },
   "Punto de bifurcación": { tab: DIAGRAM_TAB, group: "Control" },
   Señal: { tab: DIAGRAM_TAB, group: "Control" },
+  // Piezas de gráficas (ADR-0016 §Curvas y gráficas): en Formas y en
+  // Termodinámica.
+  Curva: { tab: DIAGRAM_TAB, group: "Formas" },
+  Ejes: { tab: DIAGRAM_TAB, group: "Formas" },
+  Punto: { tab: DIAGRAM_TAB, group: "Formas" },
+  "Curva de proceso": { tab: DIAGRAM_TAB, group: "Termodinámica" },
+  "Campana de saturación": { tab: DIAGRAM_TAB, group: "Termodinámica" },
   // Galería "Termodinámica" de la pestaña Diagrama (ADR-0016).
   "Cilindro con pistón": { tab: DIAGRAM_TAB, group: "Termodinámica" },
   "Frontera del sistema": { tab: DIAGRAM_TAB, group: "Termodinámica" },

@@ -51,7 +51,7 @@ import {
   DIAGRAM_ALIGN_MODES,
   DIAGRAM_FIGURES,
 } from "./diagramContext.svelte";
-import { LIBRARIES } from "./diagramSymbols";
+import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
 import {
@@ -782,7 +782,7 @@ export function registerAppCommands() {
   }
 
   // Bibliotecas de símbolos (ADR-0016): mismo trato que las formas.
-  for (const item of LIBRARIES.flatMap((library) => library.items)) {
+  for (const item of [...LIBRARIES.flatMap((library) => library.items), ...SHAPE_EXTRA_ITEMS]) {
     commandRegistry.register({
       id: `diagram.symbol.${item}`,
       label: () => m.diagram.symbols[item],

@@ -108,12 +108,12 @@ español).
 | | Estructuras, Cálculo infinitesimal, Álgebra lineal, Símbolos | Las mismas galerías que Matemáticas, sobre la ecuación actual |
 | **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC, tierra |
 | | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |
-| **Diagrama** (G, contextual) | Formas (10) | Galería: rectángulo, redondeado, elipse, rombo, paralelogramo, texto, línea (clic o arrastrar al lienzo) |
+| **Diagrama** (G, contextual) | Formas (10) | Galería: rectángulo, redondeado, elipse, rombo, paralelogramo, texto, línea, curva, ejes, punto (clic o arrastrar al lienzo; ADR-0016 §Curvas y gráficas) |
 | | Estática (9) | Galería (ADR-0016): viga, apoyos articulado/rodillo/empotrado, suelo, nudo, fuerza, par, carga distribuida, carga triangular, cota |
 | | Dinámica (9) | Galería (ADR-0016): masa, resorte, amortiguador, polea, cuerda, plano inclinado, techo, péndulo, velocidad, aceleración, velocidad angular, ejes |
 | | Eléctrica (9) | Galería (ADR-0016): resistencia, capacitor, inductor, batería, fuentes de voltaje/corriente/CA, tierra, interruptor, diodo, amperímetro, voltímetro, amplificador operacional, nodo, conductor |
 | | Control (9) | Galería (ADR-0016): bloque G(s), integrador 1/s, ganancia, sumador, punto de bifurcación, señal |
-| | Termodinámica (9) | Galería (ADR-0016): cilindro con pistón, frontera del sistema, recipiente, turbina, compresor, bomba, intercambiador de calor, válvula, depósito térmico, máquina térmica, calor Q̇, trabajo Ẇ, flujo ṁ |
+| | Termodinámica (9) | Galería (ADR-0016): cilindro con pistón, frontera del sistema, recipiente, turbina, compresor, bomba, intercambiador de calor, válvula, depósito térmico, máquina térmica, calor Q̇, trabajo Ẇ, flujo ṁ, curva de proceso, campana de saturación (ADR-0016 §Curvas y gráficas) |
 | | Edición (10) | Conectar (alterna el modo "Conectar"), Girar 90°, Voltear (solo con un símbolo seleccionado), Duplicar, Eliminar forma (borra toda la selección) |
 | | Organizar (8) | Menús chicos con nombre (ADR-0016 §Selección múltiple, §Texto, orden y grupos): Alinear (izquierda, centro horizontal, derecha, arriba, centro vertical, abajo, con dos o más formas; Repartir en horizontal y en vertical, con tres o más), Orden (Traer al frente, Traer adelante, Enviar atrás, Enviar al fondo) y Grupos (Agrupar, Desagrupar, Despegar; ADR-0016 §Pegado) |
 | | Lienzo (8) | Ajustar al dibujo (ADR-0016 §Tamaño del lienzo) y menú grande Exportar imagen: Exportar como SVG, Exportar como PNG (ADR-0016 §Exportar como imagen) |
