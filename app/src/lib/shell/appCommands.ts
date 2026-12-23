@@ -909,6 +909,15 @@ export function registerAppCommands() {
     disabledReason: () => (diagramContext.active ? m.reason.needsGroup : m.reason.notInDiagram),
     execute: () => diagramContext.active?.ungroupSelected(),
   });
+  commandRegistry.register({
+    id: "diagram.unglue",
+    label: () => m.diagram.unglue,
+    icon: "unglue",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canUnglue ?? false,
+    disabledReason: () => (diagramContext.active ? m.reason.needsGlued : m.reason.notInDiagram),
+    execute: () => diagramContext.active?.unglueSelected(),
+  });
   // Exportar el diagrama como imagen: también en el navegador (descarga).
   for (const format of ["svg", "png"] as const) {
     commandRegistry.register({

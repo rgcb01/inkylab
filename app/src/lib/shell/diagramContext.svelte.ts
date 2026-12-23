@@ -21,6 +21,8 @@ export type DiagramSelection = { style: TextStyleValue } & (
       width: number;
       height: number;
       text: string;
+      /** Nombres de las formas a las que está pegada (ADR-0016 §Pegado). */
+      gluedTo: string[];
     }
   | {
       kind: "line";
@@ -30,6 +32,7 @@ export type DiagramSelection = { style: TextStyleValue } & (
       x2: number;
       y2: number;
       text: string;
+      gluedTo: string[];
       arrowStart: boolean;
       arrowEnd: boolean;
       dashed: boolean;
@@ -130,6 +133,9 @@ export type DiagramHandle = {
   /** Alguna forma seleccionada está en un grupo. */
   readonly canUngroup: boolean;
   ungroupSelected(): void;
+  /** Hay alguna forma pegada en la selección / despegarla (ADR-0016 §Pegado). */
+  readonly canUnglue: boolean;
+  unglueSelected(): void;
   /** Guarda el diagrama como imagen SVG o PNG (`baseName`: nombre de
       archivo sugerido, sin extensión). */
   exportImage(format: "svg" | "png", baseName: string): Promise<void>;

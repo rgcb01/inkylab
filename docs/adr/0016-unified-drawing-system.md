@@ -16,7 +16,8 @@ las formas y su tramo del medio se corre a mano, y se editan varias
 formas a la vez (ver "Selección múltiple" abajo). Octava porción hecha:
 estilo de texto, orden de las formas y grupos permanentes (ver "Texto,
 orden y grupos" abajo). Novena porción hecha: exportar un diagrama como
-imagen SVG o PNG (ver "Exportar como imagen" abajo).
+imagen SVG o PNG (ver "Exportar como imagen" abajo). Décima porción
+hecha: pegado de una forma a otra (ver "Pegado" abajo).
 
 ## Contexto
 
@@ -402,6 +403,54 @@ Plex Sans, con sus respaldos), no se incrustan: un programa sin ellas usa
 el respaldo. Exportar no cambia el documento.
 
 Pruebas: `app/tests/e2e/diagram-export.spec.ts` (4).
+
+### Pegado (décima porción)
+
+La restricción que pide un dibujo de libro: lo que se suelta enganchado
+a un punto de otra forma queda **pegado** ahí y la sigue cuando esa se
+mueve (arrastre, Inspector, flechas, alinear), gira o cambia de tamaño.
+El apoyo sigue al extremo de la viga, la flecha de una fuerza al
+cuerpo, el resorte a la masa, el extremo de un cable al borne. Las
+cadenas valen (el resorte a la masa y la masa al carro); un ciclo no se
+crea nunca.
+
+**Cuándo se pega.** Al soltar algo cuyo punto quedó, por el enganche que
+ya existía (`snapByPorts`, `snapAnchor`), exactamente encima de un punto
+de otra forma: una esquina de su caja, un punto de conexión de su
+símbolo o un extremo de su línea. Un símbolo se pega por su punto de
+conexión y se traslada entero. Una línea soltada entera se pega por el
+extremo que cayó encima y se traslada (una fuerza); un extremo
+arrastrado se pega solo y se estira (un cable), y puede pegarse cada
+extremo a algo distinto. Una figura sin puntos de conexión (rectángulo,
+rombo…) no se pega: tocar otra figura al acomodarlas no debe atarlas.
+Escribir coordenadas en el Inspector no pega.
+
+**Cuándo se despega.** Al mover la forma pegada por su cuenta, sin su
+madre (arrastrarla lejos, el Inspector, las flechas), salvo que su
+punto siga encima del de la madre; al borrar la madre; con **Despegar**
+(menú Grupos de Organizar). Girarla o voltearla no la despega: vuelve a
+quedar con el mismo punto en su lugar. Copiar la madre con la hija pega
+la copia a la copia; copiar solo la hija la deja suelta.
+
+**Cómo se ve.** Al seleccionar una forma pegada, su punto pegado se
+marca con un punto de acento y el Inspector dice "Pegado a Viga" (o a lo
+que sea); al arrastrar, el mismo punto muestra dónde quedaría pegada si
+se suelta ahí. La imagen exportada no lleva la marca.
+
+**Datos.** `RectShape` y `LineShape` llevan, opcional, `glue: [{ to,
+at, self }]`: la forma madre, su punto (`{ corner }`, `{ port }` o `{ end
+}`) y el punto propio (`{ port }` o `{ end, stretch }`). Un diagrama
+anterior no tiene pegados y se ve igual. Funciones puras en
+`diagramGlue.ts`: `detectGlue` (al soltar), `resolveGlue` (las hijas
+siguen a sus madres) y `settleGlue` (después de cualquier cambio, qué
+pegados siguen valiendo), que corre en cada cambio del diagrama, así
+todo queda en un solo paso de deshacer.
+
+No se hizo todavía: guías de alineación al arrastrar (centros y bordes
+de otras formas, como en draw.io) y restricciones de distancia o de
+igual tamaño.
+
+Pruebas: `app/tests/e2e/diagram-glue.spec.ts` (8).
 
 ## Consecuencias
 

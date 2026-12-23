@@ -23,6 +23,7 @@ const UI_CLASSES = [
   "diagram-connect-handle",
   "diagram-mid-handle",
   "diagram-group-outline",
+  "diagram-glue-mark",
   "diagram-group-bounds",
   "diagram-marquee",
   "diagram-connect-preview",

@@ -300,6 +300,7 @@ export const en: Messages = {
     needsThreeShapes: "Select at least three shapes (box or Shift+click)",
     needsGroupable: "Select two or more shapes that are not already a group",
     needsGroup: "Select a group",
+    needsGlued: "Select a shape glued to another",
     notHere: "Not possible at this position",
     noPageNumbers: "The document has no page numbers",
     notInEquation: "The cursor is not in an equation",
@@ -555,6 +556,9 @@ export const en: Messages = {
       back: "Send to back",
     },
     grouping: "Grouping",
+    unglue: "Unglue",
+    gluedTo: (names: string) =>
+      `Glued to ${names}: it follows when that moves. Drag it away or use Unglue (Arrange, Grouping) to release it.`,
     exportGroup: "Image",
     exportImage: "Export image",
     exportAs: { svg: "Export as SVG", png: "Export as PNG" },

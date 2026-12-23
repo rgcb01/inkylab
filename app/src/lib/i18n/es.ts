@@ -307,6 +307,7 @@ export const es = {
     needsThreeShapes: "Seleccioná al menos tres formas (recuadro o Mayús+clic)",
     needsGroupable: "Seleccioná dos o más formas que no sean ya un grupo",
     needsGroup: "Seleccioná un grupo",
+    needsGlued: "Seleccioná una forma pegada a otra",
     notHere: "No se puede en esta posición",
     noPageNumbers: "El documento no tiene números de página",
     notInEquation: "El cursor no está en una ecuación",
@@ -564,6 +565,9 @@ export const es = {
       back: "Enviar al fondo",
     },
     grouping: "Grupos",
+    unglue: "Despegar",
+    gluedTo: (names: string) =>
+      `Pegado a ${names}: lo sigue al moverlo. Arrastralo lejos o usá Despegar (Organizar, Grupos) para soltarlo.`,
     exportGroup: "Imagen",
     exportImage: "Exportar imagen",
     exportAs: { svg: "Exportar como SVG", png: "Exportar como PNG" },

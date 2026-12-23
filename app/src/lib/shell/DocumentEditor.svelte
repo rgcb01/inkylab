@@ -1199,6 +1199,14 @@
     pointer-events: none;
   }
   /* Caja entera de un grupo (Agrupar) seleccionado. */
+  /* Punto pegado (ADR-0016 §Pegado): de la forma seleccionada y, al
+     arrastrar, donde quedaría pegada. */
+  .editor-slot :global(.diagram-glue-mark) {
+    fill: var(--document-accent);
+    stroke: var(--document-page-bg);
+    stroke-width: 1.5;
+    pointer-events: none;
+  }
   .editor-slot :global(.diagram-group-bounds) {
     fill: none;
     stroke: var(--document-accent);

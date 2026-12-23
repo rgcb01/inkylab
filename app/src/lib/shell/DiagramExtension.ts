@@ -13,6 +13,16 @@ import { Extension, Node, mergeAttributes, type NodeViewRendererProps } from "@t
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExport";
+import {
+  detectGlue,
+  gluePoints,
+  remapGlue,
+  resolveGlue,
+  settleGlue,
+  type Glue,
+  type GlueShape,
+  type Point as GluePoint,
+} from "./diagramGlue";
 import { notices, describeError } from "./notices.svelte";
 import { m } from "../i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
@@ -225,7 +235,11 @@ export const TEXT_SCALE: Record<TextSize, number> = {
 
 /** Pertenencia a un grupo permanente (Agrupar): las formas con el mismo
     `group` se seleccionan, mueven, copian y borran juntas. */
-type Grouping = { group?: string };
+type Grouping = {
+  group?: string;
+  /** Pegado a otra forma (ADR-0016 §Pegado): la sigue cuando se mueve. */
+  glue?: Glue[];
+};
 
 export type LineShape = {
   id: string;
@@ -638,6 +652,39 @@ function clientToSvg(
   return { x: point.x, y: point.y };
 }
 
+/** Nombre de una forma para leerlo en el Inspector: "Viga", o
+    "Rectángulo «Caldera»" si tiene texto. */
+function shapeName(shape: RectShape | LineShape): string {
+  const base =
+    shape.kind === "line"
+      ? m.diagram.kinds.line
+      : (m.diagram.figures[shape.figure ?? "rect"] ??
+        m.diagram.symbols[shape.figure ?? ""] ??
+        m.diagram.kinds.rect);
+  const text = shape.text?.trim();
+  return text ? `${base} «${text}»` : base;
+}
+
+/** Puntos de conexión de un símbolo ubicado; ninguno si es una figura. */
+function portsOf(shape: GlueShape & { kind: "rect" }): GluePoint[] {
+  const rect = shape as unknown as RectShape;
+  const def = symbolDef(rect.figure);
+  return def ? placedPorts(def, rect) : [];
+}
+
+/** Las formas en vista previa mientras se arrastran las de `moving`: las
+    que se arrastran sin su madre se despegan (solo en la vista previa) y
+    las pegadas a ellas las siguen. */
+function previewGlued(preview: DiagramShape[], moving: ReadonlySet<string>): DiagramShape[] {
+  const loose = preview.map((s) => {
+    if (s.kind === "connector" || !s.glue || !moving.has(s.id)) return s;
+    if (s.glue.every((g) => moving.has(g.to))) return s;
+    const { glue: _glue, ...rest } = s;
+    return rest as DiagramShape;
+  });
+  return resolveGlue(loose as GlueShape[], portsOf) as DiagramShape[];
+}
+
 function createDiagramNodeView() {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
@@ -705,7 +752,19 @@ function createDiagramNodeView() {
     stage.append(svg);
     dom.append(stage);
 
-    const commit = (next: DiagramShape[]) => {
+    /** Guarda las formas nuevas en el documento (un paso de deshacer), con
+        los pegados asentados: las formas pegadas siguen a sus madres
+        (`settleGlue`; `keep` y `explicit` como ahí). */
+    const commit = (
+      raw: DiagramShape[],
+      glueOptions: { keep?: ReadonlySet<string>; explicit?: ReadonlySet<string> } = {},
+    ) => {
+      const next = settleGlue(
+        shapes as GlueShape[],
+        raw as GlueShape[],
+        portsOf,
+        glueOptions,
+      ) as DiagramShape[];
       shapes = next;
       const pos = getPos();
       if (typeof pos !== "number") return;
@@ -721,6 +780,8 @@ function createDiagramNodeView() {
 
     /** Dibujar sin selección, manijas ni modo Conectar (para exportar). */
     let cleanRender = false;
+    /** Mientras se arrastra: los puntos donde la forma quedaría pegada. */
+    let glueHint: GluePoint[] = [];
 
     const gridPatternId = `diagram-grid-${node.attrs.id}`;
     const arrowMarkerId = `diagram-arrow-${node.attrs.id}`;
@@ -1016,6 +1077,26 @@ function createDiagramNodeView() {
         bounds.setAttribute("height", String(y1 - y0));
         bounds.setAttribute("class", "diagram-group-bounds");
         svg.appendChild(bounds);
+      }
+
+      // Puntos pegados (ADR-0016 §Pegado): los de la forma seleccionada y,
+      // mientras se arrastra, dónde quedaría pegada si se suelta ahí.
+      if (!cleanRender) {
+        const selectedOne = preview.find(
+          (s): s is RectShape | LineShape => s.kind !== "connector" && s.id === currentSelection,
+        );
+        const marks = [
+          ...glueHint,
+          ...(selectedOne && !dragging ? gluePoints(selectedOne as GlueShape, portsOf) : []),
+        ];
+        for (const p of marks) {
+          const dot = document.createElementNS(svgNS, "circle");
+          dot.setAttribute("cx", String(p.x));
+          dot.setAttribute("cy", String(p.y));
+          dot.setAttribute("r", "4");
+          dot.setAttribute("class", "diagram-glue-mark");
+          svg.appendChild(dot);
+        }
       }
 
       // Tramo del medio de un conector con codos seleccionado: una manija
@@ -1736,24 +1817,58 @@ function createDiagramNodeView() {
         : draggedShape(original, dx, dy);
     }
 
+    /** La forma soltada con sus pegados nuevos (`detectGlue`); al
+        cambiarle el tamaño, los que tenía. */
+    function withDetectedGlue(
+      moved: RectShape | LineShape,
+      drag: NonNullable<typeof dragging>,
+      all: DiagramShape[],
+    ): RectShape | LineShape {
+      if (drag.resizeHandle) return moved;
+      const glue = detectGlue(
+        moved as GlueShape,
+        drag.endpoint ?? "whole",
+        all as GlueShape[],
+        portsOf,
+      );
+      const { glue: _old, ...rest } = moved;
+      return (glue.length ? { ...rest, glue } : rest) as RectShape | LineShape;
+    }
+
     const onMouseMove = (event: MouseEvent) => {
       if (!dragging) return;
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
       const moved = draggedResult(dragging.original, dragging.endpoint, dragging.resizeHandle, dx, dy);
-      renderShapes(shapes.map((s) => (s.id === dragging!.id ? moved : s)));
+      const preview = shapes.map((s) => (s.id === dragging!.id ? moved : s));
+      const glued = withDetectedGlue(moved, dragging, preview);
+      glueHint =
+        dragging.resizeHandle || (dx === 0 && dy === 0)
+          ? []
+          : gluePoints(glued as GlueShape, portsOf);
+      const moving = new Set([dragging.id]);
+      renderShapes(dragging.resizeHandle ? resolveGlue(preview as GlueShape[], portsOf) as DiagramShape[] : previewGlued(preview, moving));
+      glueHint = [];
     };
     const onMouseUp = (event: MouseEvent) => {
       if (!dragging) return;
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = draggedResult(dragging.original, dragging.endpoint, dragging.resizeHandle, dx, dy);
+      const drag = dragging;
+      const raw = draggedResult(drag.original, drag.endpoint, drag.resizeHandle, dx, dy);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       dragging = undefined;
-      commit(shapes.map((s) => (s.id === moved.id ? moved : s)));
+      const still = dx === 0 && dy === 0;
+      const placedShapes = shapes.map((s) => (s.id === raw.id ? raw : s));
+      const moved = still ? raw : withDetectedGlue(raw, drag, placedShapes);
+      const only = new Set([moved.id]);
+      commit(
+        shapes.map((s) => (s.id === moved.id ? moved : s)),
+        still ? {} : drag.resizeHandle ? { keep: only } : { explicit: only },
+      );
       // Ancho/alto/posición nuevos en el Inspector.
       activeEditorState.bumpVersion();
     };
@@ -1982,7 +2097,8 @@ function createDiagramNodeView() {
 
     const onGroupMove = (event: MouseEvent) => {
       if (!groupDrag) return;
-      renderShapes(groupMoved(event) ?? shapes);
+      const moved = groupMoved(event);
+      renderShapes(moved ? previewGlued(moved, new Set(groupDrag.originals.map((s) => s.id))) : shapes);
     };
 
     const onGroupUp = (event: MouseEvent) => {
@@ -2089,8 +2205,11 @@ function createDiagramNodeView() {
       const copies: DiagramShape[] = source.map((s) => {
         const id = ids.get(s.id)!;
         if (s.kind !== "connector") {
-          const moved = { ...translatedShape(s, GRID_SIZE, GRID_SIZE), id };
-          return s.group ? { ...moved, group: copyGroup(s.group) } : moved;
+          const { glue: _glue, ...moved } = { ...translatedShape(s, GRID_SIZE, GRID_SIZE), id };
+          // Una copia sigue pegada solo a la copia de su madre.
+          const glue = remapGlue(s.glue, ids);
+          const withGlue = glue ? { ...moved, glue } : moved;
+          return s.group ? { ...withGlue, group: copyGroup(s.group) } : withGlue;
         }
         return {
           ...s,
@@ -2168,6 +2287,30 @@ function createDiagramNodeView() {
       commitReplaced(
         items.map((s) => {
           const { group: _group, ...rest } = s;
+          return rest as typeof s;
+        }),
+      );
+    }
+
+    /** Nombres de las formas a las que está pegada (para el Inspector). */
+    function gluedToName(shape: RectShape | LineShape): string[] {
+      return (shape.glue ?? []).flatMap((g) => {
+        const parent = shapes.find((s) => s.id === g.to);
+        return parent && parent.kind !== "connector" ? [shapeName(parent)] : [];
+      });
+    }
+
+    function canUnglue(): boolean {
+      return movableSelection().some((s) => !!s.glue?.length);
+    }
+
+    /** Despega la selección: queda donde está y ya no sigue a nada. */
+    function unglueSelected() {
+      const items = movableSelection().filter((s) => s.glue?.length);
+      if (!items.length) return;
+      commitReplaced(
+        items.map((s) => {
+          const { glue: _glue, ...rest } = s;
           return rest as typeof s;
         }),
       );
@@ -2564,6 +2707,10 @@ function createDiagramNodeView() {
       let shape: DiagramShape;
       if (center) {
         shape = droppedShape(item, id, center);
+        if (shape.kind !== "connector") {
+          const glue = detectGlue(shape as GlueShape, "whole", shapes as GlueShape[], portsOf);
+          if (glue.length) shape = { ...shape, glue };
+        }
       } else {
         const { width, height } = itemSize(item);
         const { x, y } = freeSlot(shapes, width, height);
@@ -2599,7 +2746,10 @@ function createDiagramNodeView() {
         height: shape.width,
         rotation: (((shape.rotation ?? 0) + 90) % 360) as Rotation,
       };
-      commit(shapes.map((s) => (s.id === shape.id ? rotated : s)));
+      commit(
+        shapes.map((s) => (s.id === shape.id ? rotated : s)),
+        { keep: new Set([shape.id]) },
+      );
       render();
     }
 
@@ -2616,7 +2766,10 @@ function createDiagramNodeView() {
         flip: !shape.flip,
         rotation: quarter ? ((((shape.rotation ?? 0) + 180) % 360) as Rotation) : shape.rotation,
       };
-      commit(shapes.map((s) => (s.id === shape.id ? flipped : s)));
+      commit(
+        shapes.map((s) => (s.id === shape.id ? flipped : s)),
+        { keep: new Set([shape.id]) },
+      );
       render();
     }
 
@@ -2710,6 +2863,10 @@ function createDiagramNodeView() {
         return canUngroup();
       },
       ungroupSelected: fromRibbon(ungroupSelected),
+      get canUnglue() {
+        return canUnglue();
+      },
+      unglueSelected: fromRibbon(unglueSelected),
       exportImage,
       get selected(): DiagramSelection | null {
         const group = getGroup();
@@ -2753,6 +2910,7 @@ function createDiagramNodeView() {
               width: shape.width,
               height: shape.height,
               text: shape.text ?? "",
+              gluedTo: gluedToName(shape),
             }
           : {
               style: styleOf(shape),
@@ -2763,6 +2921,7 @@ function createDiagramNodeView() {
               x2: shape.x2,
               y2: shape.y2,
               text: shape.text ?? "",
+              gluedTo: gluedToName(shape),
               arrowStart: !!shape.arrowStart,
               arrowEnd: !!shape.arrowEnd,
               dashed: !!shape.dashed,

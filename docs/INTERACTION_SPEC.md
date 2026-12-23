@@ -79,7 +79,9 @@ duplicarse). Con la vista Archivo abierta, el resto de la ventana está
   Ctrl+D copian, cortan, pegan y duplican; Ctrl+G agrupa y Ctrl+Mayús+G
   desagrupa; Ctrl+A selecciona todas;
   Escape deselecciona. Un clic en una forma de un grupo selecciona el
-  grupo entero. Mayús o Ctrl+clic agrega o quita una forma; un
+  grupo entero. Un símbolo o una línea que se suelta enganchado al punto
+  de otra forma queda pegado y la sigue; arrastrarlo lejos lo despega
+  (ADR-0016 §Pegado). Mayús o Ctrl+clic agrega o quita una forma; un
   recuadro sobre el lienzo vacío selecciona lo que queda adentro. Los
   comandos del diagrama en la cinta, incluidos los de un menú (Alinear,
   Orden, Grupos), devuelven el foco al documento. Sin formas seleccionadas,

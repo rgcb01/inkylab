@@ -109,9 +109,18 @@ recortado, con el texto como `<text>` en su lugar. Verificado:
 visual del PNG y de la cinta a 1920/1366/1024. Guardar con el diálogo
 nativo de Tauri no se probó aquí (sin escritorio en este entorno).
 
+Duodécima porción hecha (ADR-0016 §Pegado): lo que se suelta enganchado
+al punto de otra forma queda pegado y la sigue (apoyo a la viga, extremo
+de un cable al borne), con Despegar en el menú Grupos y el aviso "Pegado
+a …" en el Inspector. Verificado: `diagram-glue.spec.ts` 8/8, todas las
+pruebas de diagramas (139), Playwright completo 630/636 sin contar las 6
+capturas de `gallery.spec.ts` (sin referencia en Linux) e inspección
+visual del apoyo pegado.
+
 **Siguiente tarea concreta**: por definir con el usuario. Candidatas:
-más símbolos por biblioteca; restricciones entre formas; retomar M14
-(abajo, en pausa) sobre el dibujo nuevo.
+guías de alineación al arrastrar (centros y bordes, como draw.io); más
+símbolos por biblioteca; retomar M14 (abajo, en pausa) sobre el dibujo
+nuevo.
 
 **M14 — Mecánica de ingeniería: dos porciones implementadas**
 (2026-12-21). Bloque "Cuerpo libre": una barra rígida con fuerzas a

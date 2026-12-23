@@ -623,6 +623,9 @@
           {#if r.symbol}
             <p class="inspector-hint">{m.diagram.labelHint}</p>
           {/if}
+          {#if r.gluedTo.length}
+            <p class="inspector-hint">{m.diagram.gluedTo(r.gluedTo.join(", "))}</p>
+          {/if}
           {@render textStyle(r.style)}
           {#each [["x", m.diagram.x, r.x], ["y", m.diagram.y, r.y], ["width", m.diagram.width, r.width], ["height", m.diagram.height, r.height]] as const as [key, label, value] (key)}
             <PropertyField {label} for={`inspector-diagram-${key}`}>
@@ -636,6 +639,9 @@
           {/each}
         {:else}
           {@const l = diagramSelection}
+          {#if l.gluedTo.length}
+            <p class="inspector-hint">{m.diagram.gluedTo(l.gluedTo.join(", "))}</p>
+          {/if}
           <PropertyField label={m.diagram.label} for="inspector-diagram-text">
             <TextInput
               id="inspector-diagram-text"
