@@ -35,6 +35,7 @@
   import { TextbookBox } from "./textbookBox";
   import { DocumentIndex } from "./documentIndex";
   import { Footnote } from "./footnote";
+  import { ChapterNotes } from "./chapterNotes";
   import { BibEntry, Bibliography, Citation } from "./references";
   import { Columns } from "./columns";
   import { Pagination, requestRelayout } from "./pagination";
@@ -101,6 +102,7 @@
         TextbookBox,
         DocumentIndex,
         Footnote,
+        ChapterNotes,
         Bibliography,
         BibEntry,
         Citation,

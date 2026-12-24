@@ -129,6 +129,10 @@ export type SheetBox = {
   marginPx: number;
   /** Sección (página conceptual) a la que pertenece; 0 = la implícita. */
   sec: number;
+  /** Está antes del primer capítulo (el principio del libro, ADR-0022):
+      puede numerarse con romanos. Falso si el documento no tiene
+      capítulos. */
+  front: boolean;
   /** Notas al pie de esta hoja (ADR-0020): las de los números que caen en
       ella, en orden. La hoja las dibuja sobre su margen inferior. */
   footnotes: SheetFootnote[];
@@ -283,6 +287,7 @@ export function computePageLayout(
       widthPx: g.pageWidthPx,
       marginPx: g.marginPx,
       sec,
+      front: false,
       footnotes: [],
     };
   };
@@ -678,15 +683,18 @@ type Structure = {
   blocks: { pos: number; sec: number }[];
   /** Formato propio de cada sección; la 0 (implícita) no fija nada. */
   sections: (PageFormatOverrides | null)[];
+  /** Sección donde empieza el primer capítulo (null: sin capítulos). */
+  firstChapterSec: number | null;
 };
 
 /** Átomos que se parten por dentro (ADR-0021). */
-const INNER_UNIT_NODES = new Set(["documentIndex"]);
+const INNER_UNIT_NODES = new Set(["documentIndex", "chapterNotes"]);
 
 function collectStructure(state: EditorState): Structure {
   const units: Structure["units"] = [];
   const blocks: Structure["blocks"] = [];
   const sections: Structure["sections"] = [null];
+  let firstChapterSec: number | null = null;
   let forceNext = false;
   state.doc.forEach((node, offset) => {
     if (node.type.name === "pageStart") {
@@ -700,6 +708,7 @@ function collectStructure(state: EditorState): Structure {
       // Un capítulo también empieza hoja nueva (ADR-0008); hereda el
       // formato del documento salvo que una marca de página lo cambie.
       sections.push({ pageSize: null, margins: null, orientation: null });
+      firstChapterSec ??= sections.length - 1;
       forceNext = false;
     }
     const sec = sections.length - 1;
@@ -770,7 +779,7 @@ function collectStructure(state: EditorState): Structure {
     });
     forceNext = node.type.name === "pageBreak";
   });
-  return { units, blocks, sections };
+  return { units, blocks, sections, firstChapterSec };
 }
 
 /** Márgenes laterales extra de los nodos de secciones con otro ancho o
@@ -1231,6 +1240,7 @@ const sameSheets = (a: SheetBox[], b: SheetBox[]) =>
   a.every(
     (x, i) =>
       x.sec === b[i].sec &&
+      x.front === b[i].front &&
       Math.abs(x.top - b[i].top) < EPS &&
       Math.abs(x.widthPx - b[i].widthPx) < EPS &&
       Math.abs(x.heightPx - b[i].heightPx) < EPS &&
@@ -1330,6 +1340,8 @@ export const Pagination = Extension.create<PaginationOptions>({
             const layout = measure(view, structure, geos, options.gapPx, current.breaks);
             if (!layout) return;
             sheets = layout.sheets;
+            const first = structure.firstChapterSec;
+            for (const s of sheets) s.front = first !== null && s.sec < first;
             // Tope de seguridad: si una medición no se estabiliza (no
             // debería: cada corte solo depende de lo que hay encima), se
             // deja la última y no se entra en un ciclo de cuadros.

@@ -1,5 +1,6 @@
 import { commandRegistry } from "../commands/commandRegistry.svelte";
-import { workspace } from "./workspaceState.svelte";
+import { workspace, type OpenDocument } from "./workspaceState.svelte";
+import { refreshDocumentIndexes } from "./documentIndex";
 import { shellLayout } from "./shellLayoutState.svelte";
 import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.svelte";
 import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
@@ -1106,6 +1107,20 @@ function registerHeaderFooterCommands() {
       },
     });
   }
+  // Principio del libro en romanos (ADR-0022): solo con capítulos.
+  commandRegistry.register({
+    id: "insert.pageNumber.roman",
+    label: () => m.page.frontMatterRoman,
+    icon: "pageNumber",
+    description: () => m.page.frontMatterRomanHint,
+    isEnabled: () => !!workspace.active && documentHasChapters(),
+    disabledReason: () => (workspace.active ? m.page.frontMatterNeedsChapters : m.common.noDocument),
+    checked: () => !!workspace.active?.headerFooter.frontMatterRoman,
+    execute: () => {
+      const doc = workspace.active;
+      if (doc) setFrontMatterRoman(doc, !doc.headerFooter.frontMatterRoman);
+    },
+  });
   commandRegistry.register({
     id: "insert.pageNumber.remove",
     label: () => m.cmd.removePageNumbers,
@@ -1444,6 +1459,21 @@ function registerRibbonRefinementCommands() {
       );
     },
   });
+  // Notas al final del capítulo (ADR-0022).
+  commandRegistry.register({
+    id: "insert.chapterNotes",
+    label: () => m.chapterNotes.insert,
+    icon: "chapterNotes",
+    description: () => m.chapterNotes.description,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertChapterNotes();
+    },
+    disabledReason: () => m.chapterNotes.unavailable,
+    execute: () => {
+      activeEditorState.editor?.chain().focus().insertChapterNotes().run();
+    },
+  });
   commandRegistry.register({
     id: "insert.bibliography",
     label: () => m.references.bibliography,
@@ -1743,4 +1773,24 @@ function convertCurrentMath(toBlock: boolean) {
     setCurrentMathField(mf);
     focusMathWhenReady(mf);
   }
+}
+
+/** El documento activo tiene al menos un capítulo (ADR-0022). */
+export function documentHasChapters(): boolean {
+  void activeEditorState.version;
+  let found = false;
+  activeEditorState.editor?.state.doc.forEach((n) => {
+    if (n.type.name === "chapterStart") found = true;
+  });
+  return found;
+}
+
+/** Numera (o no) el principio del libro en romanos (ADR-0022). Los
+    índices se rehacen: cambia el número que muestra cada hoja. */
+export function setFrontMatterRoman(doc: OpenDocument, value: boolean): void {
+  if (doc.headerFooter.frontMatterRoman === value) return;
+  doc.headerFooter.frontMatterRoman = value;
+  workspace.markChanged(doc);
+  const view = activeEditorState.editor?.view;
+  if (view && workspace.active === doc) refreshDocumentIndexes(view);
 }

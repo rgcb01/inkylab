@@ -26,7 +26,21 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 21, ADR-0021: notas al pie con formato)
+### Esquema actual (versión 22, ADR-0022: notas al final, autor-año, romanos)
+
+- **Notas al final del capítulo:** `<div data-chapter-notes="" data-notes-id="<uuid>"></div>`,
+  vacío (lo que muestra se rehace al abrir). Las notas al pie de su
+  capítulo se listan ahí y no al pie de la hoja.
+- **Estilo de citas:** `data-citation-style="author-year"` en
+  `div[data-bibliography]` (sin el atributo, numérico). Una cita con el
+  autor en el texto lleva `data-cite-narrative=""` en `span[data-cite]`.
+- **Principio en romanos:** `headerFooter.frontMatterRoman: true` (ausente
+  o falso: todas las hojas en números arábigos).
+
+Un archivo del esquema 21 no tiene nada de esto y se abre igual. Probado
+en `project.spec.ts` ("esquema 22").
+
+### Esquema 21 (ADR-0021: notas al pie con formato)
 
 El texto de una nota al pie es contenido con formato (negrita, cursiva,
 subíndice, superíndice, ecuaciones en línea):

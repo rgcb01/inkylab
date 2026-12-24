@@ -30,11 +30,11 @@ export const citationDialog = {
     const editor = activeEditorState.editor;
     if (canInsert(editor)) target = editor;
   },
-  insert(id: string) {
+  insert(id: string, narrative = false) {
     const editor = target;
     target = null;
     if (!editor || editor.isDestroyed) return;
-    editor.chain().focus().insertCitation(id).run();
+    editor.chain().focus().insertCitation(id, narrative).run();
   },
   close() {
     const editor = target;

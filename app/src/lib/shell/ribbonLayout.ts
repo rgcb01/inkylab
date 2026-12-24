@@ -317,6 +317,7 @@ export function ribbonTabs(): TabSpec[] {
               size: "large",
               commands: [
                 ...PAGE_NUMBER_PRESETS.map((p) => `insert.pageNumber.${p.id}`),
+                "insert.pageNumber.roman",
                 "insert.pageNumber.remove",
               ],
             },
@@ -402,7 +403,10 @@ export function ribbonTabs(): TabSpec[] {
           id: "footnotes",
           label: m.footnotes.group,
           priority: 10,
-          items: [{ command: "insert.footnote", size: "large" }],
+          items: [
+            { command: "insert.footnote", size: "large" },
+            { command: "insert.chapterNotes", size: "large" },
+          ],
         },
         {
           id: "citations",

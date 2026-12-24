@@ -48,6 +48,16 @@
   import { circuitContext } from "./circuitContext.svelte";
   import { numberTargetOf, numberingOf, referenceLabel, setNumberAttrs } from "./numbering";
   import { boxAt, setBoxTitle, unwrapBox } from "./textbookBox";
+  import { documentHasChapters, setFrontMatterRoman } from "./appCommands";
+  import {
+    bibliographyAt,
+    citationLabels,
+    citationStyleOf,
+    selectedCitation,
+    setCitationNarrative,
+    setCitationStyle,
+    type CitationStyle,
+  } from "./references";
   import { selectedFootnote, setFootnoteContent } from "./footnote";
   import FootnoteEditor from "./FootnoteEditor.svelte";
   import type { JSONContent } from "@tiptap/core";
@@ -173,10 +183,37 @@
       ? {
           id: String(found.node.attrs.id ?? ""),
           number: found.number,
+          end: found.end,
           content: (found.node.content.toJSON() ?? []) as JSONContent[],
         }
       : null;
   });
+  const hasChapters = $derived(documentHasChapters());
+  // Bibliografía donde está el cursor y cita seleccionada (ADR-0022).
+  const bibliography = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? bibliographyAt(editor.state) : null;
+    return found
+      ? { style: (found.node.attrs.citationStyle as CitationStyle) ?? "numeric" }
+      : null;
+  });
+  const citation = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? selectedCitation(editor.state) : null;
+    if (!editor || !found) return null;
+    const label = citationLabels(editor.state.doc).get(String(found.node.attrs.target ?? ""));
+    return {
+      narrative: !!found.node.attrs.narrative,
+      authorYear: citationStyleOf(editor.state.doc) === "authorYear",
+      label: label?.short ?? null,
+    };
+  });
+  const citationStyles = $derived([
+    { value: "numeric", label: m.references.styleNumeric },
+    { value: "authorYear", label: m.references.styleAuthorYear },
+  ]);
   const inColumns = $derived.by(() => {
     void activeEditorState.version;
     const editor = activeEditorState.editor;
@@ -841,7 +878,9 @@
 
     {#if footnote}
       {@const f = footnote}
-      <InspectorSection title={m.footnotes.section(f.number)}>
+      <InspectorSection
+        title={f.end ? m.chapterNotes.section(f.number) : m.footnotes.section(f.number)}
+      >
         <!-- A lo ancho del panel (no en la fila etiqueta–valor): es un texto. -->
         <div class="inspector-stacked">
           <span class="inspector-stacked-label">{m.footnotes.text}</span>
@@ -857,7 +896,54 @@
           {/key}
         </div>
         <p class="inspector-hint">{m.footnotes.formatHint}</p>
-        <p class="inspector-hint">{m.footnotes.hint}</p>
+        <p class="inspector-hint">{f.end ? m.chapterNotes.hint : m.footnotes.hint}</p>
+      </InspectorSection>
+    {/if}
+
+    {#if bibliography}
+      {@const b = bibliography}
+      <InspectorSection title={m.references.bibliography}>
+        <PropertyField label={m.references.style} for="inspector-citation-style">
+          <Select
+            id="inspector-citation-style"
+            compact
+            options={citationStyles}
+            value={b.style}
+            onchange={(e: Event) => {
+              const editor = activeEditorState.editor;
+              const v = (e.target as HTMLSelectElement).value;
+              if (editor) setCitationStyle(editor.view, v === "authorYear" ? "authorYear" : "numeric");
+            }}
+          />
+        </PropertyField>
+        <p class="inspector-hint">
+          {b.style === "authorYear" ? m.references.authorYearHint : m.references.numericHint}
+        </p>
+      </InspectorSection>
+    {/if}
+
+    {#if citation}
+      {@const c = citation}
+      <InspectorSection title={m.references.citationSection}>
+        <PropertyField label={m.references.target}>
+          <span>{c.label ?? m.references.brokenHint}</span>
+        </PropertyField>
+        <div class="inspector-check">
+          <Checkbox
+            label={m.references.narrative}
+            disabled={!c.authorYear}
+            bind:checked={
+              () => c.narrative,
+              (v) => {
+                const editor = activeEditorState.editor;
+                if (editor) setCitationNarrative(editor.view, v);
+              }
+            }
+          />
+        </div>
+        {#if !c.authorYear}
+          <p class="inspector-hint">{m.references.narrativeNeedsAuthorYear}</p>
+        {/if}
       </InspectorSection>
     {/if}
 
@@ -1269,6 +1355,19 @@
           }
         />
       </div>
+      <!-- ADR-0022: solo con capítulos (sin ellos no hay principio). -->
+      <div class="inspector-check">
+        <Checkbox
+          label={m.page.frontMatterRoman}
+          disabled={!hasChapters}
+          bind:checked={
+            () => doc.headerFooter.frontMatterRoman, (v) => setFrontMatterRoman(doc, v)
+          }
+        />
+      </div>
+      {#if !hasChapters}
+        <p class="inspector-hint">{m.page.frontMatterNeedsChapters}</p>
+      {/if}
       <p class="inspector-hint">
         {m.inspector.fieldsHintBefore} <code>{m.inspector.fieldNames.page}</code>,
         <code>{m.inspector.fieldNames.pages}</code>

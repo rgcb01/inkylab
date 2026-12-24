@@ -148,18 +148,31 @@ export const DocumentIndex = Node.create({
   },
 });
 
-/** Hoja (desde 1) donde empieza el contenido del nodo en `pos`. */
-function pageOf(view: EditorView, pos: number, sheetTops: number[]): number | null {
+/**
+ * Rehace los índices de `view` en el cuadro siguiente: para un cambio que
+ * no pasa por el documento ni por la paginación, como numerar el principio
+ * del libro en romanos (cambia solo el número que muestra cada hoja).
+ */
+export function refreshDocumentIndexes(view: EditorView): void {
+  requestAnimationFrame(() => mounted.get(view)?.forEach((refresh) => refresh()));
+}
+
+/** Número de la hoja donde empieza el contenido del nodo en `pos`, tal
+    como lo muestra la hoja (`data-page-label`: en romanos al principio del
+    libro, ADR-0022). */
+function pageOf(
+  view: EditorView,
+  pos: number,
+  sheets: { top: number; label: string }[],
+): string | null {
   const el = view.nodeDOM(pos);
-  if (!(el instanceof HTMLElement) || sheetTops.length === 0) return null;
+  if (!(el instanceof HTMLElement) || sheets.length === 0) return null;
   // El relleno de corte (`page-start`) sube el borde del nodo a la hoja
   // anterior: lo que cuenta es dónde empieza su contenido.
   const top = el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingTop || "0");
-  let page = 1;
-  sheetTops.forEach((t, i) => {
-    if (t <= top + 1) page = i + 1;
-  });
-  return page;
+  let label = sheets[0].label;
+  for (const s of sheets) if (s.top <= top + 1) label = s.label;
+  return label;
 }
 
 function createIndexView({
@@ -192,10 +205,13 @@ function createIndexView({
     const kind = node.attrs.kind as IndexKind;
     const entries = indexEntries(view.state, kind);
     const slot = view.dom.closest(".editor-slot");
-    const sheetTops = slot
-      ? [...slot.querySelectorAll(".page-sheet")].map((s) => s.getBoundingClientRect().top)
+    const sheets = slot
+      ? [...slot.querySelectorAll<HTMLElement>(".page-sheet")].map((s, i) => ({
+          top: s.getBoundingClientRect().top,
+          label: s.dataset.pageLabel ?? String(i + 1),
+        }))
       : [];
-    const pages = entries.map((e) => pageOf(view, e.pos, sheetTops));
+    const pages = entries.map((e) => pageOf(view, e.pos, sheets));
     const titleText =
       kind === "contents"
         ? m.documentIndex.contents
@@ -230,7 +246,7 @@ function createIndexView({
         leader.setAttribute("aria-hidden", "true");
         const page = document.createElement("span");
         page.className = "document-index-page";
-        page.textContent = pages[i] ? String(pages[i]) : "";
+        page.textContent = pages[i] ?? "";
         // Para el lector de pantalla: "Primera ley, página 2" (sin
         // aria-label, que ocultaría el texto visible).
         const pageWord = document.createElement("span");

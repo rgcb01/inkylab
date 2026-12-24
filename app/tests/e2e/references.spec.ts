@@ -320,6 +320,219 @@ test("dos columnas largas siguen en la hoja siguiente", async ({ page }) => {
   expect(order).toMatch(/^(0L)+(0R)+(1L)+(1R)+$/);
 });
 
+// ADR-0022: notas al final del capítulo.
+test("con «Notas al final», las notas del capítulo se juntan ahí", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Primero");
+  await footnote(page, "Nota del primero.");
+  await toEnd(page);
+  await page.keyboard.type(" y segundo");
+  await footnote(page, "Nota del segundo.");
+  await expect
+    .poll(() => notesBySheet(page))
+    .toEqual([["1 Nota del primero.", "2 Nota del segundo."]]);
+
+  await toEnd(page);
+  await page.keyboard.press("Enter");
+  await command(page, "Referencias", "Notas al final");
+  const block = editor(page).locator(".chapter-notes");
+  await expect(block.getByRole("heading", { name: "Notas" })).toBeVisible();
+  await expect(block.locator(".chapter-note-number")).toHaveText(["1", "2"]);
+  await expect(block.locator(".chapter-note-text")).toHaveText([
+    "Nota del primero.",
+    "Nota del segundo.",
+  ]);
+  // Ya no van al pie de la hoja.
+  await expect.poll(() => notesBySheet(page)).toEqual([[]]);
+  const marks = editor(page).locator("sup.footnote-ref");
+  await expect(marks.nth(0)).toHaveAttribute(
+    "aria-label",
+    "Nota 1, al final del capítulo: Nota del primero.",
+  );
+  // Uno por capítulo.
+  await page.getByRole("tab", { name: "Referencias", exact: true }).click();
+  await expect(
+    page.getByRole("tabpanel").getByRole("button", { name: "Notas al final" }),
+  ).toBeDisabled();
+
+  // Un clic en una nota de la lista la abre en el Inspector para editarla.
+  await block.locator(".chapter-note-link").nth(1).click();
+  const field = inspector(page).locator("#inspector-footnote-text");
+  await expect(field).toBeFocused();
+  await expect(inspector(page).getByText("Nota al final 2", { exact: true })).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Editada.");
+  await expect(block.locator(".chapter-note-text").nth(1)).toHaveText("Nota del segundo. Editada.");
+
+  // Otro capítulo sin bloque: sus notas van al pie de la hoja y empiezan en 1.
+  await toEnd(page);
+  await command(page, "Insertar", "Capítulo nuevo");
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("Tercero");
+  await footnote(page, "Nota del capítulo 2.");
+  await expect(marks.nth(2)).toHaveAttribute("data-footnote-number", "1");
+  await expect.poll(() => notesBySheet(page)).toEqual([[], ["1 Nota del capítulo 2."]]);
+  await expect(block.locator(".chapter-note")).toHaveCount(2);
+});
+
+// ADR-0022: una lista de notas más larga que lo que queda de hoja sigue
+// en la siguiente, entre dos notas (como un índice largo).
+test("las notas al final que no caben siguen en la hoja siguiente", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  const long =
+    "Se supone flujo estacionario, sin pérdidas de calor al ambiente y con propiedades evaluadas a la temperatura media del fluido.";
+  const html =
+    Array.from(
+      { length: 30 },
+      (_, i) =>
+        `<p>Párrafo ${i + 1}<sup data-footnote-id="aaaaaaaa-0000-4000-8000-${String(i).padStart(12, "0")}"><span class="footnote-body">${long}</span></sup>.</p>`,
+    ).join("") + `<div data-chapter-notes=""></div><p>Fin.</p>`;
+  await editor(page).evaluate((el, h) => {
+    const dt = new DataTransfer();
+    dt.setData("text/html", h);
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+    );
+  }, html);
+  const notes = editor(page).locator(".chapter-note");
+  await expect(notes).toHaveCount(30);
+  await expect(editor(page).locator(".chapter-note.page-start-break")).toHaveCount(1);
+  const layout = await slot(page).evaluate((root) => {
+    const sheets = [...root.querySelectorAll<HTMLElement>(".page-sheet")].map((s) => {
+      const r = s.getBoundingClientRect();
+      const margin = parseFloat(getComputedStyle(s).getPropertyValue("--sheet-margin"));
+      return { top: r.top, textTop: r.top + margin, textBottom: r.bottom - margin };
+    });
+    const items = [...root.querySelectorAll<HTMLElement>(".chapter-note")].map((li) => {
+      const r = li.getBoundingClientRect();
+      const top = r.top + parseFloat(getComputedStyle(li).paddingTop);
+      return {
+        top,
+        bottom: r.bottom,
+        sheet: sheets.findLastIndex((s) => s.top <= top + 1),
+        start: li.classList.contains("page-start-break"),
+      };
+    });
+    return { sheets, items };
+  });
+  for (const it of layout.items)
+    expect(it.bottom).toBeLessThanOrEqual(layout.sheets[it.sheet].textBottom + 1);
+  const first = layout.items.find((it) => it.start)!;
+  expect(Math.abs(first.top - layout.sheets[first.sheet].textTop)).toBeLessThan(2);
+  // Ninguna nota al pie de la hoja: todas van al final.
+  await expect(slot(page).locator(".page-footnote")).toHaveCount(0);
+});
+
+// ADR-0022: citas autor-año.
+test("citas autor-año: (Moran et al., 2014) y el autor en el texto", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Según");
+  await command(page, "Referencias", "Bibliografía");
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("Çengel, Y. A. y Boles, M. A. (2015). Termodinámica. McGraw-Hill.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(
+    "Moran, M. J., Shapiro, H. N., Boettner, D. D. y Bailey, M. B. (2014). Fundamentals.",
+  );
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Çengel, Y. A. y Boles, M. A. (2015). Thermodynamics.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Manual de vapor, sin fecha.");
+
+  const style = inspector(page).getByLabel("Estilo de citas");
+  await expect(style).toHaveValue("numeric");
+  await style.selectOption("authorYear");
+  const bib = editor(page).locator(".bibliography");
+  await expect(bib).toHaveClass(/bib-author-year/);
+
+  await editor(page).locator(":scope > p").first().click();
+  await page.keyboard.press("End");
+  await command(page, "Referencias", "Cita");
+  const dialog = page.getByRole("dialog", { name: "Insertar cita" });
+  const target = dialog.getByRole("combobox", { name: "Referencia" });
+  // Mismos autores y año: a y b, en el orden de la lista.
+  await expect(target.locator("option").first()).toHaveText(/^Çengel y Boles, 2015a — /);
+  await dialog.getByRole("checkbox", { name: /Autor en el texto/ }).check();
+  await dialog.getByRole("button", { name: "Insertar" }).click();
+  const cites = editor(page).locator("span.citation");
+  await expect(cites.nth(0)).toHaveCSS("--cite-label", '"Çengel y Boles (2015a)"');
+
+  await page.keyboard.type(" dice");
+  for (const [index, label] of [
+    [1, "(Moran et al., 2014)"],
+    [2, "(Çengel y Boles, 2015b)"],
+    [3, "(Manual de vapor, s. f.)"],
+  ] as const) {
+    await command(page, "Referencias", "Cita");
+    await target.selectOption({ index });
+    await dialog.getByRole("button", { name: "Insertar" }).click();
+    await expect(cites.nth(index)).toHaveCSS("--cite-label", `"${label}"`);
+  }
+
+  // Seleccionada, la cita se cambia en el Inspector.
+  await cites.nth(0).click();
+  const narrative = inspector(page).getByRole("checkbox", { name: /Autor en el texto/ });
+  await expect(narrative).toBeChecked();
+  await narrative.uncheck();
+  await expect(cites.nth(0)).toHaveCSS("--cite-label", '"(Çengel y Boles, 2015a)"');
+
+  // De vuelta al estilo numérico.
+  await bib.locator(".bib-entry").first().click();
+  await style.selectOption("numeric");
+  await expect(cites.nth(0)).toHaveCSS("--cite-label", '"[1]"');
+  await expect(cites.nth(1)).toHaveCSS("--cite-label", '"[2]"');
+});
+
+// ADR-0022: principio del libro en romanos.
+test("principio del libro en romanos: i, ii… y el capítulo 1 empieza en 1", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.press("Control+Alt+1");
+  await page.keyboard.type("Prólogo");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Texto del prólogo.");
+  await page.keyboard.press("Enter");
+  await page.getByRole("tab", { name: "Referencias", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Índices", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Contenido" }).click();
+
+  const panel = page.getByRole("tabpanel");
+  const pageNumberMenu = async () => {
+    await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+    await panel.getByRole("button", { name: "Número de página", exact: true }).click();
+  };
+  const roman = page.getByRole("menuitemcheckbox", { name: /Principio en romanos/ });
+  // Sin capítulos no hay principio que numerar aparte.
+  await pageNumberMenu();
+  await expect(roman).toBeDisabled();
+  await page.getByRole("menuitemcheckbox", { name: /Abajo, centrado$/ }).click();
+
+  await toEnd(page);
+  await command(page, "Insertar", "Capítulo nuevo");
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("Primer capítulo.");
+  const footers = slot(page).locator(".page-footer .center");
+  await expect(footers).toHaveText(["1", "2"]);
+  const indexPages = editor(page).locator(".document-index-page");
+  await expect(indexPages).toHaveText(["1", "2"]);
+
+  await pageNumberMenu();
+  await roman.click();
+  await expect(footers).toHaveText(["i", "1"]);
+  // El índice usa los mismos números.
+  await expect(indexPages).toHaveText(["i", "1"]);
+  await pageNumberMenu();
+  await expect(roman).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+});
+
 test("notas, bibliografía y columnas sin problemas de accesibilidad", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);

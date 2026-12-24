@@ -183,6 +183,7 @@ export const es = {
     hint: "Se numera sola y su texto sale al pie de la hoja donde cae el número.",
     empty: "(nota vacía)",
     label: (n: number, text: string) => `Nota ${n}: ${text}`,
+    endLabel: (n: number, text: string) => `Nota ${n}, al final del capítulo: ${text}`,
     unavailable: "Poné el cursor en el texto",
     format: "Formato de la nota",
     bold: "Negrita",
@@ -193,7 +194,28 @@ export const es = {
     formatHint: "Atajos: Ctrl+B, Ctrl+I, Ctrl+, (subíndice), Ctrl+. (superíndice).",
   },
 
+  chapterNotes: {
+    insert: "Notas al final",
+    description: "Junta las notas al pie de este capítulo al final, numeradas desde 1",
+    title: "Notas",
+    section: (n: number) => `Nota al final ${n}`,
+    hint: "Se numera sola en su capítulo y su texto sale en «Notas», al final del capítulo.",
+    empty: "Las notas al pie de este capítulo se juntan aquí.",
+    unavailable: "Este capítulo ya tiene sus notas al final, o el cursor no está en el texto principal",
+  },
+
   references: {
+    style: "Estilo de citas",
+    styleNumeric: "Numérico [1]",
+    styleAuthorYear: "Autor-año",
+    numericHint: "Cada cita muestra el número de su referencia en la lista.",
+    authorYearHint:
+      "La cita sale como (Çengel, 2015). Autores y año salen de lo escrito: «Apellido, I.» antes del año (tres o más: et al.; sin año: s. f.).",
+    and: "y",
+    noDate: "s. f.",
+    citationSection: "Cita",
+    narrative: "Autor en el texto: Çengel (2015)",
+    narrativeNeedsAuthorYear: "Solo con el estilo autor-año (en la bibliografía).",
     title: "Referencias",
     group: "Citas y bibliografía",
     crossRefs: "Referencias cruzadas",
@@ -202,6 +224,7 @@ export const es = {
     citeDialog: "Insertar cita",
     target: "Referencia",
     citeHint: "La cita muestra el número de la referencia, [1], y se actualiza sola.",
+    citeHintAuthorYear: "La cita muestra autores y año, (Çengel, 2015), y se actualiza sola.",
     insert: "Insertar",
     emptyEntry: "(referencia vacía)",
     bibUnavailable: "El documento ya tiene bibliografía, o el cursor no está en el texto",
@@ -955,6 +978,10 @@ export const es = {
   },
 
   page: {
+    frontMatterRoman: "Principio en romanos (i, ii, iii)",
+    frontMatterRomanHint:
+      "Las hojas antes del primer capítulo se numeran i, ii, iii… y el capítulo 1 empieza en 1",
+    frontMatterNeedsChapters: "Hace falta al menos un capítulo (Disposición › Capítulo nuevo)",
     sizes: { a4: "A4", letter: "Carta (Letter)" },
     margins: { narrow: "Estrecho (12.7 mm)", normal: "Normal (25.4 mm)", wide: "Ancho (38.1 mm)" },
     orientations: { portrait: "Vertical", landscape: "Horizontal" },

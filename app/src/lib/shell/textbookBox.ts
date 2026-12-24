@@ -129,11 +129,15 @@ export function insertContainer(
   const range = $from.blockRange($to);
   if (!selection.empty && range && range.endIndex - range.startIndex >= 1) {
     const wrapped = state.doc.slice(range.start, range.end).content;
-    // Marcas de capítulo, de página, saltos y la bibliografía son de
-    // primer nivel siempre.
+    // Marcas de capítulo, de página, saltos, la bibliografía y las notas
+    // del capítulo son de primer nivel siempre.
     let structural = false;
     wrapped.forEach((n) => {
-      if (["chapterStart", "pageStart", "pageBreak", "bibliography"].includes(n.type.name))
+      if (
+        ["chapterStart", "pageStart", "pageBreak", "bibliography", "chapterNotes"].includes(
+          n.type.name,
+        )
+      )
         structural = true;
     });
     if (structural || !range.parent.canReplaceWith(range.startIndex, range.endIndex, type))

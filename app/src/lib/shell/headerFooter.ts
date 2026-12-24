@@ -12,6 +12,12 @@ import { m } from "../i18n/index.svelte";
  *
  * Campos: `{página}`, `{páginas}` y `{título}` (también sin tilde) se
  * sustituyen al dibujar cada hoja. El texto es plano: sin formato.
+ *
+ * Principio del libro en romanos (ADR-0022, `frontMatterRoman`): las hojas
+ * antes del primer capítulo se numeran i, ii, iii… y el primer capítulo
+ * vuelve a empezar en 1, como en un libro (portada, prólogo y contenido
+ * antes del capítulo 1). `{páginas}` cuenta entonces solo las de números
+ * arábigos. Sin capítulos no cambia nada.
  */
 
 export type HeaderFooterSlot = "left" | "center" | "right";
@@ -22,6 +28,7 @@ export type HeaderFooter = {
   header: HeaderFooterCells;
   footer: HeaderFooterCells;
   differentFirstPage: boolean;
+  frontMatterRoman: boolean;
 };
 
 /** Límite por celda: una línea de encabezado, no un párrafo. */
@@ -30,7 +37,12 @@ export const MAX_CELL_LENGTH = 200;
 const emptyCells = (): HeaderFooterCells => ({ left: "", center: "", right: "" });
 
 export function emptyHeaderFooter(): HeaderFooter {
-  return { header: emptyCells(), footer: emptyCells(), differentFirstPage: false };
+  return {
+    header: emptyCells(),
+    footer: emptyCells(),
+    differentFirstPage: false,
+    frontMatterRoman: false,
+  };
 }
 
 export function isHeaderFooterEmpty(hf: HeaderFooter): boolean {
@@ -55,7 +67,52 @@ export function normalizeHeaderFooter(raw: unknown): HeaderFooter {
     }
   }
   hf.differentFirstPage = r.differentFirstPage === true;
+  hf.frontMatterRoman = r.frontMatterRoman === true;
   return hf;
+}
+
+/** Número romano en minúsculas (1 → i, 4 → iv, 14 → xiv). */
+export function toRoman(n: number): string {
+  const table: [number, string][] = [
+    [1000, "m"],
+    [900, "cm"],
+    [500, "d"],
+    [400, "cd"],
+    [100, "c"],
+    [90, "xc"],
+    [50, "l"],
+    [40, "xl"],
+    [10, "x"],
+    [9, "ix"],
+    [5, "v"],
+    [4, "iv"],
+    [1, "i"],
+  ];
+  let out = "";
+  let rest = Math.max(0, Math.floor(n));
+  for (const [value, digits] of table)
+    while (rest >= value) {
+      out += digits;
+      rest -= value;
+    }
+  return out;
+}
+
+/**
+ * Número que muestra cada hoja y el total de `{páginas}`. Con
+ * `frontMatterRoman`, las hojas del principio (`front`) van en romanos y
+ * las demás empiezan en 1; si no, todas en orden desde 1.
+ */
+export function pageLabels(
+  sheets: readonly { front: boolean }[],
+  frontMatterRoman: boolean,
+): { labels: string[]; total: number } {
+  if (!frontMatterRoman || !sheets.some((s) => s.front))
+    return { labels: sheets.map((_, i) => String(i + 1)), total: sheets.length };
+  let front = 0;
+  let body = 0;
+  const labels = sheets.map((s) => (s.front ? toRoman(++front) : String(++body)));
+  return { labels, total: body };
 }
 
 /** Campos en español (con o sin tilde) y en inglés: un documento creado en
@@ -65,7 +122,7 @@ const FIELD = /\{\s*(p[aá]ginas|p[aá]gina|t[ií]tulo|pages|page|title)\s*\}/gi
 /** Sustituye los campos de una celda para una hoja concreta. */
 export function renderCell(
   text: string,
-  ctx: { page: number; pages: number; title: string },
+  ctx: { page: number | string; pages: number; title: string },
 ): string {
   return text.replace(FIELD, (_, name: string) => {
     const n = name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");

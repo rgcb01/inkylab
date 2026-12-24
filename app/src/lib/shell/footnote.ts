@@ -23,7 +23,9 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
  * contenido del propio nodo: se edita en el Inspector (un editor pequeño,
  * `FootnoteEditor.svelte`) y no se dibuja en el renglón (la vista del nodo
  * no tiene `contentDOM`). Se numeran en orden en todo el documento (el
- * número no se guarda). El texto se muestra **al pie de la hoja donde cae
+ * número no se guarda), salvo las de un capítulo con bloque de notas al
+ * final (ADR-0022, `chapterNotes.ts`): esas se numeran desde 1 en el
+ * capítulo y su texto sale en ese bloque, no al pie de la hoja. El texto se muestra **al pie de la hoja donde cae
  * su número**: la paginación (pagination.ts) le reserva ese alto con
  * `footnoteList` y la hoja lo dibuja sobre su margen inferior
  * (DocumentEditor.svelte), así que también sale al imprimir.
@@ -42,14 +44,78 @@ declare module "@tiptap/core" {
   }
 }
 
-/** Número de cada nota (por id), en orden del documento. */
-export function footnoteNumbers(doc: PMNode): Map<string, number> {
-  const out = new Map<string, number>();
-  doc.descendants((node) => {
-    if (node.type.name === "footnote") out.set(String(node.attrs.id ?? ""), out.size + 1);
-    return node.type.name !== "footnote";
+/**
+ * Una nota con su número. `end`: va al final de su capítulo (ADR-0022),
+ * porque el capítulo tiene un bloque de notas (`chapterNotes`): esas se
+ * numeran desde 1 en cada capítulo; las demás, al pie de la hoja, en orden
+ * en todo el documento. `chapter`: 0 antes del primer capítulo.
+ */
+export type FootnoteInfo = {
+  pos: number;
+  id: string;
+  number: number;
+  end: boolean;
+  chapter: number;
+  node: PMNode;
+};
+
+/** Capítulo (0 antes del primero) de cada bloque de primer nivel. */
+function chapterOf(doc: PMNode): { offset: number; chapter: number; node: PMNode }[] {
+  const out: { offset: number; chapter: number; node: PMNode }[] = [];
+  let chapter = 0;
+  doc.forEach((node, offset) => {
+    if (node.type.name === "chapterStart") chapter += 1;
+    out.push({ offset, chapter, node });
   });
   return out;
+}
+
+/** Capítulo (0 antes del primero) donde está `pos`. */
+export function chapterAt(doc: PMNode, pos: number): number {
+  let chapter = 0;
+  for (const b of chapterOf(doc)) if (b.offset <= pos) chapter = b.chapter;
+  return chapter;
+}
+
+/** Capítulos que tienen bloque de notas al final. */
+export function chaptersWithNotes(doc: PMNode): Set<number> {
+  const out = new Set<number>();
+  for (const b of chapterOf(doc)) if (b.node.type.name === "chapterNotes") out.add(b.chapter);
+  return out;
+}
+
+/** Todas las notas, en orden del documento, con su número. */
+export function footnoteInfos(doc: PMNode): FootnoteInfo[] {
+  const ends = chaptersWithNotes(doc);
+  const out: FootnoteInfo[] = [];
+  let pageCount = 0;
+  let endCount = 0;
+  let current = 0;
+  for (const { offset, chapter, node: top } of chapterOf(doc)) {
+    if (chapter !== current) {
+      current = chapter;
+      endCount = 0;
+    }
+    const end = ends.has(chapter);
+    top.descendants((node, rel) => {
+      if (node.type.name !== "footnote") return true;
+      out.push({
+        pos: offset + 1 + rel,
+        id: String(node.attrs.id ?? ""),
+        number: end ? ++endCount : ++pageCount,
+        end,
+        chapter,
+        node,
+      });
+      return false;
+    });
+  }
+  return out;
+}
+
+/** Número de cada nota (por id). */
+export function footnoteNumbers(doc: PMNode): Map<string, number> {
+  return new Map(footnoteInfos(doc).map((f) => [f.id, f.number]));
 }
 
 /** Texto plano de una nota, con cada ecuación como su LaTeX. */
@@ -78,15 +144,22 @@ export function footnoteHtml(node: PMNode): string {
   return holder.innerHTML;
 }
 
-/** Notas del documento en orden: posición, número y HTML de su texto. */
+/** Notas al pie de la hoja, en orden: posición, número y HTML de su
+    texto (las del final de un capítulo no van aquí). */
 export function footnoteList(doc: PMNode): { pos: number; number: number; html: string }[] {
-  const out: { pos: number; number: number; html: string }[] = [];
-  doc.descendants((node, pos) => {
-    if (node.type.name !== "footnote") return true;
-    out.push({ pos, number: out.length + 1, html: footnoteHtml(node) });
-    return false;
-  });
-  return out;
+  return footnoteInfos(doc)
+    .filter((f) => !f.end)
+    .map((f) => ({ pos: f.pos, number: f.number, html: footnoteHtml(f.node) }));
+}
+
+/** Notas del capítulo `chapter` que van a su final (ADR-0022). */
+export function endnoteList(
+  doc: PMNode,
+  chapter: number,
+): { pos: number; number: number; html: string }[] {
+  return footnoteInfos(doc)
+    .filter((f) => f.end && f.chapter === chapter)
+    .map((f) => ({ pos: f.pos, number: f.number, html: footnoteHtml(f.node) }));
 }
 
 export const Footnote = Node.create({
@@ -171,22 +244,18 @@ export const Footnote = Node.create({
         key: new PluginKey("footnoteNumbers"),
         props: {
           decorations: (state) => {
-            const numbers = footnoteNumbers(state.doc);
-            const decos: Decoration[] = [];
-            state.doc.descendants((node, pos) => {
-              if (node.type.name !== "footnote") return true;
-              const n = numbers.get(String(node.attrs.id ?? "")) ?? 0;
+            const decos = footnoteInfos(state.doc).map(({ pos, node, number: n, end }) => {
               const text = footnotePlainText(node);
-              decos.push(
-                Decoration.node(pos, pos + node.nodeSize, {
-                  "data-footnote-number": String(n),
-                  "aria-label": m.footnotes.label(n, text || m.footnotes.empty),
-                  // "note": contenido accesorio al texto (doc-noteref solo vale en un enlace).
-                  role: "note",
-                  class: text ? "footnote-ok" : "footnote-empty",
-                }),
-              );
-              return false;
+              return Decoration.node(pos, pos + node.nodeSize, {
+                "data-footnote-number": String(n),
+                "aria-label": (end ? m.footnotes.endLabel : m.footnotes.label)(
+                  n,
+                  text || m.footnotes.empty,
+                ),
+                // "note": contenido accesorio al texto (doc-noteref solo vale en un enlace).
+                role: "note",
+                class: `${text ? "footnote-ok" : "footnote-empty"}${end ? " footnote-end" : ""}`,
+              });
             });
             return DecorationSet.create(state.doc, decos);
           },
@@ -199,14 +268,11 @@ export const Footnote = Node.create({
 /** Nota al pie seleccionada (como nodo), si hay una. */
 export function selectedFootnote(
   state: EditorState,
-): { pos: number; node: PMNode; number: number } | null {
+): { pos: number; node: PMNode; number: number; end: boolean } | null {
   const node = (state.selection as { node?: PMNode }).node;
   if (node?.type.name !== "footnote") return null;
-  return {
-    pos: state.selection.from,
-    node,
-    number: footnoteNumbers(state.doc).get(String(node.attrs.id ?? "")) ?? 0,
-  };
+  const info = footnoteInfos(state.doc).find((f) => f.pos === state.selection.from);
+  return { pos: state.selection.from, node, number: info?.number ?? 0, end: !!info?.end };
 }
 
 /**

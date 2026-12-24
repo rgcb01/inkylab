@@ -6,6 +6,16 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-24): notas al final del capítulo, citas
+autor-año y principio del libro en romanos (ADR-0022).** Esquema 21 → 22.
+Verificado: `references.spec.ts` (4 pruebas nuevas), `project.spec.ts`
+con esquema 22, `svelte-check` 0 errores, eslint limpio, `cargo test` del
+core, inspección visual en pantalla y en PDF (prólogo con «i», capítulo
+con «1», índice con los mismos números, lista «Notas», citas autor-año).
+Suite completa 699/705: solo fallan las 6 de galería (sin capturas de referencia Linux, como siempre).
+**Siguiente sugerido:** glosario y nomenclatura de símbolos, índice
+alfabético al final del libro, ordenar la bibliografía alfabéticamente.
+
 **Última porción (2026-12-24): índices y dos columnas que siguen en la
 hoja siguiente, notas al pie con formato (ADR-0021).** Esquema 20 → 21.
 Verificado: `references.spec.ts` 7/7, `document-index.spec.ts` 5/5,

@@ -23,6 +23,7 @@ type Fixture = {
   content: string;
   styleProfile?: string;
   styleOverrides?: unknown;
+  headerFooter?: unknown;
 };
 
 async function installProjectMock(page: Page, folder: string, fixture?: Fixture) {
@@ -55,7 +56,7 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 21;
+          if (cmd === "file_schema_version") return 22;
           if (cmd === "validate_dataset") {
             if (fixture?.title !== "Linked-v16") return { status: "valid", cells: [] };
             const { rows } = args as { rows: string[][] };
@@ -186,7 +187,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(21);
+  expect(saved.schemaVersion).toBe(22);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -258,7 +259,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(21);
+    expect(saved.schemaVersion).toBe(22);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -317,7 +318,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(21);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(22);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -356,7 +357,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(21);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(22);
   expect((await readSaved()).content).toContain('data-ink-align="center"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -404,7 +405,7 @@ test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", asyn
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(21);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(22);
   expect((await readSaved()).content).toContain(src);
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -447,7 +448,7 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(21);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(22);
   expect((await readSaved()).styleProfile).toBe("technical");
   expect((await readSaved()).styleOverrides).toEqual({ h1: { size: "24" } });
   expect((await readSaved()).content).toContain("<h1>Informe</h1>");
@@ -497,7 +498,7 @@ test("esquema 14 guarda un dataset en el esquema actual y restaura su configurac
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(21);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(22);
   const saved = await readSaved();
   const parsed = await page.evaluate((html) => {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -617,7 +618,7 @@ test("una gráfica vinculada se actualiza al editar su tabla y no conserva muest
   await expect(editor.locator(".plot-error")).toContainText("Coordenada ausente.");
 });
 
-test("esquema 15 conserva los puntos manuales al guardar en 21", async ({ page }) => {
+test("esquema 15 conserva los puntos manuales al guardar en 22", async ({ page }) => {
   const title = "Plot-v15";
   await installProjectMock(page, PROJECT_FOLDER, {
     schemaVersion: 15,
@@ -641,7 +642,7 @@ test("esquema 15 conserva los puntos manuales al guardar en 21", async ({ page }
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(21);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(22);
   expect((await readSaved()).content).toContain('data-points="1, 3"');
   expect((await readSaved()).content).not.toContain("data-dataset-id");
 });
@@ -691,7 +692,7 @@ test("esquema 17: numeración y referencias cruzadas se conservan al reabrir", a
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(21);
+  expect(saved.schemaVersion).toBe(22);
   expect(saved.content).toContain(`data-table-id="${tableId}"`);
   expect(saved.content).toContain('data-caption="Propiedades"');
   expect(saved.content).toContain('data-numbered="true"');
@@ -741,7 +742,7 @@ test("esquema 18: cajas de Ejemplo y Problemas se conservan al reabrir", async (
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(21);
+  expect(saved.schemaVersion).toBe(22);
   expect(saved.content).toContain(`data-box-id="${boxId}"`);
   expect(saved.content).toContain('data-textbook-box="example"');
   expect(saved.content).toContain('data-box-title="Gas ideal"');
@@ -786,7 +787,7 @@ test("esquema 19: un índice de contenido se rehace al reabrir", async ({ page }
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(21);
+  expect(saved.schemaVersion).toBe(22);
   expect(saved.content).toContain('data-document-index="contents"');
   expect(saved.content).toContain('data-index-id="dddddddd-4444-4444-8444-dddddddddddd"');
   // Lo que muestra no se guarda: se rehace al abrir.
@@ -831,7 +832,7 @@ test("esquema 20: notas al pie, citas y dos columnas se conservan", async ({ pag
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(21);
+  expect(saved.schemaVersion).toBe(22);
   expect(saved.content).toContain('data-footnote-id="ffffffff-5555-4555-8555-ffffffffffff"');
   // El texto plano del esquema 20 pasa a ser el contenido de la nota (21).
   expect(saved.content).toContain('<span class="footnote-body">Energía en tránsito.</span>');
@@ -879,8 +880,67 @@ test("esquema 21: una nota al pie con formato se conserva", async ({ page }) => 
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("fin.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(21);
+  expect(saved.schemaVersion).toBe(22);
   expect(saved.content).toContain("<strong>Çengel</strong>");
   expect(saved.content).toContain("<sub>H</sub>");
   expect(saved.content).toContain('data-latex="\\dot{Q}"');
+});
+
+// ADR-0022: notas al final del capítulo, citas autor-año y principio del
+// libro en romanos.
+test("esquema 22: notas al final, autor-año y romanos se conservan", async ({ page }) => {
+  const title = "Libro-v22";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 22,
+    id: "fixture-id",
+    title,
+    content:
+      `<p>Prólogo</p>` +
+      `<div data-chapter-start="" data-chapter-id="c1" data-chapter-title="Agua"></div>` +
+      `<p>Calor<sup data-footnote-id="ffffffff-8888-4888-8888-ffffffffffff"><span class="footnote-body">Nota uno.</span></sup> según <span data-cite="eeeeeeee-1111-4111-8111-eeeeeeeeeeee" data-cite-narrative=""></span> y <span data-cite="eeeeeeee-2222-4222-8222-eeeeeeeeeeee"></span>.</p>` +
+      `<div data-chapter-notes="" data-notes-id="nnnnnnnn-3333-4333-8333-nnnnnnnnnnnn"></div>` +
+      `<div data-bibliography="" data-citation-style="author-year">` +
+      `<p data-ref-id="eeeeeeee-1111-4111-8111-eeeeeeeeeeee">Çengel, Y. A. y Boles, M. A. (2015). Termodinámica.</p>` +
+      `<p data-ref-id="eeeeeeee-2222-4222-8222-eeeeeeeeeeee">Moran, M. J., Shapiro, H. N. y Boettner, D. D. (2014). Fundamentals.</p></div>`,
+    headerFooter: {
+      header: { left: "", center: "", right: "" },
+      footer: { left: "", center: "{página}", right: "" },
+      differentFirstPage: false,
+      frontMatterRoman: true,
+    },
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await page.locator(".recent-item:visible").filter({ hasText: title }).first().click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  const cites = editor.locator("span.citation");
+  await expect(cites.nth(0)).toHaveCSS("--cite-label", '"Çengel y Boles (2015)"');
+  await expect(cites.nth(1)).toHaveCSS("--cite-label", '"(Moran et al., 2014)"');
+  await expect(editor.locator(".chapter-note-text")).toHaveText(["Nota uno."]);
+  await expect(page.locator(".editor-slot.active .page-footnote")).toHaveCount(0);
+  await expect(page.locator(".editor-slot.active .page-footer .center")).toHaveText(["i", "1"]);
+
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+  const readSaved = () =>
+    page.evaluate((path) => {
+      const dump = (
+        window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+      ).__fsDump();
+      return JSON.parse(dump.contents[path]) as Fixture & {
+        headerFooter: { frontMatterRoman: boolean };
+      };
+    }, savedPath);
+  await expect.poll(async () => (await readSaved()).content).toContain("Prólogo!");
+  const saved = await readSaved();
+  expect(saved.schemaVersion).toBe(22);
+  expect(saved.content).toContain('data-notes-id="nnnnnnnn-3333-4333-8333-nnnnnnnnnnnn"');
+  expect(saved.content).toContain('data-citation-style="author-year"');
+  expect(saved.content).toContain("data-cite-narrative");
+  expect(saved.headerFooter.frontMatterRoman).toBe(true);
+  // Lo que muestra el bloque de notas no se guarda.
+  expect(saved.content).not.toContain("chapter-note-text");
 });

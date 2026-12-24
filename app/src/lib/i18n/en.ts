@@ -176,6 +176,7 @@ export const en: Messages = {
     hint: "Numbered automatically; its text goes at the foot of the page where the number falls.",
     empty: "(empty note)",
     label: (n: number, text: string) => `Note ${n}: ${text}`,
+    endLabel: (n: number, text: string) => `Note ${n}, at the end of the chapter: ${text}`,
     unavailable: "Place the cursor in text",
     format: "Note formatting",
     bold: "Bold",
@@ -186,7 +187,28 @@ export const en: Messages = {
     formatHint: "Shortcuts: Ctrl+B, Ctrl+I, Ctrl+, (subscript), Ctrl+. (superscript).",
   },
 
+  chapterNotes: {
+    insert: "Endnotes",
+    description: "Collects this chapter's footnotes at its end, numbered from 1",
+    title: "Notes",
+    section: (n: number) => `Endnote ${n}`,
+    hint: "Numbered within its chapter; its text appears under “Notes” at the end of the chapter.",
+    empty: "This chapter's footnotes are collected here.",
+    unavailable: "This chapter already has endnotes, or the cursor is not in the main text",
+  },
+
   references: {
+    style: "Citation style",
+    styleNumeric: "Numeric [1]",
+    styleAuthorYear: "Author-year",
+    numericHint: "Each citation shows the number of its reference in the list.",
+    authorYearHint:
+      "Citations read (Çengel, 2015). Authors and year come from what is written: “Surname, I.” before the year (three or more: et al.; no year: n.d.).",
+    and: "and",
+    noDate: "n.d.",
+    citationSection: "Citation",
+    narrative: "Author in the text: Çengel (2015)",
+    narrativeNeedsAuthorYear: "Only with the author-year style (set in the bibliography).",
     title: "References",
     group: "Citations and bibliography",
     crossRefs: "Cross-references",
@@ -195,6 +217,7 @@ export const en: Messages = {
     citeDialog: "Insert citation",
     target: "Reference",
     citeHint: "The citation shows the reference number, [1], and updates by itself.",
+    citeHintAuthorYear: "The citation shows authors and year, (Çengel, 2015), and updates by itself.",
     insert: "Insert",
     emptyEntry: "(empty reference)",
     bibUnavailable: "The document already has a bibliography, or the cursor is not in text",
@@ -941,6 +964,10 @@ export const en: Messages = {
   },
 
   page: {
+    frontMatterRoman: "Front matter in roman (i, ii, iii)",
+    frontMatterRomanHint:
+      "Pages before the first chapter are numbered i, ii, iii… and chapter 1 starts at 1",
+    frontMatterNeedsChapters: "Needs at least one chapter (Layout › New chapter)",
     sizes: { a4: "A4", letter: "Letter" },
     margins: { narrow: "Narrow (12.7 mm)", normal: "Normal (25.4 mm)", wide: "Wide (38.1 mm)" },
     orientations: { portrait: "Portrait", landscape: "Landscape" },

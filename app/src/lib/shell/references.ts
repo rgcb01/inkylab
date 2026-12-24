@@ -1,6 +1,13 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import {
+  NodeSelection,
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type EditorState,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { m } from "$lib/i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
@@ -13,7 +20,16 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
  * línea que apunta al id de una referencia y muestra su número vigente:
  * si la lista se reordena, la cita cambia sola; si la referencia se borra,
  * dice "[?]". Los números no se guardan.
+ *
+ * Estilo autor-año (ADR-0022, `citationStyle` de la bibliografía): la cita
+ * muestra "(Çengel y Boles, 2015)", o "Çengel y Boles (2015)" si va
+ * con el autor en el texto (`narrative`). Autores y año se leen de lo
+ * escrito en la referencia (`authorYear`): cada "Apellido, I." antes del
+ * año es un autor; tres o más, "et al."; sin año, "s. f.". Dos referencias
+ * con los mismos autores y año se distinguen con a, b… (2015a, 2015b).
  */
+
+export type CitationStyle = "numeric" | "authorYear";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -21,7 +37,7 @@ declare module "@tiptap/core" {
       /** Inserta la bibliografía (una por documento) con una referencia vacía. */
       insertBibliography: () => ReturnType;
       /** Inserta en el cursor una cita a la referencia `target`. */
-      insertCitation: (target: string) => ReturnType;
+      insertCitation: (target: string, narrative?: boolean) => ReturnType;
     };
   }
 }
@@ -43,6 +59,90 @@ export function bibliographyEntries(
     }
     return true;
   });
+  return out;
+}
+
+/**
+ * Autores y año de una referencia escrita (estilo autor-año). Autores: cada
+ * "Apellido, I." antes del año (apellidos de una o dos palabras con
+ * mayúscula); si no hay ninguno, lo escrito hasta la primera coma o el
+ * primer punto. Año: el primero entre 1500 y 2099.
+ */
+export function authorYear(text: string): { surnames: string[]; year: string } {
+  const yearMatch = /(?<!\d)(1[5-9]\d\d|20\d\d)(?!\d)/.exec(text);
+  const head = (yearMatch ? text.slice(0, yearMatch.index) : text).trim();
+  const surnames = [
+    ...head.matchAll(/([\p{Lu}][\p{L}'’-]+(?: [\p{Lu}][\p{L}'’-]+)?),\s*\p{Lu}\./gu),
+  ].map((match) => match[1]);
+  if (!surnames.length) {
+    const first = head.split(/[,.(]/)[0].trim().slice(0, 40);
+    if (first) surnames.push(first);
+  }
+  return { surnames, year: yearMatch?.[1] ?? "" };
+}
+
+/** Autores como van en una cita: "Çengel", "Çengel y Boles", "Çengel et al.". */
+function authorsText(surnames: string[]): string {
+  if (surnames.length <= 1) return surnames[0] ?? "?";
+  if (surnames.length === 2) return `${surnames[0]} ${m.references.and} ${surnames[1]}`;
+  return `${surnames[0]} et al.`;
+}
+
+/** Estilo de citas del documento (el de su bibliografía). */
+export function citationStyleOf(doc: PMNode): CitationStyle {
+  let style: CitationStyle = "numeric";
+  doc.descendants((node) => {
+    if (node.type.name === "bibliography") {
+      style = node.attrs.citationStyle === "authorYear" ? "authorYear" : "numeric";
+      return false;
+    }
+    return true;
+  });
+  return style;
+}
+
+/**
+ * Lo que muestra una cita a cada referencia (por id), en el estilo del
+ * documento: `paren` "[1]" o "(Çengel, 2015)"; `narrative` "[1]" o
+ * "Çengel (2015)"; `short`, para listas y avisos: "[1]" o "Çengel, 2015".
+ */
+export function citationLabels(
+  doc: PMNode,
+): Map<string, { paren: string; narrative: string; short: string }> {
+  const entries = bibliographyEntries(doc);
+  const out = new Map<string, { paren: string; narrative: string; short: string }>();
+  if (citationStyleOf(doc) === "numeric") {
+    for (const e of entries) {
+      const n = `[${e.number}]`;
+      out.set(e.id, { paren: n, narrative: n, short: n });
+    }
+    return out;
+  }
+  const parsed = entries.map((e) => {
+    const { surnames, year } = authorYear(e.text);
+    return { id: e.id, authors: authorsText(surnames), year: year || m.references.noDate };
+  });
+  // Mismos autores y año: a, b, c… en el orden de la bibliografía.
+  const groups = new Map<string, number>();
+  for (const p of parsed) {
+    const key = `${p.authors}|${p.year}`;
+    groups.set(key, (groups.get(key) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  for (const p of parsed) {
+    const key = `${p.authors}|${p.year}`;
+    let year = p.year;
+    if ((groups.get(key) ?? 0) > 1) {
+      const i = seen.get(key) ?? 0;
+      seen.set(key, i + 1);
+      year += String.fromCharCode(97 + (i % 26));
+    }
+    out.set(p.id, {
+      paren: `(${p.authors}, ${year})`,
+      narrative: `${p.authors} (${year})`,
+      short: `${p.authors}, ${year}`,
+    });
+  }
   return out;
 }
 
@@ -74,6 +174,18 @@ export const Bibliography = Node.create({
   group: "block",
   content: "bibEntry+",
   defining: true,
+
+  addAttributes() {
+    return {
+      citationStyle: {
+        default: "numeric" as CitationStyle,
+        parseHTML: (el: HTMLElement) =>
+          el.getAttribute("data-citation-style") === "author-year" ? "authorYear" : "numeric",
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs.citationStyle === "authorYear" ? { "data-citation-style": "author-year" } : {},
+      },
+    };
+  },
 
   parseHTML() {
     return [{ tag: "div[data-bibliography]" }];
@@ -122,9 +234,9 @@ export const Bibliography = Node.create({
           return true;
         },
       insertCitation:
-        (target: string) =>
+        (target: string, narrative = false) =>
         ({ commands }) =>
-          commands.insertContent({ type: "citation", attrs: { target } }),
+          commands.insertContent({ type: "citation", attrs: { target, narrative } }),
     };
   },
 
@@ -196,6 +308,13 @@ export const Citation = Node.create({
           "data-cite": String(attrs.target ?? ""),
         }),
       },
+      // Autor en el texto: "Çengel (2015)" (solo cambia algo en autor-año).
+      narrative: {
+        default: false,
+        parseHTML: (el: HTMLElement) => el.hasAttribute("data-cite-narrative"),
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs.narrative ? { "data-cite-narrative": "" } : {},
+      },
     };
   },
 
@@ -212,6 +331,44 @@ export const Citation = Node.create({
   },
 });
 
+type ViewLike = { state: EditorState; dispatch: (tr: Transaction) => void };
+
+/** La bibliografía donde está el cursor, si está en una. */
+export function bibliographyAt(state: EditorState): { pos: number; node: PMNode } | null {
+  const { $from } = state.selection;
+  for (let d = $from.depth; d > 0; d--)
+    if ($from.node(d).type.name === "bibliography")
+      return { pos: $from.before(d), node: $from.node(d) };
+  return null;
+}
+
+/** Cambia el estilo de citas de la bibliografía donde está el cursor. */
+export function setCitationStyle(view: ViewLike, style: CitationStyle): void {
+  const found = bibliographyAt(view.state);
+  if (!found || found.node.attrs.citationStyle === style) return;
+  view.dispatch(
+    view.state.tr.setNodeMarkup(found.pos, undefined, {
+      ...found.node.attrs,
+      citationStyle: style,
+    }),
+  );
+}
+
+/** Cita seleccionada (como nodo), si hay una. */
+export function selectedCitation(state: EditorState): { pos: number; node: PMNode } | null {
+  const node = (state.selection as { node?: PMNode }).node;
+  return node?.type.name === "citation" ? { pos: state.selection.from, node } : null;
+}
+
+/** Pone o quita el autor en el texto de la cita seleccionada. */
+export function setCitationNarrative(view: ViewLike, narrative: boolean): void {
+  const found = selectedCitation(view.state);
+  if (!found || !!found.node.attrs.narrative === narrative) return;
+  const tr = view.state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, narrative });
+  tr.setSelection(NodeSelection.create(tr.doc, found.pos));
+  view.dispatch(tr);
+}
+
 function cssString(text: string): string {
   return `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\A ")}"`;
 }
@@ -219,12 +376,15 @@ function cssString(text: string): string {
 function referenceDecorations(state: EditorState): DecorationSet {
   const entries = bibliographyEntries(state.doc);
   const byId = new Map(entries.map((e) => [e.id, e]));
+  const labels = citationLabels(state.doc);
+  const authorYearStyle = citationStyleOf(state.doc) === "authorYear";
   const decos: Decoration[] = [];
   state.doc.descendants((node, pos) => {
     const type = node.type.name;
     if (type === "bibliography") {
       decos.push(
         Decoration.node(pos, pos + node.nodeSize, {
+          class: authorYearStyle ? "bib-author-year" : "bib-numeric",
           style: `--bib-title: ${cssString(m.references.title)}; --ref-empty: ${cssString(m.references.emptyEntry)}`,
         }),
       );
@@ -241,10 +401,18 @@ function referenceDecorations(state: EditorState): DecorationSet {
     }
     if (type === "citation") {
       const e = byId.get(String(node.attrs.target ?? ""));
+      const l = e ? labels.get(e.id) : undefined;
+      const text = l
+        ? node.attrs.narrative
+          ? l.narrative
+          : l.paren
+        : authorYearStyle
+          ? "(?)"
+          : "[?]";
       decos.push(
         Decoration.node(pos, pos + node.nodeSize, {
           class: e ? "citation-ok" : "citation-broken",
-          style: `--cite-label: ${cssString(e ? `[${e.number}]` : "[?]")}`,
+          style: `--cite-label: ${cssString(text)}`,
           title: e ? e.text : m.references.brokenHint,
         }),
       );

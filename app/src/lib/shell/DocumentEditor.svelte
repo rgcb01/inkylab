@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { renderCell } from "./headerFooter";
+  import { pageLabels, renderCell } from "./headerFooter";
   import { styleOverrideVariables, styleProfileVariables } from "./documentStyles";
   import { pageRule } from "./printPage";
 
@@ -41,6 +41,7 @@
         widthPx: g.pageWidthPx,
         marginPx: g.marginPx,
         sec: 0,
+        front: false,
         footnotes: [],
       },
     ];
@@ -76,6 +77,7 @@
   {@const margin = MARGIN_PRESETS[doc.margins]}
   {@const sheets = sheetsOf(doc)}
   {@const pages = sheets.length}
+  {@const numbering = pageLabels(sheets, doc.headerFooter.frontMatterRoman)}
   {@const last = sheets[pages - 1]}
   {@const baseWidthPx = size.widthMm * PX_PER_MM}
   <!-- Ancho del lienzo: la hoja más ancha (las hojas se alinean a la
@@ -121,6 +123,7 @@
           class:page-sheet-other={sheet.sec !== 0}
           data-sheet-width={Math.round(sheet.widthPx / PX_PER_MM)}
           data-sheet-height={Math.round(sheet.heightPx / PX_PER_MM)}
+          data-page-label={numbering.labels[i] ?? String(i + 1)}
           style="top: calc({sheet.heightsBefore}px + {i} * var(--sheet-gap)); height: {sheet.heightPx}px; width: {sheet.widthPx}px; --sheet-margin: {sheet.marginPx}px; --sheet-extra: {sheet.widthPx -
             baseWidthPx}px;"
         >
@@ -135,8 +138,8 @@
                   {#each ["left", "center", "right"] as const as slot (slot)}
                     <span class="page-cell {slot}"
                       >{renderCell(cells[slot], {
-                        page: i + 1,
-                        pages,
+                        page: numbering.labels[i] ?? String(i + 1),
+                        pages: numbering.total,
                         title: doc.title,
                       })}</span
                     >
@@ -638,6 +641,14 @@
     color: var(--document-text-secondary);
     font-style: italic;
   }
+  /* Autor-año (ADR-0022): sin número; sangría francesa, como en APA. */
+  .editor-slot :global(.tiptap .bibliography.bib-author-year > p.bib-entry) {
+    padding-left: 1.5em;
+    text-indent: -1.5em;
+  }
+  .editor-slot :global(.tiptap .bibliography.bib-author-year > p.bib-entry::before) {
+    content: none;
+  }
   .editor-slot :global(.tiptap span.citation::after) {
     content: var(--cite-label);
   }
@@ -687,6 +698,57 @@
   .editor-slot :global(.tiptap .document-index-empty) {
     color: var(--document-text-secondary);
     font-style: italic;
+  }
+  /* Notas al final del capítulo (ADR-0022): como el título de un índice;
+     cada nota con su número a la izquierda, en letra algo menor. */
+  .editor-slot :global(.tiptap .chapter-notes) {
+    margin: 1em 0;
+  }
+  .editor-slot :global(.tiptap .chapter-notes-title) {
+    font-size: 1.2em;
+    font-weight: 700;
+    color: var(--document-text);
+    border-bottom: 1px solid var(--document-text-secondary);
+    padding-bottom: 0.2em;
+    margin-bottom: 0.5em;
+  }
+  .editor-slot :global(.tiptap .chapter-notes-list) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.92em;
+  }
+  .editor-slot :global(.tiptap .chapter-note-link) {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    gap: 0.6em;
+    width: 100%;
+    padding: 0.15em 0;
+    cursor: pointer;
+    color: var(--document-text);
+    overflow-wrap: anywhere;
+  }
+  .editor-slot :global(.tiptap .chapter-note-number) {
+    flex: none;
+    min-width: 1.4em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .editor-slot :global(.tiptap .chapter-note-link:hover .chapter-note-number) {
+    color: var(--document-accent);
+  }
+  .editor-slot :global(.tiptap .chapter-note-link:focus-visible) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
+  }
+  .editor-slot :global(.tiptap .chapter-notes-empty) {
+    color: var(--document-text-secondary);
+    font-style: italic;
+  }
+  .editor-slot :global(.tiptap .chapter-notes.ProseMirror-selectednode) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 4px;
   }
   .editor-slot :global(.tiptap .document-index.ProseMirror-selectednode) {
     outline: 2px solid var(--document-accent);
