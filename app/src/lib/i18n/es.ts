@@ -175,6 +175,19 @@ export const es = {
     brokenHint: "Lo citado ya no existe o dejó de estar numerado",
   },
 
+  documentIndex: {
+    menu: "Índices",
+    contents: "Contenido",
+    figures: "Índice de figuras",
+    tables: "Índice de tablas",
+    pageWord: "página",
+    empty: {
+      contents: "Sin capítulos ni títulos todavía.",
+      figures: "Sin figuras con pie todavía.",
+      tables: "Sin tablas con título todavía.",
+    },
+  },
+
   boxes: {
     group: "Libro",
     example: "Ejemplo",

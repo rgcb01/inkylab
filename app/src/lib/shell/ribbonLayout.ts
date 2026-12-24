@@ -304,6 +304,14 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "insert.exampleBox", size: "large" },
             { command: "insert.problemsBox", size: "large" },
+            // Índices automáticos (ADR-0019).
+            {
+              menu: "insert.menu.indexes",
+              label: m.documentIndex.menu,
+              icon: "documentIndex",
+              size: "large",
+              commands: ["insert.index.contents", "insert.index.figures", "insert.index.tables"],
+            },
           ],
         },
         {

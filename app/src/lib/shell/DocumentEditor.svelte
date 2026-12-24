@@ -288,8 +288,16 @@
     flex-direction: column;
     gap: 2px;
     margin: 0 0 0.75em 0;
-    padding-top: var(--space-2);
+  }
+  /* La raya del capítulo va en `::before`, no como borde: el relleno de
+     corte (`page-start`) que lleva el capítulo a su hoja nueva queda
+     entre el borde y el contenido, y un borde se quedaba solo al pie de la
+     hoja anterior (ADR-0019, encontrado al revisar el índice). */
+  .editor-slot :global(.tiptap .chapter-start-marker::before) {
+    content: "";
+    display: block;
     border-top: 3px solid var(--document-accent);
+    padding-top: calc(var(--space-2) - 2px);
   }
   .editor-slot :global(.tiptap .chapter-caption) {
     font-family: var(--font-family-ui);
@@ -459,6 +467,91 @@
     left: -2.6em;
     font-weight: 700;
     color: var(--document-accent);
+  }
+  /* Índices automáticos (ADR-0019): título, entradas con puntos guía
+     hasta el número de hoja, como en un libro. Cada entrada es un botón
+     (lleva a su lugar) pero se ve como texto. */
+  .editor-slot :global(.tiptap .document-index) {
+    margin: 0.5em 0 1em;
+  }
+  .editor-slot :global(.tiptap .document-index-title) {
+    font-size: 1.35em;
+    font-weight: 700;
+    color: var(--document-text);
+    border-bottom: 2px solid var(--document-accent);
+    padding-bottom: 0.2em;
+    margin-bottom: 0.6em;
+  }
+  .editor-slot :global(.tiptap .document-index-list) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .editor-slot :global(.tiptap .document-index-link) {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: baseline;
+    width: 100%;
+    gap: 0.5em;
+    padding: 0.12em 0;
+    cursor: pointer;
+    color: var(--document-text);
+  }
+  .editor-slot :global(.tiptap .document-index-link:hover .document-index-text) {
+    color: var(--document-accent);
+  }
+  .editor-slot :global(.tiptap .document-index-link:focus-visible) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
+  }
+  .editor-slot :global(.tiptap .document-index-level-0) {
+    font-weight: 600;
+    margin-top: 0.35em;
+  }
+  .editor-slot :global(.tiptap .document-index[data-document-index="figures"] .document-index-level-0),
+  .editor-slot :global(.tiptap .document-index[data-document-index="tables"] .document-index-level-0) {
+    font-weight: 400;
+    margin-top: 0;
+  }
+  .editor-slot :global(.tiptap .document-index-level-1) {
+    padding-left: 1.6em;
+  }
+  .editor-slot :global(.tiptap .document-index-level-2) {
+    padding-left: 3.2em;
+  }
+  .editor-slot :global(.tiptap .document-index-level-3) {
+    padding-left: 4.8em;
+  }
+  .editor-slot :global(.tiptap .document-index-label) {
+    flex: none;
+    min-width: 1.6em;
+  }
+  .editor-slot :global(.tiptap .document-index-leader) {
+    flex: 1;
+    min-width: 1.5em;
+    border-bottom: 1px dotted var(--document-text-secondary);
+    transform: translateY(-0.25em);
+  }
+  .editor-slot :global(.tiptap .document-index-page) {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .editor-slot :global(.tiptap .document-index-sr) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .editor-slot :global(.tiptap .document-index-empty) {
+    color: var(--document-text-secondary);
+    font-style: italic;
+  }
+  .editor-slot :global(.tiptap .document-index.ProseMirror-selectednode) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 4px;
   }
   /* Referencia cruzada: el número vigente de lo citado. */
   .editor-slot :global(.xref::before) {

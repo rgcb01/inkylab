@@ -6,6 +6,21 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-24): índices automáticos (ADR-0019).**
+Insertar > Libro > Índices: Contenido, Índice de figuras, Índice de
+tablas, con la hoja de cada entrada, que se rehacen solos y llevan a su
+lugar. Esquema 18 → 19. Arreglados de paso: la raya del capítulo que
+quedaba sola al pie de la hoja anterior, y los números de hoja viejos al
+abrir un archivo. Verificado: `document-index.spec.ts` 4/4,
+`project.spec.ts` con la prueba nueva de esquema 19, `svelte-check` 0
+errores, `cargo test` del core, inspección visual. Suite completa
+689/690: la que falló es la intermitente conocida de `circuit.spec.ts`
+("enganchados"), que pasó 3 de 3 veces sola. Las capturas de
+`gallery.spec.ts` pasaron contra referencias de Linux generadas en local
+por la corrida anterior, que no se suben. **Siguiente sugerido:**
+bibliografía y citas, notas al pie, dos columnas; un índice más largo que
+una hoja todavía no se parte.
+
 **Última porción (2026-12-24): cajas de Ejemplo y Problemas
 (ADR-0018).** Insertar > Libro. Ejemplo numerado por capítulo y citable,
 Problemas con 3.1, 3.2…, cajas largas que siguen en la hoja siguiente.

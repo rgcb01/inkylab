@@ -825,6 +825,21 @@ export type PaginationOptions = {
 const relayoutHooks = new WeakMap<EditorView, () => void>();
 
 /** Pide recalcular (p. ej. al cambiar el tamaño de página o los márgenes). */
+const layoutListeners = new WeakMap<EditorView, Set<() => void>>();
+
+/**
+ * Avisa cada vez que cambian las hojas (cantidad, tamaño): lo que depende
+ * de en qué hoja cae algo (índices, ADR-0019) se rehace. Ese cambio llega
+ * sin transacción, y las hojas se dibujan en el cuadro siguiente. Devuelve
+ * cómo darse de baja.
+ */
+export function onLayoutChange(view: EditorView, listener: () => void): () => void {
+  let set = layoutListeners.get(view);
+  if (!set) layoutListeners.set(view, (set = new Set()));
+  set.add(listener);
+  return () => set.delete(listener);
+}
+
 export function requestRelayout(view: EditorView): void {
   relayoutHooks.get(view)?.();
 }
@@ -903,6 +918,7 @@ export const Pagination = Extension.create<PaginationOptions>({
               return;
             reported = { pageCount: sheets.length, currentPage, sheets, widthPx };
             options.onLayout(reported);
+            layoutListeners.get(view)?.forEach((listener) => listener());
           };
           const run = () => {
             frame = 0;

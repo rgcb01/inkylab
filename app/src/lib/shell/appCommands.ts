@@ -1407,6 +1407,18 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+  // Índices automáticos (ADR-0019): contenido, figuras, tablas.
+  for (const kind of ["contents", "figures", "tables"] as const) {
+    commandRegistry.register({
+      id: `insert.index.${kind}`,
+      label: () => m.documentIndex[kind],
+      icon: "documentIndex",
+      isEnabled: editorOpen,
+      execute: () => {
+        activeEditorState.editor?.chain().focus().insertDocumentIndex(kind).run();
+      },
+    });
+  }
   commandRegistry.register({
     id: "insert.crossRef",
     label: () => m.numbering.dialogTitle,

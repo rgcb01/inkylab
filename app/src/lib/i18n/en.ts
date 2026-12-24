@@ -168,6 +168,19 @@ export const en: Messages = {
     brokenHint: "The cited item no longer exists or is no longer numbered",
   },
 
+  documentIndex: {
+    menu: "Indexes",
+    contents: "Contents",
+    figures: "List of figures",
+    tables: "List of tables",
+    pageWord: "page",
+    empty: {
+      contents: "No chapters or headings yet.",
+      figures: "No captioned figures yet.",
+      tables: "No titled tables yet.",
+    },
+  },
+
   boxes: {
     group: "Book",
     example: "Example",

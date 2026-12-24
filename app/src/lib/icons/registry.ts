@@ -20,6 +20,7 @@ import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
 import BookmarkSimpleIcon from "phosphor-svelte/lib/BookmarkSimpleIcon";
 import ChalkboardTeacherIcon from "phosphor-svelte/lib/ChalkboardTeacherIcon";
 import ExamIcon from "phosphor-svelte/lib/ExamIcon";
+import ListDashesIcon from "phosphor-svelte/lib/ListDashesIcon";
 import ShapesIcon from "phosphor-svelte/lib/ShapesIcon";
 import PaintBucketIcon from "phosphor-svelte/lib/PaintBucketIcon";
 import ArrowsLeftRightIcon from "phosphor-svelte/lib/ArrowsLeftRightIcon";
@@ -144,6 +145,7 @@ export const iconRegistry = {
   crossRef: BookmarkSimpleIcon,
   exampleBox: ChalkboardTeacherIcon,
   problemsBox: ExamIcon,
+  documentIndex: ListDashesIcon,
   exportImage: ExportIcon,
   exportSvg: FileSvgIcon,
   exportPng: FilePngIcon,

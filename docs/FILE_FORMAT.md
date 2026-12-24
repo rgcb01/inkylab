@@ -26,7 +26,15 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 18, ADR-0018: cajas de Ejemplo y Problemas)
+### Esquema actual (versión 19, ADR-0019: índices automáticos)
+
+Bloque nuevo `<div data-document-index="contents|figures|tables"
+data-index-id="<uuid>">`, sin contenido: las entradas y sus hojas se
+calculan al abrir y con cada cambio. Un tipo desconocido se lee como
+`contents`. Migración 18 → 19 aditiva; una app anterior perdería el
+índice al guardar (aviso `newerSchema`). Probado en `project.spec.ts`.
+
+### Esquema 18 (ADR-0018: cajas de Ejemplo y Problemas)
 
 Nodo de bloque nuevo `<div data-textbook-box="example|problems"
 data-box-id="<uuid>" data-box-title="…">` que contiene bloques comunes
