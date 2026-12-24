@@ -177,6 +177,13 @@ export const en: Messages = {
     empty: "(empty note)",
     label: (n: number, text: string) => `Note ${n}: ${text}`,
     unavailable: "Place the cursor in text",
+    format: "Note formatting",
+    bold: "Bold",
+    italic: "Italic",
+    subscript: "Subscript",
+    superscript: "Superscript",
+    equation: "Equation",
+    formatHint: "Shortcuts: Ctrl+B, Ctrl+I, Ctrl+, (subscript), Ctrl+. (superscript).",
   },
 
   references: {
@@ -199,7 +206,7 @@ export const en: Messages = {
     group: "Columns",
     insert: "Two columns",
     section: "Two columns",
-    hint: "The content is split into two balanced columns. The block stays on one page.",
+    hint: "The content is split into two balanced columns; if it does not fit, it continues on the next page.",
     remove: "Back to one column",
     unavailable: "Already in two columns",
   },

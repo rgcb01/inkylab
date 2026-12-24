@@ -26,7 +26,17 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 20, ADR-0020: notas al pie, citas, dos columnas)
+### Esquema actual (versión 21, ADR-0021: notas al pie con formato)
+
+El texto de una nota al pie es contenido con formato (negrita, cursiva,
+subíndice, superíndice, ecuaciones en línea):
+`<sup data-footnote-id="<uuid>"><span class="footnote-body">Ver
+<strong>Çengel</strong> y <span data-math-inline data-latex="…"></span></span></sup>`.
+Un archivo del esquema 20, con el texto en `data-footnote-text`, se lee
+como texto plano y se guarda en la forma nueva. Probado en
+`project.spec.ts` ("esquema 20" y "esquema 21").
+
+### Esquema 20 (ADR-0020: notas al pie, citas, dos columnas)
 
 Cuatro elementos nuevos, todos aditivos (migración 19 → 20 sin cambios;
 una app anterior los perdería al guardar, por eso avisa `newerSchema`):

@@ -1,11 +1,17 @@
 import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
-import type { EditorView } from "@tiptap/pm/view";
+import type { Decoration, EditorView } from "@tiptap/pm/view";
 import { m } from "$lib/i18n/index.svelte";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { numberingOf, referenceLabel } from "./numbering";
-import { onLayoutChange, requestRelayout } from "./pagination";
+import {
+  applySubBreaks,
+  onLayoutChange,
+  requestRelayout,
+  subBreaksOf,
+  type SubBreak,
+} from "./pagination";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 
 /**
@@ -156,8 +162,16 @@ function pageOf(view: EditorView, pos: number, sheetTops: number[]): number | nu
   return page;
 }
 
-function createIndexView({ node: initialNode, view, editor }: NodeViewRendererProps) {
+function createIndexView({
+  node: initialNode,
+  view,
+  editor,
+  decorations: initialDecorations,
+}: NodeViewRendererProps) {
   let node = initialNode;
+  // Cortes de página entre entradas (un índice largo sigue en la hoja
+  // siguiente, ADR-0021): los manda la paginación en una decoración.
+  let subBreaks: SubBreak[] = subBreaksOf(initialDecorations);
   const dom = document.createElement("div");
   dom.className = "document-index";
   dom.setAttribute("data-document-index", String(node.attrs.kind));
@@ -199,6 +213,7 @@ function createIndexView({ node: initialNode, view, editor }: NodeViewRendererPr
       ...entries.map((e, i) => {
         const li = document.createElement("li");
         li.className = `document-index-entry document-index-level-${e.level}`;
+        li.setAttribute("data-page-unit", "");
         const button = document.createElement("button");
         button.type = "button";
         button.className = "document-index-link";
@@ -226,6 +241,7 @@ function createIndexView({ node: initialNode, view, editor }: NodeViewRendererPr
         return li;
       }),
     );
+    applySubBreaks(list, subBreaks);
     // Otro número de entradas cambia el alto del índice: repaginar.
     if (entries.length !== count) {
       count = entries.length;
@@ -257,11 +273,15 @@ function createIndexView({ node: initialNode, view, editor }: NodeViewRendererPr
 
   return {
     dom,
-    update(updated: PMNode) {
+    update(updated: PMNode, decorations: readonly Decoration[]) {
       if (updated.type !== node.type) return false;
-      node = updated;
-      signature = "";
-      refresh();
+      subBreaks = subBreaksOf(decorations);
+      applySubBreaks(list, subBreaks);
+      if (updated !== node) {
+        node = updated;
+        signature = "";
+        refresh();
+      }
       return true;
     },
     // Los botones del índice son de la página, no del editor.

@@ -151,7 +151,13 @@
           {#if sheet.footnotes.length}
             <div class="page-footnotes">
               {#each sheet.footnotes as note (note.number)}
-                <div class="page-footnote"><sup>{note.number}</sup> {note.text}</div>
+                <!-- note.html sale de footnoteHtml: el serializado del esquema
+                     del documento (texto escapado), no HTML del usuario. -->
+                <div class="page-footnote">
+                  <sup>{note.number}</sup>
+                  <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                  {@html note.html}
+                </div>
               {/each}
             </div>
           {/if}
@@ -582,6 +588,10 @@
     line-height: 0;
   }
   /* Número volado en el texto: lo pone una decoración (no se guarda). */
+  /* Ecuaciones en el texto de una nota (math-span de MathLive). */
+  .editor-slot :global(.page-footnote math-span) {
+    font-size: 1em;
+  }
   .editor-slot :global(.tiptap sup.footnote-ref) {
     font-size: 0.7em;
     line-height: 0;
@@ -638,20 +648,32 @@
     outline: 1px solid var(--document-accent);
   }
 
-  /* Dos columnas (ADR-0020): parejas, con medianil de 8 mm. */
+  /* Dos columnas (ADR-0020, ADR-0021): cada bloque mide media columna y
+     la paginación (pagination.ts::layoutColumns) decide en qué columna va
+     en cada hoja: la derecha sube con un margen negativo (--col-mt) y el
+     último de cada hoja lleva el margen que falta (--col-extra). Así un
+     tramo largo sigue en la hoja siguiente, cosa que las columnas de CSS
+     no hacen en pantalla. `row-gap` no separa nada (no es grilla): es el
+     espacio entre bloques, que la paginación lee de aquí. */
   .editor-slot :global(.tiptap .two-columns) {
-    column-count: 2;
-    column-gap: 8mm;
-    column-fill: balance;
+    --col-gap: 0.5em;
+    display: flow-root;
+    row-gap: var(--col-gap);
     margin: 0.5em 0;
     outline: 1px dashed transparent;
+  }
+  .editor-slot :global(.tiptap .two-columns > *) {
+    box-sizing: border-box;
+    width: calc(50% - 4mm);
+    margin-top: var(--col-mt, 0px) !important;
+    margin-bottom: calc(var(--col-gap) + var(--col-extra, 0px)) !important;
+  }
+  .editor-slot :global(.tiptap .two-columns > .col-right) {
+    margin-left: calc(50% + 4mm);
   }
   .editor-slot :global(.tiptap .two-columns:focus-within) {
     outline-color: var(--document-page-border);
     outline-offset: 2mm;
-  }
-  .editor-slot :global(.tiptap .two-columns > :first-child) {
-    margin-top: 0;
   }
 
   .editor-slot :global(.tiptap .document-index-sr) {

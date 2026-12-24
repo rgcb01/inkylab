@@ -1,3 +1,4 @@
+import { footnoteList } from "./footnote";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
@@ -134,7 +135,7 @@ export type SheetBox = {
 };
 
 /** Una nota al pie tal como la dibuja su hoja. */
-export type SheetFootnote = { number: number; text: string };
+export type SheetFootnote = { number: number; html: string };
 
 /** `startsPage`: la unidad pasa a la hoja siguiente (corte real). Falso
     cuando solo se rellena hasta el margen superior de la hoja en la que ya
@@ -146,11 +147,60 @@ export type PageBreak = {
   pos: number;
   pad: number;
   startsPage: boolean;
+  /** Parte interna (desde 1) de un nodo que se parte por dentro, como las
+      entradas de un índice (ver `SubBreak`). Ausente: el nodo mismo. */
+  sub?: number;
+  /** Bloque dentro de un tramo a dos columnas (ADR-0021): en qué columna
+      va y cuánto margen lleva (ver `layoutColumns`). Una entrada con solo
+      esto (sin relleno) no es un corte. */
+  col?: ColumnPlacement;
   line?: LineInfo;
   /** Fila de encabezado a repetir (clon visual) justo antes de esta, si
       rompe aquí (ver `Structure::units::tableHeaderPos`). */
   tableHeaderPos?: number;
 };
+
+/**
+ * Corte dentro de un nodo átomo que se parte por dentro (ADR-0021): su
+ * vista marca cada parte con `data-page-unit` y recibe los cortes en el
+ * `spec.subBreaks` de una decoración de nodo; aplica a la parte `index`
+ * (contada entre las marcadas, desde 0) las mismas clases y relleno que
+ * cualquier unidad (`applySubBreaks`).
+ */
+export type SubBreak = { index: number; pad: number; startsPage: boolean };
+
+/** Aplica a las partes marcadas de `root` los cortes que le tocan. */
+export function applySubBreaks(root: HTMLElement, breaks: readonly SubBreak[]) {
+  const parts = root.querySelectorAll<HTMLElement>("[data-page-unit]");
+  const byIndex = new Map(breaks.map((b) => [b.index, b]));
+  parts.forEach((part, i) => {
+    const b = byIndex.get(i);
+    part.classList.toggle("page-start", !!b);
+    part.classList.toggle("page-start-break", !!b?.startsPage);
+    if (b) part.style.setProperty("--page-break-pad", `${b.pad.toFixed(2)}px`);
+    else part.style.removeProperty("--page-break-pad");
+  });
+}
+
+/** Cortes internos que lleva una lista de decoraciones de un nodo. */
+export function subBreaksOf(decorations: readonly Decoration[]): SubBreak[] {
+  for (const d of decorations) {
+    const spec = d.spec as { subBreaks?: SubBreak[] };
+    if (spec.subBreaks) return spec.subBreaks;
+  }
+  return [];
+}
+
+/**
+ * Lugar de un bloque dentro de un tramo a dos columnas (ADR-0021). Todos
+ * miden media columna de ancho y van uno debajo del otro (columna
+ * izquierda); los de la columna derecha llevan `right` y el primero de
+ * ellos sube con un margen negativo (`marginTop`) hasta la altura del
+ * primero de la izquierda. `extra`: margen de más debajo del último bloque
+ * de un tramo de hoja, para que lo que sigue quede debajo de la columna
+ * más alta.
+ */
+export type ColumnPlacement = { right: boolean; marginTop: number; extra: number };
 
 /** Metadatos de una unidad que es una línea dentro de un párrafo más largo
     que una línea (M05, partir párrafos). `index`/`count`: posición dentro
@@ -185,6 +235,12 @@ export type LayoutUnit = {
   line?: LineInfo;
   /** Ver `Structure::units::tableHeaderPos`. */
   tableHeaderPos?: number;
+  /** Ver `PageBreak::sub`. */
+  sub?: number;
+  /** Tramo a dos columnas (ADR-0021): posición y alto natural (sin
+      relleno de corte) de cada bloque, y el espacio entre bloques. Con
+      esto, `height - currentPad` es el alto de los bloques apilados. */
+  columns?: { childPos: number[]; heights: number[]; gap: number };
   /** Alto (px sin zoom) del clon del encabezado YA renderizado justo antes
       de esta unidad (si lo hay esta pasada) — no es el relleno de ESTA
       unidad (no tiene relleno propio, ver el comentario de módulo), es
@@ -246,7 +302,10 @@ export function computePageLayout(
   const contentBottom = (p: number, extraNotes = 0) => {
     const notes = (noteHeight[p] ?? 0) + extraNotes;
     return (
-      sheets[p].top + sheets[p].heightPx - sheets[p].marginPx - (notes > 0 ? notes + footnoteSepPx : 0)
+      sheets[p].top +
+      sheets[p].heightPx -
+      sheets[p].marginPx -
+      (notes > 0 ? notes + footnoteSepPx : 0)
     );
   };
 
@@ -299,7 +358,9 @@ export function computePageLayout(
       // Cayó en el margen superior (tras una unidad que sobresale).
       pad = contentTop(page) - top;
     } else if (top > contentTop(page) + EPS) {
-      const bottom = top + height;
+      // Un tramo a dos columnas se parte entre sus bloques: basta con que
+      // quepa el primero para empezar en esta hoja.
+      const bottom = top + (u.columns ? (u.columns.heights[0] ?? 0) : height);
       // Con sus notas al pie: si el renglón y sus notas no caben en esta
       // hoja, pasan juntos a la siguiente.
       const overflows = bottom > contentBottom(page, notesHere) + EPS;
@@ -312,15 +373,43 @@ export function computePageLayout(
       }
     }
     if (pad > EPS || startsPage) {
-      breaks.push({ pos: u.pos, pad, startsPage, line: u.line, tableHeaderPos: u.tableHeaderPos });
+      breaks.push({
+        pos: u.pos,
+        pad,
+        startsPage,
+        line: u.line,
+        tableHeaderPos: u.tableHeaderPos,
+        sub: u.sub,
+      });
       const insertsHeaderWidget = startsPage && u.tableHeaderPos !== undefined;
       added += insertsHeaderWidget ? pad + (heightByPos.get(u.tableHeaderPos!) ?? 0) : pad;
+    }
+    if (u.columns) {
+      const total = layoutColumns(
+        u.columns,
+        top + pad,
+        () => {
+          push(sheets[page].sec);
+          page = sheets.length - 1;
+          return contentTop(page);
+        },
+        (first) => contentBottom(page, first ? notesHere : 0),
+        breaks,
+      );
+      added += total - height;
+      lastBottom = top + pad + total;
+      placed += 1;
+      if (u.notes?.length) {
+        noteHeight[page] = (noteHeight[page] ?? 0) + notesHere;
+        sheets[page].footnotes.push(...u.notes.map(({ number, html }) => ({ number, html })));
+      }
+      continue;
     }
     lastBottom = top + pad + height;
     placed += 1;
     if (u.notes?.length) {
       noteHeight[page] = (noteHeight[page] ?? 0) + notesHere;
-      sheets[page].footnotes.push(...u.notes.map(({ number, text }) => ({ number, text })));
+      sheets[page].footnotes.push(...u.notes.map(({ number, html }) => ({ number, html })));
     }
   }
   // Lo que sobresale de la última hoja ocupa hojas de su misma sección.
@@ -333,12 +422,79 @@ export function computePageLayout(
   return { breaks, pageCount: sheets.length, sheets };
 }
 
+/**
+ * Reparte un tramo a dos columnas (ADR-0021) desde `y`: en cada hoja, la
+ * mayor cantidad de bloques que quepan en dos columnas parejas (la
+ * izquierda igual o más alta); lo que no cabe sigue en la hoja siguiente
+ * (`nextPage` la crea y devuelve dónde empieza el texto). Un bloque no se
+ * parte. Escribe en `breaks` el lugar de cada bloque y los cortes; devuelve
+ * el alto total del tramo, cortes incluidos.
+ */
+function layoutColumns(
+  c: NonNullable<LayoutUnit["columns"]>,
+  y: number,
+  nextPage: () => number,
+  bottomOf: (first: boolean) => number,
+  breaks: PageBreak[],
+): number {
+  const n = c.heights.length;
+  const outer = c.heights.map((h) => h + c.gap);
+  const sum = (a: number, b: number) => outer.slice(a, b).reduce((acc, h) => acc + h, 0);
+  // División pareja de los bloques [a, b): dónde empieza la derecha (b si
+  // va todo a la izquierda) y el alto de la columna más alta.
+  const balance = (a: number, b: number) => {
+    let best = { m: b, h: sum(a, b) };
+    for (let m = b - 1; m > a; m--) {
+      const left = sum(a, m);
+      const right = sum(m, b);
+      if (left + EPS < right) break;
+      const h = Math.max(left, right);
+      if (h < best.h - EPS) best = { m, h };
+    }
+    return best;
+  };
+  const place: { pad: number; startsPage: boolean; col: ColumnPlacement }[] = c.heights.map(() => ({
+    pad: 0,
+    startsPage: false,
+    col: { right: false, marginTop: 0, extra: 0 },
+  }));
+  let total = 0;
+  let i = 0;
+  let first = true;
+  while (i < n) {
+    const avail = bottomOf(first) - y;
+    let k = i + 1;
+    while (k < n && balance(i, k + 1).h <= avail + EPS) k++;
+    const { m, h } = balance(i, k);
+    for (let j = m; j < k; j++) place[j].col.right = true;
+    if (m < k) place[m].col.marginTop = -sum(i, m);
+    place[k - 1].col.extra = h - (m < k ? sum(m, k) : sum(i, m));
+    y += h;
+    total += h;
+    i = k;
+    first = false;
+    if (i < n) {
+      const pad = nextPage() - y;
+      place[i].pad = pad;
+      place[i].startsPage = true;
+      y += pad;
+      total += pad;
+    }
+  }
+  place.forEach((p, j) => breaks.push({ pos: c.childPos[j], ...p }));
+  return total;
+}
+
 function sameBreaks(a: PageBreak[], b: PageBreak[]): boolean {
   return (
     a.length === b.length &&
     a.every(
       (x, i) =>
-        x.pos === b[i].pos && x.startsPage === b[i].startsPage && Math.abs(x.pad - b[i].pad) < EPS,
+        x.pos === b[i].pos &&
+        x.sub === b[i].sub &&
+        JSON.stringify(x.col) === JSON.stringify(b[i].col) &&
+        x.startsPage === b[i].startsPage &&
+        Math.abs(x.pad - b[i].pad) < EPS,
     )
   );
 }
@@ -413,11 +569,27 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
   // salto de papel tiene que ocurrir ANTES del encabezado repetido, no
   // entre el encabezado y su primera fila.
   const tableHeaderDecos: Decoration[] = [];
+  const subByPos = new Map<number, SubBreak[]>();
   for (const b of breaks) {
+    if (b.sub) {
+      const arr = subByPos.get(b.pos) ?? [];
+      arr.push({ index: b.sub, pad: b.pad, startsPage: b.startsPage });
+      subByPos.set(b.pos, arr);
+      continue;
+    }
     // Las de línea ya se decoraron arriba, agrupadas; la primera línea de
     // un párrafo (sin `line`, o índice 0) es una unidad normal: el párrafo
     // entero pasa a la hoja siguiente, igual que un párrafo corto.
     if (b.line && b.line.index > 0) continue;
+    if (b.col) {
+      const e = at(b.pos);
+      if (b.col.right) e.cls.push("col-right");
+      e.style.push(
+        `--col-mt: ${b.col.marginTop.toFixed(2)}px`,
+        `--col-extra: ${b.col.extra.toFixed(2)}px`,
+      );
+      if (b.pad <= EPS && !b.startsPage) continue;
+    }
     const isTableContinuation = b.startsPage && b.tableHeaderPos !== undefined;
     if (!isTableContinuation) {
       const e = at(b.pos);
@@ -461,12 +633,20 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
   for (const [pos, e] of byPos) {
     const node = doc.nodeAt(pos);
     if (!node) continue;
+    const subBreaks = subByPos.get(pos);
+    subByPos.delete(pos);
     decos.push(
-      Decoration.node(pos, pos + node.nodeSize, {
-        class: e.cls.join(" "),
-        style: e.style.join("; "),
-      }),
+      Decoration.node(
+        pos,
+        pos + node.nodeSize,
+        { class: e.cls.join(" "), style: e.style.join("; ") },
+        subBreaks ? { subBreaks } : undefined,
+      ),
     );
+  }
+  for (const [pos, subBreaks] of subByPos) {
+    const node = doc.nodeAt(pos);
+    if (node) decos.push(Decoration.node(pos, pos + node.nodeSize, {}, { subBreaks }));
   }
   return DecorationSet.create(doc, decos);
 }
@@ -489,12 +669,19 @@ type Structure = {
         del encabezado más el primer bloque (o problema), no el de la
         caja entera, cuyo resto son unidades propias. */
     boxHead?: boolean;
+    /** Nodo átomo que se parte por dentro (ver `SubBreak`): un índice. */
+    inner?: boolean;
+    /** Tramo a dos columnas (ADR-0021). */
+    columns?: boolean;
   }[];
   /** Nodos de primer nivel con su sección. */
   blocks: { pos: number; sec: number }[];
   /** Formato propio de cada sección; la 0 (implícita) no fija nada. */
   sections: (PageFormatOverrides | null)[];
 };
+
+/** Átomos que se parten por dentro (ADR-0021). */
+const INNER_UNIT_NODES = new Set(["documentIndex"]);
 
 function collectStructure(state: EditorState): Structure {
   const units: Structure["units"] = [];
@@ -573,7 +760,14 @@ function collectStructure(state: EditorState): Structure {
       });
       return;
     }
-    units.push({ pos: offset, forced: forceNext, sec, paragraph: node.type.name === "paragraph" });
+    units.push({
+      pos: offset,
+      forced: forceNext,
+      sec,
+      paragraph: node.type.name === "paragraph",
+      inner: INNER_UNIT_NODES.has(node.type.name) || undefined,
+      columns: node.type.name === "columns" || undefined,
+    });
     forceNext = node.type.name === "pageBreak";
   });
   return { units, blocks, sections };
@@ -763,7 +957,7 @@ function footnoteMeter(view: EditorView, scale: number) {
       return b.getBoundingClientRect().height / scale;
     },
     height(note: SheetFootnote, widthPx: number): number {
-      const key = `${widthPx}|${note.number}|${note.text}`;
+      const key = `${widthPx}|${note.number}|${note.html}`;
       const known = cache.get(key);
       if (known !== undefined) return known;
       const b = ensure();
@@ -774,7 +968,10 @@ function footnoteMeter(view: EditorView, scale: number) {
       item.className = "page-footnote";
       const sup = document.createElement("sup");
       sup.textContent = String(note.number);
-      item.append(sup, ` ${note.text}`);
+      const body = document.createElement("span");
+      // HTML que sale de `footnoteHtml` (serializado del esquema).
+      body.innerHTML = note.html;
+      item.append(sup, " ", body);
       b.replaceChildren(item);
       const h = (b.getBoundingClientRect().height - empty) / scale;
       b.replaceChildren();
@@ -785,15 +982,6 @@ function footnoteMeter(view: EditorView, scale: number) {
       box?.remove();
     },
   };
-}
-
-/** Marcas de nota al pie del documento, con su posición, en orden. */
-function footnoteMarks(view: EditorView): (SheetFootnote & { pos: number })[] {
-  return [...view.dom.querySelectorAll<HTMLElement>("[data-footnote-text]")].map((mark) => ({
-    pos: view.posAtDOM(mark, 0),
-    number: Number(mark.getAttribute("data-footnote-number") ?? 0),
-    text: mark.getAttribute("data-footnote-text") ?? "",
-  }));
 }
 
 /**
@@ -815,8 +1003,8 @@ function assignNotes(
     while (k < marks.length && marks[k].pos < u.pos) k++;
     const mine: NonNullable<LayoutUnit["notes"]> = [];
     while (k < marks.length && marks[k].pos < end) {
-      const { number, text } = marks[k++];
-      mine.push({ number, text, height: heightOf({ number, text }, u.sec ?? 0) });
+      const { number, html } = marks[k++];
+      mine.push({ number, html, height: heightOf({ number, html }, u.sec ?? 0) });
     }
     if (mine.length) u.notes = mine;
   }
@@ -848,13 +1036,14 @@ function measureWith(
   sc: NonNullable<ReturnType<typeof scaleOf>>,
   meter: ReturnType<typeof footnoteMeter>,
 ): PageLayout | null {
-  const pads = new Map(breaks.map((b) => [b.pos, b.pad]));
+  const padKey = (pos: number, sub?: number) => `${pos}|${sub ?? 0}`;
+  const pads = new Map(breaks.map((b) => [padKey(b.pos, b.sub), b.pad]));
   const units: LayoutUnit[] = [];
   const textWidth = (sec: number) => {
     const g = geos[sec] ?? geos[0];
     return g.pageWidthPx - 2 * g.marginPx;
   };
-  const marks = footnoteMarks(view);
+  const marks = footnoteList(view.state.doc);
   for (const u of s.units) {
     const el = view.nodeDOM(u.pos);
     if (!(el instanceof HTMLElement)) continue;
@@ -880,7 +1069,7 @@ function measureWith(
             // la 46), no esto. La primera línea sigue la regla normal (es
             // el propio nodo del párrafo, con su padding-top real si lo
             // tiene).
-            currentPad: isFirst ? (pads.get(pos) ?? 0) : 0,
+            currentPad: isFirst ? (pads.get(padKey(pos)) ?? 0) : 0,
             forced: isFirst ? u.forced : false,
             sec: u.sec,
             line,
@@ -904,6 +1093,62 @@ function measureWith(
           ? prev.getBoundingClientRect().height / sc.scale
           : 0;
     }
+    // Tramo a dos columnas: el alto natural de cada bloque (sin su relleno
+    // de corte); `layoutColumns` los reparte.
+    if (u.columns) {
+      const node = view.state.doc.nodeAt(u.pos);
+      const childPos: number[] = [];
+      const heights: number[] = [];
+      node?.forEach((_child, offset) => {
+        const p = u.pos + 1 + offset;
+        const ce = view.nodeDOM(p);
+        if (!(ce instanceof HTMLElement)) return;
+        childPos.push(p);
+        heights.push(ce.getBoundingClientRect().height / sc.scale - (pads.get(padKey(p)) ?? 0));
+      });
+      // El espacio entre bloques: `row-gap` del tramo (lo usa su CSS).
+      const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
+      const stacked = heights.reduce((acc, h) => acc + h + gap, 0);
+      if (childPos.length) {
+        units.push({
+          pos: u.pos,
+          top: (r.top - sc.rect.top) / sc.scale,
+          height: r.height / sc.scale,
+          currentPad: r.height / sc.scale - stacked,
+          forced: u.forced,
+          sec: u.sec,
+          columns: { childPos, heights, gap },
+        });
+        continue;
+      }
+    }
+    // Átomo que se parte por dentro: la primera unidad es el nodo hasta el
+    // final de su primera parte (el título no se separa de lo primero);
+    // cada parte siguiente es su propia unidad.
+    const parts = u.inner ? el.querySelectorAll<HTMLElement>("[data-page-unit]") : null;
+    if (parts && parts.length > 1) {
+      units.push({
+        pos: u.pos,
+        top: (r.top - sc.rect.top) / sc.scale,
+        height: (parts[0].getBoundingClientRect().bottom - r.top) / sc.scale,
+        currentPad: pads.get(padKey(u.pos)) ?? 0,
+        forced: u.forced,
+        sec: u.sec,
+      });
+      for (let i = 1; i < parts.length; i++) {
+        const pr = parts[i].getBoundingClientRect();
+        units.push({
+          pos: u.pos,
+          sub: i,
+          top: (pr.top - sc.rect.top) / sc.scale,
+          height: pr.height / sc.scale,
+          currentPad: pads.get(padKey(u.pos, i)) ?? 0,
+          forced: false,
+          sec: u.sec,
+        });
+      }
+      continue;
+    }
     let height = r.height;
     if (u.boxHead) {
       let first = el.firstElementChild;
@@ -915,7 +1160,7 @@ function measureWith(
       pos: u.pos,
       top: (r.top - sc.rect.top) / sc.scale,
       height: height / sc.scale,
-      currentPad: u.tableHeaderPos !== undefined ? 0 : (pads.get(u.pos) ?? 0),
+      currentPad: u.tableHeaderPos !== undefined ? 0 : (pads.get(padKey(u.pos)) ?? 0),
       forced: u.forced,
       sec: u.sec,
       tableHeaderPos: u.tableHeaderPos,

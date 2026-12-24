@@ -184,6 +184,13 @@ export const es = {
     empty: "(nota vacía)",
     label: (n: number, text: string) => `Nota ${n}: ${text}`,
     unavailable: "Poné el cursor en el texto",
+    format: "Formato de la nota",
+    bold: "Negrita",
+    italic: "Cursiva",
+    subscript: "Subíndice",
+    superscript: "Superíndice",
+    equation: "Ecuación",
+    formatHint: "Atajos: Ctrl+B, Ctrl+I, Ctrl+, (subíndice), Ctrl+. (superíndice).",
   },
 
   references: {
@@ -206,7 +213,7 @@ export const es = {
     group: "Columnas",
     insert: "Dos columnas",
     section: "Dos columnas",
-    hint: "El contenido se reparte en dos columnas parejas. El tramo va entero en una hoja.",
+    hint: "El contenido se reparte en dos columnas parejas; si no cabe, sigue en la hoja siguiente.",
     remove: "Volver a una columna",
     unavailable: "Ya está a dos columnas",
   },

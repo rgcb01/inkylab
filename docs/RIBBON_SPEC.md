@@ -93,9 +93,9 @@ español).
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Quitar) |
 | Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado |
 | | Saltos (8) | Salto de página, Página nueva |
-| | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; ADR-0020) |
+| | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; sigue en la hoja siguiente si no cabe; ADR-0020, ADR-0021) |
 | Referencias (R) | Índices (9) | Índices (menú: Contenido, Índice de figuras, Índice de tablas; ADR-0019) |
-| | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector; ADR-0020) |
+| | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector, con formato y ecuaciones; ADR-0020, ADR-0021) |
 | | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020) |
 | | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; ADR-0017) |
 | Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque |

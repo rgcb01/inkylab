@@ -48,7 +48,9 @@
   import { circuitContext } from "./circuitContext.svelte";
   import { numberTargetOf, numberingOf, referenceLabel, setNumberAttrs } from "./numbering";
   import { boxAt, setBoxTitle, unwrapBox } from "./textbookBox";
-  import { selectedFootnote, setFootnoteText, FOOTNOTE_MAX } from "./footnote";
+  import { selectedFootnote, setFootnoteContent } from "./footnote";
+  import FootnoteEditor from "./FootnoteEditor.svelte";
+  import type { JSONContent } from "@tiptap/core";
   import { columnsAt, unwrapColumns } from "./columns";
   import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
   import {
@@ -167,7 +169,13 @@
     const editor = activeEditorState.editor;
     if (!editor) return null;
     const found = selectedFootnote(editor.state);
-    return found ? { number: found.number, text: String(found.node.attrs.text ?? "") } : null;
+    return found
+      ? {
+          id: String(found.node.attrs.id ?? ""),
+          number: found.number,
+          content: (found.node.content.toJSON() ?? []) as JSONContent[],
+        }
+      : null;
   });
   const inColumns = $derived.by(() => {
     void activeEditorState.version;
@@ -834,21 +842,21 @@
     {#if footnote}
       {@const f = footnote}
       <InspectorSection title={m.footnotes.section(f.number)}>
-        <PropertyField label={m.footnotes.text} for="inspector-footnote-text">
-          <TextInput
-            id="inspector-footnote-text"
-            compact
-            rows={3}
-            ariaLabel={m.footnotes.text}
-            bind:value={
-              () => f.text,
-              (v) => {
+        <!-- A lo ancho del panel (no en la fila etiqueta–valor): es un texto. -->
+        <div class="inspector-stacked">
+          <span class="inspector-stacked-label">{m.footnotes.text}</span>
+          {#key f.id}
+            <FootnoteEditor
+              id="inspector-footnote-text"
+              content={f.content}
+              onchange={(content) => {
                 const editor = activeEditorState.editor;
-                if (editor) setFootnoteText(editor.view, v.slice(0, FOOTNOTE_MAX));
-              }
-            }
-          />
-        </PropertyField>
+                if (editor) setFootnoteContent(editor.view, content);
+              }}
+            />
+          {/key}
+        </div>
+        <p class="inspector-hint">{m.footnotes.formatHint}</p>
         <p class="inspector-hint">{m.footnotes.hint}</p>
       </InspectorSection>
     {/if}
@@ -1312,6 +1320,16 @@
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-1) 0 var(--space-2);
+  }
+  .inspector-stacked {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-1) 0;
+  }
+  .inspector-stacked-label {
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
   }
   .inspector-actions {
     display: flex;

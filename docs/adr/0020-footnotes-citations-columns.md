@@ -2,7 +2,10 @@
 
 ## Estado
 
-Aceptada (2026-12-24). Primera porción hecha.
+Aceptada (2026-12-24). Primera porción hecha. ADR-0021 reemplaza dos
+puntos de esta: el texto de la nota es contenido con formato (no un
+atributo de texto plano) y las dos columnas se arman a mano para seguir
+en la hoja siguiente.
 
 ## Contexto
 

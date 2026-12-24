@@ -6,6 +6,16 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-24): índices y dos columnas que siguen en la
+hoja siguiente, notas al pie con formato (ADR-0021).** Esquema 20 → 21.
+Verificado: `references.spec.ts` 7/7, `document-index.spec.ts` 5/5,
+`project.spec.ts` con esquema 21, pruebas de paginación, impresión,
+tablas, cajas, numeración y teclas, `svelte-check` 0 errores, `cargo
+test` del core, inspección visual (columnas en dos hojas en pantalla y en
+PDF, nota con negrita, subíndice y ecuación, Inspector). Suite completa 693/700: fallan las 6 de galería (sin capturas de referencia Linux, como siempre) y 1 de circuitos que pasa 3/3 sola (carrera, sin relación).
+**Siguiente sugerido:** notas al final del capítulo, citas autor-año,
+números de página romanos para el frente del libro.
+
 **Última porción (2026-12-24): notas al pie, bibliografía con citas y
 dos columnas (ADR-0020).** Pestaña nueva Referencias (Índices, Nota al
 pie, Cita, Bibliografía, Referencia cruzada); Dos columnas en

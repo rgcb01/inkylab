@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 20;
+pub const FILE_SCHEMA_VERSION: u32 = 21;
 
 pub mod circuit;
 pub mod contract;
@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_20_since_footnotes_and_citations() {
+    fn file_schema_version_is_21_since_formatted_footnotes() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -74,7 +74,9 @@ mod tests {
         // 19 → 20 (ADR-0020): notas al pie (`sup[data-footnote-id]`),
         // bibliografía (`div[data-bibliography]`), citas (`span[data-cite]`)
         // y dos columnas (`div[data-columns]`); una app anterior las perdería.
-        assert_eq!(FILE_SCHEMA_VERSION, 20);
+        // 20 → 21 (ADR-0021): el texto de la nota al pie es contenido con
+        // formato (`<span class="footnote-body">`), no `data-footnote-text`.
+        assert_eq!(FILE_SCHEMA_VERSION, 21);
     }
 
     #[test]

@@ -1440,7 +1440,7 @@ function registerRibbonRefinementCommands() {
       window.getSelection()?.removeAllRanges();
       if (!editor?.commands.insertFootnote()) return;
       requestAnimationFrame(() =>
-        document.querySelector<HTMLTextAreaElement>("#inspector-footnote-text")?.focus(),
+        document.querySelector<HTMLElement>("#inspector-footnote-text")?.focus(),
       );
     },
   });

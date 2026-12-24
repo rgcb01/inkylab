@@ -146,6 +146,10 @@ test("un Ejemplo se cita con referencia cruzada", async ({ page }) => {
 });
 
 test("una caja larga sigue en la hoja siguiente con su encabezado arriba", async ({ page }) => {
+  // Escribe una caja de más de una hoja, tecla por tecla: tarda de 20 a
+  // 30 s según la máquina (medido antes y después de ADR-0021), al borde
+  // del límite por defecto.
+  test.setTimeout(60_000);
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();

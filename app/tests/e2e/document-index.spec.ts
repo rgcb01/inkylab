@@ -137,6 +137,48 @@ test("la raya de un capítulo empieza con él en su hoja nueva", async ({ page }
   expect(rule).toBeGreaterThan(sheet2);
 });
 
+// ADR-0021: un índice más largo que una hoja sigue en la siguiente,
+// partido entre dos entradas, con las entradas fuera del margen de abajo.
+test("un índice largo sigue en la hoja siguiente", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertIndex(page, "Contenido");
+  await toEnd(page);
+  for (let i = 1; i <= 50; i++) {
+    await page.keyboard.press("Control+Alt+1");
+    await page.keyboard.type(`Título ${i}`);
+    await page.keyboard.press("Enter");
+  }
+  await expect(entries(page)).toHaveCount(50);
+  const index = editor(page).locator(".document-index");
+  // Una entrada empieza hoja (y solo esa lleva el corte).
+  await expect(index.locator("li.page-start-break")).toHaveCount(1);
+  const layout = await slot(page).evaluate((root) => {
+    const sheets = [...root.querySelectorAll<HTMLElement>(".page-sheet")].map((s) => {
+      const r = s.getBoundingClientRect();
+      const margin = parseFloat(getComputedStyle(s).getPropertyValue("--sheet-margin"));
+      return { top: r.top, textBottom: r.bottom - margin, textTop: r.top + margin };
+    });
+    const items = [...root.querySelectorAll<HTMLElement>(".document-index-entry")].map((li) => {
+      const r = li.getBoundingClientRect();
+      const top = r.top + parseFloat(getComputedStyle(li).paddingTop);
+      const sheet = sheets.findLastIndex((s) => s.top <= top + 1);
+      return { top, bottom: r.bottom, sheet };
+    });
+    return { sheets, items };
+  });
+  const onSheet = (n: number) => layout.items.filter((it) => it.sheet === n);
+  expect(onSheet(0).length).toBeGreaterThan(10);
+  expect(onSheet(1).length).toBeGreaterThan(0);
+  // Ninguna entrada en el margen de abajo de su hoja.
+  for (const it of layout.items)
+    expect(it.bottom).toBeLessThanOrEqual(layout.sheets[it.sheet].textBottom + 1);
+  // La primera entrada de la hoja 2 empieza en su margen de arriba.
+  const first2 = onSheet(1)[0];
+  expect(Math.abs(first2.top - layout.sheets[1].textTop)).toBeLessThan(2);
+});
+
 test("un índice pasa axe", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);

@@ -75,6 +75,59 @@ test("la nota al pie se numera sola y su texto sale al pie de su hoja", async ({
     .toEqual([["1 Nota del primero.", "2 Nota del segundo."]]);
 });
 
+// ADR-0021: el texto de la nota con formato y ecuaciones, desde el Inspector.
+test("la nota al pie lleva negrita, subíndice y una ecuación", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Calor");
+  await command(page, "Referencias", "Nota al pie");
+  const field = inspector(page).locator("#inspector-footnote-text");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Ver ");
+  const bold = inspector(page).getByRole("button", { name: "Negrita", exact: true });
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.type("Çengel");
+  // Ctrl+B es del editor de la nota (no del documento): la nota sigue
+  // seleccionada y la negrita se apaga.
+  await page.keyboard.press("Control+b");
+  await expect(bold).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.type(", con Q");
+  await page.keyboard.press("Control+,");
+  await page.keyboard.type("H");
+  await page.keyboard.press("Control+,");
+  await page.keyboard.type(" y ");
+  // El historial junta lo escrito con menos de medio segundo entre medio:
+  // así la ecuación queda en un paso propio de deshacer.
+  await page.waitForTimeout(700);
+  await inspector(page).getByRole("button", { name: "Ecuación", exact: true }).click();
+  await expect(field.locator("math-field")).toBeFocused();
+  await page.keyboard.type("x^2");
+
+  const note = slot(page).locator(".page-footnote");
+  await expect(note.locator("strong")).toHaveText("Çengel");
+  await expect(note.locator("sub")).toHaveText("H");
+  await expect(note.locator("math-span")).toHaveText("x^2");
+  await expect(note).toContainText("1 Ver Çengel, con QH y");
+  await page.waitForTimeout(700);
+  // Enter no parte la nota.
+  await field.locator("p").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(field.locator("p")).toHaveCount(1);
+
+  // Deshacer en el documento también deshace la nota, y el Inspector la
+  // sigue.
+  await editor(page).locator("p").first().click();
+  await page.keyboard.press("Control+z");
+  await expect(note.locator("math-span")).toHaveCount(0);
+  await expect(note.locator("strong")).toHaveText("Çengel");
+  await editor(page).locator("sup.footnote-ref").click();
+  await expect(field.locator("math-field")).toHaveCount(0);
+  await expect(field.locator("strong")).toHaveText("Çengel");
+});
+
 test("las notas reservan su alto: el texto pasa de hoja antes de pisarlas", async ({ page }) => {
   await page.goto("/");
   await newDocument(page);
@@ -210,6 +263,61 @@ test("dos columnas reparte el texto y se quita en un paso", async ({ page }) => 
   await expect(editor(page).locator(":scope > p")).toHaveCount(10);
   await page.keyboard.press("Control+z");
   await expect(cols).toHaveCount(1);
+});
+
+// ADR-0021: un tramo a dos columnas más largo que una hoja sigue en la
+// siguiente, con dos columnas parejas en cada hoja.
+test("dos columnas largas siguen en la hoja siguiente", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await command(page, "Disposición", "Dos columnas");
+  await expect(editor(page)).toBeFocused();
+  for (let i = 1; i <= 40; i++) {
+    await page.keyboard.type(`Problema ${i}. Un gas ideal se expande desde 2 bar hasta 1 bar.`);
+    if (i < 40) await page.keyboard.press("Enter");
+  }
+  const cols = editor(page).locator(".two-columns");
+  await expect(cols.locator(":scope > p")).toHaveCount(40);
+  await expect(cols.locator(":scope > p.page-start-break")).toHaveCount(1);
+  const layout = await slot(page).evaluate((root) => {
+    const sheets = [...root.querySelectorAll<HTMLElement>(".page-sheet")].map((s) => {
+      const r = s.getBoundingClientRect();
+      const margin = parseFloat(getComputedStyle(s).getPropertyValue("--sheet-margin"));
+      return { top: r.top, textTop: r.top + margin, textBottom: r.bottom - margin };
+    });
+    const ps = [...root.querySelectorAll<HTMLElement>(".two-columns > p")].map((p) => {
+      const r = p.getBoundingClientRect();
+      const top = r.top + parseFloat(getComputedStyle(p).paddingTop);
+      return {
+        top,
+        bottom: r.bottom,
+        left: r.left,
+        right: p.classList.contains("col-right"),
+        sheet: sheets.findLastIndex((s) => s.top <= top + 1),
+      };
+    });
+    return { sheets, ps };
+  });
+  for (const sheet of [0, 1]) {
+    const here = layout.ps.filter((p) => p.sheet === sheet);
+    const left = here.filter((p) => !p.right);
+    const right = here.filter((p) => p.right);
+    expect(left.length).toBeGreaterThan(0);
+    expect(right.length).toBeGreaterThan(0);
+    // Las dos columnas empiezan a la misma altura, la derecha más a la
+    // derecha, y ninguna se mete en el margen de abajo.
+    expect(Math.abs(left[0].top - right[0].top)).toBeLessThan(1);
+    expect(right[0].left).toBeGreaterThan(left[0].left + 100);
+    for (const p of here) expect(p.bottom).toBeLessThanOrEqual(layout.sheets[sheet].textBottom + 1);
+  }
+  // En la hoja 2, la izquierda empieza en el margen de arriba.
+  const first2 = layout.ps.find((p) => p.sheet === 1)!;
+  expect(Math.abs(first2.top - layout.sheets[1].textTop)).toBeLessThan(2);
+  // El orden de lectura sigue el documento: columna izquierda, luego la
+  // derecha, hoja por hoja.
+  const order = layout.ps.map((p) => `${p.sheet}${p.right ? "R" : "L"}`).join("");
+  expect(order).toMatch(/^(0L)+(0R)+(1L)+(1R)+$/);
 });
 
 test("notas, bibliografía y columnas sin problemas de accesibilidad", async ({ page }) => {
