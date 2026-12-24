@@ -175,6 +175,42 @@ export const es = {
     brokenHint: "Lo citado ya no existe o dejó de estar numerado",
   },
 
+  footnotes: {
+    insert: "Nota al pie",
+    group: "Notas al pie",
+    section: (n: number) => `Nota al pie ${n}`,
+    text: "Texto de la nota",
+    hint: "Se numera sola y su texto sale al pie de la hoja donde cae el número.",
+    empty: "(nota vacía)",
+    label: (n: number, text: string) => `Nota ${n}: ${text}`,
+    unavailable: "Poné el cursor en el texto",
+  },
+
+  references: {
+    title: "Referencias",
+    group: "Citas y bibliografía",
+    crossRefs: "Referencias cruzadas",
+    bibliography: "Bibliografía",
+    cite: "Cita",
+    citeDialog: "Insertar cita",
+    target: "Referencia",
+    citeHint: "La cita muestra el número de la referencia, [1], y se actualiza sola.",
+    insert: "Insertar",
+    emptyEntry: "(referencia vacía)",
+    bibUnavailable: "El documento ya tiene bibliografía, o el cursor no está en el texto",
+    citeUnavailable: "Hace falta una bibliografía con al menos una referencia escrita",
+    brokenHint: "La referencia citada ya no existe",
+  },
+
+  columns: {
+    group: "Columnas",
+    insert: "Dos columnas",
+    section: "Dos columnas",
+    hint: "El contenido se reparte en dos columnas parejas. El tramo va entero en una hoja.",
+    remove: "Volver a una columna",
+    unavailable: "Ya está a dos columnas",
+  },
+
   documentIndex: {
     menu: "Índices",
     contents: "Contenido",
@@ -418,6 +454,7 @@ export const es = {
       home: "I",
       insert: "N",
       layout: "D",
+      references: "R",
       math: "M",
       view: "V",
       table: "T",
@@ -430,6 +467,7 @@ export const es = {
       home: "Inicio",
       insert: "Insertar",
       layout: "Disposición",
+      references: "Referencias",
       math: "Matemáticas",
       view: "Vista",
       table: "Tabla",

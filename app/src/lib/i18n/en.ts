@@ -168,6 +168,42 @@ export const en: Messages = {
     brokenHint: "The cited item no longer exists or is no longer numbered",
   },
 
+  footnotes: {
+    insert: "Footnote",
+    group: "Footnotes",
+    section: (n: number) => `Footnote ${n}`,
+    text: "Note text",
+    hint: "Numbered automatically; its text goes at the foot of the page where the number falls.",
+    empty: "(empty note)",
+    label: (n: number, text: string) => `Note ${n}: ${text}`,
+    unavailable: "Place the cursor in text",
+  },
+
+  references: {
+    title: "References",
+    group: "Citations and bibliography",
+    crossRefs: "Cross-references",
+    bibliography: "Bibliography",
+    cite: "Citation",
+    citeDialog: "Insert citation",
+    target: "Reference",
+    citeHint: "The citation shows the reference number, [1], and updates by itself.",
+    insert: "Insert",
+    emptyEntry: "(empty reference)",
+    bibUnavailable: "The document already has a bibliography, or the cursor is not in text",
+    citeUnavailable: "A bibliography with at least one written reference is needed",
+    brokenHint: "The cited reference no longer exists",
+  },
+
+  columns: {
+    group: "Columns",
+    insert: "Two columns",
+    section: "Two columns",
+    hint: "The content is split into two balanced columns. The block stays on one page.",
+    remove: "Back to one column",
+    unavailable: "Already in two columns",
+  },
+
   documentIndex: {
     menu: "Indexes",
     contents: "Contents",
@@ -409,6 +445,7 @@ export const en: Messages = {
       home: "H",
       insert: "N",
       layout: "L",
+      references: "R",
       math: "M",
       view: "W",
       table: "T",
@@ -421,6 +458,7 @@ export const en: Messages = {
       home: "Home",
       insert: "Insert",
       layout: "Layout",
+      references: "References",
       math: "Mathematics",
       view: "View",
       table: "Table",

@@ -48,6 +48,8 @@
   import { circuitContext } from "./circuitContext.svelte";
   import { numberTargetOf, numberingOf, referenceLabel, setNumberAttrs } from "./numbering";
   import { boxAt, setBoxTitle, unwrapBox } from "./textbookBox";
+  import { selectedFootnote, setFootnoteText, FOOTNOTE_MAX } from "./footnote";
+  import { columnsAt, unwrapColumns } from "./columns";
   import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
   import {
     diagramContext,
@@ -159,6 +161,19 @@
     if (!editor || !numberTarget) return;
     setNumberAttrs(editor.view, numberTarget.pos, attrs);
   }
+  // Nota al pie seleccionada y tramo a dos columnas (ADR-0020).
+  const footnote = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    if (!editor) return null;
+    const found = selectedFootnote(editor.state);
+    return found ? { number: found.number, text: String(found.node.attrs.text ?? "") } : null;
+  });
+  const inColumns = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return !!editor && !!columnsAt(editor.state);
+  });
   // Caja de Ejemplo o Problemas que contiene el cursor (ADR-0018).
   const box = $derived.by(() => {
     void activeEditorState.version;
@@ -813,6 +828,43 @@
             </div>
           {/if}
         {/if}
+      </InspectorSection>
+    {/if}
+
+    {#if footnote}
+      {@const f = footnote}
+      <InspectorSection title={m.footnotes.section(f.number)}>
+        <PropertyField label={m.footnotes.text} for="inspector-footnote-text">
+          <TextInput
+            id="inspector-footnote-text"
+            compact
+            rows={3}
+            ariaLabel={m.footnotes.text}
+            bind:value={
+              () => f.text,
+              (v) => {
+                const editor = activeEditorState.editor;
+                if (editor) setFootnoteText(editor.view, v.slice(0, FOOTNOTE_MAX));
+              }
+            }
+          />
+        </PropertyField>
+        <p class="inspector-hint">{m.footnotes.hint}</p>
+      </InspectorSection>
+    {/if}
+
+    {#if inColumns}
+      <InspectorSection title={m.columns.section}>
+        <p class="inspector-hint">{m.columns.hint}</p>
+        <div class="inspector-actions">
+          <Button
+            size="sm"
+            onclick={() => {
+              const editor = activeEditorState.editor;
+              if (editor) unwrapColumns(editor.view);
+            }}>{m.columns.remove}</Button
+          >
+        </div>
       </InspectorSection>
     {/if}
 

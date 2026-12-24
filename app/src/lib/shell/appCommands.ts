@@ -32,6 +32,7 @@ import type { IconName } from "../icons";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { insertPortableImage } from "./PortableImageExtension";
 import { crossRefDialog } from "./crossRefDialogState.svelte";
+import { citationDialog } from "./citationDialogState.svelte";
 import { linkDialog } from "./linkDialogState.svelte";
 import { chooseLocalImage, IMAGE_WIDTHS, readPortableImage } from "./portableImage";
 import {
@@ -1419,6 +1420,64 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+  // Notas al pie, citas, bibliografía y dos columnas (ADR-0020).
+  commandRegistry.register({
+    id: "insert.footnote",
+    label: () => m.footnotes.insert,
+    icon: "footnote",
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertFootnote();
+    },
+    disabledReason: () => m.footnotes.unavailable,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      // La nota queda seleccionada y su texto se escribe en el Inspector.
+      // Sin foco en el texto (está en la cinta) y sin selección del
+      // navegador: si quedara la vieja, la próxima medición de la
+      // paginación (que toca el DOM del editor) haría que ProseMirror la
+      // releyera y el cursor de texto le quitaría la selección a la nota.
+      window.getSelection()?.removeAllRanges();
+      if (!editor?.commands.insertFootnote()) return;
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLTextAreaElement>("#inspector-footnote-text")?.focus(),
+      );
+    },
+  });
+  commandRegistry.register({
+    id: "insert.bibliography",
+    label: () => m.references.bibliography,
+    icon: "bibliography",
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertBibliography();
+    },
+    disabledReason: () => m.references.bibUnavailable,
+    execute: () => {
+      activeEditorState.editor?.chain().focus().insertBibliography().run();
+    },
+  });
+  commandRegistry.register({
+    id: "insert.citation",
+    label: () => m.references.cite,
+    icon: "citation",
+    isEnabled: () => citationDialog.canOpen(),
+    disabledReason: () => m.references.citeUnavailable,
+    execute: () => citationDialog.open(),
+  });
+  commandRegistry.register({
+    id: "layout.columns",
+    label: () => m.columns.insert,
+    icon: "columns",
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertColumns();
+    },
+    disabledReason: () => m.columns.unavailable,
+    execute: () => {
+      activeEditorState.editor?.chain().focus().insertColumns().run();
+    },
+  });
   commandRegistry.register({
     id: "insert.crossRef",
     label: () => m.numbering.dialogTitle,

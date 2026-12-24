@@ -26,7 +26,23 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 19, ADR-0019: índices automáticos)
+### Esquema actual (versión 20, ADR-0020: notas al pie, citas, dos columnas)
+
+Cuatro elementos nuevos, todos aditivos (migración 19 → 20 sin cambios;
+una app anterior los perdería al guardar, por eso avisa `newerSchema`):
+
+- Nota al pie: `<sup data-footnote-id="<uuid>" data-footnote-text="…">`,
+  átomo en línea sin contenido; el texto (hasta 1000 caracteres) va en el
+  atributo. El número no se guarda: sale del orden en el documento.
+- Bibliografía: `<div data-bibliography>` con uno o más
+  `<p data-ref-id="<uuid>">texto de la referencia</p>`. Una por documento.
+- Cita: `<span data-cite="<uuid de la referencia>">`, sin contenido; el
+  número ("[2]") se calcula. Si la referencia no existe se muestra "[?]".
+- Dos columnas: `<div data-columns="2">` con bloques comunes adentro.
+
+Probado en `project.spec.ts` ("esquema 20").
+
+### Esquema 19 (ADR-0019: índices automáticos)
 
 Bloque nuevo `<div data-document-index="contents|figures|tables"
 data-index-id="<uuid>">`, sin contenido: las entradas y sus hojas se

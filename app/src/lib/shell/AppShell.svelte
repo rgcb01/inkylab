@@ -29,6 +29,8 @@
   import LinkDialog from "./LinkDialog.svelte";
   import CrossRefDialog from "./CrossRefDialog.svelte";
   import { crossRefDialog } from "./crossRefDialogState.svelte";
+  import CitationDialog from "./CitationDialog.svelte";
+  import { citationDialog } from "./citationDialogState.svelte";
   import { linkDialog } from "./linkDialogState.svelte";
   import Backstage from "./Backstage.svelte";
   import { backstage } from "./backstageState.svelte";
@@ -387,6 +389,9 @@
 
 {#if crossRefDialog.editor}
   <CrossRefDialog />
+{/if}
+{#if citationDialog.editor}
+  <CitationDialog />
 {/if}
 
 <CommandPalette bind:open={paletteOpen} commands={toPaletteCommands(commandRegistry.list())} />

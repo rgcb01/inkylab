@@ -29,7 +29,9 @@ const xrefs = (page: Page) => editor(page).locator("span.xref");
 
 /** Botón de la pestaña Insertar (el Inspector también tiene "Diagrama"). */
 async function insert(page: Page, name: string) {
-  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  // Referencias cruzadas e índices viven en Referencias (ADR-0020).
+  const tab = ["Referencia cruzada", "Índices"].includes(name) ? "Referencias" : "Insertar";
+  await page.getByRole("tab", { name: tab, exact: true }).click();
   await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();
 }
 
@@ -123,7 +125,7 @@ test("la referencia cruzada sigue a su destino y avisa si desaparece", async ({ 
   await newDocument(page);
   await editor(page).click();
   // Sin nada numerado no hay a qué referirse.
-  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page.getByRole("tab", { name: "Referencias", exact: true }).click();
   await expect(
     page.getByRole("tabpanel").getByRole("button", { name: "Referencia cruzada" }),
   ).toBeDisabled();

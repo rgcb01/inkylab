@@ -128,7 +128,13 @@ export type SheetBox = {
   marginPx: number;
   /** Sección (página conceptual) a la que pertenece; 0 = la implícita. */
   sec: number;
+  /** Notas al pie de esta hoja (ADR-0020): las de los números que caen en
+      ella, en orden. La hoja las dibuja sobre su margen inferior. */
+  footnotes: SheetFootnote[];
 };
+
+/** Una nota al pie tal como la dibuja su hoja. */
+export type SheetFootnote = { number: number; text: string };
 
 /** `startsPage`: la unidad pasa a la hoja siguiente (corte real). Falso
     cuando solo se rellena hasta el margen superior de la hoja en la que ya
@@ -189,6 +195,9 @@ export type LayoutUnit = {
       suma a `removed` igual que `currentPad`, para las unidades
       siguientes. */
   widgetPad?: number;
+  /** Notas al pie cuyo número está en esta unidad (ADR-0020), con el alto
+      (px sin zoom) que ocupa su texto al pie de la hoja. */
+  notes?: (SheetFootnote & { height: number })[];
 };
 
 export type PageLayout = { breaks: PageBreak[]; pageCount: number; sheets: SheetBox[] };
@@ -205,6 +214,8 @@ export function computePageLayout(
   units: LayoutUnit[],
   sections: SheetGeometry[],
   gapPx: number,
+  /** Alto de la raya que separa las notas al pie del texto (ADR-0020). */
+  footnoteSepPx = 0,
 ): PageLayout {
   const sheets: SheetBox[] = [];
   const box = (sec: number, top: number, heightsBefore: number): SheetBox => {
@@ -216,6 +227,7 @@ export function computePageLayout(
       widthPx: g.pageWidthPx,
       marginPx: g.marginPx,
       sec,
+      footnotes: [],
     };
   };
   const nextTop = (p: number) => sheets[p].top + sheets[p].heightPx + gapPx;
@@ -228,7 +240,15 @@ export function computePageLayout(
     );
   };
   const contentTop = (p: number) => sheets[p].top + sheets[p].marginPx;
-  const contentBottom = (p: number) => sheets[p].top + sheets[p].heightPx - sheets[p].marginPx;
+  // Alto de notas al pie ya asignado a cada hoja: se le resta al área de
+  // texto (con la raya), más el de la unidad que se está colocando.
+  const noteHeight: number[] = [];
+  const contentBottom = (p: number, extraNotes = 0) => {
+    const notes = (noteHeight[p] ?? 0) + extraNotes;
+    return (
+      sheets[p].top + sheets[p].heightPx - sheets[p].marginPx - (notes > 0 ? notes + footnoteSepPx : 0)
+    );
+  };
 
   push(0);
   const breaks: PageBreak[] = [];
@@ -249,6 +269,7 @@ export function computePageLayout(
     const widgetPad = u.widgetPad ?? 0;
     const top = u.top - removed + added - widgetPad;
     const height = u.height - u.currentPad;
+    const notesHere = (u.notes ?? []).reduce((sum, n) => sum + n.height, 0);
     heightByPos.set(u.pos, height);
     removed += u.currentPad + widgetPad;
     // Hoja en la que cae la unidad (las que sobresalen ocupan hojas de su
@@ -279,8 +300,10 @@ export function computePageLayout(
       pad = contentTop(page) - top;
     } else if (top > contentTop(page) + EPS) {
       const bottom = top + height;
-      const overflows = bottom > contentBottom(page) + EPS;
-      const inBottomArea = top > contentBottom(page) - EPS;
+      // Con sus notas al pie: si el renglón y sus notas no caben en esta
+      // hoja, pasan juntos a la siguiente.
+      const overflows = bottom > contentBottom(page, notesHere) + EPS;
+      const inBottomArea = top > contentBottom(page, notesHere) - EPS;
       if (u.forced || inBottomArea || (overflows && placed > 0)) {
         push(sheets[page].sec);
         page = sheets.length - 1;
@@ -295,6 +318,10 @@ export function computePageLayout(
     }
     lastBottom = top + pad + height;
     placed += 1;
+    if (u.notes?.length) {
+      noteHeight[page] = (noteHeight[page] ?? 0) + notesHere;
+      sheets[page].footnotes.push(...u.notes.map(({ number, text }) => ({ number, text })));
+    }
   }
   // Lo que sobresale de la última hoja ocupa hojas de su misma sección.
   for (
@@ -708,6 +735,93 @@ function measureParagraphLines(
   }
 }
 
+/**
+ * Notas al pie (ADR-0020): alto de cada texto tal como lo dibuja la hoja
+ * (`.page-footnotes` de DocumentEditor.svelte, mismas reglas), medido en
+ * un clon fuera de la vista con el ancho de texto de la hoja. `sep` es el
+ * alto de la raya y su espacio, que se suma una vez por hoja con notas.
+ */
+function footnoteMeter(view: EditorView, scale: number) {
+  const host = view.dom.parentElement;
+  let box: HTMLDivElement | null = null;
+  const cache = new Map<string, number>();
+  const ensure = () => {
+    if (box || !host) return box;
+    box = document.createElement("div");
+    box.className = "page-footnotes page-footnotes-measure";
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;";
+    host.append(box);
+    return box;
+  };
+  return {
+    sep(widthPx: number): number {
+      const b = ensure();
+      if (!b) return 0;
+      b.style.width = `${widthPx}px`;
+      b.replaceChildren();
+      return b.getBoundingClientRect().height / scale;
+    },
+    height(note: SheetFootnote, widthPx: number): number {
+      const key = `${widthPx}|${note.number}|${note.text}`;
+      const known = cache.get(key);
+      if (known !== undefined) return known;
+      const b = ensure();
+      if (!b) return 0;
+      b.style.width = `${widthPx}px`;
+      const empty = b.getBoundingClientRect().height;
+      const item = document.createElement("div");
+      item.className = "page-footnote";
+      const sup = document.createElement("sup");
+      sup.textContent = String(note.number);
+      item.append(sup, ` ${note.text}`);
+      b.replaceChildren(item);
+      const h = (b.getBoundingClientRect().height - empty) / scale;
+      b.replaceChildren();
+      cache.set(key, h);
+      return h;
+    },
+    destroy() {
+      box?.remove();
+    },
+  };
+}
+
+/** Marcas de nota al pie del documento, con su posición, en orden. */
+function footnoteMarks(view: EditorView): (SheetFootnote & { pos: number })[] {
+  return [...view.dom.querySelectorAll<HTMLElement>("[data-footnote-text]")].map((mark) => ({
+    pos: view.posAtDOM(mark, 0),
+    number: Number(mark.getAttribute("data-footnote-number") ?? 0),
+    text: mark.getAttribute("data-footnote-text") ?? "",
+  }));
+}
+
+/**
+ * Reparte las notas entre las unidades: cada una va con la última unidad
+ * que empieza antes que ella (la que contiene su número; una caja o una
+ * lista no se queda con las notas de sus hijos, que son unidades propias).
+ */
+function assignNotes(
+  units: LayoutUnit[],
+  marks: (SheetFootnote & { pos: number })[],
+  heightOf: (note: SheetFootnote, sec: number) => number,
+) {
+  if (!marks.length) return;
+  const order = units.map((_, i) => i).sort((a, z) => units[a].pos - units[z].pos);
+  let k = 0;
+  for (let j = 0; j < order.length; j++) {
+    const u = units[order[j]];
+    const end = j + 1 < order.length ? units[order[j + 1]].pos : Infinity;
+    while (k < marks.length && marks[k].pos < u.pos) k++;
+    const mine: NonNullable<LayoutUnit["notes"]> = [];
+    while (k < marks.length && marks[k].pos < end) {
+      const { number, text } = marks[k++];
+      mine.push({ number, text, height: heightOf({ number, text }, u.sec ?? 0) });
+    }
+    if (mine.length) u.notes = mine;
+  }
+}
+
 function measure(
   view: EditorView,
   s: Structure,
@@ -717,8 +831,30 @@ function measure(
 ): PageLayout | null {
   const sc = scaleOf(view);
   if (!sc) return null;
+  const meter = footnoteMeter(view, sc.scale);
+  try {
+    return measureWith(view, s, geos, gapPx, breaks, sc, meter);
+  } finally {
+    meter.destroy();
+  }
+}
+
+function measureWith(
+  view: EditorView,
+  s: Structure,
+  geos: SheetGeometry[],
+  gapPx: number,
+  breaks: PageBreak[],
+  sc: NonNullable<ReturnType<typeof scaleOf>>,
+  meter: ReturnType<typeof footnoteMeter>,
+): PageLayout | null {
   const pads = new Map(breaks.map((b) => [b.pos, b.pad]));
   const units: LayoutUnit[] = [];
+  const textWidth = (sec: number) => {
+    const g = geos[sec] ?? geos[0];
+    return g.pageWidthPx - 2 * g.marginPx;
+  };
+  const marks = footnoteMarks(view);
   for (const u of s.units) {
     const el = view.nodeDOM(u.pos);
     if (!(el instanceof HTMLElement)) continue;
@@ -786,7 +922,8 @@ function measure(
       widgetPad,
     });
   }
-  return computePageLayout(units, geos, gapPx);
+  assignNotes(units, marks, (note, sec) => meter.height(note, textWidth(sec)));
+  return computePageLayout(units, geos, gapPx, marks.length ? meter.sep(textWidth(0)) : 0);
 }
 
 /** Página (desde 1) donde está el cursor. */
@@ -852,7 +989,8 @@ const sameSheets = (a: SheetBox[], b: SheetBox[]) =>
       Math.abs(x.top - b[i].top) < EPS &&
       Math.abs(x.widthPx - b[i].widthPx) < EPS &&
       Math.abs(x.heightPx - b[i].heightPx) < EPS &&
-      Math.abs(x.marginPx - b[i].marginPx) < EPS,
+      Math.abs(x.marginPx - b[i].marginPx) < EPS &&
+      JSON.stringify(x.footnotes) === JSON.stringify(b[i].footnotes),
   );
 
 export const Pagination = Extension.create<PaginationOptions>({

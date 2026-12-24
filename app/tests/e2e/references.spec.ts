@@ -1,0 +1,232 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { newDocument } from "./ribbonTestUtils";
+
+/**
+ * Notas al pie, bibliografía con citas y dos columnas (ADR-0020).
+ */
+
+test.use({ viewport: { width: 1600, height: 1000 } });
+
+const editor = (page: Page) => page.locator(".editor-slot.active .tiptap");
+const slot = (page: Page) => page.locator(".editor-slot.active");
+const inspector = (page: Page) =>
+  page.getByRole("complementary", { name: "Propiedades del documento" });
+
+async function command(page: Page, tab: string, name: string) {
+  await page.getByRole("tab", { name: tab, exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();
+}
+
+async function toEnd(page: Page) {
+  await editor(page).locator(":scope > p").last().click();
+  await page.keyboard.press("End");
+}
+
+async function footnote(page: Page, text: string) {
+  await command(page, "Referencias", "Nota al pie");
+  const field = inspector(page).locator("#inspector-footnote-text");
+  await expect(field).toBeFocused();
+  await field.fill(text);
+  await editor(page).click({ position: { x: 5, y: 5 } });
+}
+
+/** Número de hoja (1, 2…) en que se dibuja cada nota al pie. */
+const notesBySheet = (page: Page) =>
+  slot(page)
+    .locator(".page-sheet")
+    .evaluateAll((sheets) =>
+      sheets.map((s) => [...s.querySelectorAll(".page-footnote")].map((n) => n.textContent)),
+    );
+
+test("la nota al pie se numera sola y su texto sale al pie de su hoja", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Primero");
+  await footnote(page, "Nota del primero.");
+  await toEnd(page);
+  await page.keyboard.type(" y segundo");
+  await footnote(page, "Nota del segundo.");
+
+  const marks = editor(page).locator("sup.footnote-ref");
+  await expect(marks).toHaveCount(2);
+  await expect(marks.nth(0)).toHaveAttribute("data-footnote-number", "1");
+  await expect(marks.nth(1)).toHaveAttribute("data-footnote-number", "2");
+  await expect(marks.nth(0)).toHaveAttribute("aria-label", "Nota 1: Nota del primero.");
+  await expect
+    .poll(() => notesBySheet(page))
+    .toEqual([["1 Nota del primero.", "2 Nota del segundo."]]);
+
+  // Una nota nueva antes de las dos renumera las siguientes.
+  await editor(page).locator(":scope > p").first().click();
+  await page.keyboard.press("Home");
+  await footnote(page, "Nota inicial.");
+  await expect(marks.nth(1)).toHaveAttribute("data-footnote-number", "2");
+  await expect
+    .poll(() => notesBySheet(page))
+    .toEqual([["1 Nota inicial.", "2 Nota del primero.", "3 Nota del segundo."]]);
+
+  // Deshacer la quita (lo seguido puede ir en un mismo paso del historial).
+  for (let i = 0; i < 4 && (await marks.count()) > 2; i++) await page.keyboard.press("Control+z");
+  await expect(marks).toHaveCount(2);
+  await expect
+    .poll(() => notesBySheet(page))
+    .toEqual([["1 Nota del primero.", "2 Nota del segundo."]]);
+});
+
+test("las notas reservan su alto: el texto pasa de hoja antes de pisarlas", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  // Casi una hoja de párrafos; luego una nota larga en el último.
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.type(`Párrafo ${i + 1}.`);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.type("Con nota");
+  await footnote(page, "Una nota larga. ".repeat(40));
+
+  // La nota está en la hoja de su número, y el texto de esa hoja termina
+  // por encima de la raya de las notas.
+  const layout = await slot(page).evaluate((root) => {
+    const sheets = [...root.querySelectorAll<HTMLElement>(".page-sheet")];
+    const mark = root.querySelector<HTMLElement>("sup.footnote-ref")!.getBoundingClientRect();
+    const sheetOf = (y: number) =>
+      sheets.findIndex((s) => {
+        const r = s.getBoundingClientRect();
+        return y >= r.top && y < r.bottom;
+      });
+    const notes = [...root.querySelectorAll<HTMLElement>(".page-footnotes")];
+    const notesRect = notes[0]?.getBoundingClientRect();
+    const markSheet = sheetOf(mark.top);
+    const sheetRect = sheets[markSheet].getBoundingClientRect();
+    const textBottoms = [...root.querySelectorAll<HTMLElement>(".tiptap > p")]
+      .map((p) => p.getBoundingClientRect())
+      .filter((r) => r.bottom > sheetRect.top && r.top < sheetRect.bottom)
+      .map((r) => r.bottom);
+    return {
+      notesSheet: sheets.findIndex((s) => s.contains(notes[0])),
+      markSheet,
+      lastTextBottom: Math.max(...textBottoms),
+      notesTop: notesRect?.top ?? 0,
+    };
+  });
+  expect(layout.notesSheet).toBe(layout.markSheet);
+  expect(layout.lastTextBottom).toBeLessThanOrEqual(layout.notesTop + 1);
+});
+
+test("la cita muestra el número de su referencia y lo sigue", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Según la tabla");
+  // Sin bibliografía no hay a qué citar.
+  await page.getByRole("tab", { name: "Referencias", exact: true }).click();
+  await expect(page.getByRole("tabpanel").getByRole("button", { name: "Cita" })).toBeDisabled();
+
+  // Va después del párrafo del cursor; el foco vuelve al texto en el
+  // cuadro siguiente.
+  await command(page, "Referencias", "Bibliografía");
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("Çengel, Y. A., Termodinámica, McGraw-Hill, 2019.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Hayt, W., Análisis de circuitos, 2012.");
+  const entries = editor(page).locator(".bib-entry");
+  await expect(entries).toHaveCount(2);
+  // Enter en una referencia vacía al final sale de la bibliografía.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(entries).toHaveCount(2);
+  await page.keyboard.type("Después.");
+  await expect(editor(page).locator(".bibliography + p")).toHaveText("Después.");
+  // Una sola bibliografía por documento.
+  await expect(
+    page.getByRole("tabpanel").getByRole("button", { name: "Bibliografía" }),
+  ).toBeDisabled();
+
+  await editor(page).locator(":scope > p").first().click();
+  await page.keyboard.press("End");
+  await command(page, "Referencias", "Cita");
+  const dialog = page.getByRole("dialog", { name: "Insertar cita" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Referencia" }).selectOption({ index: 1 });
+  await dialog.getByRole("button", { name: "Insertar" }).click();
+  const cite = editor(page).locator("span.citation");
+  await expect(cite).toHaveCSS("--cite-label", '"[2]"');
+
+  // Una referencia nueva antes de la citada la renumera, y la cita la
+  // sigue (Enter al principio de una referencia no le quita su id).
+  await entries.nth(0).click();
+  await page.keyboard.press("Home");
+  // El cursor que mueve Inicio le llega al editor con el evento
+  // selectionchange, después de la tecla: sin esta espera, el Enter de la
+  // prueba (un atajo, que lee el estado y no el DOM) lo veía al final.
+  await page.waitForTimeout(150);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Callen, H., Termodinámica, 1985.");
+  await expect(entries).toHaveCount(3);
+  await expect(entries.nth(1)).toContainText("Çengel");
+  await expect(cite).toHaveCSS("--cite-label", '"[3]"');
+  await page.keyboard.press("Control+z");
+  await expect(entries).toHaveCount(2);
+  await expect(cite).toHaveCSS("--cite-label", '"[2]"');
+  // (Una cita cuya referencia ya no existe se prueba en project.spec.ts.)
+});
+
+test("dos columnas reparte el texto y se quita en un paso", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Antes");
+  await command(page, "Disposición", "Dos columnas");
+  await expect(editor(page)).toBeFocused();
+  const cols = editor(page).locator(".two-columns");
+  await expect(cols).toHaveCount(1);
+  for (let i = 1; i <= 8; i++) {
+    await page.keyboard.type(`Problema ${i}: calcular la presión.`);
+    if (i < 8) await page.keyboard.press("Enter");
+  }
+  await expect(cols.locator("p")).toHaveCount(8);
+  // Los párrafos se reparten en dos columnas: el último queda a la derecha
+  // del primero.
+  const firstLeft = await cols
+    .locator("p")
+    .first()
+    .evaluate((p) => p.getBoundingClientRect().left);
+  const lastLeft = await cols
+    .locator("p")
+    .last()
+    .evaluate((p) => p.getBoundingClientRect().left);
+  expect(lastLeft).toBeGreaterThan(firstLeft + 100);
+  // Nunca dos columnas dentro de dos columnas.
+  await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+  await expect(
+    page.getByRole("tabpanel").getByRole("button", { name: "Dos columnas" }),
+  ).toBeDisabled();
+
+  await inspector(page).getByRole("button", { name: "Volver a una columna" }).click();
+  await expect(cols).toHaveCount(0);
+  await expect(editor(page).locator(":scope > p")).toHaveCount(10);
+  await page.keyboard.press("Control+z");
+  await expect(cols).toHaveCount(1);
+});
+
+test("notas, bibliografía y columnas sin problemas de accesibilidad", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Texto");
+  await footnote(page, "Una nota.");
+  await toEnd(page);
+  await page.keyboard.press("Enter");
+  await command(page, "Referencias", "Bibliografía");
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("Autor, Libro, 2020.");
+  await toEnd(page);
+  await command(page, "Disposición", "Dos columnas");
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("En columnas.");
+  const results = await new AxeBuilder({ page }).include(".editor-slot.active").analyze();
+  expect(results.violations).toEqual([]);
+});

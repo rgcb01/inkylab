@@ -41,6 +41,7 @@
         widthPx: g.pageWidthPx,
         marginPx: g.marginPx,
         sec: 0,
+        footnotes: [],
       },
     ];
   }
@@ -143,6 +144,16 @@
                 </div>
               {/if}
             {/each}
+          {/if}
+          <!-- Notas al pie de esta hoja (ADR-0020): sobre el margen
+               inferior, en el alto que la paginación les reservó. El
+               lector de pantalla lee cada nota en su número (aria-label). -->
+          {#if sheet.footnotes.length}
+            <div class="page-footnotes">
+              {#each sheet.footnotes as note (note.number)}
+                <div class="page-footnote"><sup>{note.number}</sup> {note.text}</div>
+              {/each}
+            </div>
           {/if}
         </div>
       {/each}
@@ -537,6 +548,112 @@
     flex: none;
     font-variant-numeric: tabular-nums;
   }
+  /* Notas al pie (ADR-0020). Las mismas reglas sirven a la hoja y al
+     clon con que pagination.ts mide su alto (por eso :global): si
+     cambian aquí, la reserva de alto las sigue. El relleno superior es el
+     espacio de la raya, que se dibuja en ::before. */
+  .editor-slot :global(.page-footnotes) {
+    position: absolute;
+    left: var(--sheet-margin, var(--page-margin));
+    right: var(--sheet-margin, var(--page-margin));
+    bottom: var(--sheet-margin, var(--page-margin));
+    box-sizing: border-box;
+    padding-top: 3mm;
+    font-family: var(--font-family-document);
+    font-size: 9pt;
+    line-height: 1.3;
+    color: var(--document-text);
+  }
+  .editor-slot :global(.page-footnotes::before) {
+    content: "";
+    position: absolute;
+    top: 1.5mm;
+    left: 0;
+    width: 30%;
+    border-top: 0.5pt solid var(--document-text-secondary);
+  }
+  .editor-slot :global(.page-footnote) {
+    padding-left: 1.2em;
+    text-indent: -1.2em;
+    overflow-wrap: anywhere;
+  }
+  .editor-slot :global(.page-footnote sup) {
+    font-size: 0.75em;
+    line-height: 0;
+  }
+  /* Número volado en el texto: lo pone una decoración (no se guarda). */
+  .editor-slot :global(.tiptap sup.footnote-ref) {
+    font-size: 0.7em;
+    line-height: 0;
+    padding: 0 0.05em;
+    color: var(--document-accent);
+    cursor: pointer;
+  }
+  .editor-slot :global(.tiptap sup.footnote-ref::after) {
+    content: attr(data-footnote-number);
+  }
+  .editor-slot :global(.tiptap sup.footnote-ref.footnote-empty) {
+    background: color-mix(in srgb, var(--document-accent) 14%, transparent);
+  }
+  .editor-slot :global(.tiptap sup.footnote-ref.ProseMirror-selectednode) {
+    outline: 1px solid var(--document-accent);
+  }
+
+  /* Bibliografía y citas (ADR-0020). */
+  .editor-slot :global(.tiptap .bibliography) {
+    margin: 1em 0;
+  }
+  .editor-slot :global(.tiptap .bibliography::before) {
+    content: var(--bib-title);
+    display: block;
+    font-size: 1.25em;
+    font-weight: 600;
+    margin-bottom: 0.5em;
+  }
+  .editor-slot :global(.tiptap .bibliography > p.bib-entry) {
+    padding-left: 2.4em;
+    text-indent: -2.4em;
+    margin: 0 0 0.35em;
+  }
+  .editor-slot :global(.tiptap .bibliography > p.bib-entry::before) {
+    content: var(--ref-number);
+    display: inline-block;
+    width: 2.4em;
+    text-indent: 0;
+    color: var(--document-text-secondary);
+  }
+  .editor-slot :global(.tiptap .bibliography > p.bib-entry:empty::after),
+  .editor-slot :global(.tiptap .bibliography > p.bib-entry:has(> br:only-child)::after) {
+    content: var(--ref-empty);
+    color: var(--document-text-secondary);
+    font-style: italic;
+  }
+  .editor-slot :global(.tiptap span.citation::after) {
+    content: var(--cite-label);
+  }
+  .editor-slot :global(.tiptap span.citation.citation-broken) {
+    color: var(--document-error-text);
+  }
+  .editor-slot :global(.tiptap span.citation.ProseMirror-selectednode) {
+    outline: 1px solid var(--document-accent);
+  }
+
+  /* Dos columnas (ADR-0020): parejas, con medianil de 8 mm. */
+  .editor-slot :global(.tiptap .two-columns) {
+    column-count: 2;
+    column-gap: 8mm;
+    column-fill: balance;
+    margin: 0.5em 0;
+    outline: 1px dashed transparent;
+  }
+  .editor-slot :global(.tiptap .two-columns:focus-within) {
+    outline-color: var(--document-page-border);
+    outline-offset: 2mm;
+  }
+  .editor-slot :global(.tiptap .two-columns > :first-child) {
+    margin-top: 0;
+  }
+
   .editor-slot :global(.tiptap .document-index-sr) {
     position: absolute;
     width: 1px;
@@ -561,7 +678,7 @@
     color: var(--document-accent);
   }
   .editor-slot :global(.xref.xref-broken) {
-    color: var(--color-danger, #b3261e);
+    color: var(--document-error-text);
     text-decoration: underline wavy;
   }
   .editor-slot :global(.xref.ProseMirror-selectednode) {

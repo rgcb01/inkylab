@@ -26,7 +26,9 @@ const shown = (page: Page, n = 0) =>
   );
 
 async function insert(page: Page, name: string) {
-  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  // Referencias cruzadas e índices viven en Referencias (ADR-0020).
+  const tab = ["Referencia cruzada", "Índices"].includes(name) ? "Referencias" : "Insertar";
+  await page.getByRole("tab", { name: tab, exact: true }).click();
   await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();
 }
 

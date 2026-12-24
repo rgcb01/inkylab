@@ -96,40 +96,73 @@ function initialContent(state: EditorState, kind: BoxKind): PMNode[] {
 }
 
 function insertBox(state: EditorState, kind: BoxKind): Transaction | null {
-  const type = state.schema.nodes.textbookBox;
+  // Ninguna caja dentro de otra caja.
+  return insertContainer(
+    state,
+    "textbookBox",
+    { kind, id: newId(), title: "" },
+    initialContent(state, kind),
+    ["textbookBox"],
+  );
+}
+
+/**
+ * Inserta un bloque contenedor (caja, columnas): con varios bloques
+ * seleccionados, los envuelve; si no, va después del bloque del cursor (en
+ * su lugar si es un párrafo vacío), con un párrafo después para seguir.
+ * `blockedInside`: contenedores dentro de los que no puede ir.
+ */
+export function insertContainer(
+  state: EditorState,
+  typeName: string,
+  attrs: Record<string, unknown>,
+  initial: PMNode[],
+  blockedInside: string[],
+): Transaction | null {
+  const type = state.schema.nodes[typeName];
   const { selection } = state;
   const { $from, $to } = selection;
-  if ($from.depth < 1) return null;
-  // Ninguna caja dentro de otra caja.
-  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type === type) return null;
-  const attrs = { kind, id: newId(), title: "" };
+  if (!type || $from.depth < 1) return null;
+  for (let d = $from.depth; d > 0; d--)
+    if (blockedInside.includes($from.node(d).type.name)) return null;
   const tr = state.tr;
-  // Varios bloques seleccionados: se envuelven (lo escrito pasa adentro).
   const range = $from.blockRange($to);
-  if (!selection.empty && range && range.depth === 0 && range.endIndex - range.startIndex >= 1) {
+  if (!selection.empty && range && range.endIndex - range.startIndex >= 1) {
     const wrapped = state.doc.slice(range.start, range.end).content;
-    // Marcas de capítulo, de página y saltos son de primer nivel siempre.
+    // Marcas de capítulo, de página, saltos y la bibliografía son de
+    // primer nivel siempre.
     let structural = false;
     wrapped.forEach((n) => {
-      if (["chapterStart", "pageStart", "pageBreak"].includes(n.type.name)) structural = true;
+      if (["chapterStart", "pageStart", "pageBreak", "bibliography"].includes(n.type.name))
+        structural = true;
     });
-    if (structural) return null;
+    if (structural || !range.parent.canReplaceWith(range.startIndex, range.endIndex, type))
+      return null;
     tr.replaceWith(range.start, range.end, type.create(attrs, wrapped));
     tr.setSelection(TextSelection.near(tr.doc.resolve(range.start + 1)));
     return tr;
   }
-  // Si no: una caja nueva después del bloque del cursor (en su lugar si
-  // el bloque es un párrafo vacío), con un párrafo después para seguir.
-  const top = $from.node(1);
-  const start = $from.before(1);
-  const end = $from.after(1);
-  const box = type.create(attrs, initialContent(state, kind));
+  // El bloque del cursor dentro de su contenedor más cercano (una caja,
+  // columnas) o del documento: el nuevo va a su lado.
+  let depth = 1;
+  for (let d = 1; d <= $from.depth; d++) {
+    const parentName = $from.node(d - 1).type.name;
+    if (d - 1 === 0 || parentName === "textbookBox" || parentName === "columns") depth = d;
+  }
+  const top = $from.node(depth);
+  const start = $from.before(depth);
+  const end = $from.after(depth);
+  const parent = $from.node(depth - 1);
+  const index = $from.index(depth - 1);
+  if (!parent.canReplaceWith(index, index + 1, type)) return null;
+  const node = type.create(attrs, initial);
   const emptyParagraph = top.type.name === "paragraph" && top.content.size === 0;
   const at = emptyParagraph ? start : end;
-  if (emptyParagraph) tr.replaceWith(start, end, box);
-  else tr.insert(end, box);
-  const after = at + box.nodeSize;
-  if (after >= tr.doc.content.size || tr.doc.resolve(after).nodeAfter?.type.name !== "paragraph")
+  if (emptyParagraph) tr.replaceWith(start, end, node);
+  else tr.insert(end, node);
+  const after = at + node.nodeSize;
+  const $after = tr.doc.resolve(after);
+  if ($after.nodeAfter?.type.name !== "paragraph")
     tr.insert(after, state.schema.nodes.paragraph.create());
   tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1)));
   return tr;

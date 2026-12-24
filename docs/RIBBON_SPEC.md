@@ -87,12 +87,17 @@ español).
 | | Edición (5) | Seleccionar todo |
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
-| | Texto (6) | Línea horizontal, Hipervínculo, Referencia cruzada (diálogo con lo numerado; ADR-0017) |
-| | Libro (5, después de Contenido científico) | Ejemplo, Problemas (cajas de libro; deshabilitados dentro de otra caja; ADR-0018), Índices (menú: Contenido, Índice de figuras, Índice de tablas; ADR-0019) |
+| | Texto (6) | Línea horizontal, Hipervínculo |
+| | Libro (5, después de Contenido científico) | Ejemplo, Problemas (cajas de libro; deshabilitados dentro de otra caja; ADR-0018) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Quitar) |
 | Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado |
 | | Saltos (8) | Salto de página, Página nueva |
+| | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; ADR-0020) |
+| Referencias (R) | Índices (9) | Índices (menú: Contenido, Índice de figuras, Índice de tablas; ADR-0019) |
+| | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector; ADR-0020) |
+| | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020) |
+| | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; ADR-0017) |
 | Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque |
 | | Estructuras (9) | Fracción, Superíndice, Subíndice, Raíz, Raíz n-ésima, Paréntesis, Valor absoluto, Casos |
 | | Cálculo infinitesimal (8) | Derivada, Derivada parcial, Integral, Integral definida, doble, de contorno, Límite, Sumatoria, Productoria |

@@ -20,7 +20,9 @@ const pseudo = (page: Page, selector: string, which: "::before" | "::after", n =
     .evaluate((el, p) => getComputedStyle(el, p).content, which);
 
 async function insert(page: Page, name: string) {
-  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  // Referencias cruzadas e índices viven en Referencias (ADR-0020).
+  const tab = ["Referencia cruzada", "Índices"].includes(name) ? "Referencias" : "Insertar";
+  await page.getByRole("tab", { name: tab, exact: true }).click();
   await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();
 }
 
@@ -140,7 +142,7 @@ test("un Ejemplo se cita con referencia cruzada", async ({ page }) => {
     "Ejemplo 1: Gas ideal",
   ]);
   await dialog.getByRole("button", { name: "Insertar", exact: true }).click();
-  expect(await pseudo(page, "span.xref", "::before")).toBe('"Ejemplo 1"');
+  await expect.poll(() => pseudo(page, "span.xref", "::before")).toBe('"Ejemplo 1"');
 });
 
 test("una caja larga sigue en la hoja siguiente con su encabezado arriba", async ({ page }) => {

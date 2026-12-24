@@ -6,6 +6,23 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-24): notas al pie, bibliografía con citas y
+dos columnas (ADR-0020).** Pestaña nueva Referencias (Índices, Nota al
+pie, Cita, Bibliografía, Referencia cruzada); Dos columnas en
+Disposición. Las notas salen al pie de la hoja de su número y la
+paginación les reserva el alto. Esquema 19 → 20. Verificado:
+`references.spec.ts` 5/5, `project.spec.ts` con la prueba nueva de
+esquema 20, pruebas de cinta, teclas, numeración, cajas, índices,
+paginación e impresión (138), `svelte-check` 0 errores, `cargo test` del
+core, inspección visual (hoja con nota al pie, dos columnas, bibliografía
+y cita; Inspector; diálogo). Suite completa: 688/696. Las 6 de
+`gallery.spec.ts` fallan porque no hay capturas de referencia de Linux
+(no se suben). Las otras 2 eran carreras de las pruebas, corregidas y
+verdes en corridas repetidas: una lectura de `::before` sin sondeo en
+`textbook-boxes.spec.ts` y teclas antes del foco en `references.spec.ts`. **Siguiente
+sugerido:** texto de nota con formato, partir un tramo a dos columnas
+entre hojas, un índice más largo que una hoja.
+
 **Última porción (2026-12-24): índices automáticos (ADR-0019).**
 Insertar > Libro > Índices: Contenido, Índice de figuras, Índice de
 tablas, con la hoja de cada entrada, que se rehacen solos y llevan a su

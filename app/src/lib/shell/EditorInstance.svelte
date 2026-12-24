@@ -34,6 +34,9 @@
   import { CrossRef, Numbering } from "./numbering";
   import { TextbookBox } from "./textbookBox";
   import { DocumentIndex } from "./documentIndex";
+  import { Footnote } from "./footnote";
+  import { BibEntry, Bibliography, Citation } from "./references";
+  import { Columns } from "./columns";
   import { Pagination, requestRelayout } from "./pagination";
   import { PAGE_GAP_PX } from "./pageFormat";
   import { m } from "$lib/i18n/index.svelte";
@@ -97,6 +100,11 @@
         CrossRef,
         TextbookBox,
         DocumentIndex,
+        Footnote,
+        Bibliography,
+        BibEntry,
+        Citation,
+        Columns,
         Pagination.configure({
           format: () => ({
             pageSize: doc.pageSize,

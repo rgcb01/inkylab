@@ -259,10 +259,7 @@ export function ribbonTabs(): TabSpec[] {
           priority: 6,
           items: [
             { command: "insert.horizontalRule", size: "large" },
-            // Referencia cruzada a una figura, tabla o ecuación (ADR-0017):
-            // con nombre visible, como el resto de la cinta.
-            { command: "insert.crossRef", size: "large" },
-            { command: "insert.link" },
+            { command: "insert.link", size: "large" },
           ],
         },
         {
@@ -304,14 +301,6 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "insert.exampleBox", size: "large" },
             { command: "insert.problemsBox", size: "large" },
-            // Índices automáticos (ADR-0019).
-            {
-              menu: "insert.menu.indexes",
-              label: m.documentIndex.menu,
-              icon: "documentIndex",
-              size: "large",
-              commands: ["insert.index.contents", "insert.index.figures", "insert.index.tables"],
-            },
           ],
         },
         {
@@ -377,6 +366,58 @@ export function ribbonTabs(): TabSpec[] {
             { command: "insert.newPage", size: "large" },
             { command: "insert.newChapter", size: "large" },
           ],
+        },
+        {
+          // Dos columnas (ADR-0020).
+          id: "columns",
+          label: m.columns.group,
+          priority: 6,
+          items: [{ command: "layout.columns", size: "large" }],
+        },
+      ],
+    },
+    {
+      // Referencias (ADR-0020), como en Word: lo que arma el aparato de un
+      // libro — índices, notas al pie, citas y bibliografía, referencias
+      // cruzadas (estas dos últimas vivían en Insertar).
+      id: "references",
+      label: m.ribbon.tabs.references,
+      keytip: m.ribbon.keytips.references,
+      groups: [
+        {
+          id: "indexes",
+          label: m.documentIndex.menu,
+          priority: 9,
+          items: [
+            {
+              menu: "insert.menu.indexes",
+              label: m.documentIndex.menu,
+              icon: "documentIndex",
+              size: "large",
+              commands: ["insert.index.contents", "insert.index.figures", "insert.index.tables"],
+            },
+          ],
+        },
+        {
+          id: "footnotes",
+          label: m.footnotes.group,
+          priority: 10,
+          items: [{ command: "insert.footnote", size: "large" }],
+        },
+        {
+          id: "citations",
+          label: m.references.group,
+          priority: 10,
+          items: [
+            { command: "insert.citation", size: "large" },
+            { command: "insert.bibliography", size: "large" },
+          ],
+        },
+        {
+          id: "crossrefs",
+          label: m.references.crossRefs,
+          priority: 8,
+          items: [{ command: "insert.crossRef", size: "large" }],
         },
       ],
     },

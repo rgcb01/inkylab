@@ -21,6 +21,9 @@ import BookmarkSimpleIcon from "phosphor-svelte/lib/BookmarkSimpleIcon";
 import ChalkboardTeacherIcon from "phosphor-svelte/lib/ChalkboardTeacherIcon";
 import ExamIcon from "phosphor-svelte/lib/ExamIcon";
 import ListDashesIcon from "phosphor-svelte/lib/ListDashesIcon";
+import AsteriskIcon from "phosphor-svelte/lib/AsteriskIcon";
+import BooksIcon from "phosphor-svelte/lib/BooksIcon";
+import TextColumnsIcon from "phosphor-svelte/lib/TextColumnsIcon";
 import ShapesIcon from "phosphor-svelte/lib/ShapesIcon";
 import PaintBucketIcon from "phosphor-svelte/lib/PaintBucketIcon";
 import ArrowsLeftRightIcon from "phosphor-svelte/lib/ArrowsLeftRightIcon";
@@ -146,6 +149,10 @@ export const iconRegistry = {
   exampleBox: ChalkboardTeacherIcon,
   problemsBox: ExamIcon,
   documentIndex: ListDashesIcon,
+  footnote: AsteriskIcon,
+  bibliography: BooksIcon,
+  citation: QuotesIcon,
+  columns: TextColumnsIcon,
   exportImage: ExportIcon,
   exportSvg: FileSvgIcon,
   exportPng: FilePngIcon,
