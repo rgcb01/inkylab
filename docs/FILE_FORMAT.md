@@ -26,7 +26,17 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 17, ADR-0017: numeración y referencias cruzadas)
+### Esquema actual (versión 18, ADR-0018: cajas de Ejemplo y Problemas)
+
+Nodo de bloque nuevo `<div data-textbook-box="example|problems"
+data-box-id="<uuid>" data-box-title="…">` que contiene bloques comunes
+(párrafos, listas, ecuaciones, diagramas, tablas). El encabezado y los
+números ("Ejemplo 3.1", "3.2") no se guardan: se calculan al abrir. Un
+tipo desconocido se lee como `example`; una caja sin id recibe uno.
+Migración 17 → 18 aditiva. Una app anterior perdería las cajas al
+guardar; por eso avisa `newerSchema`. Probado en `project.spec.ts`.
+
+### Esquema 17 (ADR-0017: numeración y referencias cruzadas)
 
 Atributos optativos nuevos: `data-caption` (pie de figura en
 `diagram`, `plot`, `circuit` y `freeBody`; título de tabla en `<table>`;

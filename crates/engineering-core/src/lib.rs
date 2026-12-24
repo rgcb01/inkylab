@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 17;
+pub const FILE_SCHEMA_VERSION: u32 = 18;
 
 pub mod circuit;
 pub mod contract;
@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_17_since_cross_references() {
+    fn file_schema_version_is_18_since_textbook_boxes() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -68,7 +68,9 @@ mod tests {
         // numeradas (`data-numbered`), id de tablas e imágenes y referencias
         // cruzadas (`span[data-xref]`). Sin pie ni número, nada cambia; una app
         // anterior perdería las referencias al guardar (avisa `newerSchema`).
-        assert_eq!(FILE_SCHEMA_VERSION, 17);
+        // 17 → 18 (ADR-0018): cajas de Ejemplo y Problemas
+        // (`div[data-textbook-box]`); una app anterior las perdería al guardar.
+        assert_eq!(FILE_SCHEMA_VERSION, 18);
     }
 
     #[test]

@@ -6,6 +6,22 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-24): cajas de Ejemplo y Problemas
+(ADR-0018).** Insertar > Libro. Ejemplo numerado por capítulo y citable,
+Problemas con 3.1, 3.2…, cajas largas que siguen en la hoja siguiente.
+Esquema 17 → 18. Verificado: `textbook-boxes.spec.ts` 7/7,
+`project.spec.ts` con la prueba nueva de esquema 18, `svelte-check` 0
+errores, `cargo test` del core e inspección visual (página con capítulo,
+ejemplo y problemas; caja partida entre dos hojas; cinta a 1024, 1366 y
+1600). Suite completa de Playwright 678/685: las 6 capturas de
+`gallery.spec.ts` sin referencia de Linux, como antes, y una de
+`keytips.spec.ts` que mostró que "Ejemplo" le quitaba la "E" a Ecuación.
+Se arregló moviendo el grupo Libro después de Contenido científico, y se
+volvieron a correr las 74 pruebas de teclas, cinta y cajas: todas
+pasaron. **Siguiente sugerido:**
+índice general automático y lista de figuras, bibliografía, notas al
+pie, dos columnas.
+
 **Última porción (2026-12-23): numeración y referencias cruzadas
 (ADR-0017).** Después de los diagramas, lo primero que pidió el usuario
 para que esto sea un editor de libros de ingeniería: "Figura 3.2", "Tabla

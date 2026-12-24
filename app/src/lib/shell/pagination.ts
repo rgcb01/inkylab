@@ -458,6 +458,10 @@ type Structure = {
         tabla tiene una, M05 continuación): posición de esa fila de
         encabezado, para repetirla cuando esta fila empiece hoja. */
     tableHeaderPos?: number;
+    /** Esta unidad es el comienzo de una caja (ADR-0018): su alto es el
+        del encabezado más el primer bloque (o problema), no el de la
+        caja entera, cuyo resto son unidades propias. */
+    boxHead?: boolean;
   }[];
   /** Nodos de primer nivel con su sección. */
   blocks: { pos: number; sec: number }[];
@@ -490,6 +494,34 @@ function collectStructure(state: EditorState): Structure {
       node.forEach((_item, itemOffset) => {
         units.push({ pos: offset + 1 + itemOffset, forced: forceNext, sec, paragraph: false });
         forceNext = false;
+      });
+      return;
+    }
+    // Caja de Ejemplo o Problemas (ADR-0018): cada bloque de adentro es su
+    // propia unidad (y cada problema de una lista), para que una caja
+    // larga siga en la hoja siguiente en vez de saltar entera. La primera
+    // unidad es la caja misma: su encabezado no se separa de lo primero.
+    if (node.type.name === "textbookBox") {
+      node.forEach((child, childOffset) => {
+        const pos = offset + 1 + childOffset;
+        const isList = child.type.name === "bulletList" || child.type.name === "orderedList";
+        if (childOffset === 0) {
+          units.push({ pos: offset, forced: forceNext, sec, paragraph: false, boxHead: true });
+          forceNext = false;
+          if (!isList) return;
+          child.forEach((_item, itemOffset) => {
+            if (itemOffset > 0)
+              units.push({ pos: pos + 1 + itemOffset, forced: false, sec, paragraph: false });
+          });
+          return;
+        }
+        if (isList) {
+          child.forEach((_item, itemOffset) => {
+            units.push({ pos: pos + 1 + itemOffset, forced: false, sec, paragraph: false });
+          });
+          return;
+        }
+        units.push({ pos, forced: false, sec, paragraph: child.type.name === "paragraph" });
       });
       return;
     }
@@ -736,10 +768,17 @@ function measure(
           ? prev.getBoundingClientRect().height / sc.scale
           : 0;
     }
+    let height = r.height;
+    if (u.boxHead) {
+      let first = el.firstElementChild;
+      if (first && (first.tagName === "OL" || first.tagName === "UL"))
+        first = first.firstElementChild ?? first;
+      if (first) height = first.getBoundingClientRect().bottom - r.top;
+    }
     units.push({
       pos: u.pos,
       top: (r.top - sc.rect.top) / sc.scale,
-      height: r.height / sc.scale,
+      height: height / sc.scale,
       currentPad: u.tableHeaderPos !== undefined ? 0 : (pads.get(u.pos) ?? 0),
       forced: u.forced,
       sec: u.sec,

@@ -55,7 +55,7 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 17;
+          if (cmd === "file_schema_version") return 18;
           if (cmd === "validate_dataset") {
             if (fixture?.title !== "Linked-v16") return { status: "valid", cells: [] };
             const { rows } = args as { rows: string[][] };
@@ -186,7 +186,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(17);
+  expect(saved.schemaVersion).toBe(18);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -258,7 +258,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(17);
+    expect(saved.schemaVersion).toBe(18);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -317,7 +317,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(17);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(18);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -356,7 +356,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(17);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(18);
   expect((await readSaved()).content).toContain('data-ink-align="center"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -404,7 +404,7 @@ test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", asyn
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(17);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(18);
   expect((await readSaved()).content).toContain(src);
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -447,7 +447,7 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(17);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(18);
   expect((await readSaved()).styleProfile).toBe("technical");
   expect((await readSaved()).styleOverrides).toEqual({ h1: { size: "24" } });
   expect((await readSaved()).content).toContain("<h1>Informe</h1>");
@@ -497,7 +497,7 @@ test("esquema 14 guarda un dataset en el esquema actual y restaura su configurac
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(17);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(18);
   const saved = await readSaved();
   const parsed = await page.evaluate((html) => {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -617,7 +617,7 @@ test("una gráfica vinculada se actualiza al editar su tabla y no conserva muest
   await expect(editor.locator(".plot-error")).toContainText("Coordenada ausente.");
 });
 
-test("esquema 15 conserva los puntos manuales al guardar en 17", async ({ page }) => {
+test("esquema 15 conserva los puntos manuales al guardar en 18", async ({ page }) => {
   const title = "Plot-v15";
   await installProjectMock(page, PROJECT_FOLDER, {
     schemaVersion: 15,
@@ -641,7 +641,7 @@ test("esquema 15 conserva los puntos manuales al guardar en 17", async ({ page }
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(17);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(18);
   expect((await readSaved()).content).toContain('data-points="1, 3"');
   expect((await readSaved()).content).not.toContain("data-dataset-id");
 });
@@ -691,10 +691,59 @@ test("esquema 17: numeración y referencias cruzadas se conservan al reabrir", a
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(17);
+  expect(saved.schemaVersion).toBe(18);
   expect(saved.content).toContain(`data-table-id="${tableId}"`);
   expect(saved.content).toContain('data-caption="Propiedades"');
   expect(saved.content).toContain('data-numbered="true"');
   expect(saved.content).toContain(`data-xref="${tableId}"`);
   expect(saved.content).toContain('data-xref="no-existe"');
+});
+
+// ADR-0018: una caja de Ejemplo con título y una de Problemas se abren,
+// se numeran y se guardan con su tipo, su título y su id.
+test("esquema 18: cajas de Ejemplo y Problemas se conservan al reabrir", async ({ page }) => {
+  const title = "Cajas-v18";
+  const boxId = "cccccccc-3333-4333-8333-cccccccccccc";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 18,
+    id: "fixture-id",
+    title,
+    content:
+      `<div data-textbook-box="example" data-box-id="${boxId}" data-box-title="Gas ideal"><p>Enunciado</p></div>` +
+      `<div data-textbook-box="problems"><ol><li><p>Uno</p></li></ol></div>` +
+      `<p>Ver <span data-xref="${boxId}"></span></p>`,
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await page.locator(".recent-item:visible").filter({ hasText: title }).first().click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  const content = (selector: string) =>
+    editor
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::before").content);
+  await expect(editor.locator(".textbook-box")).toHaveCount(2);
+  await expect.poll(() => content(".textbook-box-example")).toBe('"Ejemplo 1  Gas ideal"');
+  expect(await content(".textbook-box-problems")).toBe('"Problemas"');
+  expect(await content("span.xref")).toBe('"Ejemplo 1"');
+
+  await editor.locator(":scope > p").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Fin");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+  const readSaved = () =>
+    page.evaluate((path) => {
+      const dump = (
+        window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+      ).__fsDump();
+      return JSON.parse(dump.contents[path]) as Fixture;
+    }, savedPath);
+  await expect.poll(async () => (await readSaved()).content).toContain("Fin");
+  const saved = await readSaved();
+  expect(saved.schemaVersion).toBe(18);
+  expect(saved.content).toContain(`data-box-id="${boxId}"`);
+  expect(saved.content).toContain('data-textbook-box="example"');
+  expect(saved.content).toContain('data-box-title="Gas ideal"');
+  expect(saved.content).toContain('data-textbook-box="problems"');
 });

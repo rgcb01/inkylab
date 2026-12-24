@@ -40,12 +40,14 @@
   import { calculationResults, fullResult } from "./calculationResults.svelte";
   import type { Visibility } from "./CalculationExtension";
   import Checkbox from "$lib/ui/Checkbox.svelte";
+  import Button from "$lib/ui/Button.svelte";
   import { tick } from "svelte";
   import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
   import { inspectorRequest } from "./inspectorRequest.svelte";
   import type { OpenDocument } from "./workspaceState.svelte";
   import { circuitContext } from "./circuitContext.svelte";
-  import { numberTargetOf, setNumberAttrs } from "./numbering";
+  import { numberTargetOf, numberingOf, referenceLabel, setNumberAttrs } from "./numbering";
+  import { boxAt, setBoxTitle, unwrapBox } from "./textbookBox";
   import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
   import {
     diagramContext,
@@ -157,6 +159,20 @@
     if (!editor || !numberTarget) return;
     setNumberAttrs(editor.view, numberTarget.pos, attrs);
   }
+  // Caja de Ejemplo o Problemas que contiene el cursor (ADR-0018).
+  const box = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    if (!editor) return null;
+    const found = boxAt(editor.state);
+    if (!found) return null;
+    const n = numberingOf(editor.state).get(String(found.node.attrs.id ?? ""));
+    return {
+      kind: found.node.attrs.kind as "example" | "problems",
+      title: String(found.node.attrs.title ?? ""),
+      label: n ? referenceLabel(n) : null,
+    };
+  });
   const tableSnapshot = $derived.by(() => {
     void activeEditorState.version;
     const editor = activeEditorState.editor;
@@ -800,6 +816,43 @@
       </InspectorSection>
     {/if}
 
+    {#if box}
+      {@const b = box}
+      <InspectorSection
+        title={`${m.boxes.section}: ${b.label ?? (b.kind === "example" ? m.boxes.example : m.boxes.problems)}`}
+      >
+        {#if b.kind === "example"}
+          <PropertyField label={m.boxes.title} for="inspector-box-title">
+            <TextInput
+              id="inspector-box-title"
+              compact
+              ariaLabel={m.boxes.title}
+              bind:value={
+                () => b.title,
+                (v) => {
+                  const editor = activeEditorState.editor;
+                  if (editor) setBoxTitle(editor.view, v);
+                }
+              }
+            />
+          </PropertyField>
+          <p class="inspector-hint">{m.boxes.titleHint}</p>
+        {:else}
+          <p class="inspector-hint">{m.boxes.problemsHint}</p>
+        {/if}
+        <div class="inspector-actions">
+          <Button
+            size="sm"
+            onclick={() => {
+              const editor = activeEditorState.editor;
+              if (editor) unwrapBox(editor.view);
+            }}>{m.boxes.remove}</Button
+          >
+        </div>
+        <p class="inspector-hint">{m.boxes.removeHint}</p>
+      </InspectorSection>
+    {/if}
+
     {#if numberTarget}
       {@const nt = numberTarget}
       <InspectorSection title={m.numbering.section}>
@@ -1207,6 +1260,10 @@
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-1) 0 var(--space-2);
+  }
+  .inspector-actions {
+    display: flex;
+    padding: var(--space-1) 0;
   }
   .inspector-hint {
     margin: var(--space-2) 0 0;

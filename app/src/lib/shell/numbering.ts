@@ -16,7 +16,7 @@ import { idAttribute, uniqueIdPlugin } from "./uniqueIds";
  * cruzada, el id del bloque al que apunta.
  */
 
-export type NumberKind = "figure" | "table" | "equation";
+export type NumberKind = "figure" | "table" | "equation" | "example";
 
 /** Bloques que son figuras: se numeran si tienen pie. */
 export const FIGURE_TYPES = ["diagram", "plot", "circuit", "freeBody", "portableImage"] as const;
@@ -38,7 +38,7 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
     return !hasChapters;
   });
   let chapter = 0;
-  const counters: Record<NumberKind, number> = { figure: 0, table: 0, equation: 0 };
+  const counters: Record<NumberKind, number> = { figure: 0, table: 0, equation: 0, example: 0 };
   const next = (kind: NumberKind) => {
     counters[kind] += 1;
     return hasChapters && chapter > 0 ? `${chapter}.${counters[kind]}` : String(counters[kind]);
@@ -47,7 +47,7 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
     const type = node.type.name;
     if (type === "chapterStart") {
       chapter += 1;
-      counters.figure = counters.table = counters.equation = 0;
+      counters.figure = counters.table = counters.equation = counters.example = 0;
       return false;
     }
     const id = node.attrs.id as string | null | undefined;
@@ -59,6 +59,18 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
     if (type === "table") {
       if (id && caption) out.set(id, { kind: "table", number: next("table"), pos, caption });
       return false;
+    }
+    // Caja de Ejemplo (ADR-0018): siempre numerada; su "pie" es su título.
+    // Lo de adentro (figuras, ecuaciones) se sigue numerando.
+    if (type === "textbookBox") {
+      if (id && node.attrs.kind === "example")
+        out.set(id, {
+          kind: "example",
+          number: next("example"),
+          pos,
+          caption: String(node.attrs.title ?? "").trim(),
+        });
+      return true;
     }
     if (type === "mathBlock") {
       // Su "pie" es la propia fórmula, para reconocerla en el diálogo.
@@ -79,7 +91,13 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
 /** Cómo se nombra un bloque numerado en el texto: "Figura 3.2", "(3.5)". */
 export function referenceLabel(n: Pick<Numbered, "kind" | "number">): string {
   if (n.kind === "equation") return `(${n.number})`;
-  return `${n.kind === "figure" ? m.numbering.figure : m.numbering.table} ${n.number}`;
+  const word =
+    n.kind === "figure"
+      ? m.numbering.figure
+      : n.kind === "table"
+        ? m.numbering.table
+        : m.numbering.example;
+  return `${word} ${n.number}`;
 }
 
 /** Texto como cadena de CSS (para `content: var(...)`). */
@@ -98,7 +116,7 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
   const decos: Decoration[] = [];
   for (const n of numbers.values()) {
     const node = state.doc.nodeAt(n.pos);
-    if (!node) continue;
+    if (!node || n.kind === "example") continue;
     const label = referenceLabel(n);
     decos.push(
       Decoration.node(n.pos, n.pos + node.nodeSize, {
@@ -110,6 +128,30 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
       }),
     );
   }
+  // Cajas de libro (ADR-0018): su encabezado ("Ejemplo 3.1  Título",
+  // "Problemas") y el prefijo de capítulo de cada problema ("3.").
+  let hasChapters = false;
+  state.doc.forEach((node) => {
+    if (node.type.name === "chapterStart") hasChapters = true;
+  });
+  let chapter = 0;
+  state.doc.descendants((node, pos) => {
+    if (node.type.name === "chapterStart") chapter += 1;
+    if (node.type.name !== "textbookBox") return true;
+    const n = numbers.get(String(node.attrs.id ?? ""));
+    const example = node.attrs.kind === "example";
+    const label = example ? (n ? referenceLabel(n) : m.numbering.example) : m.boxes.problems;
+    const title = String(node.attrs.title ?? "").trim();
+    const prefix = hasChapters && chapter > 0 ? `${chapter}.` : "";
+    decos.push(
+      Decoration.node(pos, pos + node.nodeSize, {
+        style:
+          `--box-label: ${cssString(label)}; --box-title: ${cssString(title ? `  ${title}` : "")};` +
+          ` --chapter-prefix: ${cssString(prefix)}`,
+      }),
+    );
+    return true;
+  });
   // Referencias cruzadas: el número vigente de su destino.
   state.doc.descendants((node, pos) => {
     if (node.type.name !== "crossRef") return true;

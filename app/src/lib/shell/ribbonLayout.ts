@@ -295,6 +295,18 @@ export function ribbonTabs(): TabSpec[] {
           ],
         },
         {
+          // Cajas de libro de texto (ADR-0018). Después de Contenido
+          // científico: las teclas de acceso se reparten en orden y
+          // Ecuación conserva la "E".
+          id: "book",
+          label: m.boxes.group,
+          priority: 5,
+          items: [
+            { command: "insert.exampleBox", size: "large" },
+            { command: "insert.problemsBox", size: "large" },
+          ],
+        },
+        {
           id: "header-footer",
           label: m.ribbon.groups.headerFooter,
           priority: 5,

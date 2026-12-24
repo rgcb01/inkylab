@@ -157,6 +157,7 @@ export const es = {
     figure: "Figura",
     table: "Tabla",
     equation: "Ecuación",
+    example: "Ejemplo",
     caption: "Pie",
     tableCaption: "Título",
     captionHint: "Con pie, la figura se numera sola por capítulo (Figura 3.2) y se puede citar.",
@@ -172,6 +173,20 @@ export const es = {
     unavailable: "Poné el cursor en el texto; hace falta una figura, tabla o ecuación numerada",
     broken: "¿referencia?",
     brokenHint: "Lo citado ya no existe o dejó de estar numerado",
+  },
+
+  boxes: {
+    group: "Libro",
+    example: "Ejemplo",
+    problems: "Problemas",
+    solution: "Solución",
+    section: "Caja",
+    title: "Título",
+    titleHint: "El encabezado y el número (Ejemplo 3.1) los pone la caja; se puede citar.",
+    problemsHint: "Cada problema de la lista se numera con su capítulo: 3.1, 3.2…",
+    remove: "Quitar la caja",
+    removeHint: "Lo escrito adentro queda en el documento.",
+    unavailable: "No se puede poner una caja dentro de otra",
   },
 
   clipboard: {

@@ -413,6 +413,53 @@
     top: 0.6em;
     color: var(--document-text);
   }
+  /* Cajas de libro (ADR-0018): Ejemplo y Problemas. Sin borde ni fondo
+     en la caja misma: el relleno de corte de página (`page-start`) la
+     empuja entera, y un borde o un fondo quedarían cruzando el hueco entre
+     hojas cuando su contenido sigue en la siguiente. La raya de arriba y
+     el encabezado van en `::before` (bajan con el relleno); la de abajo,
+     en `::after`. */
+  .editor-slot :global(.tiptap .textbook-box) {
+    margin: 1em 0;
+    padding: 0 0.25em;
+  }
+  .editor-slot :global(.tiptap .textbook-box::before) {
+    display: block;
+    content: var(--box-label) var(--box-title);
+    white-space: pre-wrap;
+    border-top: 2px solid var(--document-accent);
+    padding-top: 0.3em;
+    margin-bottom: 0.45em;
+    font-weight: 700;
+    color: var(--document-accent);
+    font-size: 0.95em;
+  }
+  .editor-slot :global(.tiptap .textbook-box::after) {
+    display: block;
+    content: "";
+    border-bottom: 1px solid var(--document-accent);
+    margin-top: 0.35em;
+  }
+  .editor-slot :global(.tiptap .textbook-box > :first-child) {
+    margin-top: 0;
+  }
+  /* Problemas: 3.1, 3.2… (el prefijo es el capítulo, por decoración). */
+  .editor-slot :global(.tiptap .textbook-box-problems > ol) {
+    list-style: none;
+    counter-reset: problem;
+    padding-left: 2.6em;
+  }
+  .editor-slot :global(.tiptap .textbook-box-problems > ol > li) {
+    counter-increment: problem;
+    position: relative;
+  }
+  .editor-slot :global(.tiptap .textbook-box-problems > ol > li::before) {
+    content: var(--chapter-prefix) counter(problem);
+    position: absolute;
+    left: -2.6em;
+    font-weight: 700;
+    color: var(--document-accent);
+  }
   /* Referencia cruzada: el número vigente de lo citado. */
   .editor-slot :global(.xref::before) {
     content: var(--xref-label);

@@ -1,0 +1,184 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { newDocument } from "./ribbonTestUtils";
+
+/**
+ * Cajas de libro (ADR-0018): Ejemplo (numerado por capítulo, con título y
+ * citable) y Problemas (lista numerada 3.1, 3.2…).
+ */
+
+test.use({ viewport: { width: 1600, height: 1000 } });
+
+const editor = (page: Page) => page.locator(".editor-slot.active .tiptap");
+const inspector = (page: Page) =>
+  page.getByRole("complementary", { name: "Propiedades del documento" });
+const boxes = (page: Page) => editor(page).locator(".textbook-box");
+const pseudo = (page: Page, selector: string, which: "::before" | "::after", n = 0) =>
+  editor(page)
+    .locator(selector)
+    .nth(n)
+    .evaluate((el, p) => getComputedStyle(el, p).content, which);
+
+async function insert(page: Page, name: string) {
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();
+}
+
+async function toEnd(page: Page) {
+  await editor(page).locator(":scope > p").last().click();
+  await page.keyboard.press("End");
+}
+
+test("Ejemplo trae enunciado y Solución, y se numera por capítulo", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insert(page, "Ejemplo");
+  await expect(boxes(page)).toHaveCount(1);
+  await expect(boxes(page)).toHaveAttribute("data-textbook-box", "example");
+  await expect(boxes(page).locator("p strong")).toHaveText("Solución");
+  // El cursor queda en el enunciado.
+  await page.keyboard.type("Calcule el trabajo.");
+  await expect(boxes(page).locator("p").first()).toHaveText("Calcule el trabajo.");
+  expect(await pseudo(page, ".textbook-box", "::before")).toBe('"Ejemplo 1"');
+
+  await inspector(page).locator("#inspector-box-title").fill("Expansión isotérmica");
+  await expect(boxes(page)).toHaveAttribute("data-box-title", "Expansión isotérmica");
+  expect(await pseudo(page, ".textbook-box", "::before")).toBe('"Ejemplo 1  Expansión isotérmica"');
+
+  // Con capítulos: lo de adentro de un capítulo es "Ejemplo 1.1".
+  await toEnd(page);
+  await insert(page, "Capítulo nuevo");
+  await toEnd(page);
+  await insert(page, "Ejemplo");
+  await page.waitForTimeout(300);
+  expect(await pseudo(page, ".textbook-box", "::before", 1)).toBe('"Ejemplo 1.1"');
+  await expect(inspector(page).getByText("Caja: Ejemplo 1.1")).toBeVisible();
+});
+
+test("Problemas numera cada problema con su capítulo", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insert(page, "Capítulo nuevo");
+  await insert(page, "Capítulo nuevo");
+  await toEnd(page);
+  await insert(page, "Problemas");
+  await page.keyboard.type("Primero");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Segundo");
+  const items = boxes(page).locator(":scope > ol > li");
+  await expect(items).toHaveCount(2);
+  expect(await pseudo(page, ".textbook-box", "::before")).toBe('"Problemas"');
+  expect(await pseudo(page, ".textbook-box > ol > li", "::before", 0)).toBe(
+    '"2." counter(problem)',
+  );
+  expect(
+    await items.nth(1).evaluate((el) => {
+      // El número que se ve: el contador real, no el texto de la regla.
+      const ol = el.parentElement!;
+      return [...ol.children].indexOf(el) + 1;
+    }),
+  ).toBe(2);
+});
+
+test("una caja no va dentro de otra; Quitar la caja deja lo escrito", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insert(page, "Ejemplo");
+  await page.keyboard.type("Enunciado");
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await expect(
+    page.getByRole("tabpanel").getByRole("button", { name: "Problemas" }),
+  ).toBeDisabled();
+  await expect(page.getByRole("tabpanel").getByRole("button", { name: "Ejemplo" })).toBeDisabled();
+
+  await page.waitForTimeout(600);
+  await inspector(page).getByRole("button", { name: "Quitar la caja" }).click();
+  await expect(boxes(page)).toHaveCount(0);
+  await expect(editor(page).locator(":scope > p").first()).toHaveText("Enunciado");
+  await expect(editor(page).locator(":scope > p strong")).toHaveText("Solución");
+
+  // Deshacer la devuelve, con todo adentro.
+  await editor(page).locator(":scope > p").first().click();
+  await page.keyboard.press("Control+z");
+  await expect(boxes(page)).toHaveCount(1);
+  await expect(boxes(page).locator("p").first()).toHaveText("Enunciado");
+});
+
+test("con varios párrafos seleccionados, la caja los envuelve", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Uno");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Dos");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Fuera");
+  await editor(page).locator("p").first().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+End");
+  await insert(page, "Ejemplo");
+  await expect(boxes(page).locator("p")).toHaveText(["Uno", "Dos"]);
+  await expect(editor(page).locator(":scope > p")).toHaveText(["Fuera"]);
+});
+
+test("un Ejemplo se cita con referencia cruzada", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insert(page, "Ejemplo");
+  await inspector(page).locator("#inspector-box-title").fill("Gas ideal");
+  await page.waitForTimeout(600);
+  await toEnd(page);
+  await page.keyboard.type("Como en el ");
+  await insert(page, "Referencia cruzada");
+  const dialog = page.getByRole("dialog", { name: "Referencia cruzada" });
+  await expect(dialog.getByLabel("Referirse a").locator("option")).toHaveText([
+    "Ejemplo 1: Gas ideal",
+  ]);
+  await dialog.getByRole("button", { name: "Insertar", exact: true }).click();
+  expect(await pseudo(page, "span.xref", "::before")).toBe('"Ejemplo 1"');
+});
+
+test("una caja larga sigue en la hoja siguiente con su encabezado arriba", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.type(`Párrafo ${i}`);
+    await page.keyboard.press("Enter");
+  }
+  await insert(page, "Problemas");
+  for (let i = 1; i <= 24; i++) {
+    await page.keyboard.type(`Problema ${i} con un enunciado de una línea.`);
+    if (i < 24) await page.keyboard.press("Enter");
+  }
+  const slot = page.locator(".editor-slot.active");
+  await expect(slot.locator(".page-sheet")).toHaveCount(2);
+  const sheets = await slot
+    .locator(".page-sheet")
+    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+  const tops = await boxes(page).evaluate((box) => ({
+    box: box.getBoundingClientRect().top,
+    first: box.querySelector("li")!.getBoundingClientRect().top,
+    last: [...box.querySelectorAll("li")].pop()!.getBoundingClientRect().top,
+  }));
+  // Empieza en la primera hoja (no saltó entera), con su encabezado y el
+  // primer problema juntos, y termina en la segunda.
+  expect(tops.box).toBeLessThan(sheets[1]);
+  expect(tops.first).toBeLessThan(sheets[1]);
+  expect(tops.last).toBeGreaterThan(sheets[1]);
+});
+
+test("la sección Caja del Inspector pasa axe", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insert(page, "Ejemplo");
+  await expect(inspector(page).getByText("Caja: Ejemplo 1")).toBeVisible();
+  const results = await new AxeBuilder({ page }).include(".inspector").analyze();
+  expect(results.violations).toEqual([]);
+});

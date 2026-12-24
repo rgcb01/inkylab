@@ -1391,6 +1391,22 @@ function registerRibbonRefinementCommands() {
     disabledReason: () => m.link.selectionHint,
     execute: () => linkDialog.open(),
   });
+  // Cajas de libro (ADR-0018): sin caja dentro de otra caja.
+  for (const kind of ["example", "problems"] as const) {
+    commandRegistry.register({
+      id: kind === "example" ? "insert.exampleBox" : "insert.problemsBox",
+      label: () => (kind === "example" ? m.boxes.example : m.boxes.problems),
+      icon: kind === "example" ? "exampleBox" : "problemsBox",
+      isEnabled: () => {
+        void activeEditorState.version;
+        return !!activeEditorState.editor?.can().insertTextbookBox(kind);
+      },
+      disabledReason: () => m.boxes.unavailable,
+      execute: () => {
+        activeEditorState.editor?.chain().focus().insertTextbookBox(kind).run();
+      },
+    });
+  }
   commandRegistry.register({
     id: "insert.crossRef",
     label: () => m.numbering.dialogTitle,

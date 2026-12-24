@@ -150,6 +150,7 @@ export const en: Messages = {
     figure: "Figure",
     table: "Table",
     equation: "Equation",
+    example: "Example",
     caption: "Caption",
     tableCaption: "Title",
     captionHint: "With a caption, the figure is numbered by chapter (Figure 3.2) and can be cited.",
@@ -165,6 +166,20 @@ export const en: Messages = {
     unavailable: "Place the cursor in text; a numbered figure, table or equation is needed",
     broken: "reference?",
     brokenHint: "The cited item no longer exists or is no longer numbered",
+  },
+
+  boxes: {
+    group: "Book",
+    example: "Example",
+    problems: "Problems",
+    solution: "Solution",
+    section: "Box",
+    title: "Title",
+    titleHint: "The box adds its heading and number (Example 3.1); it can be cited.",
+    problemsHint: "Each problem in the list is numbered with its chapter: 3.1, 3.2…",
+    remove: "Remove box",
+    removeHint: "What is written inside stays in the document.",
+    unavailable: "A box cannot go inside another box",
   },
 
   clipboard: {

@@ -32,6 +32,7 @@
   import { PageStart } from "./PageStartExtension";
   import { ChapterStart } from "./ChapterStartExtension";
   import { CrossRef, Numbering } from "./numbering";
+  import { TextbookBox } from "./textbookBox";
   import { Pagination, requestRelayout } from "./pagination";
   import { PAGE_GAP_PX } from "./pageFormat";
   import { m } from "$lib/i18n/index.svelte";
@@ -93,6 +94,7 @@
         ChapterStart,
         Numbering,
         CrossRef,
+        TextbookBox,
         Pagination.configure({
           format: () => ({
             pageSize: doc.pageSize,
