@@ -26,7 +26,20 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 22, ADR-0022: notas al final, autor-año, romanos)
+### Esquema actual (versión 23, ADR-0023: índice alfabético, nomenclatura, glosario)
+
+- **Entrada del índice alfabético:** `<span data-index-term="Entalpía: de formación">…</span>`
+  sobre el texto marcado (subentrada después de dos puntos).
+- **Índice alfabético:** `div[data-document-index="terms"]`, vacío como los
+  otros índices (lo que muestra se rehace al abrir).
+- **Nomenclatura y glosario:** `<div data-term-list="symbols|glossary">`
+  con una `<p data-term-entry>` por renglón; en la nomenclatura, el
+  símbolo es la primera ecuación en línea del renglón.
+
+Un archivo del esquema 22 no tiene nada de esto y se abre igual. Probado
+en `project.spec.ts` ("esquema 23").
+
+### Esquema 22 (ADR-0022: notas al final, autor-año, romanos)
 
 - **Notas al final del capítulo:** `<div data-chapter-notes="" data-notes-id="<uuid>"></div>`,
   vacío (lo que muestra se rehace al abrir). Las notas al pie de su

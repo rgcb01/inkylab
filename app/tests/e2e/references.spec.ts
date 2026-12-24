@@ -268,6 +268,9 @@ test("dos columnas reparte el texto y se quita en un paso", async ({ page }) => 
 // ADR-0021: un tramo a dos columnas más largo que una hoja sigue en la
 // siguiente, con dos columnas parejas en cada hoja.
 test("dos columnas largas siguen en la hoja siguiente", async ({ page }) => {
+  // Escribe 40 párrafos tecla por tecla: de 22 a 25 s sola, más con la
+  // suite completa en paralelo; al borde del límite por defecto.
+  test.setTimeout(60_000);
   await page.goto("/");
   await newDocument(page);
   await editor(page).click();

@@ -36,6 +36,8 @@
   import { DocumentIndex } from "./documentIndex";
   import { Footnote } from "./footnote";
   import { ChapterNotes } from "./chapterNotes";
+  import { TermEntry, TermList } from "./termList";
+  import { IndexTerm } from "./indexTerm";
   import { BibEntry, Bibliography, Citation } from "./references";
   import { Columns } from "./columns";
   import { Pagination, requestRelayout } from "./pagination";
@@ -103,6 +105,9 @@
         DocumentIndex,
         Footnote,
         ChapterNotes,
+        TermList,
+        TermEntry,
+        IndexTerm,
         Bibliography,
         BibEntry,
         Citation,

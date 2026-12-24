@@ -6,6 +6,16 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-24): índice alfabético, nomenclatura, glosario
+y bibliografía ordenada (ADR-0023).** Esquema 22 → 23. Verificado:
+`back-matter.spec.ts` 6/6, `project.spec.ts` con esquema 23,
+`svelte-check` 0 errores, eslint limpio, `cargo test` del core,
+inspección visual en pantalla y en PDF. Arreglados dos defectos vistos al
+revisar: menús que se salían de la ventana y ecuaciones invisibles en
+párrafos con sangría. Suite completa 705/712: fallan las 6 de galería (sin capturas de referencia Linux, como siempre) y «dos columnas largas» por tiempo (escribe 40 párrafos; pasa 2/2 sola, ahora con 60 s de límite).
+**Siguiente sugerido:** «véase también» en el índice alfabético, atajo de
+teclado para la ecuación en línea, portada del libro.
+
 **Última porción (2026-12-24): notas al final del capítulo, citas
 autor-año y principio del libro en romanos (ADR-0022).** Esquema 21 → 22.
 Verificado: `references.spec.ts` (4 pruebas nuevas), `project.spec.ts`

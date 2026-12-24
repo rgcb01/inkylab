@@ -94,8 +94,9 @@ español).
 | Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado |
 | | Saltos (8) | Salto de página, Página nueva |
 | | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; sigue en la hoja siguiente si no cabe; ADR-0020, ADR-0021) |
-| Referencias (R) | Índices (9) | Índices (menú: Contenido, Índice de figuras, Índice de tablas; ADR-0019) |
+| Referencias (R) | Índices (9) | Índices (menú: Contenido, Índice de figuras, Índice de tablas, Índice alfabético; ADR-0019, ADR-0023) · Marcar entrada (pone lo seleccionado en el índice alfabético; ADR-0023) |
 | | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector, con formato y ecuaciones; ADR-0020, ADR-0021) · Notas al final (bloque «Notas» del capítulo; uno por capítulo; ADR-0022) |
+| | Glosario (9) | Nomenclatura, Glosario (listas que se escriben en la hoja; una de cada una; se ordenan desde el Inspector; ADR-0023) |
 | | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020) |
 | | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; ADR-0017) |
 | Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque |

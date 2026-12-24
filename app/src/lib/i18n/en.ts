@@ -187,6 +187,40 @@ export const en: Messages = {
     formatHint: "Shortcuts: Ctrl+B, Ctrl+I, Ctrl+, (subscript), Ctrl+. (superscript).",
   },
 
+  indexTerm: {
+    mark: "Mark entry",
+    description: "Adds the selection to the alphabetical index at the end of the book",
+    unavailable: "Select a word or phrase inside a paragraph",
+    section: "Index entry",
+    term: "Term",
+    hint: "How it appears in the index. For a subentry: “Enthalpy: of formation”.",
+    remove: "Remove from index",
+  },
+
+  termList: {
+    group: "Glossary",
+    title: { symbols: "Nomenclature", glossary: "Glossary" },
+    description: {
+      symbols: "List of symbols with their meaning and units",
+      glossary: "List of terms with their definition",
+    },
+    emptyEntry: {
+      symbols: "(symbol with Insert › Equation, then its meaning)",
+      glossary: "(term: definition)",
+    },
+    hint: {
+      symbols:
+        "Each line starts with the symbol (an inline equation: Insert › Equation) followed by its meaning and units. Enter adds another.",
+      glossary: "Each line: the term, a colon and its definition. Enter adds another.",
+    },
+    sort: "Sort alphabetically",
+    sortHint: {
+      symbols: "By symbol: Latin letters first, then Greek.",
+      glossary: "By term, A to Z.",
+    },
+    unavailable: "The document already has that list, or the cursor is not in the main text",
+  },
+
   chapterNotes: {
     insert: "Endnotes",
     description: "Collects this chapter's footnotes at its end, numbered from 1",
@@ -198,6 +232,8 @@ export const en: Messages = {
   },
 
   references: {
+    sortBib: "Sort alphabetically",
+    sortBibHint: "By surnames and year. Citations follow their reference.",
     style: "Citation style",
     styleNumeric: "Numeric [1]",
     styleAuthorYear: "Author-year",
@@ -239,11 +275,13 @@ export const en: Messages = {
     contents: "Contents",
     figures: "List of figures",
     tables: "List of tables",
+    terms: "Index",
     pageWord: "page",
     empty: {
       contents: "No chapters or headings yet.",
       figures: "No captioned figures yet.",
       tables: "No titled tables yet.",
+      terms: "No entries yet: select a word and use “Mark entry” (References).",
     },
   },
 

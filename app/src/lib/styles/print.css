@@ -128,4 +128,10 @@
   .column-resize-handle {
     display: none !important;
   }
+
+  /* Texto marcado para el índice alfabético (ADR-0023): la marca es de
+     pantalla, no del libro impreso. */
+  .index-term {
+    text-decoration: none !important;
+  }
 }

@@ -15,9 +15,26 @@
   let open = $state(false);
   let pos = $state({ top: 0, left: 0 });
   let triggerEl: HTMLDivElement | undefined = $state();
+  let anchorEl: HTMLDivElement | undefined = $state();
+  let point = { x: 0, y: 0 };
+
+  // Ya dibujado, se vuelve a ubicar con su tamaño real (ver DropdownMenu).
+  $effect(() => {
+    const menu = open ? anchorEl?.firstElementChild : null;
+    if (!menu) return;
+    const size = menu.getBoundingClientRect();
+    const p = computeMenuPosition(
+      { top: point.y, left: point.x, width: 0, height: 0 },
+      { width: size.width, height: size.height },
+      { width: window.innerWidth, height: window.innerHeight },
+      0,
+    );
+    pos = { top: p.top, left: p.left };
+  });
 
   function onContextMenu(e: MouseEvent) {
     e.preventDefault();
+    point = { x: e.clientX, y: e.clientY };
     const p = computeMenuPosition(
       { top: e.clientY, left: e.clientX, width: 0, height: 0 },
       { width: 220, height: 320 },
@@ -49,7 +66,12 @@
 </div>
 
 {#if open}
-  <div class="context-menu-anchor" style:top="{pos.top}px" style:left="{pos.left}px">
+  <div
+    class="context-menu-anchor"
+    bind:this={anchorEl}
+    style:top="{pos.top}px"
+    style:left="{pos.left}px"
+  >
     <MenuList {items} onSelect={close} onEscape={close} />
   </div>
 {/if}

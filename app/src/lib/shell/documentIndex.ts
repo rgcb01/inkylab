@@ -5,6 +5,7 @@ import type { Decoration, EditorView } from "@tiptap/pm/view";
 import { m } from "$lib/i18n/index.svelte";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { numberingOf, referenceLabel } from "./numbering";
+import { indexTermOccurrences, termLetter } from "./indexTerm";
 import {
   applySubBreaks,
   onLayoutChange,
@@ -17,13 +18,15 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 /**
  * Índices automáticos (ADR-0019): **Contenido** (capítulos y títulos),
  * **Índice de figuras** e **Índice de tablas**, con el número de hoja de
- * cada entrada. Como los números de figura, no se guarda lo que muestran:
+ * cada entrada. **Índice alfabético** (ADR-0023): los términos marcados en
+ * el texto (`indexTerm.ts`), por letra y en orden alfabético, cada uno con
+ * las hojas donde aparece; cada número lleva a esa aparición. Como los números de figura, no se guarda lo que muestran:
  * solo qué índice es. Se rehacen solos con cada cambio del documento y de
  * la paginación, y cada entrada lleva a su lugar con un clic.
  */
 
-export type IndexKind = "contents" | "figures" | "tables";
-const KINDS: IndexKind[] = ["contents", "figures", "tables"];
+export type IndexKind = "contents" | "figures" | "tables" | "terms";
+const KINDS: IndexKind[] = ["contents", "figures", "tables", "terms"];
 
 export type IndexEntry = {
   pos: number;
@@ -36,6 +39,7 @@ export type IndexEntry = {
 /** Entradas de un índice, en orden del documento (sin números de hoja). */
 export function indexEntries(state: EditorState, kind: IndexKind): IndexEntry[] {
   const out: IndexEntry[] = [];
+  if (kind === "terms") return out;
   if (kind === "contents") {
     let chapter = 0;
     state.doc.descendants((node: PMNode, pos: number) => {
@@ -157,6 +161,88 @@ export function refreshDocumentIndexes(view: EditorView): void {
   requestAnimationFrame(() => mounted.get(view)?.forEach((refresh) => refresh()));
 }
 
+/** Número de la hoja donde está la posición de texto `pos`. */
+function pageAtText(
+  view: EditorView,
+  pos: number,
+  sheets: { top: number; label: string }[],
+): string | null {
+  if (sheets.length === 0) return null;
+  let top: number;
+  try {
+    top = view.coordsAtPos(pos, 1).top;
+  } catch {
+    return null;
+  }
+  let label = sheets[0].label;
+  for (const s of sheets) if (s.top <= top + 1) label = s.label;
+  return label;
+}
+
+/** Un término del índice alfabético con sus hojas y subentradas. */
+type TermGroup = {
+  term: string;
+  refs: { pos: number; label: string }[];
+  subs: { sub: string; refs: { pos: number; label: string }[] }[];
+};
+
+/** Agrupa las apariciones por término (sin distinguir mayúsculas). */
+function termGroups(
+  view: EditorView,
+  sheets: { top: number; label: string }[],
+): { letter: string; groups: TermGroup[] }[] {
+  const byTerm = new Map<string, TermGroup>();
+  const key = (t: string) => t.toLocaleLowerCase("es").normalize("NFC");
+  const addRef = (refs: TermGroup["refs"], pos: number) => {
+    const label = pageAtText(view, pos, sheets) ?? "";
+    // Una hoja una vez por término: la primera aparición en ella.
+    if (!refs.some((r) => r.label === label)) refs.push({ pos, label });
+  };
+  for (const o of indexTermOccurrences(view.state.doc)) {
+    let g = byTerm.get(key(o.term));
+    if (!g) byTerm.set(key(o.term), (g = { term: o.term, refs: [], subs: [] }));
+    if (!o.sub) addRef(g.refs, o.pos);
+    else {
+      let s = g.subs.find((x) => key(x.sub) === key(o.sub));
+      if (!s) g.subs.push((s = { sub: o.sub, refs: [] }));
+      addRef(s.refs, o.pos);
+    }
+  }
+  const compare = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
+  const groups = [...byTerm.values()].sort((a, b) => compare(a.term, b.term));
+  for (const g of groups) g.subs.sort((a, b) => compare(a.sub, b.sub));
+  const letters: { letter: string; groups: TermGroup[] }[] = [];
+  for (const g of groups) {
+    const letter = termLetter(g.term);
+    if (letters.at(-1)?.letter !== letter) letters.push({ letter, groups: [] });
+    letters.at(-1)!.groups.push(g);
+  }
+  return letters;
+}
+
+/** Renglón de un término: «Entalpía, 3, 7», cada número un botón. */
+function termLine(className: string, text: string, refs: TermGroup["refs"]): HTMLLIElement {
+  const li = document.createElement("li");
+  li.className = className;
+  li.setAttribute("data-page-unit", "");
+  const label = document.createElement("span");
+  label.className = "document-index-term-text";
+  label.textContent = text;
+  li.append(label);
+  refs.forEach((r) => {
+    li.append(document.createTextNode(", "));
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "document-index-ref";
+    button.dataset.pos = String(r.pos);
+    button.dataset.exact = "";
+    button.textContent = r.label;
+    button.setAttribute("aria-label", `${text}, ${m.documentIndex.pageWord} ${r.label}`);
+    li.append(button);
+  });
+  return li;
+}
+
 /** Número de la hoja donde empieza el contenido del nodo en `pos`, tal
     como lo muestra la hoja (`data-page-label`: en romanos al principio del
     libro, ADR-0022). */
@@ -201,6 +287,37 @@ function createIndexView({
   let signature = "";
   let count = -1;
 
+  /** Índice alfabético (ADR-0023): letras, términos y subentradas. */
+  const refreshTerms = (sheets: { top: number; label: string }[]) => {
+    const letters = termGroups(view, sheets);
+    const titleText = m.documentIndex.terms;
+    const next = JSON.stringify([titleText, letters]);
+    if (next === signature) return;
+    signature = next;
+    title.textContent = titleText;
+    dom.setAttribute("data-document-index", "terms");
+    empty.textContent = m.documentIndex.empty.terms;
+    empty.hidden = letters.length > 0;
+    const items: HTMLLIElement[] = [];
+    for (const { letter, groups } of letters) {
+      const head = document.createElement("li");
+      head.className = "document-index-letter";
+      head.setAttribute("data-page-unit", "");
+      head.textContent = letter;
+      items.push(head);
+      for (const g of groups) {
+        items.push(termLine("document-index-term", g.term, g.refs));
+        for (const s of g.subs) items.push(termLine("document-index-subterm", s.sub, s.refs));
+      }
+    }
+    list.replaceChildren(...items);
+    applySubBreaks(list, subBreaks);
+    if (items.length !== count) {
+      count = items.length;
+      requestRelayout(view);
+    }
+  };
+
   const refresh = () => {
     const kind = node.attrs.kind as IndexKind;
     const entries = indexEntries(view.state, kind);
@@ -211,6 +328,7 @@ function createIndexView({
           label: s.dataset.pageLabel ?? String(i + 1),
         }))
       : [];
+    if (kind === "terms") return refreshTerms(sheets);
     const pages = entries.map((e) => pageOf(view, e.pos, sheets));
     const titleText =
       kind === "contents"
@@ -267,18 +385,21 @@ function createIndexView({
 
   // Clic en una entrada: lleva el cursor a ese lugar del documento.
   list.addEventListener("click", (event) => {
-    const button = (event.target as Element).closest<HTMLButtonElement>(".document-index-link");
+    const button = (event.target as Element).closest<HTMLButtonElement>(
+      ".document-index-link, .document-index-ref",
+    );
     if (!button) return;
     event.preventDefault();
     const pos = Number(button.dataset.pos);
     const { state } = editor.view;
     if (!(pos >= 0 && pos < state.doc.content.size)) return;
     const target = state.doc.nodeAt(pos);
-    const inside = target && !target.isAtom ? pos + 1 : pos;
+    // Una aparición de un término es una posición de texto exacta.
+    const inside = button.dataset.exact === undefined && target && !target.isAtom ? pos + 1 : pos;
     const tr = state.tr.setSelection(TextSelection.near(state.doc.resolve(inside)));
     editor.view.dispatch(tr.scrollIntoView());
     editor.view.focus();
-    const el = editor.view.nodeDOM(pos);
+    const el = button.dataset.exact === undefined ? editor.view.nodeDOM(pos) : null;
     if (el instanceof HTMLElement) el.scrollIntoView({ block: "center" });
   });
 
@@ -302,7 +423,8 @@ function createIndexView({
     },
     // Los botones del índice son de la página, no del editor.
     stopEvent: (event: Event) =>
-      event.target instanceof Element && !!event.target.closest(".document-index-link"),
+      event.target instanceof Element &&
+      !!event.target.closest(".document-index-link, .document-index-ref"),
     ignoreMutation: () => true,
     destroy() {
       mounted.get(view)?.delete(refresh);

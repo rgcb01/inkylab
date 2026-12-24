@@ -134,9 +134,14 @@ export function insertContainer(
     let structural = false;
     wrapped.forEach((n) => {
       if (
-        ["chapterStart", "pageStart", "pageBreak", "bibliography", "chapterNotes"].includes(
-          n.type.name,
-        )
+        [
+          "chapterStart",
+          "pageStart",
+          "pageBreak",
+          "bibliography",
+          "chapterNotes",
+          "termList",
+        ].includes(n.type.name)
       )
         structural = true;
     });

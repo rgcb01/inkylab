@@ -699,6 +699,87 @@
     color: var(--document-text-secondary);
     font-style: italic;
   }
+  /* Índice alfabético (ADR-0023): letra, término con sus hojas, y
+     subentradas con sangría. Los números son botones que se ven como texto. */
+  .editor-slot :global(.tiptap .document-index-letter) {
+    font-weight: 700;
+    color: var(--document-accent);
+    margin-top: 0.6em;
+  }
+  .editor-slot :global(.tiptap .document-index-term),
+  .editor-slot :global(.tiptap .document-index-subterm) {
+    padding: 0.05em 0 0.05em 1.5em;
+    text-indent: -1.5em;
+  }
+  .editor-slot :global(.tiptap .document-index-subterm) {
+    padding-left: 3em;
+  }
+  .editor-slot :global(.tiptap .document-index-ref) {
+    all: unset;
+    /* Un botón arma su propio renglón: sin esto heredaba la sangría
+       negativa del término y quedaba de ancho 0. */
+    display: inline-block;
+    text-indent: 0;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    color: var(--document-text);
+  }
+  .editor-slot :global(.tiptap .document-index-ref:hover) {
+    color: var(--document-accent);
+    text-decoration: underline;
+  }
+  .editor-slot :global(.tiptap .document-index-ref:focus-visible) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 1px;
+  }
+  /* Texto marcado para el índice: subrayado de puntos en pantalla (no se
+     imprime: print.css). */
+  .editor-slot :global(.tiptap .index-term) {
+    text-decoration: underline dotted var(--document-text-secondary);
+    text-underline-offset: 3px;
+  }
+  /* Nomenclatura y glosario (ADR-0023): título como la bibliografía; en la
+     nomenclatura, el símbolo (la primera ecuación) en su propia columna. */
+  .editor-slot :global(.tiptap .term-list) {
+    margin: 1em 0;
+  }
+  .editor-slot :global(.tiptap .term-list::before) {
+    content: var(--term-title);
+    display: block;
+    font-size: 1.25em;
+    font-weight: 600;
+    margin-bottom: 0.5em;
+  }
+  .editor-slot :global(.tiptap .term-list > p.term-entry) {
+    margin: 0 0 0.3em;
+  }
+  .editor-slot :global(.tiptap .term-list[data-term-list="symbols"] > p.term-entry) {
+    padding-left: 4em;
+    text-indent: -4em;
+  }
+  /* El símbolo: la primera ecuación del renglón (ProseMirror pone una
+     imagen separadora delante de un átomo al principio). */
+  .editor-slot
+    :global(
+      .tiptap
+        .term-list[data-term-list="symbols"]
+        > p.term-entry
+        > :is(.math-node:first-child, img.ProseMirror-separator:first-child + .math-node)
+    ) {
+    display: inline-block;
+    min-width: 4em;
+  }
+  .editor-slot :global(.tiptap .term-list[data-term-list="glossary"] > p.term-entry) {
+    padding-left: 1.5em;
+    text-indent: -1.5em;
+  }
+  .editor-slot :global(.tiptap .term-list > p.term-entry:empty::after),
+  .editor-slot :global(.tiptap .term-list > p.term-entry:has(> br:only-child)::after) {
+    content: var(--term-empty);
+    color: var(--document-text-secondary);
+    font-style: italic;
+  }
+
   /* Notas al final del capítulo (ADR-0022): como el título de un índice;
      cada nota con su número a la izquierda, en letra algo menor. */
   .editor-slot :global(.tiptap .chapter-notes) {
@@ -1028,6 +1109,13 @@
        como subíndice. */
     vertical-align: baseline;
     padding: 0 1px;
+  }
+  /* Una ecuación es un bloque en línea: heredaba la sangría del párrafo
+     (francesa en bibliografía y nomenclatura, de primera línea en un
+     estilo de párrafo) y su contenido se corría fuera de la vista. */
+  .editor-slot :global(.tiptap .math-node),
+  .editor-slot :global(.tiptap math-field) {
+    text-indent: 0;
   }
   .editor-slot :global(.math-inline-field::part(content)),
   .editor-slot :global(.math-inline-field::part(container)) {

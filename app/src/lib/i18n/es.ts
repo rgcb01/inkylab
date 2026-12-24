@@ -194,6 +194,40 @@ export const es = {
     formatHint: "Atajos: Ctrl+B, Ctrl+I, Ctrl+, (subíndice), Ctrl+. (superíndice).",
   },
 
+  indexTerm: {
+    mark: "Marcar entrada",
+    description: "Pone lo seleccionado en el índice alfabético del final del libro",
+    unavailable: "Seleccioná una palabra o frase dentro de un párrafo",
+    section: "Entrada del índice",
+    term: "Término",
+    hint: "Así sale en el índice alfabético. Para una subentrada: «Entalpía: de formación».",
+    remove: "Quitar del índice",
+  },
+
+  termList: {
+    group: "Glosario",
+    title: { symbols: "Nomenclatura", glossary: "Glosario" },
+    description: {
+      symbols: "Lista de símbolos con su significado y unidades",
+      glossary: "Lista de términos con su definición",
+    },
+    emptyEntry: {
+      symbols: "(símbolo con Insertar › Ecuación, luego su significado)",
+      glossary: "(término: definición)",
+    },
+    hint: {
+      symbols:
+        "Cada renglón empieza con el símbolo (una ecuación en línea: Insertar › Ecuación) y sigue su significado y unidades. Enter agrega otro.",
+      glossary: "Cada renglón: el término, dos puntos y su definición. Enter agrega otro.",
+    },
+    sort: "Ordenar alfabéticamente",
+    sortHint: {
+      symbols: "Por símbolo: primero las letras latinas, después las griegas.",
+      glossary: "Por término, de la A a la Z.",
+    },
+    unavailable: "El documento ya tiene esa lista, o el cursor no está en el texto principal",
+  },
+
   chapterNotes: {
     insert: "Notas al final",
     description: "Junta las notas al pie de este capítulo al final, numeradas desde 1",
@@ -205,6 +239,8 @@ export const es = {
   },
 
   references: {
+    sortBib: "Ordenar alfabéticamente",
+    sortBibHint: "Por apellidos y año. Las citas siguen a su referencia.",
     style: "Estilo de citas",
     styleNumeric: "Numérico [1]",
     styleAuthorYear: "Autor-año",
@@ -246,11 +282,13 @@ export const es = {
     contents: "Contenido",
     figures: "Índice de figuras",
     tables: "Índice de tablas",
+    terms: "Índice alfabético",
     pageWord: "página",
     empty: {
       contents: "Sin capítulos ni títulos todavía.",
       figures: "Sin figuras con pie todavía.",
       tables: "Sin tablas con título todavía.",
+      terms: "Sin entradas todavía: seleccioná una palabra y usá «Marcar entrada» (Referencias).",
     },
   },
 

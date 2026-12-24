@@ -422,3 +422,35 @@ function referenceDecorations(state: EditorState): DecorationSet {
   });
   return DecorationSet.create(state.doc, decos);
 }
+
+/**
+ * Ordena alfabéticamente la bibliografía donde está el cursor (ADR-0023):
+ * por apellidos de los autores y luego por año, como se leen en autor-año.
+ * Un solo paso de deshacer; las vacías quedan al final. Cada referencia
+ * conserva su id, así que las citas la siguen (en el estilo numérico,
+ * cambian de número). Devuelve si cambió algo.
+ */
+export function sortBibliography(view: ViewLike): boolean {
+  const found = bibliographyAt(view.state);
+  if (!found) return false;
+  const entries: PMNode[] = [];
+  found.node.forEach((child) => entries.push(child));
+  const keyed = entries.map((node, i) => {
+    const text = node.textContent.trim();
+    const { surnames, year } = authorYear(text);
+    return { node, i, empty: !text, key: `${surnames.join(" ")} ${year} ${text}` };
+  });
+  keyed.sort((a, b) => {
+    if (a.empty !== b.empty) return a.empty ? 1 : -1;
+    return a.key.localeCompare(b.key, "es", { sensitivity: "base" }) || a.i - b.i;
+  });
+  if (keyed.every((e, i) => e.i === i)) return false;
+  const tr = view.state.tr.replaceWith(
+    found.pos + 1,
+    found.pos + found.node.nodeSize - 1,
+    keyed.map((e) => e.node),
+  );
+  tr.setSelection(TextSelection.near(tr.doc.resolve(found.pos + 2)));
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}

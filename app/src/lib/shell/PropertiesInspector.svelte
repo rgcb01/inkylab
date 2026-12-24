@@ -56,8 +56,11 @@
     selectedCitation,
     setCitationNarrative,
     setCitationStyle,
+    sortBibliography,
     type CitationStyle,
   } from "./references";
+  import { sortTermList, termListAt, type TermListKind } from "./termList";
+  import { indexTermAt, removeIndexTerm, setIndexTerm } from "./indexTerm";
   import { selectedFootnote, setFootnoteContent } from "./footnote";
   import FootnoteEditor from "./FootnoteEditor.svelte";
   import type { JSONContent } from "@tiptap/core";
@@ -209,6 +212,19 @@
       authorYear: citationStyleOf(editor.state.doc) === "authorYear",
       label: label?.short ?? null,
     };
+  });
+  // Nomenclatura o glosario donde está el cursor, y entrada del índice
+  // alfabético en el cursor (ADR-0023).
+  const termListKind = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? termListAt(editor.state) : null;
+    return found ? (found.node.attrs.kind as TermListKind) : null;
+  });
+  const indexTerm = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return editor ? indexTermAt(editor.state) : null;
   });
   const citationStyles = $derived([
     { value: "numeric", label: m.references.styleNumeric },
@@ -919,6 +935,64 @@
         <p class="inspector-hint">
           {b.style === "authorYear" ? m.references.authorYearHint : m.references.numericHint}
         </p>
+        <!-- ADR-0023: ordenar por apellidos y año, en un paso de deshacer. -->
+        <div class="inspector-actions">
+          <Button
+            size="sm"
+            onclick={() => {
+              const editor = activeEditorState.editor;
+              if (editor) sortBibliography(editor.view);
+            }}>{m.references.sortBib}</Button
+          >
+        </div>
+        <p class="inspector-hint">{m.references.sortBibHint}</p>
+      </InspectorSection>
+    {/if}
+
+    {#if termListKind}
+      {@const kind = termListKind}
+      <InspectorSection title={m.termList.title[kind]}>
+        <p class="inspector-hint">{m.termList.hint[kind]}</p>
+        <div class="inspector-actions">
+          <Button
+            size="sm"
+            onclick={() => {
+              const editor = activeEditorState.editor;
+              if (editor) sortTermList(editor.view);
+            }}>{m.termList.sort}</Button
+          >
+        </div>
+        <p class="inspector-hint">{m.termList.sortHint[kind]}</p>
+      </InspectorSection>
+    {/if}
+
+    {#if indexTerm}
+      {@const t = indexTerm}
+      <InspectorSection title={m.indexTerm.section}>
+        <PropertyField label={m.indexTerm.term} for="inspector-index-term">
+          <TextInput
+            id="inspector-index-term"
+            compact
+            ariaLabel={m.indexTerm.term}
+            bind:value={
+              () => t.term,
+              (v) => {
+                const editor = activeEditorState.editor;
+                if (editor) setIndexTerm(editor.view, v);
+              }
+            }
+          />
+        </PropertyField>
+        <p class="inspector-hint">{m.indexTerm.hint}</p>
+        <div class="inspector-actions">
+          <Button
+            size="sm"
+            onclick={() => {
+              const editor = activeEditorState.editor;
+              if (editor) removeIndexTerm(editor.view);
+            }}>{m.indexTerm.remove}</Button
+          >
+        </div>
       </InspectorSection>
     {/if}
 

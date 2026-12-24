@@ -395,8 +395,23 @@ export function ribbonTabs(): TabSpec[] {
               label: m.documentIndex.menu,
               icon: "documentIndex",
               size: "large",
-              commands: ["insert.index.contents", "insert.index.figures", "insert.index.tables"],
+              commands: [
+                "insert.index.contents",
+                "insert.index.figures",
+                "insert.index.tables",
+                "insert.index.terms",
+              ],
             },
+            { command: "insert.indexTerm", size: "large" },
+          ],
+        },
+        {
+          id: "glossary",
+          label: m.termList.group,
+          priority: 9,
+          items: [
+            { command: "insert.nomenclature", size: "large" },
+            { command: "insert.glossary", size: "large" },
           ],
         },
         {

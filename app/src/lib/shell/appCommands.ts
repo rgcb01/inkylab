@@ -1424,7 +1424,7 @@ function registerRibbonRefinementCommands() {
     });
   }
   // Índices automáticos (ADR-0019): contenido, figuras, tablas.
-  for (const kind of ["contents", "figures", "tables"] as const) {
+  for (const kind of ["contents", "figures", "tables", "terms"] as const) {
     commandRegistry.register({
       id: `insert.index.${kind}`,
       label: () => m.documentIndex[kind],
@@ -1459,6 +1459,37 @@ function registerRibbonRefinementCommands() {
       );
     },
   });
+  // Índice alfabético, nomenclatura y glosario (ADR-0023).
+  commandRegistry.register({
+    id: "insert.indexTerm",
+    label: () => m.indexTerm.mark,
+    icon: "indexTerm",
+    description: () => m.indexTerm.description,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().markIndexTerm();
+    },
+    disabledReason: () => m.indexTerm.unavailable,
+    execute: () => {
+      activeEditorState.editor?.chain().focus().markIndexTerm().run();
+    },
+  });
+  for (const kind of ["symbols", "glossary"] as const) {
+    commandRegistry.register({
+      id: kind === "symbols" ? "insert.nomenclature" : "insert.glossary",
+      label: () => m.termList.title[kind],
+      icon: kind === "symbols" ? "nomenclature" : "glossary",
+      description: () => m.termList.description[kind],
+      isEnabled: () => {
+        void activeEditorState.version;
+        return !!activeEditorState.editor?.can().insertTermList(kind);
+      },
+      disabledReason: () => m.termList.unavailable,
+      execute: () => {
+        activeEditorState.editor?.chain().focus().insertTermList(kind).run();
+      },
+    });
+  }
   // Notas al final del capítulo (ADR-0022).
   commandRegistry.register({
     id: "insert.chapterNotes",

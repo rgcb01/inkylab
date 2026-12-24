@@ -23,6 +23,8 @@ import ExamIcon from "phosphor-svelte/lib/ExamIcon";
 import ListDashesIcon from "phosphor-svelte/lib/ListDashesIcon";
 import AsteriskIcon from "phosphor-svelte/lib/AsteriskIcon";
 import ArticleIcon from "phosphor-svelte/lib/ArticleIcon";
+import TagIcon from "phosphor-svelte/lib/TagIcon";
+import BookOpenTextIcon from "phosphor-svelte/lib/BookOpenTextIcon";
 import BooksIcon from "phosphor-svelte/lib/BooksIcon";
 import TextColumnsIcon from "phosphor-svelte/lib/TextColumnsIcon";
 import ShapesIcon from "phosphor-svelte/lib/ShapesIcon";
@@ -152,6 +154,9 @@ export const iconRegistry = {
   documentIndex: ListDashesIcon,
   footnote: AsteriskIcon,
   chapterNotes: ArticleIcon,
+  indexTerm: TagIcon,
+  nomenclature: SigmaIcon,
+  glossary: BookOpenTextIcon,
   bibliography: BooksIcon,
   citation: QuotesIcon,
   columns: TextColumnsIcon,
