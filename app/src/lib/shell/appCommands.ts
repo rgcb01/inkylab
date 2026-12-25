@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import { refreshDocumentIndexes } from "./documentIndex";
@@ -7,6 +8,14 @@ import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
 import { activeEditorState } from "./activeEditorState.svelte";
 import { spellService } from "./spellcheck/spellService.svelte";
 import { BOX_KINDS } from "./textbookBox";
+import {
+  commentAt,
+  commentTarget,
+  neighbourComment,
+  removeComment,
+  selectComment,
+} from "./comments";
+import { getCommentAuthor } from "./commentAuthor";
 import { toggleTheme } from "../theme";
 import {
   isPersistenceAvailable,
@@ -1561,6 +1570,73 @@ function registerRibbonRefinementCommands() {
     disabledReason: () => m.answers.listUnavailable,
     execute: () => {
       activeEditorState.editor?.chain().focus().insertAnswerList().run();
+    },
+  });
+  // Comentarios (ADR-0027).
+  commandRegistry.register({
+    id: "review.addComment",
+    label: () => m.comments.add,
+    icon: "commentAdd",
+    shortcut: "Ctrl+Alt+M",
+    description: () => m.comments.addDescription,
+    isEnabled: () => {
+      void activeEditorState.version;
+      const editor = activeEditorState.editor;
+      return !!editor && !!commentTarget(editor.state);
+    },
+    disabledReason: () => m.comments.addUnavailable,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      const author = getCommentAuthor() || m.comments.defaultAuthor;
+      // Sin `.focus()`: Tiptap lo hace un cuadro después y le quitaría el
+      // foco al Inspector.
+      if (!editor.commands.addComment(author)) return;
+      // El comentario se escribe en el Inspector (como una respuesta). En
+      // cuanto Svelte lo dibuja (una microtarea, no un cuadro): una tecla
+      // que llegara antes reemplazaría el texto comentado.
+      window.getSelection()?.removeAllRanges();
+      void tick().then(() => document.getElementById("inspector-comment-text")?.focus());
+    },
+  });
+  for (const dir of [-1, 1] as const) {
+    commandRegistry.register({
+      id: dir === 1 ? "review.nextComment" : "review.previousComment",
+      label: () => (dir === 1 ? m.comments.next : m.comments.previous),
+      icon: dir === 1 ? "commentNext" : "commentPrevious",
+      description: () => (dir === 1 ? m.comments.nextDescription : m.comments.previousDescription),
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && !!neighbourComment(editor.state, dir);
+      },
+      disabledReason: () => m.comments.none,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        const target = editor ? neighbourComment(editor.state, dir) : null;
+        if (!editor || !target) return;
+        selectComment(editor.view, target);
+        editor.view.focus();
+      },
+    });
+  }
+  commandRegistry.register({
+    id: "review.removeComment",
+    label: () => m.comments.remove,
+    icon: "commentRemove",
+    description: () => m.comments.removeDescription,
+    isEnabled: () => {
+      void activeEditorState.version;
+      const editor = activeEditorState.editor;
+      return !!editor && !!commentAt(editor.state);
+    },
+    disabledReason: () => m.comments.notInComment,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      const c = editor ? commentAt(editor.state) : null;
+      if (!editor || !c) return;
+      removeComment(editor.view, c.id);
+      editor.view.focus();
     },
   });
   // Revisión ortográfica (ADR-0025).

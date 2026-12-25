@@ -179,6 +179,11 @@
      valor que --warning-text del tema claro (≥ 4.5:1 sobre blanco, como
      el resto de --document-*, fijos sin importar el tema de la UI). */
   --document-outdated-text: #6f4c12;
+  /* Texto comentado (ADR-0027): resaltado amarillo suave, más fuerte
+     donde está el cursor. El texto del documento sobre ambos ≥ 11:1. */
+  --comment-mark-bg: #f8edc4;
+  --comment-mark-active-bg: #f0d77e;
+  --comment-mark-border: #c9a227;
   --document-page-border: rgb(38 50 56 / 0.14);
   --document-page-shadow: 0 1px 2px rgb(38 50 56 / 0.12), 0 2px 8px rgb(38 50 56 / 0.08);
   /* Alias histórico usado por componentes previos. */

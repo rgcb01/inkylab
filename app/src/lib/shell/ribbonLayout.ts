@@ -511,6 +511,19 @@ export function ribbonTabs(): TabSpec[] {
             { command: "review.nextSpellingError", size: "large" },
           ],
         },
+        {
+          // Comentarios (ADR-0027): el texto va en el Inspector y la lista
+          // en el panel de navegación.
+          id: "comments",
+          label: m.ribbon.groups.comments,
+          priority: 9,
+          items: [
+            { command: "review.addComment", size: "large" },
+            { command: "review.previousComment", size: "large" },
+            { command: "review.nextComment", size: "large" },
+            { command: "review.removeComment", size: "large" },
+          ],
+        },
       ],
     },
     {

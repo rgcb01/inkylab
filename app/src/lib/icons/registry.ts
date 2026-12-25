@@ -30,6 +30,10 @@ import CheckSquareIcon from "phosphor-svelte/lib/CheckSquareIcon";
 import TextAUnderlineIcon from "phosphor-svelte/lib/TextAUnderlineIcon";
 import SealCheckIcon from "phosphor-svelte/lib/SealCheckIcon";
 import TextAaIcon from "phosphor-svelte/lib/TextAaIcon";
+import ChatCircleTextIcon from "phosphor-svelte/lib/ChatCircleTextIcon";
+import ChatCircleSlashIcon from "phosphor-svelte/lib/ChatCircleSlashIcon";
+import ArrowUpIcon from "phosphor-svelte/lib/ArrowUpIcon";
+import ArrowDownIcon from "phosphor-svelte/lib/ArrowDownIcon";
 import StackIcon from "phosphor-svelte/lib/StackIcon";
 import ArrowLineRightIcon from "phosphor-svelte/lib/ArrowLineRightIcon";
 import ListChecksIcon from "phosphor-svelte/lib/ListChecksIcon";
@@ -163,6 +167,10 @@ export const iconRegistry = {
   definitionBox: TextAaIcon,
   theoremBox: SealCheckIcon,
   boxMenu: StackIcon,
+  commentAdd: ChatCircleTextIcon,
+  commentRemove: ChatCircleSlashIcon,
+  commentPrevious: ArrowUpIcon,
+  commentNext: ArrowDownIcon,
   documentIndex: ListDashesIcon,
   footnote: AsteriskIcon,
   chapterNotes: ArticleIcon,

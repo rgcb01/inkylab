@@ -143,4 +143,11 @@
   .spell-error {
     text-decoration: none !important;
   }
+
+  /* Comentarios (ADR-0027): no son del libro impreso. */
+  .comment-mark,
+  .comment-active {
+    background: none !important;
+    border-bottom: none !important;
+  }
 }

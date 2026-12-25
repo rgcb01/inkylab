@@ -10,6 +10,8 @@
 -->
 <script lang="ts">
   import { getNewDocumentMode, setNewDocumentMode, type NewDocumentMode } from "./newDocumentPref";
+  import { getCommentAuthor, setCommentAuthor } from "./commentAuthor";
+  import TextInput from "$lib/ui/TextInput.svelte";
   import { m, i18n, LOCALES, messagesFor, type Locale } from "$lib/i18n/index.svelte";
   import { onMount, tick } from "svelte";
   import { isTauri } from "@tauri-apps/api/core";
@@ -487,6 +489,17 @@
         <p class="bs-note">{m.backstage.newDocumentsNote}</p>
       </fieldset>
       <fieldset class="bs-fieldset">
+        <legend>{m.comments.authorSetting}</legend>
+        <div class="bs-field">
+          <TextInput
+            id="bs-comment-author"
+            label={m.comments.authorLabel}
+            bind:value={() => getCommentAuthor(), (v) => setCommentAuthor(v)}
+          />
+        </div>
+        <p class="bs-note">{m.comments.authorNote}</p>
+      </fieldset>
+      <fieldset class="bs-fieldset">
         <legend>{m.backstage.saving}</legend>
         <p class="bs-note">{m.backstage.savingNote(AUTOSAVE_INTERVAL_MS / 1000)}</p>
       </fieldset>
@@ -665,6 +678,10 @@
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+  .bs-field {
+    max-width: 360px;
+    margin-bottom: var(--space-2);
   }
   .bs-note {
     margin: 0 0 var(--space-4);

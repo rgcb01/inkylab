@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Comentarios (ADR-0027, esquema 26). Revisar › Comentarios: Nuevo comentario (Ctrl+Alt+M) comenta lo seleccionado o la palabra del cursor, que queda resaltada en amarillo. El comentario se escribe en el Inspector, con autor y fecha, y se puede marcar como resuelto o eliminar (el texto queda). La lista está en el panel de navegación. Anterior y Siguiente recorren los comentarios. La firma se pone en Configuración › Comentarios. No se imprimen. 8 pruebas E2E nuevas y 1 de esquema.
 - Cajas de Definición y Teorema (ADR-0026, esquema 25). Insertar › Libro › Caja (menú con Ejemplo, Problemas, Definición y Teorema). Se numeran por capítulo, cada una con su contador (Definición 3.1, Teorema 3.1), con título opcional entre paréntesis, y se citan con Referencia cruzada. El enunciado del Teorema va en cursiva. 1 prueba E2E nueva y 1 de esquema.
 - Viudas, huérfanas y revisión ortográfica (ADR-0025, sin cambio de esquema).
   - Un párrafo partido deja al menos dos líneas en cada hoja y un título ya no se queda solo al pie: pasa a la hoja de su texto.

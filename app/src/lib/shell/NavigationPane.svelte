@@ -8,6 +8,7 @@
   import { activeEditorState } from "./activeEditorState.svelte";
   import { documentOutline, type OutlineEntry } from "./documentInsights";
   import { documentChapters } from "./ChapterStartExtension";
+  import { listComments, selectComment, type CommentInfo } from "./comments";
   import RecentList from "./RecentList.svelte";
   import { getRecentFiles, clearRecentFiles, onRecentFilesChange } from "./recentFiles";
   import { onDestroy } from "svelte";
@@ -88,6 +89,27 @@
     dom.querySelector<HTMLInputElement>(".chapter-title-input")?.focus();
   }
 
+  // Comentarios del documento activo (ADR-0027), en orden.
+  const comments = $derived.by((): CommentInfo[] => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return editor ? listComments(editor.state.doc) : [];
+  });
+  const currentComment = $derived.by(() => {
+    void activeEditorState.version;
+    const sel = activeEditorState.editor?.state.selection;
+    if (!sel) return null;
+    return comments.find((c) => c.from <= sel.from && sel.to <= c.to)?.id ?? null;
+  });
+
+  function goToComment(c: CommentInfo) {
+    const editor = activeEditorState.editor;
+    if (!editor) return;
+    selectComment(editor.view, c);
+    editor.view.focus();
+  }
+
+  let openComments = $state(true);
   let openChapters = $state(true);
   let openOutline = $state(true);
   let openRecents = $state(true);
@@ -139,6 +161,34 @@
         </ul>
       {:else}
         <p class="nav-pane-empty">{m.nav.outlineEmpty}</p>
+      {/if}
+    </InspectorSection>
+    <InspectorSection title={m.comments.navTitle} bind:open={openComments}>
+      {#if comments.length > 0}
+        <ul class="comment-list" aria-label={m.comments.navTitle}>
+          {#each comments as c (c.id)}
+            <li>
+              <button
+                type="button"
+                class="comment-item"
+                class:current={c.id === currentComment}
+                class:resolved={c.resolved}
+                aria-current={c.id === currentComment ? "true" : undefined}
+                onclick={() => goToComment(c)}
+              >
+                <span class="comment-quote">«{c.quote}»</span>
+                <span class="comment-text">{c.text || m.comments.emptyText}</span>
+                <span class="comment-author"
+                  >{c.author || m.comments.defaultAuthor}{c.resolved
+                    ? ` · ${m.comments.resolved}`
+                    : ""}</span
+                >
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="nav-pane-empty">{m.comments.navEmpty}</p>
       {/if}
     </InspectorSection>
   {/if}
@@ -230,5 +280,51 @@
     background: var(--state-selected-bg);
     color: var(--state-selected-text);
     border-left-color: var(--accent-default);
+  }
+  /* Comentarios (ADR-0027): cita, texto y autor, en tres renglones. */
+  .comment-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .comment-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    border: none;
+    border-left: 2px solid var(--comment-mark-border);
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+  li + li .comment-item {
+    margin-top: var(--space-1);
+  }
+  .comment-item:hover {
+    background: var(--state-hover-bg);
+  }
+  .comment-item.current {
+    background: var(--state-selected-bg);
+    border-left-color: var(--accent-default);
+  }
+  .comment-item.resolved {
+    color: var(--text-secondary);
+    border-left-color: var(--border-default);
+  }
+  .comment-quote,
+  .comment-author {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .comment-text {
+    overflow-wrap: anywhere;
   }
 </style>

@@ -26,7 +26,22 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 25, ADR-0026: cajas de Definición y Teorema)
+### Esquema actual (versión 26, ADR-0027: comentarios)
+
+- **Comentario:** `<span data-comment-id="…" data-comment-text="…"
+  data-comment-author="…" data-comment-date="2026-12-25T10:00:00.000Z"
+  data-comment-resolved="true">` sobre el texto comentado.
+  - Si el texto comentado tiene varios formatos, el comentario va en
+    varios `span` con el mismo id y los mismos datos.
+  - `resolved` solo aparece cuando es verdadero.
+  - El texto del comentario llega hasta 4000 caracteres.
+- Dos comentarios pueden cubrir el mismo texto: se anidan los `span`.
+
+Un archivo del esquema 25 no tiene nada de esto y se abre igual. Una
+versión anterior perdería los comentarios sin avisar. Probado en
+`project.spec.ts` ("esquema 26").
+
+### Esquema 25 (ADR-0026: cajas de Definición y Teorema)
 
 - **Caja de Definición o Teorema:** `<div data-textbook-box="definition">` o
   `<div data-textbook-box="theorem">`, con `data-box-id` y `data-box-title`

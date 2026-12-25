@@ -108,6 +108,7 @@ español).
 | | Símbolos (6) | Letras griegas (18), Operadores (14): desplegables |
 | | Cómputo (5) | Cálculo (matemática de cómputo, separada de la de presentación) |
 | Revisar (S) | Revisión (10) | Ortografía (alterna; ADR-0025), Siguiente error (F7) |
+| | Comentarios (9) | Nuevo comentario (Ctrl+Alt+M), Anterior, Siguiente, Eliminar comentario (ADR-0027) |
 | Vista (V) | Paneles (10) | Panel de navegación, Inspector (alternan) |
 | | Zoom (8) | Acercar, Alejar, 100 %, Ajustar al ancho |
 | | Apariencia (5) | Tema claro/oscuro |
@@ -298,7 +299,7 @@ Revisar · Vista.
   parámetros, escenarios, resultados, diagnósticos.
 - **Referencias**: citas, bibliografía, tabla de contenido, leyendas,
   numeración de ecuaciones, referencias cruzadas, notas al pie.
-- **Revisar**: ~~ortografía~~ (hecho, ADR-0025), comentarios, validación del documento,
+- **Revisar**: ~~ortografía~~ (hecho, ADR-0025), ~~comentarios~~ (hecho, ADR-0027), validación del documento,
   dimensional, diagnósticos científicos, validación de publicación.
 - **Vista (ampliación)**: galería de papel (blanco, papel, marfil, rayado,
   cuadrícula de ingeniería, puntos, logarítmico) con geometría CSS/SVG

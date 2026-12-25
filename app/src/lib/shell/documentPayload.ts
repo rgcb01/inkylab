@@ -73,7 +73,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
  * Debe coincidir con `FILE_SCHEMA_VERSION` del core de Rust (lo comprueba
  * `persistence.spec.ts` en la app nativa vía `file_schema_version`).
  */
-export const KNOWN_SCHEMA_VERSION = 25;
+export const KNOWN_SCHEMA_VERSION = 26;
 
 export function migratePayloadFields(parsed: DocumentFilePayload): {
   title: string;

@@ -65,6 +65,7 @@
   import { indexTermAt, removeIndexTerm, setIndexTerm } from "./indexTerm";
   import { selectedFootnote, setFootnoteContent } from "./footnote";
   import FootnoteEditor from "./FootnoteEditor.svelte";
+  import { commentAt, listComments, removeComment, updateComment } from "./comments";
   import type { JSONContent } from "@tiptap/core";
   import { columnsAt, unwrapColumns } from "./columns";
   import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
@@ -206,6 +207,36 @@
         }
       : null;
   });
+  // Comentario donde está el cursor (ADR-0027).
+  const comment = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return editor ? commentAt(editor.state) : null;
+  });
+  // El texto se pasa al documento tras una pausa al escribir o al salir
+  // del campo, no en cada tecla: así es UN paso de deshacer (los cambios
+  // de una marca no se agrupan solos en el historial).
+  let commentTimer: ReturnType<typeof setTimeout> | null = null;
+  function commitCommentText(id: string, text: string) {
+    if (commentTimer) clearTimeout(commentTimer);
+    commentTimer = null;
+    const editor = activeEditorState.editor;
+    if (!editor) return;
+    // Por id: al salir del campo con un clic en el documento, el cursor
+    // puede estar ya en otro lado.
+    const current = listComments(editor.state.doc).find((x) => x.id === id);
+    if (current && current.text !== text) updateComment(editor.view, id, { text });
+  }
+  function scheduleCommentText(id: string, text: string) {
+    if (commentTimer) clearTimeout(commentTimer);
+    commentTimer = setTimeout(() => commitCommentText(id, text), 500);
+  }
+  const commentDate = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime())
+      ? ""
+      : new Intl.DateTimeFormat(m.meta.intl, { dateStyle: "medium", timeStyle: "short" }).format(d);
+  };
   const inTitlePage = $derived.by(() => {
     void activeEditorState.version;
     const editor = activeEditorState.editor;
@@ -217,9 +248,7 @@
     void activeEditorState.version;
     const editor = activeEditorState.editor;
     const found = editor ? bibliographyAt(editor.state) : null;
-    return found
-      ? { style: (found.node.attrs.citationStyle as CitationStyle) ?? "numeric" }
-      : null;
+    return found ? { style: (found.node.attrs.citationStyle as CitationStyle) ?? "numeric" } : null;
   });
   const citation = $derived.by(() => {
     void activeEditorState.version;
@@ -686,7 +715,9 @@
               value={style.fill}
               onchange={(e: Event) =>
                 setDiagramField({
-                  fill: (e.target as HTMLSelectElement).value as NonNullable<TextStyleValue["fill"]>,
+                  fill: (e.target as HTMLSelectElement).value as NonNullable<
+                    TextStyleValue["fill"]
+                  >,
                 })}
             />
           </PropertyField>
@@ -912,6 +943,50 @@
       </InspectorSection>
     {/if}
 
+    {#if comment}
+      {@const c = comment}
+      <InspectorSection title={m.comments.section}>
+        <p class="inspector-hint comment-byline">
+          {m.comments.byline(c.author || m.comments.defaultAuthor, commentDate(c.date))}
+        </p>
+        <div class="inspector-stacked">
+          <label class="inspector-stacked-label" for="inspector-comment-text"
+            >{m.comments.text}</label
+          >
+          {#key c.id}
+            <textarea
+              id="inspector-comment-text"
+              class="inspector-textarea"
+              rows="4"
+              value={c.text}
+              oninput={(e) => scheduleCommentText(c.id, e.currentTarget.value)}
+              onblur={(e) => commitCommentText(c.id, e.currentTarget.value)}></textarea>
+          {/key}
+        </div>
+        <Checkbox
+          label={m.comments.resolved}
+          bind:checked={
+            () => c.resolved,
+            (v) => {
+              const editor = activeEditorState.editor;
+              if (editor) updateComment(editor.view, c.id, { resolved: v });
+            }
+          }
+        />
+        <p class="inspector-hint">{m.comments.resolvedHint}</p>
+        <p class="inspector-hint">{m.comments.hint}</p>
+        <div class="inspector-actions">
+          <Button
+            size="sm"
+            onclick={() => {
+              const editor = activeEditorState.editor;
+              if (editor) removeComment(editor.view, c.id);
+            }}>{m.comments.remove}</Button
+          >
+        </div>
+      </InspectorSection>
+    {/if}
+
     {#if answer}
       {@const a = answer}
       <InspectorSection title={m.answers.section(a.number)}>
@@ -994,7 +1069,8 @@
             onchange={(e: Event) => {
               const editor = activeEditorState.editor;
               const v = (e.target as HTMLSelectElement).value;
-              if (editor) setCitationStyle(editor.view, v === "authorYear" ? "authorYear" : "numeric");
+              if (editor)
+                setCitationStyle(editor.view, v === "authorYear" ? "authorYear" : "numeric");
             }}
           />
         </PropertyField>
@@ -1104,9 +1180,7 @@
 
     {#if box}
       {@const b = box}
-      <InspectorSection
-        title={`${m.boxes.section}: ${b.label ?? m.boxes[b.kind]}`}
-      >
+      <InspectorSection title={`${m.boxes.section}: ${b.label ?? m.boxes[b.kind]}`}>
         {#if b.kind !== "problems"}
           <PropertyField label={m.boxes.title} for="inspector-box-title">
             <TextInput
@@ -1344,7 +1418,8 @@
               () => currentChapter?.appendix ?? false,
               (v) => {
                 const editor = activeEditorState.editor;
-                if (editor && currentChapter) setChapterAppendix(editor.view, currentChapter.pos, v);
+                if (editor && currentChapter)
+                  setChapterAppendix(editor.view, currentChapter.pos, v);
               }
             }
           />
@@ -1518,9 +1593,7 @@
         <Checkbox
           label={m.page.frontMatterRoman}
           disabled={!hasChapters}
-          bind:checked={
-            () => doc.headerFooter.frontMatterRoman, (v) => setFrontMatterRoman(doc, v)
-          }
+          bind:checked={() => doc.headerFooter.frontMatterRoman, (v) => setFrontMatterRoman(doc, v)}
         />
       </div>
       {#if !hasChapters}
@@ -1577,6 +1650,22 @@
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-1) 0 var(--space-2);
+  }
+  .inspector-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 5em;
+    padding: var(--space-1) var(--space-2);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    color: var(--text-primary);
+    background: var(--surface-panel-raised);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+  }
+  .inspector-textarea:hover {
+    border-color: var(--border-strong);
   }
   .inspector-stacked {
     display: flex;

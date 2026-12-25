@@ -1260,6 +1260,18 @@
   .editor-slot :global(.tiptap math-field) {
     text-indent: 0;
   }
+  /* Texto comentado (ADR-0027): resaltado de pantalla, no del libro. */
+  .editor-slot :global(.tiptap .comment-mark) {
+    background: var(--comment-mark-bg);
+    border-bottom: 2px solid var(--comment-mark-border);
+  }
+  .editor-slot :global(.tiptap .comment-mark.comment-resolved) {
+    background: transparent;
+    border-bottom: 1px dotted var(--comment-mark-border);
+  }
+  .editor-slot :global(.tiptap .comment-active) {
+    background: var(--comment-mark-active-bg);
+  }
   /* Palabra que el diccionario no conoce (ADR-0025): ondulada roja, como
      en cualquier procesador de textos; de pantalla, no del libro. */
   .editor-slot :global(.tiptap .spell-error) {
