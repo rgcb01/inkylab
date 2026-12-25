@@ -6,6 +6,22 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-25): cambios de formato y vistas del control
+de cambios (ADR-0032, esquema 28).**
+Verificado:
+- `track-changes.spec.ts` (8), `word.spec.ts` (`w:rPrChange`) y
+  `project.spec.ts` («esquema 28»);
+- cargo test;
+- `svelte-check` 0 errores;
+- capturas del menú Mostrar y de la vista Final a 1366 px.
+
+**Suite completa: 759 pasan, 6 fallan**: las 6 de `gallery.spec.ts`, que
+aquí siempre fallan por no tener capturas de referencia de Linux.
+**Siguiente sugerido:**
+- marcar también los cambios de párrafo (título, alineación);
+- importar de Word los cambios de formato;
+- que la vista Original muestre el formato de antes.
+
 **Última tanda (2026-12-25): importar comentarios de Word (ADR-0029),
 Exportar a LaTeX (ADR-0030) y control de cambios (ADR-0031, esquema 27).**
 Verificado:
