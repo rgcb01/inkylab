@@ -141,6 +141,8 @@ export function insertContainer(
           "bibliography",
           "chapterNotes",
           "termList",
+          "titlePage",
+          "answerList",
         ].includes(n.type.name)
       )
         structural = true;

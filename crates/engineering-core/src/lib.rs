@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 23;
+pub const FILE_SCHEMA_VERSION: u32 = 24;
 
 pub mod circuit;
 pub mod contract;
@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_23_since_alphabetical_index_and_term_lists() {
+    fn file_schema_version_is_24_since_title_page_appendices_and_answers() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -84,7 +84,10 @@ mod tests {
         // (`span[data-index-term]`), índice alfabético
         // (`data-document-index="terms"`), nomenclatura y glosario
         // (`div[data-term-list]` con `p[data-term-entry]`).
-        assert_eq!(FILE_SCHEMA_VERSION, 23);
+        // 23 → 24 (ADR-0024): portada (`div[data-title-page]`), apéndices
+        // (`data-chapter-appendix`), respuestas de problemas
+        // (`span[data-answer-id]`) y su bloque (`div[data-answer-list]`).
+        assert_eq!(FILE_SCHEMA_VERSION, 24);
     }
 
     #[test]

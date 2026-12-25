@@ -1,5 +1,7 @@
 import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { m } from "../i18n/index.svelte";
 import { insertBlockMarker } from "./PageBreakExtension";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
@@ -27,24 +29,74 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
  * estas marcas: todo su contenido es el capítulo implícito.
  */
 
-export type ChapterStartAttrs = { id: string | null; title: string };
+export type ChapterStartAttrs = { id: string | null; title: string; appendix: boolean };
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     chapterStart: {
-      setChapterStart: () => ReturnType;
+      /** Capítulo nuevo; con `appendix`, un apéndice (ADR-0024). */
+      setChapterStart: (appendix?: boolean) => ReturnType;
     };
   }
 }
 
-/** Capítulos del documento en orden, con su posición (para navegar). */
-export function documentChapters(doc: PMNode): { id: string; title: string; pos: number }[] {
-  const out: { id: string; title: string; pos: number }[] = [];
+export type ChapterInfo = {
+  id: string;
+  title: string;
+  pos: number;
+  /** Apéndice (ADR-0024): se nombra con letra, A, B, C… */
+  appendix: boolean;
+  /** "3" para el tercer capítulo, "A" para el primer apéndice. Es lo que
+      va delante de los números de su contenido: Figura 3.2, Figura A.1. */
+  label: string;
+};
+
+/** Letra de un apéndice: 1 → A, 26 → Z, 27 → AA. */
+export function appendixLetter(n: number): string {
+  let out = "";
+  for (let k = n; k > 0; k = Math.floor((k - 1) / 26))
+    out = String.fromCharCode(65 + ((k - 1) % 26)) + out;
+  return out;
+}
+
+/**
+ * Capítulos del documento en orden, con su posición y su número. Los
+ * capítulos se cuentan 1, 2, 3… y los apéndices aparte, A, B, C…, estén
+ * donde estén (ADR-0024).
+ */
+export function documentChapters(doc: PMNode): ChapterInfo[] {
+  const out: ChapterInfo[] = [];
+  let chapters = 0;
+  let appendices = 0;
   doc.forEach((node, pos) => {
-    if (node.type.name === "chapterStart")
-      out.push({ id: String(node.attrs.id ?? ""), title: String(node.attrs.title ?? ""), pos });
+    if (node.type.name !== "chapterStart") return;
+    const appendix = !!node.attrs.appendix;
+    out.push({
+      id: String(node.attrs.id ?? ""),
+      title: String(node.attrs.title ?? ""),
+      pos,
+      appendix,
+      label: appendix ? appendixLetter(++appendices) : String(++chapters),
+    });
   });
   return out;
+}
+
+/** Hace (o deja de hacer) apéndice al capítulo en `pos` (un paso de
+    deshacer). */
+export function setChapterAppendix(
+  view: { state: EditorState; dispatch: (tr: Transaction) => void },
+  pos: number,
+  appendix: boolean,
+) {
+  const node = view.state.doc.nodeAt(pos);
+  if (node?.type.name !== "chapterStart" || !!node.attrs.appendix === appendix) return;
+  view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, appendix }));
+}
+
+/** Cómo se nombra un capítulo: «Capítulo 3», «Apéndice A». */
+export function chapterCaption(c: Pick<ChapterInfo, "appendix" | "label">): string {
+  return (c.appendix ? m.chapter.appendixCaption : m.chapter.numberedCaption)(c.label);
 }
 
 function createChapterNodeView() {
@@ -56,7 +108,8 @@ function createChapterNodeView() {
 
     const caption = document.createElement("span");
     caption.className = "chapter-caption";
-    caption.textContent = m.chapter.caption;
+    // El texto («Capítulo 3», «Apéndice A») lo pone una decoración
+    // (`--chapter-caption`): depende de los capítulos de antes.
     caption.setAttribute("aria-hidden", "true");
 
     const input = document.createElement("input");
@@ -107,6 +160,13 @@ export const ChapterStart = Node.create({
         renderHTML: (attrs: { title: string }) =>
           attrs.title ? { "data-chapter-title": attrs.title } : {},
       },
+      // Apéndice (ADR-0024, esquema 24).
+      appendix: {
+        default: false,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-chapter-appendix") === "true",
+        renderHTML: (attrs: { appendix: boolean }) =>
+          attrs.appendix ? { "data-chapter-appendix": "true" } : {},
+      },
     };
   },
 
@@ -120,13 +180,35 @@ export const ChapterStart = Node.create({
 
   addCommands() {
     return {
-      setChapterStart: () => insertBlockMarker("chapterStart", () => ({ id: newId(), title: "" })),
+      setChapterStart:
+        (appendix = false) =>
+        (props) =>
+          insertBlockMarker("chapterStart", () => ({ id: newId(), title: "", appendix }))(props),
     };
   },
 
   addProseMirrorPlugins() {
     // Identidad única (uniqueIds.ts): sin id o repetida → una nueva.
-    return [uniqueIdPlugin(this.name)];
+    return [
+      uniqueIdPlugin(this.name),
+      new Plugin({
+        key: new PluginKey("chapterCaptions"),
+        props: {
+          decorations: (state) =>
+            DecorationSet.create(
+              state.doc,
+              documentChapters(state.doc).map((c) => {
+                const node = state.doc.nodeAt(c.pos)!;
+                const text = chapterCaption(c).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+                return Decoration.node(c.pos, c.pos + node.nodeSize, {
+                  style: `--chapter-caption: "${text}"`,
+                  class: c.appendix ? "chapter-appendix" : "",
+                });
+              }),
+            ),
+        },
+      }),
+    ];
   },
 
   addNodeView() {

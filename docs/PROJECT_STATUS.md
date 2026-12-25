@@ -6,6 +6,16 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-25): portada, apéndices y respuestas a
+problemas seleccionados (ADR-0024).** Esquema 23 → 24. Verificado:
+`book-structure.spec.ts` 4/4 (estable en 3 corridas), `project.spec.ts`
+con esquema 24, `svelte-check` 0 errores, eslint limpio, `cargo test` del
+core, inspección visual en pantalla, en PDF y de la cinta a 1280–1500 px
+(Insertar ya no cabía con nombres: lo nuevo va en Disposición y
+Referencias). Suite completa 711/717: solo fallan las 6 de galería (sin capturas de referencia Linux, como siempre).
+**Siguiente sugerido:** viudas y huérfanas, revisión ortográfica,
+importar y exportar `.docx`.
+
 **Última porción (2026-12-24): índice alfabético, nomenclatura, glosario
 y bibliografía ordenada (ADR-0023).** Esquema 22 → 23. Verificado:
 `back-matter.spec.ts` 6/6, `project.spec.ts` con esquema 23,

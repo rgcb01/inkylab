@@ -3,6 +3,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { m } from "$lib/i18n/index.svelte";
+import { documentChapters } from "./ChapterStartExtension";
 import { idAttribute, uniqueIdPlugin } from "./uniqueIds";
 
 /**
@@ -32,16 +33,13 @@ export type Numbered = {
 /** Número de cada bloque numerado, por id, en orden del documento. */
 export function computeNumbering(doc: PMNode): Map<string, Numbered> {
   const out = new Map<string, Numbered>();
-  let hasChapters = false;
-  doc.descendants((node) => {
-    if (node.type.name === "chapterStart") hasChapters = true;
-    return !hasChapters;
-  });
+  // Número de cada capítulo: "3", o "A" en un apéndice (ADR-0024).
+  const labels = documentChapters(doc).map((c) => c.label);
   let chapter = 0;
   const counters: Record<NumberKind, number> = { figure: 0, table: 0, equation: 0, example: 0 };
   const next = (kind: NumberKind) => {
     counters[kind] += 1;
-    return hasChapters && chapter > 0 ? `${chapter}.${counters[kind]}` : String(counters[kind]);
+    return chapter > 0 ? `${labels[chapter - 1]}.${counters[kind]}` : String(counters[kind]);
   };
   doc.descendants((node, pos) => {
     const type = node.type.name;
@@ -130,10 +128,7 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
   }
   // Cajas de libro (ADR-0018): su encabezado ("Ejemplo 3.1  Título",
   // "Problemas") y el prefijo de capítulo de cada problema ("3.").
-  let hasChapters = false;
-  state.doc.forEach((node) => {
-    if (node.type.name === "chapterStart") hasChapters = true;
-  });
+  const labels = documentChapters(state.doc).map((c) => c.label);
   let chapter = 0;
   state.doc.descendants((node, pos) => {
     if (node.type.name === "chapterStart") chapter += 1;
@@ -142,7 +137,7 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
     const example = node.attrs.kind === "example";
     const label = example ? (n ? referenceLabel(n) : m.numbering.example) : m.boxes.problems;
     const title = String(node.attrs.title ?? "").trim();
-    const prefix = hasChapters && chapter > 0 ? `${chapter}.` : "";
+    const prefix = chapter > 0 ? `${labels[chapter - 1]}.` : "";
     decos.push(
       Decoration.node(pos, pos + node.nodeSize, {
         style:

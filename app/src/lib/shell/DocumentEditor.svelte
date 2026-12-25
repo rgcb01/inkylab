@@ -42,6 +42,7 @@
         marginPx: g.marginPx,
         sec: 0,
         front: false,
+        cover: false,
         footnotes: [],
       },
     ];
@@ -92,7 +93,8 @@
     class:active={doc.id === workspace.activeId}
     style="width: {widthPx}px; min-height: calc({last.heightsBefore + last.heightPx}px + {pages -
       1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
-      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm; {styleProfileVariables(
+      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm; --cover-height: calc({size.heightMm}mm - {2 *
+      margin.mm}mm - 8px); {styleProfileVariables(
       doc.styleProfile,
     )} {styleOverrideVariables(doc.styleOverrides)}"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
@@ -130,7 +132,7 @@
           <!-- Encabezado y pie (headerFooter.ts) en los márgenes de cada
                hoja, con sus campos ya sustituidos. Ocupan solo el margen:
                nunca mueven el texto ni cambian la paginación. -->
-          {#if !(i === 0 && doc.headerFooter.differentFirstPage)}
+          {#if !sheet.cover && !(i === 0 && doc.headerFooter.differentFirstPage)}
             {#each ["header", "footer"] as const as band (band)}
               {@const cells = doc.headerFooter[band]}
               {#if cells.left || cells.center || cells.right}
@@ -326,6 +328,10 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--document-text-secondary);
+  }
+  /* «Capítulo 3», «Apéndice A» (ADR-0024): lo pone una decoración. */
+  .editor-slot :global(.tiptap .chapter-caption::before) {
+    content: var(--chapter-caption, "");
   }
   .editor-slot :global(.tiptap .chapter-title-input) {
     width: 100%;
@@ -834,6 +840,134 @@
   .editor-slot :global(.tiptap .document-index.ProseMirror-selectednode) {
     outline: 2px solid var(--document-accent);
     outline-offset: 4px;
+  }
+  /* Respuestas a problemas seleccionados (ADR-0024): como las notas del
+     capítulo, agrupadas por capítulo, con el número del problema. */
+  .editor-slot :global(.tiptap .answer-list) {
+    margin: 1em 0;
+  }
+  .editor-slot :global(.tiptap .answer-list-title) {
+    font-size: 1.35em;
+    font-weight: 700;
+    color: var(--document-text);
+    border-bottom: 2px solid var(--document-accent);
+    padding-bottom: 0.25em;
+    margin-bottom: 0.6em;
+  }
+  .editor-slot :global(.tiptap .answer-list-items) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.95em;
+  }
+  .editor-slot :global(.tiptap .answer-list-chapter) {
+    font-weight: 700;
+    color: var(--document-accent);
+    margin: 0.7em 0 0.25em;
+  }
+  .editor-slot :global(.tiptap .answer-list-chapter:first-child) {
+    margin-top: 0;
+  }
+  .editor-slot :global(.tiptap .answer-list-link) {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    gap: 0.7em;
+    width: 100%;
+    padding: 0.15em 0;
+    cursor: pointer;
+    color: var(--document-text);
+    overflow-wrap: anywhere;
+  }
+  .editor-slot :global(.tiptap .answer-list-number) {
+    flex: none;
+    min-width: 2.4em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .editor-slot :global(.tiptap .answer-list-link:hover .answer-list-number) {
+    color: var(--document-accent);
+  }
+  .editor-slot :global(.tiptap .answer-list-link:focus-visible) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 2px;
+  }
+  .editor-slot :global(.tiptap .answer-list-empty) {
+    color: var(--document-text-secondary);
+    font-style: italic;
+  }
+  .editor-slot :global(.tiptap .answer-list.ProseMirror-selectednode) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 4px;
+  }
+  /* La respuesta en su problema: ancho cero en el renglón (la paginación
+     es la misma al imprimir, donde no se ve) y una etiqueta en el margen
+     derecho, a la altura de su renglón. */
+  .editor-slot :global(.tiptap .problem-answer) {
+    display: inline;
+  }
+  .editor-slot :global(.tiptap .problem-answer-tag) {
+    position: absolute;
+    left: 100%;
+    margin-left: 0.8em;
+    padding: 0 0.4em;
+    border: 1px solid var(--document-accent);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-family-ui);
+    font-size: 0.7em;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--document-accent);
+    background: var(--document-page-bg);
+    cursor: pointer;
+    user-select: none;
+  }
+  .editor-slot :global(.tiptap .problem-answer-empty .problem-answer-tag) {
+    border-style: dashed;
+    color: var(--document-text-secondary);
+    border-color: var(--document-text-secondary);
+  }
+  .editor-slot :global(.tiptap .problem-answer.ProseMirror-selectednode .problem-answer-tag) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 1px;
+  }
+  /* Portada (ADR-0024): ocupa el área de texto de su hoja; título,
+     subtítulo y autor arriba, centrados; lo demás, al pie. */
+  .editor-slot :global(.tiptap .title-page) {
+    display: flex;
+    flex-direction: column;
+    min-height: var(--cover-height);
+    box-sizing: border-box;
+    padding-top: 18%;
+    text-align: center;
+  }
+  .editor-slot :global(.tiptap .title-page > *) {
+    margin: 0 0 0.4em;
+  }
+  .editor-slot :global(.tiptap .title-page-title) {
+    font-size: 2.4em;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--document-text);
+    margin-bottom: 0.3em;
+  }
+  .editor-slot :global(.tiptap .title-page-subtitle) {
+    font-size: 1.45em;
+    color: var(--document-text-secondary);
+    margin-bottom: 2.2em;
+  }
+  .editor-slot :global(.tiptap .title-page-author) {
+    font-size: 1.3em;
+    font-weight: 600;
+  }
+  .editor-slot :global(.tiptap .title-page-first-note) {
+    margin-top: auto;
+  }
+  .editor-slot :global(.tiptap .title-page-empty::before) {
+    content: attr(data-placeholder);
+    color: var(--document-text-secondary);
+    opacity: 0.7;
+    pointer-events: none;
   }
   /* Referencia cruzada: el número vigente de lo citado. */
   .editor-slot :global(.xref::before) {

@@ -204,6 +204,42 @@ export const es = {
     remove: "Quitar del índice",
   },
 
+  titlePage: {
+    group: "Libro",
+    insert: "Portada",
+    description: "Portada del libro al principio del documento, sola en su hoja y sin encabezado ni pie.",
+    unavailable: "El documento ya tiene portada.",
+    section: "Portada",
+    hint: "Escribe en la hoja. El primer renglón es el título; el segundo, el subtítulo; el tercero, el autor; los demás van al pie de la portada (edición, editorial, año).",
+    remove: "Quitar portada",
+    placeholder: {
+      title: "Título del libro",
+      subtitle: "Subtítulo",
+      author: "Autor o autores",
+      edition: "Edición",
+      publisher: "Editorial · ciudad · año",
+    },
+  },
+  answers: {
+    group: "Problemas",
+    insert: "Respuesta",
+    description:
+      "Escribe la respuesta del problema donde está el cursor. No sale junto al problema: sale en «Respuestas», al final del libro.",
+    unavailable: "Pon el cursor en un problema (caja de Problemas) que todavía no tenga respuesta.",
+    insertList: "Respuestas",
+    listDescription:
+      "Respuestas a problemas seleccionados: las de todo el libro, por capítulo, con el número de su problema.",
+    listUnavailable: "Ya hay un bloque de respuestas, o el cursor no está en el primer nivel del documento.",
+    title: "Respuestas a problemas seleccionados",
+    listEmpty: "Ningún problema tiene respuesta todavía. Pon el cursor en un problema y usa Referencias › Respuesta.",
+    tag: "Respuesta",
+    label: (n: string, text: string) => `Respuesta del problema ${n}: ${text}`,
+    empty: "vacía",
+    section: (n: string) => `Respuesta del problema ${n}`,
+    text: "Texto de la respuesta",
+    hint: "Sale en «Respuestas a problemas seleccionados» (Referencias › Respuestas), no junto al problema. En pantalla, la etiqueta del margen dice que este problema tiene respuesta; al imprimir no se ve.",
+    remove: "Quitar respuesta",
+  },
   termList: {
     group: "Glosario",
     title: { symbols: "Nomenclatura", glossary: "Glosario" },
@@ -992,6 +1028,14 @@ export const es = {
 
   chapter: {
     caption: "Capítulo",
+    numberedCaption: (n: string) => `Capítulo ${n}`,
+    appendixCaption: (letter: string) => `Apéndice ${letter}`,
+    newAppendix: "Apéndice nuevo",
+    newAppendixDescription:
+      "Empieza un apéndice en hoja nueva. Los apéndices se nombran con letra (A, B, C…) y su contenido se numera con ella: Figura A.1, Tabla B.2.",
+    appendix: "Es un apéndice",
+    appendixHint:
+      "Un apéndice se nombra con letra (Apéndice A) y no cuenta entre los capítulos: lo que sigue se numera igual.",
     titleFieldLabel: "Título del capítulo",
     titlePlaceholder: "Título del capítulo",
   },

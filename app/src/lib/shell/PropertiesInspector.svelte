@@ -36,7 +36,9 @@
     type PageFormatOverrides,
   } from "./pageFormat";
   import { pageStartAt } from "./PageStartExtension";
-  import { documentChapters } from "./ChapterStartExtension";
+  import { chapterCaption, documentChapters, setChapterAppendix } from "./ChapterStartExtension";
+  import { removeTitlePage, titlePageAt } from "./titlePage";
+  import { removeAnswer, selectedAnswer, setAnswerContent } from "./problemAnswer";
   import { calculationResults, fullResult } from "./calculationResults.svelte";
   import type { Visibility } from "./CalculationExtension";
   import Checkbox from "$lib/ui/Checkbox.svelte";
@@ -190,6 +192,24 @@
           content: (found.node.content.toJSON() ?? []) as JSONContent[],
         }
       : null;
+  });
+  // Respuesta de un problema seleccionada y portada con el cursor (ADR-0024).
+  const answer = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? selectedAnswer(editor.state) : null;
+    return found
+      ? {
+          id: String(found.node.attrs.id ?? ""),
+          number: found.number,
+          content: (found.node.content.toJSON() ?? []) as JSONContent[],
+        }
+      : null;
+  });
+  const inTitlePage = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return !!editor && !!titlePageAt(editor.state);
   });
   const hasChapters = $derived(documentHasChapters());
   // Bibliografía donde está el cursor y cita seleccionada (ADR-0022).
@@ -892,6 +912,52 @@
       </InspectorSection>
     {/if}
 
+    {#if answer}
+      {@const a = answer}
+      <InspectorSection title={m.answers.section(a.number)}>
+        <div class="inspector-stacked">
+          <span class="inspector-stacked-label">{m.answers.text}</span>
+          {#key a.id}
+            <FootnoteEditor
+              id="inspector-answer-text"
+              label={m.answers.text}
+              content={a.content}
+              onchange={(content) => {
+                const editor = activeEditorState.editor;
+                if (editor) setAnswerContent(editor.view, content);
+              }}
+            />
+          {/key}
+        </div>
+        <p class="inspector-hint">{m.footnotes.formatHint}</p>
+        <p class="inspector-hint">{m.answers.hint}</p>
+        <div class="inspector-actions">
+          <Button
+            size="sm"
+            onclick={() => {
+              const editor = activeEditorState.editor;
+              if (editor) removeAnswer(editor.view);
+            }}>{m.answers.remove}</Button
+          >
+        </div>
+      </InspectorSection>
+    {/if}
+
+    {#if inTitlePage}
+      <InspectorSection title={m.titlePage.section}>
+        <p class="inspector-hint">{m.titlePage.hint}</p>
+        <div class="inspector-actions">
+          <Button
+            size="sm"
+            onclick={() => {
+              const editor = activeEditorState.editor;
+              if (editor) removeTitlePage(editor.view);
+            }}>{m.titlePage.remove}</Button
+          >
+        </div>
+      </InspectorSection>
+    {/if}
+
     {#if footnote}
       {@const f = footnote}
       <InspectorSection
@@ -1268,6 +1334,22 @@
         <PropertyField label={m.inspector.identifier}>
           <code class="inspector-code">{currentChapter.id.slice(0, 8)}</code>
         </PropertyField>
+        <!-- Apéndice (ADR-0024): el capítulo se nombra con letra. -->
+        <div class="inspector-checks">
+          <Checkbox
+            label={m.chapter.appendix}
+            bind:checked={
+              () => currentChapter?.appendix ?? false,
+              (v) => {
+                const editor = activeEditorState.editor;
+                if (editor && currentChapter) setChapterAppendix(editor.view, currentChapter.pos, v);
+              }
+            }
+          />
+        </div>
+        <p class="inspector-hint">
+          {chapterCaption(currentChapter)}. {m.chapter.appendixHint}
+        </p>
       </InspectorSection>
     {/if}
 

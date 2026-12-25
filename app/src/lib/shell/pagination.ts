@@ -133,6 +133,9 @@ export type SheetBox = {
       puede numerarse con romanos. Falso si el documento no tiene
       capítulos. */
   front: boolean;
+  /** Es la portada (ADR-0024): la primera hoja de un documento que empieza
+      con `titlePage`. No lleva encabezado ni pie. */
+  cover: boolean;
   /** Notas al pie de esta hoja (ADR-0020): las de los números que caen en
       ella, en orden. La hoja las dibuja sobre su margen inferior. */
   footnotes: SheetFootnote[];
@@ -288,6 +291,7 @@ export function computePageLayout(
       marginPx: g.marginPx,
       sec,
       front: false,
+      cover: false,
       footnotes: [],
     };
   };
@@ -685,10 +689,12 @@ type Structure = {
   sections: (PageFormatOverrides | null)[];
   /** Sección donde empieza el primer capítulo (null: sin capítulos). */
   firstChapterSec: number | null;
+  /** El documento empieza con su portada (ADR-0024). */
+  cover: boolean;
 };
 
 /** Átomos que se parten por dentro (ADR-0021). */
-const INNER_UNIT_NODES = new Set(["documentIndex", "chapterNotes"]);
+const INNER_UNIT_NODES = new Set(["documentIndex", "chapterNotes", "answerList"]);
 
 function collectStructure(state: EditorState): Structure {
   const units: Structure["units"] = [];
@@ -777,9 +783,17 @@ function collectStructure(state: EditorState): Structure {
       inner: INNER_UNIT_NODES.has(node.type.name) || undefined,
       columns: node.type.name === "columns" || undefined,
     });
-    forceNext = node.type.name === "pageBreak";
+    // Después de un salto, o de la portada (sola en su hoja, ADR-0024),
+    // lo que sigue empieza hoja.
+    forceNext = node.type.name === "pageBreak" || node.type.name === "titlePage";
   });
-  return { units, blocks, sections, firstChapterSec };
+  return {
+    units,
+    blocks,
+    sections,
+    firstChapterSec,
+    cover: state.doc.firstChild?.type.name === "titlePage",
+  };
 }
 
 /** Márgenes laterales extra de los nodos de secciones con otro ancho o
@@ -1241,6 +1255,7 @@ const sameSheets = (a: SheetBox[], b: SheetBox[]) =>
     (x, i) =>
       x.sec === b[i].sec &&
       x.front === b[i].front &&
+      x.cover === b[i].cover &&
       Math.abs(x.top - b[i].top) < EPS &&
       Math.abs(x.widthPx - b[i].widthPx) < EPS &&
       Math.abs(x.heightPx - b[i].heightPx) < EPS &&
@@ -1342,6 +1357,7 @@ export const Pagination = Extension.create<PaginationOptions>({
             sheets = layout.sheets;
             const first = structure.firstChapterSec;
             for (const s of sheets) s.front = first !== null && s.sec < first;
+            sheets.forEach((s, i) => (s.cover = structure.cover && i === 0));
             // Tope de seguridad: si una medición no se estabiliza (no
             // debería: cada corte solo depende de lo que hay encima), se
             // deja la última y no se entra en un ciclo de cuadros.

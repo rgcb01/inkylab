@@ -366,7 +366,17 @@ export function ribbonTabs(): TabSpec[] {
             { command: "insert.pageBreak", size: "large" },
             { command: "insert.newPage", size: "large" },
             { command: "insert.newChapter", size: "large" },
+            // Apéndice (ADR-0024): aquí y no en Insertar, que ya no cabe
+            // con nombres a 1500 px.
+            { command: "insert.newAppendix", size: "large" },
           ],
+        },
+        {
+          // Portada (ADR-0024).
+          id: "book-cover",
+          label: m.titlePage.group,
+          priority: 7,
+          items: [{ command: "insert.titlePage", size: "large" }],
         },
         {
           // Dos columnas (ADR-0020).
@@ -403,6 +413,17 @@ export function ribbonTabs(): TabSpec[] {
               ],
             },
             { command: "insert.indexTerm", size: "large" },
+          ],
+        },
+        {
+          // Respuestas a problemas seleccionados (ADR-0024): un bloque del
+          // final del libro, como la bibliografía.
+          id: "answers",
+          label: m.answers.group,
+          priority: 8,
+          items: [
+            { command: "insert.problemAnswer", size: "large" },
+            { command: "insert.answerList", size: "large" },
           ],
         },
         {

@@ -285,7 +285,20 @@ export function setFootnoteContent(
   content: unknown[],
 ) {
   const found = selectedFootnote(view.state);
-  if (!found) return;
+  if (found) replaceInlineAtomContent(view, found.pos, found.node, content);
+}
+
+/**
+ * Cambia el contenido de un átomo en línea con texto (nota al pie,
+ * respuesta de un problema) por `content` (JSON de ProseMirror) y lo deja
+ * seleccionado. Lo que su esquema no admite se descarta.
+ */
+export function replaceInlineAtomContent(
+  view: { state: EditorState; dispatch: (tr: Transaction) => void },
+  pos: number,
+  node: PMNode,
+  content: unknown[],
+) {
   const { schema } = view.state;
   let fragment: Fragment;
   try {
@@ -295,11 +308,11 @@ export function setFootnoteContent(
   }
   const allowed: PMNode[] = [];
   fragment.forEach((child) => {
-    if (found.node.type.contentMatch.matchType(child.type)) allowed.push(child);
+    if (node.type.contentMatch.matchType(child.type)) allowed.push(child);
   });
   const next = Fragment.from(allowed);
-  if (next.eq(found.node.content)) return;
-  const tr = view.state.tr.replaceWith(found.pos + 1, found.pos + found.node.nodeSize - 1, next);
-  tr.setSelection(NodeSelection.create(tr.doc, found.pos));
+  if (next.eq(node.content)) return;
+  const tr = view.state.tr.replaceWith(pos + 1, pos + node.nodeSize - 1, next);
+  tr.setSelection(NodeSelection.create(tr.doc, pos));
   view.dispatch(tr);
 }

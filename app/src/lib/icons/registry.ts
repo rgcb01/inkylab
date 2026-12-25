@@ -24,6 +24,10 @@ import ListDashesIcon from "phosphor-svelte/lib/ListDashesIcon";
 import AsteriskIcon from "phosphor-svelte/lib/AsteriskIcon";
 import ArticleIcon from "phosphor-svelte/lib/ArticleIcon";
 import TagIcon from "phosphor-svelte/lib/TagIcon";
+import BookIcon from "phosphor-svelte/lib/BookIcon";
+import BookBookmarkIcon from "phosphor-svelte/lib/BookBookmarkIcon";
+import CheckSquareIcon from "phosphor-svelte/lib/CheckSquareIcon";
+import ListChecksIcon from "phosphor-svelte/lib/ListChecksIcon";
 import BookOpenTextIcon from "phosphor-svelte/lib/BookOpenTextIcon";
 import BooksIcon from "phosphor-svelte/lib/BooksIcon";
 import TextColumnsIcon from "phosphor-svelte/lib/TextColumnsIcon";
@@ -157,6 +161,10 @@ export const iconRegistry = {
   indexTerm: TagIcon,
   nomenclature: SigmaIcon,
   glossary: BookOpenTextIcon,
+  titlePage: BookIcon,
+  newAppendix: BookBookmarkIcon,
+  problemAnswer: CheckSquareIcon,
+  answerList: ListChecksIcon,
   bibliography: BooksIcon,
   citation: QuotesIcon,
   columns: TextColumnsIcon,

@@ -26,7 +26,20 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 23, ADR-0023: índice alfabético, nomenclatura, glosario)
+### Esquema actual (versión 24, ADR-0024: portada, apéndices, respuestas)
+
+- **Portada:** `<div data-title-page>` con sus párrafos, siempre el primer
+  bloque del documento.
+- **Apéndice:** `data-chapter-appendix="true"` en la marca de capítulo.
+- **Respuesta de un problema:** `<span data-answer-id="…"><span class="answer-body">…</span></span>`
+  dentro del problema (texto con formato y ecuaciones en línea).
+- **Bloque de respuestas:** `<div data-answer-list data-answer-list-id="…">`,
+  vacío (lo que muestra se rehace al abrir).
+
+Un archivo del esquema 23 no tiene nada de esto y se abre igual. Probado
+en `project.spec.ts` ("esquema 24").
+
+### Esquema 23 (ADR-0023: índice alfabético, nomenclatura, glosario)
 
 - **Entrada del índice alfabético:** `<span data-index-term="Entalpía: de formación">…</span>`
   sobre el texto marcado (subentrada después de dos puntos).

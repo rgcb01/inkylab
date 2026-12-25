@@ -197,6 +197,42 @@ export const en: Messages = {
     remove: "Remove from index",
   },
 
+  titlePage: {
+    group: "Book",
+    insert: "Cover",
+    description: "Book cover at the start of the document, alone on its sheet with no header or footer.",
+    unavailable: "The document already has a cover.",
+    section: "Cover",
+    hint: "Type on the sheet. The first line is the title; the second, the subtitle; the third, the author; the rest go at the bottom of the cover (edition, publisher, year).",
+    remove: "Remove cover",
+    placeholder: {
+      title: "Book title",
+      subtitle: "Subtitle",
+      author: "Author or authors",
+      edition: "Edition",
+      publisher: "Publisher · city · year",
+    },
+  },
+  answers: {
+    group: "Problems",
+    insert: "Answer",
+    description:
+      "Write the answer to the problem at the cursor. It is not shown with the problem: it goes to «Answers» at the end of the book.",
+    unavailable: "Put the cursor in a problem (Problems box) that has no answer yet.",
+    insertList: "Answers",
+    listDescription:
+      "Answers to selected problems: those of the whole book, by chapter, with their problem number.",
+    listUnavailable: "There is already an answers block, or the cursor is not at the top level of the document.",
+    title: "Answers to selected problems",
+    listEmpty: "No problem has an answer yet. Put the cursor in a problem and use References › Answer.",
+    tag: "Answer",
+    label: (n: string, text: string) => `Answer to problem ${n}: ${text}`,
+    empty: "empty",
+    section: (n: string) => `Answer to problem ${n}`,
+    text: "Answer text",
+    hint: "It goes to «Answers to selected problems» (References › Answers), not next to the problem. On screen, the margin tag says this problem has an answer; it is not printed.",
+    remove: "Remove answer",
+  },
   termList: {
     group: "Glossary",
     title: { symbols: "Nomenclature", glossary: "Glossary" },
@@ -979,6 +1015,14 @@ export const en: Messages = {
 
   chapter: {
     caption: "Chapter",
+    numberedCaption: (n: string) => `Chapter ${n}`,
+    appendixCaption: (letter: string) => `Appendix ${letter}`,
+    newAppendix: "New appendix",
+    newAppendixDescription:
+      "Starts an appendix on a new sheet. Appendices are lettered (A, B, C…) and their content is numbered with the letter: Figure A.1, Table B.2.",
+    appendix: "Appendix",
+    appendixHint:
+      "An appendix is lettered (Appendix A) and does not count among the chapters: the ones after it keep their numbers.",
     titleFieldLabel: "Chapter title",
     titlePlaceholder: "Chapter title",
   },

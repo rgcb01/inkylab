@@ -14,6 +14,7 @@ import {
   type SubBreak,
 } from "./pagination";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
+import { chapterCaption, documentChapters } from "./ChapterStartExtension";
 
 /**
  * Índices automáticos (ADR-0019): **Contenido** (capítulos y títulos),
@@ -41,14 +42,16 @@ export function indexEntries(state: EditorState, kind: IndexKind): IndexEntry[] 
   const out: IndexEntry[] = [];
   if (kind === "terms") return out;
   if (kind === "contents") {
+    const chapters = documentChapters(state.doc);
     let chapter = 0;
     state.doc.descendants((node: PMNode, pos: number) => {
       if (node.type.name === "chapterStart") {
-        chapter += 1;
+        const c = chapters[chapter++];
         out.push({
           pos,
           level: 0,
-          label: String(chapter),
+          // «Apéndice A» (ADR-0024); un capítulo, solo su número.
+          label: c.appendix ? chapterCaption(c) : c.label,
           text: String(node.attrs.title ?? "").trim() || m.nav.untitledChapter,
         });
         return false;
@@ -59,7 +62,7 @@ export function indexEntries(state: EditorState, kind: IndexKind): IndexEntry[] 
         if (text && level <= 3) out.push({ pos, level, label: "", text });
         return false;
       }
-      return node.type.name === "textbookBox" ? false : true;
+      return node.type.name === "textbookBox" || node.type.name === "titlePage" ? false : true;
     });
     return out;
   }

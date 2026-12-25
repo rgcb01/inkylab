@@ -19,8 +19,11 @@
     id,
     content,
     onchange,
+    label = m.footnotes.text,
   }: {
     id: string;
+    /** Nombre del campo (también edita la respuesta de un problema). */
+    label?: string;
     content: JSONContent[];
     onchange: (content: JSONContent[]) => void;
   } = $props();
@@ -85,7 +88,7 @@
         attributes: {
           id,
           role: "textbox",
-          "aria-label": m.footnotes.text,
+          "aria-label": untrack(() => label),
           class: "footnote-editor-input",
         },
       },

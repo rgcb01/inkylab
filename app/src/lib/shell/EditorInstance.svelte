@@ -38,6 +38,8 @@
   import { ChapterNotes } from "./chapterNotes";
   import { TermEntry, TermList } from "./termList";
   import { IndexTerm } from "./indexTerm";
+  import { TitlePage } from "./titlePage";
+  import { AnswerList, ProblemAnswer } from "./problemAnswer";
   import { BibEntry, Bibliography, Citation } from "./references";
   import { Columns } from "./columns";
   import { Pagination, requestRelayout } from "./pagination";
@@ -108,6 +110,9 @@
         TermList,
         TermEntry,
         IndexTerm,
+        TitlePage,
+        ProblemAnswer,
+        AnswerList,
         Bibliography,
         BibEntry,
         Citation,

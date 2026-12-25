@@ -565,6 +565,40 @@ export function registerAppCommands() {
     },
   });
 
+  // Apéndice (ADR-0024): un capítulo que se nombra con letra.
+  commandRegistry.register({
+    id: "insert.newAppendix",
+    label: () => m.chapter.newAppendix,
+    icon: "newAppendix",
+    description: () => m.chapter.newAppendixDescription,
+    isEnabled: () => activeEditorState.editor?.can().setChapterStart(true) ?? false,
+    disabledReason: () =>
+      activeEditorState.editor ? m.reason.pageBreakPlace : m.common.noDocument,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      syncSelectionFromDOM(editor.view);
+      editor.view.focus();
+      editor.commands.setChapterStart(true);
+    },
+  });
+  // Portada (ADR-0024): siempre al principio del documento.
+  commandRegistry.register({
+    id: "insert.titlePage",
+    label: () => m.titlePage.insert,
+    icon: "titlePage",
+    description: () => m.titlePage.description,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertTitlePage();
+    },
+    disabledReason: () =>
+      activeEditorState.editor ? m.titlePage.unavailable : m.common.noDocument,
+    execute: () => {
+      activeEditorState.editor?.chain().focus().insertTitlePage().run();
+    },
+  });
+
   // Herramientas de tabla (pestaña contextual "Tabla"): comandos reales de
   // @tiptap/extension-table. Habilitados solo si se pueden ejecutar en la
   // selección actual (`can()`), con su motivo si no.
@@ -1490,6 +1524,42 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+  // Respuestas a problemas seleccionados (ADR-0024).
+  commandRegistry.register({
+    id: "insert.problemAnswer",
+    label: () => m.answers.insert,
+    icon: "problemAnswer",
+    description: () => m.answers.description,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertProblemAnswer();
+    },
+    disabledReason: () => m.answers.unavailable,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      // Como la nota al pie: queda seleccionada, sin selección del
+      // navegador (la paginación la releería), y se escribe en el Inspector.
+      window.getSelection()?.removeAllRanges();
+      if (!editor?.commands.insertProblemAnswer()) return;
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>("#inspector-answer-text")?.focus(),
+      );
+    },
+  });
+  commandRegistry.register({
+    id: "insert.answerList",
+    label: () => m.answers.insertList,
+    icon: "answerList",
+    description: () => m.answers.listDescription,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertAnswerList();
+    },
+    disabledReason: () => m.answers.listUnavailable,
+    execute: () => {
+      activeEditorState.editor?.chain().focus().insertAnswerList().run();
+    },
+  });
   // Notas al final del capítulo (ADR-0022).
   commandRegistry.register({
     id: "insert.chapterNotes",

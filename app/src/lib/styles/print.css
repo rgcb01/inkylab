@@ -129,6 +129,14 @@
     display: none !important;
   }
 
+  /* Lo que es de pantalla en un libro (ADR-0024): la etiqueta de la
+     respuesta de un problema y lo que dice un renglón vacío de la
+     portada. */
+  .problem-answer-tag,
+  .title-page-empty::before {
+    display: none !important;
+  }
+
   /* Texto marcado para el índice alfabético (ADR-0023): la marca es de
      pantalla, no del libro impreso. */
   .index-term {
