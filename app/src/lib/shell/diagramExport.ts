@@ -249,25 +249,38 @@ export async function saveImage(
   format: ImageFormat,
   baseName: string,
 ): Promise<boolean> {
-  const fileName = `${safeFileName(baseName)}.${format}`;
+  return saveBytes(data, {
+    fileName: `${safeFileName(baseName)}.${format}`,
+    filterName: format.toUpperCase(),
+    extension: format,
+    mime: format === "svg" ? "image/svg+xml" : "image/png",
+  });
+}
+
+/** Guarda un archivo: diálogo del sistema en escritorio (`false` si se
+    cancela), descarga en el navegador. También para `.docx` (ADR-0028). */
+export async function saveBytes(
+  data: string | Uint8Array,
+  file: { fileName: string; filterName: string; extension: string; mime: string },
+): Promise<boolean> {
   if (isTauri()) {
-    const path = await save({
-      defaultPath: fileName,
-      filters: [{ name: format.toUpperCase(), extensions: [format] }],
+    let path = await save({
+      defaultPath: file.fileName,
+      filters: [{ name: file.filterName, extensions: [file.extension] }],
     });
     if (!path) return false;
+    if (!path.toLowerCase().endsWith(`.${file.extension}`)) path += `.${file.extension}`;
     if (typeof data === "string") await writeTextFile(path, data);
     else await writeFile(path, data);
     return true;
   }
-  const type = format === "svg" ? "image/svg+xml" : "image/png";
-  const blob = new Blob([data as BlobPart], { type });
+  const blob = new Blob([data as BlobPart], { type: file.mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   // Chromium descarta un nombre con acentos y pone "download": en el
   // navegador se quitan los acentos ("Sin título" → "Sin titulo").
-  a.download = fileName.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  a.download = file.fileName.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   document.body.appendChild(a);
   a.click();
   a.remove();

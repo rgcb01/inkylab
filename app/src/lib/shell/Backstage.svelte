@@ -59,6 +59,12 @@
     { kind: "section", id: "home", label: m.backstage.nav.home, icon: "home" },
     { kind: "section", id: "new", label: m.backstage.nav.new, icon: "newDocument" },
     { kind: "section", id: "open", label: m.backstage.nav.open, icon: "openDocument" },
+    {
+      kind: "command",
+      commandId: "file.importDocx",
+      label: m.backstage.nav.importDocx,
+      icon: "importDocx",
+    },
     { kind: "section", id: "recent", label: m.backstage.nav.recent, icon: "recent" },
     ...(mode === "file" && hasDoc
       ? ([
@@ -76,6 +82,12 @@
             commandId: "file.exportPdf",
             label: m.backstage.nav.exportPdf,
             icon: "exportPdf",
+          },
+          {
+            kind: "command",
+            commandId: "file.exportDocx",
+            label: m.backstage.nav.exportDocx,
+            icon: "exportDocx",
           },
           { kind: "command", commandId: "doc.close", label: m.backstage.nav.close, icon: "close" },
         ] satisfies NavItem[])

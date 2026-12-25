@@ -30,6 +30,9 @@
     "@tiptap/extension-table": "^3.34.0",
     "@tiptap/pm": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
+    "docx": "^9.21.0",
+    "fflate": "^0.8.4",
+    "mammoth": "^1.13.1",
     "mathlive": "^0.111.4",
     "nspell": "^2.1.5",
     "phosphor-svelte": "^3.1.1"

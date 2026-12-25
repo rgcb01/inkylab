@@ -117,7 +117,7 @@ export function pageLabels(
 
 /** Campos en español (con o sin tilde) y en inglés: un documento creado en
     un idioma se dibuja igual con la interfaz en el otro. */
-const FIELD = /\{\s*(p[aá]ginas|p[aá]gina|t[ií]tulo|pages|page|title)\s*\}/gi;
+export const FIELD = /\{\s*(p[aá]ginas|p[aá]gina|t[ií]tulo|pages|page|title)\s*\}/gi;
 
 /** Sustituye los campos de una celda para una hoja concreta. */
 export function renderCell(

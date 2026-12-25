@@ -1,0 +1,350 @@
+import { test, expect, type Page } from "@playwright/test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import JSZip from "jszip";
+import mammoth from "mammoth";
+import {
+  Document,
+  Math as DocxMath,
+  MathFraction,
+  MathRun,
+  MathSubScript,
+  FootnoteReferenceRun,
+  HeadingLevel,
+  ImageRun,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+} from "docx";
+import { MathParagraph } from "docx/math";
+import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
+
+/**
+ * Word (ADR-0028): Archivo › Exportar a Word e Importar de Word. El
+ * `.docx` exportado se abre por dentro (XML de Word) y con Mammoth; el
+ * importado se arma aquí con la librería `docx`.
+ */
+
+test.use({ viewport: { width: 1600, height: 1000 } });
+
+const PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGM0SNnCQApgIkn1qIYRpAEADFUBYJjaxWAAAAAASUVORK5CYII=";
+
+const editor = (page: Page) => page.locator(".editor-slot.active .tiptap");
+const fileView = (page: Page) => page.getByRole("dialog", { name: "Archivo" });
+const dir = mkdtempSync(join(tmpdir(), "ink-word-"));
+
+async function newDoc(page: Page) {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await expect(editor(page)).toBeFocused();
+}
+
+async function paste(page: Page, html: string) {
+  await editor(page).evaluate((el, h) => {
+    const dt = new DataTransfer();
+    dt.setData("text/html", h);
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+    );
+  }, html);
+}
+
+async function exportWord(page: Page): Promise<string> {
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await fileView(page).getByRole("button", { name: "Exportar a Word", exact: true }).click();
+  const d = await download;
+  const path = join(dir, `${Date.now()}-${d.suggestedFilename()}`);
+  await d.saveAs(path);
+  return path;
+}
+
+async function importWord(page: Page, path: string) {
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importar de Word", exact: true }).click();
+  await (await chooser).setFiles(path);
+}
+
+const SAMPLE =
+  `<h1>Termodinámica</h1>` +
+  `<p>La <strong>entalpía</strong> es <em>función de estado</em>; m<sup>3</sup> y H<sub>2</sub>O.` +
+  `<sup data-footnote-id="n1"><span class="footnote-body">Ver Çengel, cap. 2.</span></sup></p>` +
+  `<ul><li><p>Primera ley</p></li><li><p>Segunda ley</p></li></ul>` +
+  `<ol><li><p>Uno</p></li><li><p>Dos</p></li></ol>` +
+  `<table data-caption="Propiedades del agua" data-id="t1"><tr><th><p>T</p></th><th><p>p</p></th></tr><tr><td><p>100</p></td><td><p>101.3</p></td></tr></table>` +
+  `<p>Comentado: <span data-comment-id="c1" data-comment-text="¿Unidades?" data-comment-author="Ana">la presión</span>.</p>` +
+  `<figure data-ink-figure><img data-ink-image data-ink-width="50" alt="punto" src="data:image/png;base64,${PNG}"><figcaption>Un punto</figcaption></figure>`;
+
+test("exportar a Word: texto, listas, tabla, nota, comentario, imagen y página", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(page, SAMPLE);
+  await expect(editor(page).locator("table")).toHaveCount(1);
+  const path = await exportWord(page);
+  expect(path.endsWith(".docx")).toBe(true);
+  await expect(page.getByText(/exportado a Word/)).toBeVisible();
+
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  // Título como estilo de Word, formato de letra y página A4 (11906 twips).
+  expect(xml).toMatch(/w:pStyle w:val="Heading1"/);
+  expect(xml).toContain("Termodinámica");
+  expect(xml).toMatch(/<w:b\/>[\s\S]*entalpía/);
+  expect(xml).toMatch(/w:vertAlign w:val="superscript"/);
+  expect(xml).toMatch(/w:vertAlign w:val="subscript"/);
+  expect(xml).toMatch(/w:pgSz w:w="11906" w:h="16838"/);
+  // Listas con numeración de Word.
+  expect((xml.match(/<w:numPr>/g) ?? []).length).toBe(4);
+  // Tabla con su pie numerado.
+  expect(xml).toContain("<w:tbl>");
+  expect(xml).toContain("Tabla 1. ");
+  expect(xml).toContain("Propiedades del agua");
+  // Nota al pie de Word.
+  expect(xml).toContain("w:footnoteReference");
+  const footnotes = await zip.file("word/footnotes.xml")!.async("string");
+  expect(footnotes).toContain("Ver Çengel, cap. 2.");
+  // Comentario de Revisar, sobre su texto.
+  expect(xml).toMatch(/w:commentRangeStart[\s\S]*la presión[\s\S]*w:commentRangeEnd/);
+  const comments = await zip.file("word/comments.xml")!.async("string");
+  expect(comments).toContain("¿Unidades?");
+  expect(comments).toContain('w:author="Ana"');
+  // Imagen y su pie.
+  expect(Object.keys(zip.files).some((f) => /^word\/media\/.+\.png$/.test(f))).toBe(true);
+  expect(xml).toContain("Figura 1. ");
+
+  // Mammoth (otro lector de .docx) lo lee igual.
+  const html = (await mammoth.convertToHtml({ path })).value;
+  expect(html).toContain("<h1>Termodinámica</h1>");
+  expect(html).toContain("<strong>entalpía</strong>");
+  expect(html).toMatch(/<ul><li>Primera ley<\/li><li>Segunda ley<\/li><\/ul>/);
+  expect(html).toContain("<table>");
+});
+
+test("las ecuaciones salen como ecuaciones de Word, numeradas", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    `<p>Ley: <span data-math-inline data-latex="\\frac{p}{\\rho}+\\sqrt{2}"></span>.</p>` +
+      `<div data-math-block data-numbered="true" data-latex="\\dot{Q}=mc^2"></div>`,
+  );
+  await expect(editor(page).locator("math-field")).toHaveCount(2);
+  const path = await exportWord(page);
+  const xml = await (
+    await JSZip.loadAsync(readFileSync(path))
+  )
+    .file("word/document.xml")!
+    .async("string");
+  // Fracción, raíz y superíndice como objetos de ecuación de Word.
+  expect((xml.match(/<m:oMath>/g) ?? []).length).toBe(2);
+  expect(xml).toContain("<m:f>");
+  expect(xml).toContain("<m:rad>");
+  expect(xml).toContain("<m:sSup>");
+  // Q̇: acento de Word, no superíndice.
+  expect(xml).toMatch(/<m:acc><m:accPr><m:chr m:val="\u0307"\/><\/m:accPr><m:e><m:r><m:t>Q<\/m:t>/);
+  // Número de la ecuación, como en la hoja.
+  expect(xml).toContain("(1)");
+});
+
+test("libro: capítulo, caja de Ejemplo, diagrama y pie con número de página", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    `<div data-chapter-start data-chapter-title="Energía"></div>` +
+      `<div data-textbook-box="example" data-box-title="Una turbina"><p>Vapor a 3 MPa.</p></div>` +
+      `<p>Fin.</p>`,
+  );
+  await expect(editor(page).locator("[data-textbook-box]")).toHaveCount(1);
+  await page.keyboard.press("Control+End");
+  await clickRibbonCommand(page, "Diagrama", "Contenido científico");
+  await expect(editor(page).locator("svg.diagram-canvas").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Número de página", exact: true })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Número de página: Abajo, centrado", exact: true })
+    .click();
+
+  const path = await exportWord(page);
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  // El capítulo empieza en hoja nueva, como título 1.
+  expect(xml).toMatch(/Heading1"\/><w:pageBreakBefore\/>[\s\S]*Capítulo 1[\s\S]*Energía/);
+  // La caja: tabla de una celda con su encabezado numerado.
+  expect(xml).toContain("Ejemplo 1.1  Una turbina");
+  expect(xml).toContain("Vapor a 3 MPa.");
+  // El diagrama, como imagen PNG.
+  expect(Object.keys(zip.files).filter((f) => /^word\/media\/.+\.png$/.test(f)).length).toBe(1);
+  // El número de página es un campo de Word en el pie.
+  const footers = Object.keys(zip.files).filter((f) => /^word\/footer\d*\.xml$/.test(f));
+  const footerXml = (await Promise.all(footers.map((f) => zip.file(f)!.async("string")))).join("");
+  expect(footerXml).toMatch(/PAGE/);
+});
+
+test("importar de Word: títulos, formato, listas, tabla, nota e imagen", async ({ page }) => {
+  const file = new Document({
+    footnotes: { 1: { children: [new Paragraph("Fuente: tablas de vapor.")] } },
+    sections: [
+      {
+        children: [
+          new Paragraph({ text: "Capítulo de prueba", heading: HeadingLevel.HEADING_1 }),
+          new Paragraph({ text: "Sección", heading: HeadingLevel.HEADING_2 }),
+          new Paragraph({
+            children: [
+              new TextRun("Texto "),
+              new TextRun({ text: "negrita", bold: true }),
+              new TextRun(" y "),
+              new TextRun({ text: "subrayado", underline: {} }),
+              new FootnoteReferenceRun(1),
+            ],
+          }),
+          // Ecuación en su propio párrafo (oMathPara), como la escribe Word.
+          new Paragraph({
+            children: [
+              new MathParagraph({
+                children: [
+                  new DocxMath({
+                    children: [
+                      new MathRun("η="),
+                      new MathFraction({
+                        numerator: [
+                          new MathSubScript({
+                            children: [new MathRun("W")],
+                            subScript: [new MathRun("net")],
+                          }),
+                        ],
+                        denominator: [
+                          new MathSubScript({
+                            children: [new MathRun("Q")],
+                            subScript: [new MathRun("H")],
+                          }),
+                        ],
+                      }),
+                    ],
+                  }),
+                ],
+              }) as unknown as TextRun,
+            ],
+          }),
+          new Paragraph({ text: "Punto A", bullet: { level: 0 } }),
+          new Paragraph({ text: "Punto B", bullet: { level: 0 } }),
+          new Table({
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({ children: [new Paragraph("a")] }),
+                  new TableCell({ children: [new Paragraph("b")] }),
+                ],
+              }),
+            ],
+          }),
+          new Paragraph({
+            children: [
+              new ImageRun({
+                type: "png",
+                data: Buffer.from(PNG, "base64"),
+                transformation: { width: 32, height: 24 },
+              }),
+            ],
+          }),
+        ],
+      },
+    ],
+  });
+  const path = join(dir, "Informe de prueba.docx");
+  writeFileSync(path, await Packer.toBuffer(file));
+
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await importWord(page, path);
+  await expect(editor(page)).toBeVisible();
+  await expect(page.getByText("«Informe de prueba» importado de Word.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Informe de prueba", exact: true })).toBeVisible();
+  await expect(editor(page).locator("h1")).toHaveText("Capítulo de prueba");
+  await expect(editor(page).locator("h2")).toHaveText("Sección");
+  await expect(editor(page).locator("strong")).toHaveText("negrita");
+  await expect(editor(page).locator("u")).toHaveText("subrayado");
+  await expect(editor(page).locator("ul li")).toHaveCount(2);
+  await expect(editor(page).locator("table td")).toHaveCount(2);
+  await expect(editor(page).locator("sup.footnote-ref")).toHaveCount(1);
+  await expect(page.locator(".editor-slot.active .page-footnote")).toHaveText(
+    "1 Fuente: tablas de vapor.",
+  );
+  await expect(editor(page).locator("img[data-ink-image]")).toHaveCount(1);
+  // La ecuación de Word llega como ecuación del editor.
+  const eq = editor(page).locator(".math-node-block math-field");
+  await expect(eq).toHaveCount(1);
+  expect(await eq.evaluate((el) => (el as HTMLElement & { value: string }).value)).toBe(
+    "η=\\frac{W_{net}}{Q_H}",
+  );
+});
+
+test("ida y vuelta: lo exportado se vuelve a importar igual", async ({ page }) => {
+  await newDoc(page);
+  await paste(page, SAMPLE);
+  const path = await exportWord(page);
+  await importWord(page, path);
+  await expect(page.getByText(/importado de Word/)).toBeVisible();
+  await expect(editor(page).locator("h1")).toHaveText("Termodinámica");
+  await expect(editor(page).locator("strong", { hasText: "entalpía" })).toHaveCount(1);
+  await expect(editor(page).locator("ul li")).toHaveCount(2);
+  await expect(editor(page).locator("ol li")).toHaveCount(2);
+  await expect(editor(page).locator("table")).toHaveCount(1);
+  await expect(page.locator(".editor-slot.active .page-footnote")).toHaveText(
+    "1 Ver Çengel, cap. 2.",
+  );
+  await expect(editor(page).locator("img[data-ink-image]")).toHaveCount(1);
+});
+
+test("ida y vuelta de ecuaciones: vuelven como ecuaciones del editor, con su número", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    `<p>Entalpía: <span data-math-inline data-latex="h=u+pv"></span>.</p>` +
+      `<div data-math-block data-numbered="true" data-latex="\\dot{Q}-\\dot{W}=\\sum\\dot{m}\\left(h+\\frac{V^2}{2}\\right)"></div>` +
+      `<div data-math-block data-latex="\\eta=1-\\frac{T_L}{T_H}"></div>`,
+  );
+  await expect(editor(page).locator("math-field")).toHaveCount(3);
+  const path = await exportWord(page);
+  await importWord(page, path);
+  await expect(page.getByText(/importado de Word/)).toBeVisible();
+  const inline = editor(page).locator("p math-field");
+  await expect(inline).toHaveCount(1);
+  expect(await inline.evaluate((el) => (el as HTMLElement & { value: string }).value)).toBe(
+    "h=u+pv",
+  );
+  const blocks = editor(page).locator(".math-node-block");
+  await expect(blocks).toHaveCount(2);
+  const latex = await editor(page)
+    .locator("math-field")
+    .evaluateAll((els) => els.map((el) => (el as HTMLElement & { value: string }).value));
+  expect(latex[1]).toContain("\\dot{Q}");
+  expect(latex[1]).toContain("\\frac{V^2}{2}");
+  expect(latex[1]).toContain("\\sum");
+  expect(latex[2]).toContain("\\frac{T_L}{T_H}");
+  // La numerada sigue numerada (y la otra no): el número es de la hoja,
+  // no un texto suelto.
+  await expect(editor(page).locator(".numbered-equation")).toHaveCount(1);
+  await expect(editor(page).getByText("(1)", { exact: true })).toHaveCount(0);
+});
+
+test("un archivo que no es .docx avisa sin abrir nada", async ({ page }) => {
+  const path = join(dir, "roto.docx");
+  writeFileSync(path, "esto no es un zip");
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await importWord(page, path);
+  await expect(page.getByText(/No se pudo importar «roto.docx»/)).toBeVisible();
+  await expect(editor(page)).toHaveCount(0);
+});

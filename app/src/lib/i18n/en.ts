@@ -70,6 +70,7 @@ export const en: Messages = {
     notOnDisk: "Not saved to disk",
     untitled: (n: number) => `Untitled ${n}`,
     pdfFilter: "PDF document",
+    docxFilter: "Word document",
     keyNames: { Más: "Plus", Menos: "Minus" },
   },
 
@@ -484,6 +485,8 @@ export const en: Messages = {
     deleteTable: "Delete table",
     print: "Print",
     exportPdf: "Export to PDF",
+    exportDocx: "Export to Word",
+    importDocx: "Import from Word",
     header: "Header",
     footer: "Footer",
     pageNumber: (position: string) => `Page number: ${position}`,
@@ -505,6 +508,9 @@ export const en: Messages = {
   desc: {
     print: "System print dialog; it can also save as PDF.",
     exportPdf: "Vector PDF of the document's sheets, at their paper size.",
+    exportDocx:
+      "A .docx file for Word: editable equations, footnotes, comments and drawings as images.",
+    importDocx: "Opens a Word .docx as a new document: headings, lists, tables, notes and images.",
     header: "Text in the top margin of every sheet (edited in the inspector).",
     footer: "Text in the bottom margin of every sheet (edited in the inspector).",
     strike: "Draws a line through the selected text.",
@@ -565,6 +571,24 @@ export const en: Messages = {
     exportDialogFailed: (e: string) => `Could not open the export dialog: ${e}`,
     pdfExported: (path: string) => `PDF exported: ${path}`,
     pdfFailed: (title: string, e: string) => `Could not export “${title}” to PDF: ${e}`,
+    docxExported: (title: string, notes: string) => `“${title}” exported to Word.${notes}`,
+    docxFailed: (title: string, e: string) => `Could not export “${title}” to Word: ${e}`,
+    docxImported: (title: string, dropped: number) =>
+      `“${title}” imported from Word.` +
+      (dropped
+        ? ` ${dropped === 1 ? "One image could not be brought in" : `${dropped} images could not be brought in`} (a format the editor does not store, such as EMF or GIF).`
+        : ""),
+    docxImportFailed: (name: string, e: string) =>
+      `Could not import “${name}”: ${e}. Is it a Word .docx?`,
+    docxNotes: {
+      pageFormat: "sheets with their own format become page breaks",
+      columns: "columns become a single one",
+      listStart: "lists that do not start at 1 start at 1",
+      image: "an image could not be included",
+      drawing: "a drawing could not be included",
+      math: "an equation is plain text",
+    },
+    docxNotesLead: " In Word: ",
     saveFailed: (title: string, path: string, e: string) =>
       `Could not save “${title}” to ${path}: ${e}`,
     saveDialogFailed: (e: string) => `Could not open the save dialog: ${e}`,
@@ -1262,6 +1286,8 @@ export const en: Messages = {
       saveAs: "Save as",
       print: "Print",
       exportPdf: "Export to PDF",
+      exportDocx: "Export to Word",
+      importDocx: "Import from Word",
       close: "Close",
       recovery: "Recovery",
       project: "Project",

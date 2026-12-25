@@ -31,6 +31,8 @@ import TextAUnderlineIcon from "phosphor-svelte/lib/TextAUnderlineIcon";
 import SealCheckIcon from "phosphor-svelte/lib/SealCheckIcon";
 import TextAaIcon from "phosphor-svelte/lib/TextAaIcon";
 import ChatCircleTextIcon from "phosphor-svelte/lib/ChatCircleTextIcon";
+import FileDocIcon from "phosphor-svelte/lib/FileDocIcon";
+import FileArrowUpIcon from "phosphor-svelte/lib/FileArrowUpIcon";
 import ChatCircleSlashIcon from "phosphor-svelte/lib/ChatCircleSlashIcon";
 import ArrowUpIcon from "phosphor-svelte/lib/ArrowUpIcon";
 import ArrowDownIcon from "phosphor-svelte/lib/ArrowDownIcon";
@@ -151,6 +153,8 @@ export const iconRegistry = {
   saveAs: FloppyDiskBackIcon,
   print: PrinterIcon,
   exportPdf: FilePdfIcon,
+  exportDocx: FileDocIcon,
+  importDocx: FileArrowUpIcon,
   close: XIcon,
   delete: TrashIcon,
   // Edición

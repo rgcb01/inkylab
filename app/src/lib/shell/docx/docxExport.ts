@@ -1,0 +1,815 @@
+import {
+  AlignmentType,
+  BorderStyle,
+  CommentRangeEnd,
+  CommentRangeStart,
+  CommentReference,
+  Document,
+  ExternalHyperlink,
+  Footer,
+  FootnoteReferenceRun,
+  Header,
+  HeadingLevel,
+  ImageRun,
+  LevelFormat,
+  LineRuleType,
+  Math as DocxMath,
+  MathRun,
+  Packer,
+  PageBreak,
+  PageNumber,
+  PageOrientation,
+  Paragraph,
+  ShadingType,
+  TabStopType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+  type ICommentOptions,
+  type IParagraphOptions,
+  type ParagraphChild,
+} from "docx";
+import { convertLatexToMathMl } from "mathlive";
+import type { Mark as PMMark, Node as PMNode } from "@tiptap/pm/model";
+import type { EditorView } from "@tiptap/pm/view";
+import { mathMlToDocx } from "./mathToDocx";
+import { numberingOf, referenceLabel, type Numbered } from "../numbering";
+import { citationLabels } from "../references";
+import { listComments, type CommentInfo } from "../comments";
+import { FIELD } from "../headerFooter";
+import { sheetSizeMm, MARGIN_PRESETS } from "../pageFormat";
+import { FONT_FAMILIES, HIGHLIGHT_COLORS, TEXT_COLORS } from "../TextFormatExtension";
+import { diagramSvg, svgToPng } from "../diagramExport";
+import type { OpenDocument } from "../workspaceState.svelte";
+
+/**
+ * Exportar a Word (`.docx`, ADR-0028).
+ *
+ * Se recorre el documento (no el HTML): párrafos, títulos, listas,
+ * tablas, notas al pie, comentarios y ecuaciones salen como lo que son en
+ * Word (ecuaciones editables, notas al pie de Word, comentarios de
+ * Revisar). Lo que en la hoja se calcula al dibujar (números de figura,
+ * citas, índices, listas de respuestas) se toma ya calculado. Los dibujos
+ * (diagramas, circuitos, cuerpos libres, gráficas) van como imagen PNG
+ * nítida, igual que en «Exportar imagen».
+ *
+ * Todo ocurre en el equipo: la librería `docx` arma el archivo sin red.
+ */
+
+type Block = Paragraph | Table;
+
+const TWIP_PER_MM = 1440 / 25.4;
+const PX_PER_MM = 96 / 25.4;
+
+/** Fuentes que trae Office: las de la app (STIX, Plex) casi nunca están
+    instaladas donde se abre el `.docx`. */
+const WORD_FONTS: Record<keyof typeof FONT_FAMILIES, string> = {
+  serif: "Cambria",
+  sans: "Calibri",
+  mono: "Consolas",
+};
+
+type Ctx = {
+  view: EditorView;
+  numbers: Map<string, Numbered>;
+  citations: ReturnType<typeof citationLabels>;
+  comments: Map<string, CommentInfo & { wordId: number; started: boolean; ended: boolean }>;
+  footnotes: Record<number, { children: Paragraph[] }>;
+  nextFootnote: number;
+  /** Ancho del texto, en px a 96 ppp (para imágenes). */
+  textWidthPx: number;
+  /** Lista numerada en curso: cada lista empieza en 1 (`instance`). */
+  listInstance: number;
+  warnings: Set<string>;
+};
+
+export type DocxResult = { bytes: Uint8Array; warnings: string[] };
+
+export async function documentToDocx(view: EditorView, doc: OpenDocument): Promise<DocxResult> {
+  const size = sheetSizeMm(doc.pageSize, doc.orientation);
+  const marginMm = MARGIN_PRESETS[doc.margins].mm;
+  const state = view.state;
+  const comments = new Map(
+    listComments(state.doc).map((c, i) => [
+      c.id,
+      { ...c, wordId: i, started: false, ended: false },
+    ]),
+  );
+  const ctx: Ctx = {
+    view,
+    numbers: numberingOf(state),
+    citations: citationLabels(state.doc),
+    comments,
+    footnotes: {},
+    nextFootnote: 1,
+    textWidthPx: (size.widthMm - 2 * marginMm) * PX_PER_MM,
+    listInstance: 0,
+    warnings: new Set(),
+  };
+
+  const body: Block[] = [];
+  const children: { node: PMNode; pos: number }[] = [];
+  state.doc.forEach((node, offset) => children.push({ node, pos: offset }));
+  for (const { node, pos } of children) body.push(...(await block(node, pos, ctx)));
+  if (!body.length) body.push(new Paragraph(""));
+
+  const commentList: ICommentOptions[] = [...comments.values()].map((c) => ({
+    id: c.wordId,
+    author: c.author || undefined,
+    date: c.date && !Number.isNaN(Date.parse(c.date)) ? new Date(c.date) : undefined,
+    resolved: c.resolved || undefined,
+    children: (c.text || " ").split("\n").map((line) => new Paragraph(line)),
+  }));
+
+  const hf = doc.headerFooter;
+  const textWidthTw = Math.round((size.widthMm - 2 * marginMm) * TWIP_PER_MM);
+  const band = (cells: { left: string; center: string; right: string }) =>
+    cells.left || cells.center || cells.right
+      ? [
+          new Paragraph({
+            tabStops: [
+              { type: TabStopType.CENTER, position: Math.round(textWidthTw / 2) },
+              { type: TabStopType.RIGHT, position: textWidthTw },
+            ],
+            children: [
+              ...fieldRuns(cells.left, doc.title),
+              new TextRun({ text: "\t" }),
+              ...fieldRuns(cells.center, doc.title),
+              new TextRun({ text: "\t" }),
+              ...fieldRuns(cells.right, doc.title),
+            ],
+          }),
+        ]
+      : null;
+  const header = band(hf.header);
+  const footer = band(hf.footer);
+
+  const file = new Document({
+    title: doc.title,
+    creator: "Engineering Notebook",
+    styles: {
+      default: {
+        document: {
+          run: { font: WORD_FONTS.serif, size: 22 },
+          paragraph: { spacing: { after: 120, line: 276, lineRule: LineRuleType.AUTO } },
+        },
+        heading1: {
+          run: { color: "1C2427", size: 32, bold: true },
+          paragraph: { spacing: { before: 240, after: 120 } },
+        },
+        heading2: {
+          run: { color: "1C2427", size: 26, bold: true },
+          paragraph: { spacing: { before: 200, after: 100 } },
+        },
+        heading3: {
+          run: { color: "1C2427", size: 23, bold: true },
+          paragraph: { spacing: { before: 160, after: 80 } },
+        },
+      },
+    },
+    numbering: {
+      config: [
+        {
+          reference: "ink-bullet",
+          levels: Array.from({ length: 6 }, (_, level) => ({
+            level,
+            format: LevelFormat.BULLET,
+            text: ["•", "◦", "▪"][level % 3],
+            alignment: AlignmentType.LEFT,
+            style: { paragraph: { indent: { left: 360 * (level + 1), hanging: 260 } } },
+          })),
+        },
+        {
+          reference: "ink-ordered",
+          levels: Array.from({ length: 6 }, (_, level) => ({
+            level,
+            format: [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN][
+              level % 3
+            ],
+            text: `%${level + 1}.`,
+            alignment: AlignmentType.LEFT,
+            style: { paragraph: { indent: { left: 360 * (level + 1), hanging: 300 } } },
+          })),
+        },
+      ],
+    },
+    footnotes: ctx.footnotes,
+    comments: { children: commentList },
+    sections: [
+      {
+        properties: {
+          titlePage: hf.differentFirstPage,
+          page: {
+            size: {
+              width: Math.round(size.widthMm * TWIP_PER_MM),
+              height: Math.round(size.heightMm * TWIP_PER_MM),
+              orientation:
+                doc.orientation === "landscape"
+                  ? PageOrientation.LANDSCAPE
+                  : PageOrientation.PORTRAIT,
+            },
+            margin: {
+              top: Math.round(marginMm * TWIP_PER_MM),
+              bottom: Math.round(marginMm * TWIP_PER_MM),
+              left: Math.round(marginMm * TWIP_PER_MM),
+              right: Math.round(marginMm * TWIP_PER_MM),
+            },
+          },
+        },
+        headers: header
+          ? {
+              default: new Header({ children: header }),
+              ...(hf.differentFirstPage ? { first: new Header({ children: [] }) } : {}),
+            }
+          : undefined,
+        footers: footer
+          ? {
+              default: new Footer({ children: footer }),
+              ...(hf.differentFirstPage ? { first: new Footer({ children: [] }) } : {}),
+            }
+          : undefined,
+        children: body,
+      },
+    ],
+  });
+  const blob = await Packer.toBlob(file);
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), warnings: [...ctx.warnings] };
+}
+
+/** Celda de encabezado o pie con sus campos: número de página y total
+    como campos de Word, el título como texto. */
+function fieldRuns(text: string, title: string): TextRun[] {
+  if (!text) return [];
+  const out: TextRun[] = [];
+  let last = 0;
+  for (const match of text.matchAll(new RegExp(FIELD.source, "gi"))) {
+    if (match.index! > last) out.push(new TextRun(text.slice(last, match.index)));
+    const n = match[1].toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+    if (n === "paginas" || n === "pages")
+      out.push(new TextRun({ children: [PageNumber.TOTAL_PAGES] }));
+    else if (n === "pagina" || n === "page")
+      out.push(new TextRun({ children: [PageNumber.CURRENT] }));
+    else out.push(new TextRun(title));
+    last = match.index! + match[0].length;
+  }
+  if (last < text.length) out.push(new TextRun(text.slice(last)));
+  return out;
+}
+
+// ─── Bloques ──────────────────────────────────────────────────────────────
+
+const ALIGN = {
+  left: AlignmentType.LEFT,
+  center: AlignmentType.CENTER,
+  right: AlignmentType.RIGHT,
+  justify: AlignmentType.JUSTIFIED,
+} as const;
+
+function paragraphFormat(node: PMNode): Partial<IParagraphOptions> {
+  const a = node.attrs;
+  const alignment = ALIGN[a.inkAlign as keyof typeof ALIGN];
+  const indentMm = Number(a.inkIndent) || 0;
+  const firstMm = Number(a.inkFirstLine) || 0;
+  return {
+    ...(alignment ? { alignment } : {}),
+    ...(indentMm || firstMm
+      ? {
+          indent: {
+            ...(indentMm ? { left: Math.round(indentMm * TWIP_PER_MM) } : {}),
+            ...(firstMm ? { firstLine: Math.round(firstMm * TWIP_PER_MM) } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+type BlockOpts = {
+  list?: { reference: string; level: number; instance?: number };
+  /** Sangría extra (cita, o lo que sigue al primer párrafo de un punto). */
+  indentTw?: number;
+};
+
+async function block(node: PMNode, pos: number, ctx: Ctx, opts: BlockOpts = {}): Promise<Block[]> {
+  const type = node.type.name;
+  const inner = async (o: BlockOpts = {}) => {
+    const out: Block[] = [];
+    const kids: { node: PMNode; pos: number }[] = [];
+    node.forEach((child, offset) => kids.push({ node: child, pos: pos + 1 + offset }));
+    for (const k of kids) out.push(...(await block(k.node, k.pos, ctx, o)));
+    return out;
+  };
+  switch (type) {
+    case "paragraph": {
+      const format = paragraphFormat(node);
+      return [
+        new Paragraph({
+          ...format,
+          ...(opts.indentTw && !opts.list
+            ? { indent: { ...format.indent, left: opts.indentTw } }
+            : {}),
+          ...(opts.list ? { numbering: opts.list } : {}),
+          children: inlines(node, pos + 1, ctx),
+        }),
+      ];
+    }
+    case "heading": {
+      const level = Math.min(Math.max(Number(node.attrs.level) || 1, 1), 3);
+      return [
+        new Paragraph({
+          ...paragraphFormat(node),
+          heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][
+            level - 1
+          ],
+          children: inlines(node, pos + 1, ctx),
+        }),
+      ];
+    }
+    case "bulletList":
+    case "orderedList": {
+      const level = opts.list ? opts.list.level + 1 : 0;
+      const reference = type === "bulletList" ? "ink-bullet" : "ink-ordered";
+      const instance =
+        type === "orderedList"
+          ? level === 0
+            ? ++ctx.listInstance
+            : opts.list?.instance
+          : undefined;
+      if (type === "orderedList" && Number(node.attrs.start ?? 1) !== 1)
+        ctx.warnings.add("listStart");
+      return inner({ list: { reference, level: Math.min(level, 5), instance } });
+    }
+    case "listItem": {
+      // El primer párrafo lleva la viñeta; lo demás va sangrado (sub-listas
+      // incluidas, con su nivel).
+      const out: Block[] = [];
+      let first = true;
+      const kids: { node: PMNode; pos: number }[] = [];
+      node.forEach((child, offset) => kids.push({ node: child, pos: pos + 1 + offset }));
+      for (const k of kids) {
+        if (first && k.node.type.name === "paragraph") {
+          out.push(...(await block(k.node, k.pos, ctx, opts)));
+          first = false;
+        } else if (k.node.type.name === "bulletList" || k.node.type.name === "orderedList") {
+          out.push(...(await block(k.node, k.pos, ctx, opts)));
+        } else {
+          const level = opts.list?.level ?? 0;
+          out.push(...(await block(k.node, k.pos, ctx, { indentTw: 360 * (level + 1) })));
+        }
+      }
+      return out;
+    }
+    case "blockquote":
+      return inner({ indentTw: (opts.indentTw ?? 0) + 567 });
+    case "codeBlock":
+      return node.textContent.split("\n").map(
+        (line) =>
+          new Paragraph({
+            children: [new TextRun({ text: line, font: WORD_FONTS.mono, size: 20 })],
+          }),
+      );
+    case "horizontalRule":
+      return [
+        new Paragraph({
+          border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "999999", space: 1 } },
+          children: [],
+        }),
+      ];
+    case "pageBreak":
+      return [new Paragraph({ children: [new PageBreak()] })];
+    case "pageStart":
+      // Una hoja con su propio formato: en Word, salto de página (el formato
+      // propio de esa hoja no se lleva).
+      ctx.warnings.add("pageFormat");
+      return [new Paragraph({ children: [new PageBreak()] })];
+    case "chapterStart": {
+      // «Capítulo 3» (o «Apéndice A») como se ve en la hoja, y el título.
+      const title = String(node.attrs.title ?? "").trim();
+      const label = domLines(ctx.view.nodeDOM(pos)).find((l) => l !== title) ?? "";
+      const lines = [label, title].filter(Boolean);
+      return [
+        new Paragraph({
+          pageBreakBefore: true,
+          heading: HeadingLevel.HEADING_1,
+          children: lines.map((text, k) => new TextRun({ text, break: k ? 1 : 0 })),
+        }),
+      ];
+    }
+    case "titlePage": {
+      const out = await inner();
+      out.push(new Paragraph({ children: [new PageBreak()] }));
+      return out;
+    }
+    case "columns":
+      // Word necesita una sección para columnas: aquí el texto va en una.
+      ctx.warnings.add("columns");
+      return inner();
+    case "textbookBox":
+      return [await boxTable(node, pos, ctx, await inner())];
+    case "table":
+      return tableBlock(node, pos, ctx);
+    case "mathBlock": {
+      const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+      return [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            equation(String(node.attrs.latex ?? ""), ctx),
+            ...(n ? [new TextRun({ text: `\t${referenceLabel(n)}` })] : []),
+          ],
+        }),
+      ];
+    }
+    case "portableImage":
+      return imageBlock(node, pos, ctx);
+    case "diagram":
+    case "circuit":
+    case "freeBody":
+    case "plot":
+      return drawingBlock(node, pos, ctx);
+    default: {
+      // Lo que la hoja arma al dibujar (índice, notas del capítulo,
+      // respuestas, glosario, bibliografía, cálculo): su texto tal como se
+      // ve, renglón por renglón.
+      const lines = domLines(ctx.view.nodeDOM(pos));
+      return lines.map((line) => new Paragraph({ children: [new TextRun(line)] }));
+    }
+  }
+}
+
+/** Caja de libro como tabla de una celda con fondo y filete, con su
+    encabezado («Ejemplo 1.2  Título»). */
+async function boxTable(node: PMNode, pos: number, ctx: Ctx, content: Block[]) {
+  const dom = ctx.view.nodeDOM(pos) as HTMLElement | null;
+  const label = dom ? cssVar(dom, "--box-label") : "";
+  const title = dom ? cssVar(dom, "--box-title").trim() : "";
+  const heading = [label, title].filter(Boolean).join("  ");
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            shading: { type: ShadingType.CLEAR, color: "auto", fill: "F3F2EE" },
+            borders: {
+              left: { style: BorderStyle.SINGLE, size: 18, color: "315D70" },
+              top: { style: BorderStyle.NONE, size: 0, color: "auto" },
+              bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
+              right: { style: BorderStyle.NONE, size: 0, color: "auto" },
+            },
+            children: [
+              ...(heading
+                ? [new Paragraph({ children: [new TextRun({ text: heading, bold: true })] })]
+                : []),
+              ...(content.length ? content : [new Paragraph("")]),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]> {
+  const rows: TableRow[] = [];
+  const rowNodes: { node: PMNode; pos: number }[] = [];
+  node.forEach((row, offset) => rowNodes.push({ node: row, pos: pos + 1 + offset }));
+  for (const r of rowNodes) {
+    const cells: TableCell[] = [];
+    const cellNodes: { node: PMNode; pos: number }[] = [];
+    r.node.forEach((cell, offset) => cellNodes.push({ node: cell, pos: r.pos + 1 + offset }));
+    for (const c of cellNodes) {
+      const content: Block[] = [];
+      const kids: { node: PMNode; pos: number }[] = [];
+      c.node.forEach((child, offset) => kids.push({ node: child, pos: c.pos + 1 + offset }));
+      for (const k of kids) content.push(...(await block(k.node, k.pos, ctx)));
+      const header = c.node.type.name === "tableHeader";
+      cells.push(
+        new TableCell({
+          columnSpan: Number(c.node.attrs.colspan) > 1 ? Number(c.node.attrs.colspan) : undefined,
+          rowSpan: Number(c.node.attrs.rowspan) > 1 ? Number(c.node.attrs.rowspan) : undefined,
+          shading: header ? { type: ShadingType.CLEAR, color: "auto", fill: "F3F2EE" } : undefined,
+          children: content.length ? content : [new Paragraph("")],
+        }),
+      );
+    }
+    rows.push(new TableRow({ children: cells, tableHeader: r.pos === rowNodes[0].pos }));
+  }
+  const out: Block[] = [];
+  const caption = captionParagraph(node, ctx);
+  if (caption) out.push(caption);
+  out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows }));
+  return out;
+}
+
+/** Pie numerado («Figura 2. …», «Tabla 1. …») como en la hoja. */
+function captionParagraph(node: PMNode, ctx: Ctx): Paragraph | null {
+  const caption = String(node.attrs.caption ?? "").trim();
+  if (!caption) return null;
+  const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+  return new Paragraph({
+    alignment: AlignmentType.CENTER,
+    children: [
+      ...(n ? [new TextRun({ text: `${referenceLabel(n)}. `, bold: true })] : []),
+      new TextRun({ text: caption, italics: false }),
+    ],
+  });
+}
+
+async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]> {
+  const src = String(node.attrs.src ?? "");
+  const width = (Number(node.attrs.width) || 75) / 100;
+  const out: Block[] = [];
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    let data: Uint8Array;
+    let type: "png" | "jpg";
+    if (src.startsWith("data:image/jpeg")) {
+      data = base64Bytes(src);
+      type = "jpg";
+    } else if (src.startsWith("data:image/png")) {
+      data = base64Bytes(src);
+      type = "png";
+    } else {
+      // WebP: Word no lo abre; se pasa a PNG.
+      data = await rasterize(img);
+      type = "png";
+    }
+    const w = ctx.textWidthPx * width;
+    const h = (w * img.naturalHeight) / Math.max(img.naturalWidth, 1);
+    out.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new ImageRun({
+            type,
+            data,
+            transformation: { width: Math.round(w), height: Math.round(h) },
+            altText: node.attrs.alt
+              ? {
+                  name: "image",
+                  description: String(node.attrs.alt),
+                  title: String(node.attrs.alt),
+                }
+              : undefined,
+          }),
+        ],
+      }),
+    );
+  } catch {
+    ctx.warnings.add("image");
+  }
+  const caption = captionParagraph(node, ctx);
+  if (caption) out.push(caption);
+  return out;
+}
+
+/** Diagrama, circuito, cuerpo libre o gráfica: el dibujo de la hoja como
+    PNG nítido (tres veces su tamaño), con su pie. */
+async function drawingBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]> {
+  const out: Block[] = [];
+  const dom = ctx.view.nodeDOM(pos) as HTMLElement | null;
+  const svg = dom?.querySelector<SVGSVGElement>("svg");
+  if (svg) {
+    try {
+      const { svg: text, width, height } = diagramSvg(svg);
+      const png = await svgToPng(text, width, height, 3);
+      // Tamaño como en la hoja, sin pasar del ancho del texto.
+      const shown = svg.getBoundingClientRect();
+      const zoom =
+        shown.width && svg.viewBox.baseVal.width ? shown.width / svg.viewBox.baseVal.width : 1;
+      let w = width * zoom;
+      let h = height * zoom;
+      if (w > ctx.textWidthPx) {
+        h *= ctx.textWidthPx / w;
+        w = ctx.textWidthPx;
+      }
+      out.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new ImageRun({
+              type: "png",
+              data: png,
+              transformation: { width: Math.round(w), height: Math.round(h) },
+            }),
+          ],
+        }),
+      );
+    } catch {
+      ctx.warnings.add("drawing");
+    }
+  } else ctx.warnings.add("drawing");
+  const caption = captionParagraph(node, ctx);
+  if (caption) out.push(caption);
+  return out;
+}
+
+// ─── Texto ────────────────────────────────────────────────────────────────
+
+function runStyle(marks: readonly PMMark[]) {
+  const style: Record<string, unknown> = {};
+  for (const mk of marks) {
+    switch (mk.type.name) {
+      case "bold":
+        style.bold = true;
+        break;
+      case "italic":
+        style.italics = true;
+        break;
+      case "underline":
+        style.underline = {};
+        break;
+      case "strike":
+        style.strike = true;
+        break;
+      case "superscript":
+        style.superScript = true;
+        break;
+      case "subscript":
+        style.subScript = true;
+        break;
+      case "code":
+        style.font = WORD_FONTS.mono;
+        break;
+      case "textFamily": {
+        const f = WORD_FONTS[mk.attrs.value as keyof typeof WORD_FONTS];
+        if (f) style.font = f;
+        break;
+      }
+      case "textSize": {
+        const pt = Number(mk.attrs.value);
+        if (pt) style.size = pt * 2;
+        break;
+      }
+      case "textColor": {
+        const c = TEXT_COLORS[mk.attrs.value as keyof typeof TEXT_COLORS];
+        if (c) style.color = c.slice(1);
+        break;
+      }
+      case "textHighlight": {
+        const c = HIGHLIGHT_COLORS[mk.attrs.value as keyof typeof HIGHLIGHT_COLORS];
+        if (c) style.shading = { type: ShadingType.CLEAR, color: "auto", fill: c.slice(1) };
+        break;
+      }
+    }
+  }
+  return style;
+}
+
+function inlines(parent: PMNode, start: number, ctx: Ctx): ParagraphChild[] {
+  const out: ParagraphChild[] = [];
+  parent.forEach((node, offset) => {
+    const pos = start + offset;
+    const end = pos + node.nodeSize;
+    // Comentarios que empiezan aquí.
+    for (const mk of node.marks) {
+      if (mk.type.name !== "comment") continue;
+      const c = ctx.comments.get(String(mk.attrs.id));
+      if (c && !c.started) {
+        c.started = true;
+        out.push(new CommentRangeStart(c.wordId));
+      }
+    }
+    out.push(...inline(node, pos, ctx));
+    // …y los que terminan aquí.
+    for (const mk of node.marks) {
+      if (mk.type.name !== "comment") continue;
+      const c = ctx.comments.get(String(mk.attrs.id));
+      if (c && c.started && !c.ended && end >= c.to) {
+        c.ended = true;
+        out.push(new CommentRangeEnd(c.wordId), commentRef(c.wordId));
+      }
+    }
+  });
+  return out;
+}
+
+function commentRef(id: number) {
+  return new TextRun({ children: [new CommentReference(id)] });
+}
+
+function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
+  const style = runStyle(node.marks);
+  const link = node.marks.find((mk) => mk.type.name === "link");
+  const wrap = (runs: TextRun[]): ParagraphChild[] => {
+    const href = link ? String(link.attrs.href ?? "") : "";
+    return href && /^(https?:|mailto:)/i.test(href)
+      ? [new ExternalHyperlink({ link: href, children: runs.map((r) => r) })]
+      : runs;
+  };
+  switch (node.type.name) {
+    case "text":
+      return wrap([
+        new TextRun({ text: node.text ?? "", ...style, ...(link ? { style: "Hyperlink" } : {}) }),
+      ]);
+    case "hardBreak":
+      return [new TextRun({ text: "", break: 1 })];
+    case "mathInline":
+      return [equation(String(node.attrs.latex ?? ""), ctx)];
+    case "footnote": {
+      const id = ctx.nextFootnote++;
+      ctx.footnotes[id] = { children: [new Paragraph({ children: inlines(node, pos + 1, ctx) })] };
+      return [new FootnoteReferenceRun(id)];
+    }
+    case "crossRef": {
+      const target = ctx.numbers.get(String(node.attrs.target ?? ""));
+      return [new TextRun({ text: target ? referenceLabel(target) : "??", ...style })];
+    }
+    case "citation": {
+      const label = ctx.citations.get(String(node.attrs.target ?? ""));
+      const text = label ? (node.attrs.narrative ? label.narrative : label.paren) : "[?]";
+      return [new TextRun({ text, ...style })];
+    }
+    case "problemAnswer":
+      // Va en la lista de respuestas, no en el enunciado.
+      return [];
+    default: {
+      const text = domText(ctx.view.nodeDOM(pos));
+      return text ? [new TextRun({ text, ...style })] : [];
+    }
+  }
+}
+
+function equation(latex: string, ctx: Ctx): DocxMath {
+  try {
+    return new DocxMath({ children: mathMlToDocx(convertLatexToMathMl(latex)) });
+  } catch {
+    ctx.warnings.add("math");
+    return new DocxMath({ children: [new MathRun(latex)] });
+  }
+}
+
+// ─── Del DOM de la hoja ───────────────────────────────────────────────────
+
+/** Texto de una cadena de CSS (`"Figura 1"` → Figura 1). */
+function cssStrings(value: string): string {
+  const parts = [...value.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g)].map((mt) =>
+    (mt[1] ?? mt[2] ?? "").replace(/\\A ?/g, "\n").replace(/\\(.)/g, "$1"),
+  );
+  return parts.join("");
+}
+
+function cssVar(el: HTMLElement, name: string): string {
+  return cssStrings(getComputedStyle(el).getPropertyValue(name));
+}
+
+function pseudo(el: Element, which: "::before" | "::after"): string {
+  const content = getComputedStyle(el, which).content;
+  if (!content || content === "none" || content === "normal") return "";
+  return cssStrings(content);
+}
+
+/** Texto visible de un elemento con lo que CSS le agrega (`::before`,
+    `::after`): así salen números y rótulos que la hoja dibuja con CSS. */
+function visibleText(el: Element): string {
+  const cs = getComputedStyle(el);
+  if (cs.display === "none" || cs.visibility === "hidden") return "";
+  let text = pseudo(el, "::before");
+  for (const child of Array.from(el.childNodes)) {
+    if (child.nodeType === Node.TEXT_NODE) text += child.textContent ?? "";
+    else if (child instanceof Element) {
+      const d = getComputedStyle(child).display;
+      const sep = d === "block" || d === "list-item" || d.startsWith("table") ? "\n" : "";
+      text += sep + visibleText(child) + sep;
+    }
+  }
+  return text + pseudo(el, "::after");
+}
+
+function domText(dom: Node | null): string {
+  return dom instanceof Element ? visibleText(dom).replace(/\s+/g, " ").trim() : "";
+}
+
+function domLines(dom: Node | null): string[] {
+  if (!(dom instanceof Element)) return [];
+  return visibleText(dom)
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+// ─── Imágenes ─────────────────────────────────────────────────────────────
+
+function base64Bytes(dataUrl: string): Uint8Array {
+  const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function rasterize(img: HTMLImageElement): Promise<Uint8Array> {
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const c = canvas.getContext("2d");
+  if (!c) throw new Error("sin lienzo");
+  c.drawImage(img, 0, 0);
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+  if (!blob) throw new Error("sin PNG");
+  return new Uint8Array(await blob.arrayBuffer());
+}

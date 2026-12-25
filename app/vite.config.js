@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
-// @ts-expect-error type error without @types/node package
+// Tipos de Node: los trae @types/node (dependencia de la librería docx, ADR-0028).
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 

@@ -1027,6 +1027,7 @@ export function registerAppCommands() {
 
   registerRibbonRefinementCommands();
   registerHeaderFooterCommands();
+  registerWordCommands();
   registerPrintCommands();
 }
 
@@ -1099,6 +1100,90 @@ function registerPrintCommands() {
         notices.reportInfo(m.notice.pdfExported(path));
       } catch (e) {
         notices.reportError(m.notice.pdfFailed(doc.title, describeError(e)));
+      } finally {
+        busy = false;
+      }
+    },
+  });
+}
+
+/**
+ * Word (ADR-0028): exportar el documento a `.docx` e importar un `.docx`
+ * como documento nuevo. En escritorio y en el navegador (descarga y
+ * selector de archivos): no hace falta guardar en disco para usarlo. Las
+ * librerías se cargan al usarlas, no al abrir la app.
+ */
+function registerWordCommands() {
+  let busy = false;
+  commandRegistry.register({
+    id: "file.exportDocx",
+    label: () => m.cmd.exportDocx,
+    icon: "exportDocx",
+    description: () => m.desc.exportDocx,
+    isEnabled: () => !!workspace.active && !!activeEditorState.editor && !busy,
+    disabledReason: () => m.common.noDocument,
+    execute: async () => {
+      const doc = workspace.active;
+      const editor = activeEditorState.editor;
+      if (!doc || !editor || busy) return;
+      busy = true;
+      try {
+        const [{ documentToDocx }, { saveBytes, safeFileName }] = await Promise.all([
+          import("./docx/docxExport"),
+          import("./diagramExport"),
+        ]);
+        const { bytes, warnings } = await documentToDocx(editor.view, doc);
+        const saved = await saveBytes(bytes, {
+          fileName: `${safeFileName(doc.title)}.docx`,
+          filterName: m.common.docxFilter,
+          extension: "docx",
+          mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        });
+        if (!saved) return;
+        const notes = warnings
+          .map((w) => m.notice.docxNotes[w as keyof typeof m.notice.docxNotes])
+          .filter(Boolean);
+        notices.reportInfo(
+          m.notice.docxExported(
+            doc.title,
+            notes.length ? `${m.notice.docxNotesLead}${notes.join("; ")}.` : "",
+          ),
+        );
+      } catch (e) {
+        notices.reportError(m.notice.docxFailed(doc.title, describeError(e)));
+      } finally {
+        busy = false;
+      }
+    },
+  });
+  commandRegistry.register({
+    id: "file.importDocx",
+    label: () => m.cmd.importDocx,
+    icon: "importDocx",
+    description: () => m.desc.importDocx,
+    isEnabled: () => !busy,
+    execute: async () => {
+      if (busy) return;
+      const { pickDocx, titleFromFileName } = await import("./docx/docxFiles");
+      let picked: Awaited<ReturnType<typeof pickDocx>>;
+      try {
+        picked = await pickDocx();
+      } catch (e) {
+        notices.reportError(m.notice.openDialogFailed(describeError(e)));
+        return;
+      }
+      if (!picked) return;
+      busy = true;
+      try {
+        const { docxToHtml } = await import("./docx/docxImport");
+        const { html, droppedImages } = await docxToHtml(picked.bytes);
+        const doc = workspace.newDocument({ content: html });
+        doc.title = titleFromFileName(picked.name);
+        // Hay que guardarlo: todavía no tiene archivo propio.
+        doc.dirty = true;
+        notices.reportInfo(m.notice.docxImported(doc.title, droppedImages));
+      } catch (e) {
+        notices.reportError(m.notice.docxImportFailed(picked.name, describeError(e)));
       } finally {
         busy = false;
       }

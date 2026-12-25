@@ -576,7 +576,21 @@ de filesystem real funciona para una carpeta cualquiera del usuario
 
 `.engnb` — working title, sujeto a cambio junto con el nombre del producto.
 
-## Import/export planeado
+## Import/export
+
+**Word (`.docx`, ADR-0028), hecho.** Exportar lleva:
+- texto con formato, títulos, listas y tablas;
+- notas al pie y comentarios;
+- ecuaciones editables (OMML);
+- imágenes, y los dibujos como PNG;
+- página, encabezado y pie.
+
+Importar trae títulos, formato, listas, tablas, notas, imágenes y
+ecuaciones (OMML → LaTeX). Las limitaciones de ida y vuelta están en el
+ADR. Se probó con LibreOffice y con lectores de `.docx`, no con Microsoft
+Word en sí.
+
+### Planeado
 
 PDF, DOCX, LaTeX, Markdown, HTML, SVG, PNG, CSV, XLSX, JSON. Cada formato
 documenta su subconjunto soportado y sus limitaciones de round-trip. Nunca se

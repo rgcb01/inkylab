@@ -74,6 +74,7 @@ export const es = {
     notOnDisk: "Sin guardar en disco",
     untitled: (n: number) => `Sin título ${n}`,
     pdfFilter: "Documento PDF",
+    docxFilter: "Documento de Word",
     /** Nombres de teclas para mostrar atajos ("Ctrl+Más"). */
     keyNames: { Más: "Más", Menos: "Menos" },
   },
@@ -491,6 +492,8 @@ export const es = {
     deleteTable: "Eliminar tabla",
     print: "Imprimir",
     exportPdf: "Exportar a PDF",
+    exportDocx: "Exportar a Word",
+    importDocx: "Importar de Word",
     header: "Encabezado",
     footer: "Pie de página",
     pageNumber: (position: string) => `Número de página: ${position}`,
@@ -512,6 +515,9 @@ export const es = {
   desc: {
     print: "Diálogo de impresión del sistema; también permite guardar como PDF.",
     exportPdf: "PDF vectorial con las hojas del documento, a su tamaño de papel.",
+    exportDocx:
+      "Archivo .docx para Word: ecuaciones editables, notas al pie, comentarios y los dibujos como imagen.",
+    importDocx: "Abre un .docx de Word como documento nuevo: títulos, listas, tablas, notas e imágenes.",
     header: "Texto en el margen superior de cada hoja (se edita en el inspector).",
     footer: "Texto en el margen inferior de cada hoja (se edita en el inspector).",
     strike: "Traza una línea sobre el texto seleccionado.",
@@ -572,6 +578,24 @@ export const es = {
     exportDialogFailed: (e: string) => `No se pudo abrir el diálogo de exportación: ${e}`,
     pdfExported: (path: string) => `PDF exportado: ${path}`,
     pdfFailed: (title: string, e: string) => `No se pudo exportar «${title}» a PDF: ${e}`,
+    docxExported: (title: string, notes: string) => `«${title}» exportado a Word.${notes}`,
+    docxFailed: (title: string, e: string) => `No se pudo exportar «${title}» a Word: ${e}`,
+    docxImported: (title: string, dropped: number) =>
+      `«${title}» importado de Word.` +
+      (dropped
+        ? ` ${dropped === 1 ? "Una imagen no se pudo traer" : `${dropped} imágenes no se pudieron traer`} (formato que el editor no guarda, como EMF o GIF).`
+        : ""),
+    docxImportFailed: (name: string, e: string) =>
+      `No se pudo importar «${name}»: ${e}. ¿Es un .docx de Word?`,
+    docxNotes: {
+      pageFormat: "las hojas con formato propio van como salto de página",
+      columns: "las columnas van en una sola",
+      listStart: "las listas que no empiezan en 1 empiezan en 1",
+      image: "alguna imagen no se pudo incluir",
+      drawing: "algún dibujo no se pudo incluir",
+      math: "alguna ecuación va como texto",
+    },
+    docxNotesLead: " En Word: ",
     saveFailed: (title: string, path: string, e: string) =>
       `No se pudo guardar «${title}» en ${path}: ${e}`,
     saveDialogFailed: (e: string) => `No se pudo abrir el diálogo de guardado: ${e}`,
@@ -1279,6 +1303,8 @@ export const es = {
       saveAs: "Guardar como",
       print: "Imprimir",
       exportPdf: "Exportar a PDF",
+      exportDocx: "Exportar a Word",
+      importDocx: "Importar de Word",
       close: "Cerrar",
       recovery: "Recuperación",
       project: "Proyecto",

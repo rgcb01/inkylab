@@ -4,6 +4,11 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Word (ADR-0028, sin cambio de esquema).
+  - Archivo › Exportar a Word arma un `.docx` en el equipo: títulos, formato, listas, tablas con pie numerado, notas al pie, comentarios de Revisar, página, y encabezado y pie con número de página como campo de Word. Las ecuaciones salen como ecuaciones de Word editables, con su número y acentos (Q̇). Los diagramas, circuitos, cuerpos libres y gráficas salen como imagen PNG; los capítulos, en hoja nueva; las cajas, como recuadro con su encabezado. El aviso dice lo que Word no tiene igual.
+  - Archivo › Importar de Word (también en Inicio) abre un `.docx` como documento nuevo, con títulos, formato, listas, tablas, notas, imágenes y ecuaciones (pasadas de OMML a LaTeX).
+  - Funciona en escritorio y en el navegador. Las librerías (`docx`, Mammoth, `fflate`) se cargan solo al usarlas.
+  - 8 pruebas E2E nuevas.
 - Comentarios (ADR-0027, esquema 26). Revisar › Comentarios: Nuevo comentario (Ctrl+Alt+M) comenta lo seleccionado o la palabra del cursor, que queda resaltada en amarillo. El comentario se escribe en el Inspector, con autor y fecha, y se puede marcar como resuelto o eliminar (el texto queda). La lista está en el panel de navegación. Anterior y Siguiente recorren los comentarios. La firma se pone en Configuración › Comentarios. No se imprimen. 8 pruebas E2E nuevas y 1 de esquema.
 - Cajas de Definición y Teorema (ADR-0026, esquema 25). Insertar › Libro › Caja (menú con Ejemplo, Problemas, Definición y Teorema). Se numeran por capítulo, cada una con su contador (Definición 3.1, Teorema 3.1), con título opcional entre paréntesis, y se citan con Referencia cruzada. El enunciado del Teorema va en cursiva. 1 prueba E2E nueva y 1 de esquema.
 - Viudas, huérfanas y revisión ortográfica (ADR-0025, sin cambio de esquema).

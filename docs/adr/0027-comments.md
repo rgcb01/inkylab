@@ -62,4 +62,4 @@ notas sobre el texto sin cambiarlo, como en Word. El editor no tenía cómo.
   - no hay respuestas en hilo; un comentario es un solo texto;
   - no hay control de cambios (marcas de inserción y borrado), que es
     otra cosa;
-  - los comentarios no salen al exportar a `.docx` todavía.
+  - al exportar a Word sí salen (ADR-0028); al importar de Word, no.

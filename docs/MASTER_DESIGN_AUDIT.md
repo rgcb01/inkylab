@@ -32,7 +32,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Registro central, estados accesibles, preservación de selección | Hecho | `appCommands.ts`, `ribbon-home.spec.ts`. |
 | Atajos configurables | No iniciado | Atajos fijos en el registro. |
 | Inicio: recientes, crear, abrir | Hecho | `Backstage.svelte`, `home-file.spec.ts`. |
-| Inicio: importar, apps instaladas, gestión | No iniciado | No hay importadores ni otras apps. |
+| Inicio: importar, apps instaladas, gestión | Parcial | Importar de Word (`.docx`, ADR-0028), en Inicio y Archivo; sin apps instaladas ni otros importadores. |
 
 ## 02 · Cuadernos, objetos y lenguaje científico
 
@@ -69,7 +69,8 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Carpeta de proyecto + paquete portátil | Parcial | Carpeta con `manifest.json` y `notebooks/` (`projectFiles.ts`, ADR-0008 §4); crear, abrir y listar cuadernos reales. Sin las demás subcarpetas (`models/`, `datasets/`…), sin paquete `.siproj` ni último proyecto recordado. |
 | Referencias rotas | No aplica aún | No hay referencias entre archivos. |
 | PDF / impresión | Hecho (básico) | Imprimir (Ctrl+P) y Exportar a PDF vectorial al tamaño del papel, con encabezados y pies (DOCUMENT_DESIGN.md §Impresión y PDF). |
-| Otros exportadores | No iniciado | |
+| Word (`.docx`) | Hecho | Exportar e importar (ADR-0028): formato, listas, tablas, notas, comentarios, ecuaciones editables (OMML ↔ LaTeX), imágenes y dibujos como PNG; advierte pérdidas. `word.spec.ts`. |
+| Otros exportadores (LaTeX, ODT, HTML) | No iniciado | |
 | InkVersion, comentarios, permisos | No iniciado | Solo autoguardado y borradores. |
 
 ## 05 · Tinta, accesibilidad y dispositivos
