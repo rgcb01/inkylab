@@ -531,6 +531,17 @@ export function ribbonTabs(): TabSpec[] {
           priority: 8,
           items: [
             { command: "review.trackChanges", size: "large" },
+            {
+              menu: "review.changesView",
+              label: m.changes.show,
+              icon: "changesView",
+              size: "large",
+              commands: [
+                "review.changesView.markup",
+                "review.changesView.final",
+                "review.changesView.original",
+              ],
+            },
             { command: "review.acceptChange", size: "large" },
             { command: "review.rejectChange", size: "large" },
             { command: "review.acceptAllChanges", size: "large" },

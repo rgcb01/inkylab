@@ -6,8 +6,11 @@ import { shellLayout } from "./shellLayoutState.svelte";
 import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.svelte";
 import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
 import { activeEditorState } from "./activeEditorState.svelte";
+import { requestRelayout } from "./pagination";
 import {
   changeAt,
+  changesView,
+  type ChangesView,
   isTracking,
   neighbourChange,
   resolveChanges,
@@ -1825,6 +1828,30 @@ function registerRibbonRefinementCommands() {
         if (!editor) return;
         const n = resolveChanges(editor.view, accept);
         notices.reportInfo(accept ? m.changes.acceptedAll(n) : m.changes.rejectedAll(n));
+        editor.view.focus();
+      },
+    });
+  }
+  // Vista de los cambios: con marcas, final u original.
+  for (const view of ["markup", "final", "original"] as ChangesView[]) {
+    commandRegistry.register({
+      id: `review.changesView.${view}`,
+      label: () => m.changes.views[view],
+      icon: "changesView",
+      description: () => m.changes.viewDescriptions[view],
+      isEnabled: () => !!activeEditorState.editor,
+      disabledReason: () => m.common.noDocument,
+      checked: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && changesView(editor.state) === view;
+      },
+      execute: () => {
+        const editor = activeEditorState.editor;
+        if (!editor) return;
+        editor.commands.setChangesView(view);
+        // Lo que se oculta o se muestra cambia el largo de las hojas.
+        requestRelayout(editor.view);
         editor.view.focus();
       },
     });

@@ -246,12 +246,19 @@ export const es = {
     nextDescription: "Va al cambio siguiente",
     notInChange: "Pon el cursor en un cambio marcado",
     none: "El documento no tiene cambios marcados",
-    acceptedAll: (n: number) =>
-      n === 1 ? "Se aceptó un cambio." : `Se aceptaron ${n} cambios.`,
-    rejectedAll: (n: number) =>
-      n === 1 ? "Se rechazó un cambio." : `Se rechazaron ${n} cambios.`,
+    acceptedAll: (n: number) => (n === 1 ? "Se aceptó un cambio." : `Se aceptaron ${n} cambios.`),
+    rejectedAll: (n: number) => (n === 1 ? "Se rechazó un cambio." : `Se rechazaron ${n} cambios.`),
     inserted: (author: string, date: string) => `Insertado por ${author}${date ? `, ${date}` : ""}`,
     deleted: (author: string, date: string) => `Eliminado por ${author}${date ? `, ${date}` : ""}`,
+    formatted: (author: string, date: string) =>
+      `Formato cambiado por ${author}${date ? `, ${date}` : ""}`,
+    show: "Mostrar",
+    views: { markup: "Con marcas", final: "Final", original: "Original" },
+    viewDescriptions: {
+      markup: "Muestra lo insertado, lo eliminado y los cambios de formato",
+      final: "Muestra el texto como quedaría al aceptar todos los cambios",
+      original: "Muestra el texto como estaba antes de los cambios",
+    },
   },
 
   comments: {

@@ -26,7 +26,19 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 27, ADR-0031: control de cambios)
+### Esquema actual (versión 28, ADR-0032: cambios de formato)
+
+- **Cambio de formato:** `<span class="change-fmt" data-change-id="…"
+  data-change-author="…" data-change-date="…"
+  data-change-before='[{"type":"italic"}]'>` sobre el texto.
+  `data-change-before` lleva las marcas de formato de antes, en JSON de
+  ProseMirror (hasta 2000 caracteres).
+
+Un archivo del esquema 27 no tiene esto y se abre igual. Una versión
+anterior perdería la marca y dejaría el formato nuevo. Probado en
+`project.spec.ts` ("esquema 28").
+
+### Esquema 27 (ADR-0031: control de cambios)
 
 - **Insertado:** `<span class="change-ins" data-change-id="…"
   data-change-author="…" data-change-date="2026-12-25T10:00:00.000Z">`

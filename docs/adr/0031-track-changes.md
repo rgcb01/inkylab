@@ -78,7 +78,7 @@ Es lo que más usan los coautores y las editoriales en Word.
     - unir o partir párrafos con Intro o Retroceso;
     - cambiar un título a párrafo.
   - Tampoco los de bloques enteros (tablas, diagramas, ecuaciones en
-    bloque) ni los cambios de formato (negrita, color).
+    bloque). Los cambios de formato sí, desde ADR-0032.
   - Al rechazar una inserción que llenaba un párrafo nuevo, el párrafo
     queda vacío.
-  - Se muestra siempre «con marcas»; no hay vista «final» ni «original».
+  - Las vistas «Final» y «Original» llegaron con ADR-0032.

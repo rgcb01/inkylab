@@ -4,6 +4,9 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Control de cambios: formato y vistas (ADR-0032, esquema 28).
+  - Poner o quitar negrita, cursiva, color, etc. con el control activo queda marcado (subrayado punteado). Rechazarlo devuelve el formato de antes. Sale a Word como cambio de formato.
+  - Revisar › Mostrar: Con marcas, Final u Original; solo cambia la vista.
 - Control de cambios (ADR-0031, esquema 27).
   - Revisar › Control de cambios (Ctrl+Mayús+E): lo escrito queda insertado y lo borrado, tachado, con autor y fecha.
   - Aceptar y Rechazar (pasan al siguiente), Aceptar todos, Rechazar todos, Cambio anterior y Cambio siguiente.

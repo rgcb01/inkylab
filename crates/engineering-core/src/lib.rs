@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 27;
+pub const FILE_SCHEMA_VERSION: u32 = 28;
 
 pub mod circuit;
 pub mod contract;
@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_27_since_tracked_changes() {
+    fn file_schema_version_is_28_since_tracked_formatting() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -95,7 +95,9 @@ mod tests {
         // 26 → 27 (ADR-0031): control de cambios (`span.change-ins` /
         // `span.change-del` con `data-change-id`, autor y fecha); una
         // versión anterior mostraría lo eliminado como texto normal.
-        assert_eq!(FILE_SCHEMA_VERSION, 27);
+        // 27 → 28 (ADR-0032): cambios de formato (`span.change-fmt` con el
+        // formato de antes en `data-change-before`).
+        assert_eq!(FILE_SCHEMA_VERSION, 28);
     }
 
     #[test]

@@ -243,6 +243,15 @@ export const en: Messages = {
     rejectedAll: (n: number) => (n === 1 ? "One change rejected." : `${n} changes rejected.`),
     inserted: (author: string, date: string) => `Inserted by ${author}${date ? `, ${date}` : ""}`,
     deleted: (author: string, date: string) => `Deleted by ${author}${date ? `, ${date}` : ""}`,
+    formatted: (author: string, date: string) =>
+      `Formatting changed by ${author}${date ? `, ${date}` : ""}`,
+    show: "Show",
+    views: { markup: "All markup", final: "Final", original: "Original" },
+    viewDescriptions: {
+      markup: "Shows insertions, deletions and formatting changes",
+      final: "Shows the text as it would be with every change accepted",
+      original: "Shows the text as it was before the changes",
+    },
   },
 
   comments: {

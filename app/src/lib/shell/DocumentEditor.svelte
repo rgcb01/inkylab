@@ -1283,6 +1283,26 @@
     color: var(--change-del-fg);
     text-decoration: line-through;
   }
+  /* Cambio de formato: subrayado punteado debajo (no se confunde con el
+     subrayado del texto). */
+  .editor-slot :global(.tiptap .change-fmt) {
+    border-bottom: 2px dotted var(--change-fmt-fg);
+  }
+  /* Vista final: sin lo eliminado y sin marcas. Original: sin lo
+     insertado y sin marcas. Solo la vista; el documento no cambia. */
+  .editor-slot :global(.tiptap.changes-final .change-del),
+  .editor-slot :global(.tiptap.changes-original .change-ins) {
+    display: none;
+  }
+  .editor-slot :global(.tiptap.changes-final .change-ins),
+  .editor-slot :global(.tiptap.changes-original .change-del) {
+    color: inherit;
+    text-decoration: none;
+  }
+  .editor-slot :global(.tiptap.changes-final .change-fmt),
+  .editor-slot :global(.tiptap.changes-original .change-fmt) {
+    border-bottom: none;
+  }
   /* Palabra que el diccionario no conoce (ADR-0025): ondulada roja, como
      en cualquier procesador de textos; de pantalla, no del libro. */
   .editor-slot :global(.tiptap .spell-error) {

@@ -698,6 +698,28 @@ function commentRef(id: number) {
   return new TextRun({ children: [new CommentReference(id)] });
 }
 
+/** El formato de antes de un cambio de formato, para `w:rPrChange`. */
+function formatRevision(fc: PMMark, ctx: Ctx) {
+  const key = `format:${String(fc.attrs.id)}`;
+  if (!ctx.changeIds.has(key)) ctx.changeIds.set(key, 10000 + ctx.changeIds.size);
+  let before: PMMark[];
+  try {
+    const schema = ctx.view.state.schema;
+    before = (JSON.parse(String(fc.attrs.before ?? "[]")) as Record<string, unknown>[]).map((j) =>
+      schema.markFromJSON(j),
+    );
+  } catch {
+    before = [];
+  }
+  const date = String(fc.attrs.date ?? "");
+  return {
+    ...runStyle(before),
+    id: ctx.changeIds.get(key)!,
+    author: String(fc.attrs.author ?? "") || "?",
+    date: Number.isNaN(Date.parse(date)) ? new Date().toISOString() : date,
+  };
+}
+
 function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
   const style = runStyle(node.marks);
   const link = node.marks.find((mk) => mk.type.name === "link");
@@ -729,8 +751,16 @@ function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
             : new DeletedTextRun(options),
         ];
       }
+      // Cambio de formato: Word guarda el formato de antes (`w:rPrChange`).
+      const fc = node.marks.find((mk) => mk.type.name === "formatChange");
+      const revision = fc ? formatRevision(fc, ctx) : undefined;
       return wrap([
-        new TextRun({ text: node.text ?? "", ...style, ...(link ? { style: "Hyperlink" } : {}) }),
+        new TextRun({
+          text: node.text ?? "",
+          ...style,
+          ...(link ? { style: "Hyperlink" } : {}),
+          ...(revision ? { revision } : {}),
+        }),
       ]);
     }
     case "hardBreak":

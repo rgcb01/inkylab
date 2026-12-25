@@ -458,6 +458,25 @@ test("control de cambios: sale como el de Word y vuelve como cambios marcados", 
   await expect(editor(page).locator("p").first()).toHaveText("La presión absoluta es muy alta.");
 });
 
+test("un cambio de formato sale como w:rPrChange con el formato de antes", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    `<p>Uno <strong><span class="change-fmt" data-change-id="f1" data-change-author="Ana" data-change-date="2026-12-25T10:00:00.000Z" data-change-before='[{"type":"italic"}]'>dos</span></strong> tres.</p>`,
+  );
+  await expect(editor(page).locator(".change-fmt")).toHaveText("dos");
+  const path = await exportWord(page);
+  const xml = await (
+    await JSZip.loadAsync(readFileSync(path))
+  )
+    .file("word/document.xml")!
+    .async("string");
+  // Negrita ahora; cursiva antes, con su autor.
+  expect(xml).toMatch(
+    /<w:rPr><w:b\/>[\s\S]*?<w:rPrChange [^>]*w:author="Ana"[^>]*><w:rPr><w:i\/>[\s\S]*?<\/w:rPrChange>[\s\S]*?dos/,
+  );
+});
+
 test("importar cambios hechos en Word (otra librería)", async ({ page }) => {
   const file = new Document({
     sections: [

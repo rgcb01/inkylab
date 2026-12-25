@@ -7,7 +7,7 @@ import {
   type EditorState,
   type Transaction,
 } from "@tiptap/pm/state";
-import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
+import { AddMarkStep, Mapping, RemoveMarkStep, ReplaceStep } from "@tiptap/pm/transform";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import type { EditorView } from "@tiptap/pm/view";
 import { newId } from "./uniqueIds";
@@ -31,7 +31,34 @@ import { m } from "../i18n/index.svelte";
  * bloque): esos se hacen sin marca.
  */
 
-export type ChangeKind = "insertion" | "deletion";
+export type ChangeKind = "insertion" | "deletion" | "format";
+
+/** Cómo se ven los cambios: con marcas, como quedaría (final) o como
+    estaba (original). Solo cambia la vista, no el documento. */
+export type ChangesView = "markup" | "final" | "original";
+
+const CHANGE_MARKS = new Set(["insertion", "deletion", "formatChange"]);
+const isChangeMark = (mk: PMMark) => CHANGE_MARKS.has(mk.type.name);
+
+/** Marcas que no son formato: no cuentan como cambio de formato. */
+const NOT_FORMAT = new Set([
+  "insertion",
+  "deletion",
+  "formatChange",
+  "comment",
+  "indexTerm",
+  "link",
+]);
+const isFormatMark = (mk: PMMark) => !NOT_FORMAT.has(mk.type.name);
+
+const kindOf = (mk: PMMark): ChangeKind | null =>
+  mk.type.name === "insertion"
+    ? "insertion"
+    : mk.type.name === "deletion"
+      ? "deletion"
+      : mk.type.name === "formatChange"
+        ? "format"
+        : null;
 
 export type ChangeInfo = {
   id: string;
@@ -47,13 +74,16 @@ export type ChangeInfo = {
 /** Meta de las transacciones que no se siguen (aceptar, rechazar, cargar). */
 export const SKIP_TRACKING = "trackChanges.skip";
 
-const trackKey = new PluginKey<{ on: boolean }>("trackChanges");
+type TrackState = { on: boolean; view: ChangesView };
+const trackKey = new PluginKey<TrackState>("trackChanges");
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     trackChanges: {
       /** Activa o desactiva el seguimiento de cambios de este documento. */
       setTrackChanges: (on: boolean) => ReturnType;
+      /** Cambia la vista de los cambios (no el documento). */
+      setChangesView: (view: ChangesView) => ReturnType;
     };
   }
 }
@@ -125,6 +155,57 @@ export const Deletion = changeMark("deletion", "del").extend({
   },
 });
 
+/**
+ * Cambio de formato con el seguimiento activo (negrita, cursiva, color…):
+ * guarda las marcas de formato que tenía el texto antes, para poder
+ * rechazarlo. Se ve con un subrayado punteado.
+ */
+export const FormatChange = Mark.create({
+  name: "formatChange",
+  inclusive: false,
+  spanning: true,
+
+  addAttributes() {
+    const attr = (name: string, html: string, max: number) => ({
+      default: "",
+      parseHTML: (el: HTMLElement) => (el.getAttribute(html) ?? "").slice(0, max),
+      renderHTML: (attrs: Record<string, unknown>) =>
+        attrs[name] ? { [html]: String(attrs[name]) } : {},
+    });
+    return {
+      id: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-change-id"),
+        renderHTML: (attrs: Record<string, unknown>) => ({
+          "data-change-id": String(attrs.id ?? ""),
+        }),
+      },
+      author: attr("author", "data-change-author", 200),
+      date: attr("date", "data-change-date", 40),
+      // Las marcas de formato de antes, en JSON de ProseMirror.
+      before: {
+        default: "[]",
+        parseHTML: (el: HTMLElement) =>
+          (el.getAttribute("data-change-before") ?? "[]").slice(0, 2000),
+        renderHTML: (attrs: Record<string, unknown>) => ({
+          "data-change-before": String(attrs.before ?? "[]"),
+        }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "span.change-fmt[data-change-id]", priority: 60 }];
+  },
+
+  renderHTML({ mark, HTMLAttributes }) {
+    const date = Date.parse(String(mark.attrs.date ?? ""));
+    const when = Number.isNaN(date) ? "" : new Date(date).toLocaleString();
+    const title = m.changes.formatted(String(mark.attrs.author ?? "") || "?", when);
+    return ["span", mergeAttributes({ class: "change-fmt", title }, HTMLAttributes), 0];
+  },
+});
+
 export type TrackChangesOptions = {
   /** Nombre con el que se firman los cambios (el de los comentarios). */
   author: () => string;
@@ -142,7 +223,13 @@ export const TrackChanges = Extension.create<TrackChangesOptions>({
       setTrackChanges:
         (on: boolean) =>
         ({ tr, dispatch }) => {
-          if (dispatch) tr.setMeta(trackKey, on).setMeta("addToHistory", false);
+          if (dispatch) tr.setMeta(trackKey, { on }).setMeta("addToHistory", false);
+          return true;
+        },
+      setChangesView:
+        (view: ChangesView) =>
+        ({ tr, dispatch }) => {
+          if (dispatch) tr.setMeta(trackKey, { view }).setMeta("addToHistory", false);
           return true;
         },
     };
@@ -154,13 +241,15 @@ export const TrackChanges = Extension.create<TrackChangesOptions>({
       new Plugin({
         key: trackKey,
         state: {
-          init: () => ({ on: false }),
-          apply(tr, value) {
-            const meta = tr.getMeta(trackKey);
-            return typeof meta === "boolean" ? { on: meta } : value;
+          init: (): TrackState => ({ on: false, view: "markup" }),
+          apply(tr, value): TrackState {
+            const meta = tr.getMeta(trackKey) as Partial<TrackState> | undefined;
+            return meta ? { ...value, ...meta } : value;
           },
         },
         props: {
+          // La vista (con marcas, final u original) es una clase del editor.
+          attributes: (state) => ({ class: `changes-${changesView(state)}` }),
           // Con el seguimiento activo, lo pegado entra como inserción: sin
           // las marcas que traía (ni su texto eliminado). Sin él, se pega
           // tal cual, con sus cambios.
@@ -180,6 +269,10 @@ export function isTracking(state: EditorState): boolean {
   return !!trackKey.getState(state)?.on;
 }
 
+export function changesView(state: EditorState): ChangesView {
+  return trackKey.getState(state)?.view ?? "markup";
+}
+
 // ─── Seguimiento ──────────────────────────────────────────────────────────
 
 function track(
@@ -188,8 +281,9 @@ function track(
   newState: EditorState,
   author: string,
 ): Transaction | null {
-  const { insertion, deletion } = newState.schema.marks;
-  if (!insertion || !deletion) return null;
+  const { insertion, deletion, formatChange } = newState.schema.marks;
+  if (!insertion || !deletion || !formatChange) return null;
+  let formatTouched = false;
   const atr = newState.tr;
   const date = new Date().toISOString();
   let caret: { pos: number; end: number; backward: boolean } | null = null;
@@ -209,6 +303,26 @@ function track(
     for (const later of trs.slice(k + 1)) rest.appendMapping(later.mapping);
     const replaceSteps = tr.steps.filter((s) => s instanceof ReplaceStep).length;
     tr.steps.forEach((step, i) => {
+      if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+        if (!isFormatMark(step.mark)) return;
+        const id = newId();
+        const toFinalMark = (pos: number, assoc: number) =>
+          atr.mapping.map(rest.map(tr.mapping.slice(i + 1).map(pos, assoc), assoc), assoc);
+        tr.docs[i].nodesBetween(step.from, step.to, (node, pos) => {
+          if (!node.isInline) return true;
+          // Lo insertado o eliminado ya es un cambio; y si ya hay un cambio
+          // de formato, se queda con el formato de antes de ese.
+          if (node.marks.some(isChangeMark)) return false;
+          const a = toFinalMark(Math.max(pos, step.from), 1);
+          const b = toFinalMark(Math.min(pos + node.nodeSize, step.to), -1);
+          if (b <= a) return false;
+          const before = JSON.stringify(node.marks.filter(isFormatMark).map((mk) => mk.toJSON()));
+          atr.addMark(a, b, formatChange.create({ id, author, date, before }));
+          return false;
+        });
+        formatTouched = true;
+        return;
+      }
       if (!(step instanceof ReplaceStep)) return;
       const { from, to } = step as unknown as { from: number; to: number };
       const inserted = step.slice.size;
@@ -263,6 +377,16 @@ function track(
     });
   });
 
+  // Un formato que volvió a ser el de antes ya no es un cambio.
+  if (formatTouched) {
+    atr.doc.descendants((node, pos) => {
+      if (!node.isInline) return true;
+      const fc = node.marks.find((mk) => mk.type === formatChange);
+      if (fc && sameFormat(node.marks, String(fc.attrs.before ?? "[]")))
+        atr.removeMark(pos, pos + node.nodeSize, fc);
+      return false;
+    });
+  }
   if (!atr.docChanged) return null;
   if (caret) {
     const c = caret as { pos: number; end: number; backward: boolean };
@@ -270,6 +394,20 @@ function track(
     atr.setSelection(TextSelection.create(atr.doc, c.backward ? c.pos : c.end));
   }
   return atr;
+}
+
+function sameFormat(marks: readonly PMMark[], before: string): boolean {
+  const now = marks
+    .filter(isFormatMark)
+    .map((mk) => JSON.stringify(mk.toJSON()))
+    .sort();
+  let then: string[] = [];
+  try {
+    then = (JSON.parse(before) as unknown[]).map((x) => JSON.stringify(x)).sort();
+  } catch {
+    return false;
+  }
+  return now.length === then.length && now.every((x, i) => x === then[i]);
 }
 
 /** Marca provisional: «eliminado en este paso» (se cambia enseguida por
@@ -344,8 +482,8 @@ export function listChanges(doc: PMNode): ChangeInfo[] {
   doc.descendants((node, pos) => {
     if (!node.isInline) return true;
     for (const mk of node.marks) {
-      const kind = mk.type.name;
-      if (kind !== "insertion" && kind !== "deletion") continue;
+      const kind = kindOf(mk);
+      if (!kind) continue;
       const id = String(mk.attrs.id ?? "");
       if (!id) continue;
       const end = pos + node.nodeSize;
@@ -377,8 +515,7 @@ export function changeAt(state: EditorState): ChangeInfo | null {
   // Atajo (en cada tecla): sin una marca de cambio junto al cursor no hace
   // falta recorrer el documento.
   const near = [...($from.nodeAfter?.marks ?? []), ...($from.nodeBefore?.marks ?? [])];
-  const isChange = (mk: PMMark) => mk.type.name === "insertion" || mk.type.name === "deletion";
-  if (empty && !near.some(isChange)) return null;
+  if (empty && !near.some(isChangeMark)) return null;
   const all = listChanges(state.doc);
   return (
     all.find((c) => (from === to ? c.from <= from && from <= c.to : c.from < to && from < c.to)) ??
@@ -416,17 +553,22 @@ export function resolveChanges(
   const wanted = only ? new Set(only.map((c) => `${c.kind}:${c.id}`)) : null;
   const removeText: { from: number; to: number; key: string }[] = [];
   const unmark: { from: number; to: number; mark: PMMark }[] = [];
+  const restore: { from: number; to: number; before: string; mark: PMMark }[] = [];
   const ids = new Set<string>();
   state.doc.descendants((node, pos) => {
     if (!node.isInline) return true;
     for (const mk of node.marks) {
-      const kind = mk.type.name;
-      if (kind !== "insertion" && kind !== "deletion") continue;
+      const kind = kindOf(mk);
+      if (!kind) continue;
       const key = `${kind}:${String(mk.attrs.id)}`;
       if (wanted && !wanted.has(key)) continue;
       ids.add(key);
       const range = { from: pos, to: pos + node.nodeSize };
-      if ((kind === "insertion") === accept) unmark.push({ ...range, mark: mk });
+      if (kind === "format") {
+        // Aceptar: queda el formato nuevo. Rechazar: vuelve el de antes.
+        if (accept) unmark.push({ ...range, mark: mk });
+        else restore.push({ ...range, before: String(mk.attrs.before ?? "[]"), mark: mk });
+      } else if ((kind === "insertion") === accept) unmark.push({ ...range, mark: mk });
       else removeText.push({ ...range, key });
     }
     return true;
@@ -434,6 +576,19 @@ export function resolveChanges(
   if (!ids.size) return 0;
   const tr = state.tr.setMeta(SKIP_TRACKING, true);
   for (const u of unmark) tr.removeMark(u.from, u.to, u.mark);
+  for (const r of restore) {
+    state.doc.nodesBetween(r.from, r.to, (node) => {
+      for (const mk of node.marks.filter(isFormatMark)) tr.removeMark(r.from, r.to, mk);
+      return false;
+    });
+    try {
+      for (const json of JSON.parse(r.before) as Record<string, unknown>[])
+        tr.addMark(r.from, r.to, state.schema.markFromJSON(json));
+    } catch {
+      // Un formato de antes ilegible: se queda el de ahora.
+    }
+    tr.removeMark(r.from, r.to, r.mark);
+  }
   for (const r of joinAcrossBlocks(state.doc, removeText).sort((a, b) => b.from - a.from))
     tr.delete(r.from, r.to);
   view.dispatch(tr.scrollIntoView());
@@ -468,7 +623,13 @@ export function stripChangeMarks(slice: Slice): Slice {
     fragment.forEach((node) => {
       if (node.isInline) {
         if (node.marks.some((mk) => mk.type.name === "deletion")) return;
-        out.push(node.mark(node.marks.filter((mk) => mk.type.name !== "insertion")));
+        out.push(
+          node.mark(
+            node.marks.filter(
+              (mk) => mk.type.name !== "insertion" && mk.type.name !== "formatChange",
+            ),
+          ),
+        );
       } else out.push(node.copy(strip(node.content)));
     });
     return Fragment.from(out);

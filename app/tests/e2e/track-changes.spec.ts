@@ -231,3 +231,76 @@ test("borrar entre dos párrafos los deja como estaban, tachados; pegar se marca
   });
   await expect(ins(page)).toHaveText("PEGADO");
 });
+
+test("cambios de formato: se marcan, se rechazan al formato de antes y se aceptan", async ({
+  page,
+}) => {
+  await newDoc(page, "<p>Uno <em>dos</em> tres.</p>");
+  await trackOn(page);
+  const fmt = editor(page).locator(".change-fmt");
+  // Negrita a «tres»: cambio de formato, con quién y cuándo.
+  await caretAfter(page, "tres", true);
+  await page.keyboard.press("Control+b");
+  await expect(fmt).toHaveText("tres");
+  await expect(fmt).toHaveAttribute("title", /^Formato cambiado por Autor/);
+  await expect(editor(page).locator("strong")).toHaveText("tres");
+  // Quitarla otra vez: vuelve a ser el formato de antes, ya no es cambio.
+  await page.keyboard.press("Control+b");
+  await expect(fmt).toHaveCount(0);
+  // Quitar la cursiva a «dos» y rechazar: vuelve la cursiva.
+  await caretAfter(page, "dos", true);
+  await page.keyboard.press("Control+i");
+  await expect(editor(page).locator("em")).toHaveCount(0);
+  await expect(fmt).toHaveText("dos");
+  await review(page, "Rechazar");
+  await expect(fmt).toHaveCount(0);
+  await expect(editor(page).locator("em")).toHaveText("dos");
+  // Negrita a «Uno» y aceptar: queda la negrita, sin marca.
+  await caretAfter(page, "Uno", true);
+  await page.keyboard.press("Control+b");
+  await review(page, "Aceptar");
+  await expect(fmt).toHaveCount(0);
+  await expect(editor(page).locator("strong")).toHaveText("Uno");
+  // Lo escrito con el control activo ya es inserción: su formato no se marca aparte.
+  await caretAfter(page, "tres.");
+  await page.keyboard.type(" cuatro");
+  await caretAfter(page, "cuatro", true);
+  await page.keyboard.press("Control+b");
+  await expect(fmt).toHaveCount(0);
+  // Un solo cambio, en dos tramos (la negrita parte el texto).
+  await expect(ins(page)).toHaveText([" ", "cuatro"]);
+  const ids = await ins(page).evaluateAll((els) =>
+    els.map((e) => e.getAttribute("data-change-id")),
+  );
+  expect(new Set(ids).size).toBe(1);
+});
+
+test("Mostrar: con marcas, final y original (solo la vista)", async ({ page }) => {
+  await newDoc(
+    page,
+    `<p>La presión <span class="change-ins" data-change-id="i1" data-change-author="Ana">absoluta </span>es <span class="change-del" data-change-id="d1" data-change-author="Luis">muy </span>alta.</p>`,
+  );
+  const show = async (name: string) => {
+    await page.getByRole("tab", { name: "Revisar", exact: true }).click();
+    await page.getByRole("tabpanel").getByRole("button", { name: "Mostrar", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+  };
+  await show("Final");
+  await expect(del(page)).toBeHidden();
+  await expect(ins(page)).toBeVisible();
+  await expect(ins(page)).toHaveCSS("text-decoration-line", "none");
+  await show("Original");
+  await expect(ins(page)).toBeHidden();
+  await expect(del(page)).toBeVisible();
+  await expect(del(page)).toHaveCSS("text-decoration-line", "none");
+  await page.getByRole("tab", { name: "Revisar", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Mostrar", exact: true }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Original", exact: true })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await show("Con marcas");
+  await expect(ins(page)).toBeVisible();
+  await expect(del(page)).toHaveCSS("text-decoration-line", "line-through");
+  // El documento no cambió.
+  await expect(ins(page)).toHaveCount(1);
+  await expect(del(page)).toHaveCount(1);
+});
