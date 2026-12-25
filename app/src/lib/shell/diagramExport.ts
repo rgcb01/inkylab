@@ -31,6 +31,7 @@ const UI_CLASSES = [
   "diagram-group-bounds",
   "diagram-marquee",
   "diagram-connect-preview",
+  "diagram-canvas-handle",
 ];
 
 /** Propiedades de presentación que se copian del estilo calculado: el

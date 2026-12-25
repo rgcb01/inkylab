@@ -60,11 +60,7 @@ import "./PageStartExtension";
 import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { circuitContext, type CircuitComponentKind } from "./circuitContext.svelte";
 import { freeBodyContext, type FreeBodyItemKind } from "./freeBodyContext.svelte";
-import {
-  diagramContext,
-  DIAGRAM_ALIGN_MODES,
-  DIAGRAM_FIGURES,
-} from "./diagramContext.svelte";
+import { diagramContext, DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
@@ -761,11 +757,7 @@ export function registerAppCommands() {
   // el circuito "actual" (circuitContext.svelte.ts), nunca sobre
   // `activeEditorState.editor` directamente — el lienzo es un NodeView con
   // su propio estado (formas, modo "Cable"), no contenido de ProseMirror.
-  const circuitComponentCommand = (
-    id: string,
-    label: () => string,
-    kind: CircuitComponentKind,
-  ) =>
+  const circuitComponentCommand = (id: string, label: () => string, kind: CircuitComponentKind) =>
     commandRegistry.register({
       id,
       label,
@@ -945,8 +937,7 @@ export function registerAppCommands() {
     icon: "group",
     isAvailable: () => !!diagramContext.active,
     isEnabled: () => diagramContext.active?.canGroup ?? false,
-    disabledReason: () =>
-      diagramContext.active ? m.reason.needsGroupable : m.reason.notInDiagram,
+    disabledReason: () => (diagramContext.active ? m.reason.needsGroupable : m.reason.notInDiagram),
     execute: () => diagramContext.active?.groupSelected(),
   });
   commandRegistry.register({
@@ -1157,6 +1148,47 @@ function registerWordCommands() {
     },
   });
   commandRegistry.register({
+    id: "file.exportLatex",
+    label: () => m.cmd.exportLatex,
+    icon: "exportLatex",
+    description: () => m.desc.exportLatex,
+    isEnabled: () => !!workspace.active && !!activeEditorState.editor && !busy,
+    disabledReason: () => m.common.noDocument,
+    execute: async () => {
+      const doc = workspace.active;
+      const editor = activeEditorState.editor;
+      if (!doc || !editor || busy) return;
+      busy = true;
+      try {
+        const [{ documentToLatex }, { saveBytes, safeFileName }] = await Promise.all([
+          import("./latex/latexExport"),
+          import("./diagramExport"),
+        ]);
+        const { bytes, warnings } = await documentToLatex(editor.view, doc);
+        const saved = await saveBytes(bytes, {
+          fileName: `${safeFileName(doc.title)}-latex.zip`,
+          filterName: m.common.latexFilter,
+          extension: "zip",
+          mime: "application/zip",
+        });
+        if (!saved) return;
+        const notes = warnings
+          .map((w) => m.notice.latexNotes[w as keyof typeof m.notice.latexNotes])
+          .filter(Boolean);
+        notices.reportInfo(
+          m.notice.latexExported(
+            doc.title,
+            notes.length ? `${m.notice.latexNotesLead}${notes.join("; ")}.` : "",
+          ),
+        );
+      } catch (e) {
+        notices.reportError(m.notice.latexFailed(doc.title, describeError(e)));
+      } finally {
+        busy = false;
+      }
+    },
+  });
+  commandRegistry.register({
     id: "file.importDocx",
     label: () => m.cmd.importDocx,
     icon: "importDocx",
@@ -1244,7 +1276,8 @@ function registerHeaderFooterCommands() {
     icon: "pageNumber",
     description: () => m.page.frontMatterRomanHint,
     isEnabled: () => !!workspace.active && documentHasChapters(),
-    disabledReason: () => (workspace.active ? m.page.frontMatterNeedsChapters : m.common.noDocument),
+    disabledReason: () =>
+      workspace.active ? m.page.frontMatterNeedsChapters : m.common.noDocument,
     checked: () => !!workspace.active?.headerFooter.frontMatterRoman,
     execute: () => {
       const doc = workspace.active;

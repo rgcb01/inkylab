@@ -75,6 +75,7 @@ export const es = {
     untitled: (n: number) => `Sin título ${n}`,
     pdfFilter: "Documento PDF",
     docxFilter: "Documento de Word",
+    latexFilter: "Proyecto LaTeX (zip)",
     /** Nombres de teclas para mostrar atajos ("Ctrl+Más"). */
     keyNames: { Más: "Más", Menos: "Menos" },
   },
@@ -164,7 +165,8 @@ export const es = {
     caption: "Pie",
     tableCaption: "Título",
     captionHint: "Con pie, la figura se numera sola por capítulo (Figura 3.2) y se puede citar.",
-    tableCaptionHint: "Con título, la tabla se numera sola por capítulo (Tabla 3.1) y se puede citar.",
+    tableCaptionHint:
+      "Con título, la tabla se numera sola por capítulo (Tabla 3.1) y se puede citar.",
     imageHint: "El pie de la imagen está arriba; con pie, se numera sola.",
     numberedAs: (label: string) => `Numerada como ${label}.`,
     numberEquation: "Numerar ecuación",
@@ -210,7 +212,8 @@ export const es = {
   titlePage: {
     group: "Libro",
     insert: "Portada",
-    description: "Portada del libro al principio del documento, sola en su hoja y sin encabezado ni pie.",
+    description:
+      "Portada del libro al principio del documento, sola en su hoja y sin encabezado ni pie.",
     unavailable: "El documento ya tiene portada.",
     section: "Portada",
     hint: "Escribe en la hoja. El primer renglón es el título; el segundo, el subtítulo; el tercero, el autor; los demás van al pie de la portada (edición, editorial, año).",
@@ -226,7 +229,8 @@ export const es = {
   comments: {
     group: "Comentarios",
     add: "Nuevo comentario",
-    addDescription: "Comenta lo seleccionado (o la palabra del cursor); el comentario se escribe en el Inspector",
+    addDescription:
+      "Comenta lo seleccionado (o la palabra del cursor); el comentario se escribe en el Inspector",
     addUnavailable: "Selecciona texto o pon el cursor en una palabra",
     previous: "Anterior",
     previousDescription: "Va al comentario anterior",
@@ -272,9 +276,11 @@ export const es = {
     insertList: "Respuestas",
     listDescription:
       "Respuestas a problemas seleccionados: las de todo el libro, por capítulo, con el número de su problema.",
-    listUnavailable: "Ya hay un bloque de respuestas, o el cursor no está en el primer nivel del documento.",
+    listUnavailable:
+      "Ya hay un bloque de respuestas, o el cursor no está en el primer nivel del documento.",
     title: "Respuestas a problemas seleccionados",
-    listEmpty: "Ningún problema tiene respuesta todavía. Pon el cursor en un problema y usa Referencias › Respuesta.",
+    listEmpty:
+      "Ningún problema tiene respuesta todavía. Pon el cursor en un problema y usa Referencias › Respuesta.",
     tag: "Respuesta",
     label: (n: string, text: string) => `Respuesta del problema ${n}: ${text}`,
     empty: "vacía",
@@ -314,7 +320,8 @@ export const es = {
     section: (n: number) => `Nota al final ${n}`,
     hint: "Se numera sola en su capítulo y su texto sale en «Notas», al final del capítulo.",
     empty: "Las notas al pie de este capítulo se juntan aquí.",
-    unavailable: "Este capítulo ya tiene sus notas al final, o el cursor no está en el texto principal",
+    unavailable:
+      "Este capítulo ya tiene sus notas al final, o el cursor no está en el texto principal",
   },
 
   references: {
@@ -389,7 +396,8 @@ export const es = {
     section: "Caja",
     title: "Título",
     titleHint: "El encabezado y el número (Ejemplo 3.1) los pone la caja; se puede citar.",
-    namedTitleHint: "El número lo pone la caja; el título va entre paréntesis: Teorema 3.1 (de Bernoulli). Se puede citar.",
+    namedTitleHint:
+      "El número lo pone la caja; el título va entre paréntesis: Teorema 3.1 (de Bernoulli). Se puede citar.",
     problemsHint: "Cada problema de la lista se numera con su capítulo: 3.1, 3.2…",
     remove: "Quitar la caja",
     removeHint: "Lo escrito adentro queda en el documento.",
@@ -493,6 +501,7 @@ export const es = {
     print: "Imprimir",
     exportPdf: "Exportar a PDF",
     exportDocx: "Exportar a Word",
+    exportLatex: "Exportar a LaTeX",
     importDocx: "Importar de Word",
     header: "Encabezado",
     footer: "Pie de página",
@@ -515,9 +524,12 @@ export const es = {
   desc: {
     print: "Diálogo de impresión del sistema; también permite guardar como PDF.",
     exportPdf: "PDF vectorial con las hojas del documento, a su tamaño de papel.",
+    exportLatex:
+      "Proyecto .zip con main.tex y las figuras: compila con pdfLaTeX o súbelo a Overleaf.",
     exportDocx:
       "Archivo .docx para Word: ecuaciones editables, notas al pie, comentarios y los dibujos como imagen.",
-    importDocx: "Abre un .docx de Word como documento nuevo: títulos, listas, tablas, notas e imágenes.",
+    importDocx:
+      "Abre un .docx de Word como documento nuevo: títulos, listas, tablas, notas e imágenes.",
     header: "Texto en el margen superior de cada hoja (se edita en el inspector).",
     footer: "Texto en el margen inferior de cada hoja (se edita en el inspector).",
     strike: "Traza una línea sobre el texto seleccionado.",
@@ -579,6 +591,18 @@ export const es = {
     pdfExported: (path: string) => `PDF exportado: ${path}`,
     pdfFailed: (title: string, e: string) => `No se pudo exportar «${title}» a PDF: ${e}`,
     docxExported: (title: string, notes: string) => `«${title}» exportado a Word.${notes}`,
+    latexExported: (title: string, notes: string) =>
+      `«${title}» exportado a LaTeX (main.tex y figuras, para pdfLaTeX u Overleaf).${notes}`,
+    latexFailed: (title: string, e: string) => `No se pudo exportar «${title}» a LaTeX: ${e}`,
+    latexNotes: {
+      pageFormat: "las hojas con formato propio van como salto de página",
+      textStyle: "el tamaño y el resaltado del texto no van",
+      rowspan: "las celdas que ocupan varias filas van en una",
+      endnotes: "las notas del capítulo van como notas al pie",
+      citations: "las citas van numeradas",
+      drawing: "algún dibujo no se pudo incluir",
+    },
+    latexNotesLead: " En LaTeX: ",
     docxFailed: (title: string, e: string) => `No se pudo exportar «${title}» a Word: ${e}`,
     docxImported: (title: string, dropped: number, comments = 0) =>
       `«${title}» importado de Word.` +
@@ -913,7 +937,13 @@ export const es = {
     kinds: { rect: "Rectángulo", line: "Línea", connector: "Conector" },
     palette: "Formas",
     statics: "Estática",
-    libraries: { statics: "Estática", dynamics: "Dinámica", electrical: "Eléctrica", control: "Control", thermo: "Termodinámica" },
+    libraries: {
+      statics: "Estática",
+      dynamics: "Dinámica",
+      electrical: "Eléctrica",
+      control: "Control",
+      thermo: "Termodinámica",
+    },
     symbols: {
       "statics.beam": "Viga",
       "statics.pin": "Apoyo articulado",
@@ -1046,11 +1076,15 @@ export const es = {
     // Importante de la revisión fresca) solo se usa sin nombre propio —
     // dos componentes del mismo tipo sin nombre colisionaban en el mismo
     // aria-label ("Resistencia" a secas en ambos).
-    resistorLabel: (name: string, index: number) => (name ? `Resistencia ${name}` : `Resistencia ${index}`),
+    resistorLabel: (name: string, index: number) =>
+      name ? `Resistencia ${name}` : `Resistencia ${index}`,
     sourceLabel: (name: string, index: number) => (name ? `Fuente ${name}` : `Fuente ${index}`),
-    capacitorLabel: (name: string, index: number) => (name ? `Capacitor ${name}` : `Capacitor ${index}`),
-    inductorLabel: (name: string, index: number) => (name ? `Inductor ${name}` : `Inductor ${index}`),
-    acSourceLabel: (name: string, index: number) => (name ? `Fuente AC ${name}` : `Fuente AC ${index}`),
+    capacitorLabel: (name: string, index: number) =>
+      name ? `Capacitor ${name}` : `Capacitor ${index}`,
+    inductorLabel: (name: string, index: number) =>
+      name ? `Inductor ${name}` : `Inductor ${index}`,
+    acSourceLabel: (name: string, index: number) =>
+      name ? `Fuente AC ${name}` : `Fuente AC ${index}`,
     // Sin parámetro de nombre (a diferencia de las demás): la tierra nunca
     // tiene uno propio (décima porción, ADR-0014 §Diseño) — solo distingue
     // entre varias por el índice ordinal.
@@ -1307,6 +1341,7 @@ export const es = {
       print: "Imprimir",
       exportPdf: "Exportar a PDF",
       exportDocx: "Exportar a Word",
+      exportLatex: "Exportar a LaTeX",
       importDocx: "Importar de Word",
       close: "Cerrar",
       recovery: "Recuperación",

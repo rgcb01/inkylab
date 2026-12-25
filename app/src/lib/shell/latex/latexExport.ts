@@ -1,0 +1,569 @@
+import { strToU8, zipSync } from "fflate";
+import type { Mark as PMMark, Node as PMNode } from "@tiptap/pm/model";
+import type { EditorView } from "@tiptap/pm/view";
+import { m, i18n } from "../../i18n/index.svelte";
+import { numberingOf, type Numbered } from "../numbering";
+import { citationStyleOf } from "../references";
+import { FIELD } from "../headerFooter";
+import { MARGIN_PRESETS, sheetSizeMm } from "../pageFormat";
+import { TEXT_COLORS } from "../TextFormatExtension";
+import { diagramSvg, svgToPng } from "../diagramExport";
+import { base64Bytes, domLines, domText, rasterize } from "../docx/exportShared";
+import type { OpenDocument } from "../workspaceState.svelte";
+
+/**
+ * Exportar a LaTeX (ADR-0030): un `.zip` con `main.tex` y las figuras en
+ * `figuras/`, listo para compilar con pdfLaTeX o subir a Overleaf.
+ *
+ * Se recorre el documento: los títulos, listas, tablas, notas al pie,
+ * citas, referencias cruzadas, índices y cajas salen como sus comandos de
+ * LaTeX (`\section`, `\footnote`, `\cite`, `\ref`, `\tableofcontents`,
+ * `teorema`…), de modo que LaTeX los numera solo. Las ecuaciones ya son
+ * LaTeX (MathLive). Los dibujos van como PNG nítido. Todo en el equipo.
+ */
+
+export type LatexResult = { bytes: Uint8Array; warnings: string[] };
+
+type Ctx = {
+  view: EditorView;
+  numbers: Map<string, Numbered>;
+  files: Record<string, Uint8Array>;
+  figures: number;
+  hasChapters: boolean;
+  usesIndex: boolean;
+  usesColor: boolean;
+  appendixStarted: boolean;
+  /** Comentarios del párrafo en curso: van como `%` tras él. */
+  pendingComments: Map<string, string>;
+  warnings: Set<string>;
+};
+
+export async function documentToLatex(view: EditorView, doc: OpenDocument): Promise<LatexResult> {
+  const state = view.state;
+  const ctx: Ctx = {
+    view,
+    numbers: numberingOf(state),
+    files: {},
+    figures: 0,
+    hasChapters: false,
+    usesIndex: false,
+    usesColor: false,
+    appendixStarted: false,
+    pendingComments: new Map(),
+    warnings: new Set(),
+  };
+  state.doc.forEach((n) => {
+    if (n.type.name === "chapterStart") ctx.hasChapters = true;
+  });
+
+  const body: string[] = [];
+  const kids: { node: PMNode; pos: number }[] = [];
+  state.doc.forEach((node, offset) => kids.push({ node, pos: offset }));
+  const roman = doc.headerFooter.frontMatterRoman && ctx.hasChapters;
+  if (roman) body.push("\\frontmatter");
+  let firstChapter = true;
+  for (const k of kids) {
+    if (roman && firstChapter && k.node.type.name === "chapterStart") {
+      body.push("\\mainmatter");
+      firstChapter = false;
+    }
+    body.push(await block(k.node, k.pos, ctx));
+  }
+
+  if (citationStyleOf(state.doc) !== "numeric") ctx.warnings.add("citations");
+  const tex =
+    preamble(doc, ctx) +
+    "\n\\begin{document}\n\n" +
+    body.filter(Boolean).join("\n\n") +
+    (ctx.usesIndex ? "\n\n\\printindex" : "") +
+    "\n\n\\end{document}\n";
+  ctx.files["main.tex"] = strToU8(tex);
+  return { bytes: zipSync(ctx.files), warnings: [...ctx.warnings] };
+}
+
+// ─── Preámbulo ────────────────────────────────────────────────────────────
+
+function preamble(doc: OpenDocument, ctx: Ctx): string {
+  const size = sheetSizeMm(doc.pageSize, doc.orientation);
+  const margin = MARGIN_PRESETS[doc.margins].mm;
+  const es = i18n.locale === "es";
+  const within = ctx.hasChapters ? "[chapter]" : "";
+  const hf = doc.headerFooter;
+  const hasHf = [hf.header, hf.footer].some((c) => c.left || c.center || c.right);
+  const usesTotal = [hf.header, hf.footer].some((c) =>
+    [c.left, c.center, c.right].some((t) => /\{\s*(p[aá]ginas|pages)\s*\}/i.test(t)),
+  );
+  const lines = [
+    "% Exportado desde Engineering Notebook. Compila con pdfLaTeX (o súbelo a Overleaf).",
+    ctx.hasChapters
+      ? "\\documentclass[11pt,oneside,openany]{book}"
+      : "\\documentclass[11pt]{article}",
+    "\\usepackage[T1]{fontenc}",
+    "\\usepackage[utf8]{inputenc}",
+    "\\usepackage{lmodern}",
+    es ? "\\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}" : "\\usepackage[english]{babel}",
+    `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,margin=${round(margin)}mm]{geometry}`,
+    "\\usepackage{amsmath,amssymb,amsthm}",
+    "\\usepackage{graphicx}",
+    "\\usepackage[normalem]{ulem}",
+    "\\usepackage{multicol}",
+    ...(ctx.usesColor ? ["\\usepackage{xcolor}"] : []),
+    ...(ctx.usesIndex ? ["\\usepackage{makeidx}", "\\makeindex"] : []),
+    ...(hasHf ? ["\\usepackage{fancyhdr}"] : []),
+    ...(usesTotal ? ["\\usepackage{lastpage}"] : []),
+    "\\usepackage[hidelinks]{hyperref}",
+    "",
+    "% Cajas de libro (Ejemplo, Definición, Teorema).",
+    "\\theoremstyle{definition}",
+    `\\newtheorem{ejemplo}{${m.numbering.example}}${within}`,
+    `\\newtheorem{definicion}{${m.numbering.definition}}${within}`,
+    "\\theoremstyle{plain}",
+    `\\newtheorem{teorema}{${m.numbering.theorem}}${within}`,
+  ];
+  if (hasHf) {
+    const cell = (t: string) => fieldTex(t, doc.title);
+    lines.push(
+      "",
+      "\\pagestyle{fancy}",
+      "\\fancyhf{}",
+      `\\lhead{${cell(hf.header.left)}}`,
+      `\\chead{${cell(hf.header.center)}}`,
+      `\\rhead{${cell(hf.header.right)}}`,
+      `\\lfoot{${cell(hf.footer.left)}}`,
+      `\\cfoot{${cell(hf.footer.center)}}`,
+      `\\rfoot{${cell(hf.footer.right)}}`,
+      "\\renewcommand{\\headrulewidth}{0pt}",
+    );
+    if (hf.differentFirstPage) lines.push("\\AtBeginDocument{\\thispagestyle{empty}}");
+  }
+  lines.push("", `\\hypersetup{pdftitle={${escapeText(doc.title)}}}`);
+  return lines.join("\n") + "\n";
+}
+
+function round(v: number) {
+  return Math.round(v * 10) / 10;
+}
+
+/** Celda de encabezado o pie: `{página}` → `\thepage`, `{páginas}` →
+    `\pageref{LastPage}`, `{título}` → el título. */
+function fieldTex(text: string, title: string): string {
+  let out = "";
+  let last = 0;
+  for (const match of text.matchAll(new RegExp(FIELD.source, "gi"))) {
+    out += escapeText(text.slice(last, match.index));
+    const n = match[1].toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+    out +=
+      n === "paginas" || n === "pages"
+        ? "\\pageref{LastPage}"
+        : n === "pagina" || n === "page"
+          ? "\\thepage"
+          : escapeText(title);
+    last = match.index! + match[0].length;
+  }
+  return out + escapeText(text.slice(last));
+}
+
+// ─── Texto ────────────────────────────────────────────────────────────────
+
+/** Símbolos que pdfLaTeX no escribe sueltos en el texto. */
+const TEXT_SYMBOLS: Record<string, string> = {
+  "°": "\\textdegree{}",
+  "×": "\\ensuremath{\\times}",
+  "·": "\\ensuremath{\\cdot}",
+  "−": "\\ensuremath{-}",
+  "±": "\\ensuremath{\\pm}",
+  "≤": "\\ensuremath{\\leq}",
+  "≥": "\\ensuremath{\\geq}",
+  "≠": "\\ensuremath{\\neq}",
+  "≈": "\\ensuremath{\\approx}",
+  "∞": "\\ensuremath{\\infty}",
+  "→": "\\ensuremath{\\rightarrow}",
+  "∆": "\\ensuremath{\\Delta}",
+  µ: "\\ensuremath{\\mu}",
+  Ω: "\\ensuremath{\\Omega}",
+  "√": "\\ensuremath{\\surd}",
+  "…": "\\ldots{}",
+  "\u00a0": "~",
+};
+const GREEK =
+  "αalpha βbeta γgamma δdelta εepsilon ζzeta ηeta θtheta ιiota κkappa λlambda μmu νnu ξxi πpi ρrho σsigma τtau υupsilon φphi χchi ψpsi ωomega ΓGamma ΔDelta ΘTheta ΛLambda ΞXi ΠPi ΣSigma ΦPhi ΨPsi ΩOmega";
+for (const g of GREEK.split(" ")) TEXT_SYMBOLS[g[0]] ??= `\\ensuremath{\\${g.slice(1)}}`;
+
+export function escapeText(s: string): string {
+  return s.replace(/[\\{}#$%&_^~]|[^\x20-\x7e\n]/g, (c) => {
+    switch (c) {
+      case "\\":
+        return "\\textbackslash{}";
+      case "^":
+        return "\\textasciicircum{}";
+      case "~":
+        return "\\textasciitilde{}";
+      case "{":
+      case "}":
+      case "#":
+      case "$":
+      case "%":
+      case "&":
+      case "_":
+        return `\\${c}`;
+      default:
+        return TEXT_SYMBOLS[c] ?? c;
+    }
+  });
+}
+
+/** LaTeX de MathLive a LaTeX estándar (amsmath). */
+export function mathLatex(latex: string): string {
+  return latex
+    .replace(/\\differentialD/g, "\\mathrm{d}")
+    .replace(/\\exponentialE/g, "\\mathrm{e}")
+    .replace(/\\imaginaryI/g, "\\mathrm{i}")
+    .replace(/\\imaginaryJ/g, "\\mathrm{j}")
+    .replace(/\\degree/g, "^{\\circ}")
+    .replace(/\\placeholder(\[[^\]]*\])?\{\}/g, "{}")
+    .replace(/\\mathstrut/g, "");
+}
+
+const label = (prefix: string, id: unknown) =>
+  `${prefix}:${String(id ?? "").replace(/[^A-Za-z0-9-]/g, "")}`;
+
+const PREFIX: Record<Numbered["kind"], string> = {
+  figure: "fig",
+  table: "tab",
+  equation: "eq",
+  example: "ej",
+  definition: "def",
+  theorem: "teo",
+};
+
+function wrapMarks(text: string, marks: readonly PMMark[], ctx: Ctx): string {
+  let out = text;
+  for (const mk of marks) {
+    switch (mk.type.name) {
+      case "bold":
+        out = `\\textbf{${out}}`;
+        break;
+      case "italic":
+        out = `\\emph{${out}}`;
+        break;
+      case "underline":
+        out = `\\uline{${out}}`;
+        break;
+      case "strike":
+        out = `\\sout{${out}}`;
+        break;
+      case "superscript":
+        out = `\\textsuperscript{${out}}`;
+        break;
+      case "subscript":
+        out = `\\textsubscript{${out}}`;
+        break;
+      case "code":
+        out = `\\texttt{${out}}`;
+        break;
+      case "textFamily":
+        if (mk.attrs.value === "mono") out = `\\texttt{${out}}`;
+        else if (mk.attrs.value === "sans") out = `\\textsf{${out}}`;
+        break;
+      case "textColor": {
+        const c = TEXT_COLORS[mk.attrs.value as keyof typeof TEXT_COLORS];
+        if (c) {
+          ctx.usesColor = true;
+          out = `\\textcolor[HTML]{${c.slice(1).toUpperCase()}}{${out}}`;
+        }
+        break;
+      }
+      case "textHighlight":
+      case "textSize":
+        ctx.warnings.add("textStyle");
+        break;
+      case "link": {
+        const href = String(mk.attrs.href ?? "");
+        if (/^(https?:|mailto:)/i.test(href))
+          out = `\\href{${href.replace(/[\\{}%#]/g, (ch) => `\\${ch}`)}}{${out}}`;
+        break;
+      }
+      case "indexTerm": {
+        const term = String(mk.attrs.term ?? "").trim();
+        if (term) {
+          ctx.usesIndex = true;
+          out = `${out}\\index{${escapeText(term).replace(/[!@|]/g, '"$&')}}`;
+        }
+        break;
+      }
+      case "comment": {
+        const author = String(mk.attrs.author ?? "");
+        const text = String(mk.attrs.text ?? "").replace(/\s+/g, " ");
+        ctx.pendingComments.set(String(mk.attrs.id), `${author ? `${author}: ` : ""}${text}`);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+function inlines(parent: PMNode, start: number, ctx: Ctx): string {
+  let out = "";
+  parent.forEach((node, offset) => {
+    out += inline(node, start + offset, ctx);
+  });
+  return out;
+}
+
+function inline(node: PMNode, pos: number, ctx: Ctx): string {
+  switch (node.type.name) {
+    case "text":
+      return wrapMarks(escapeText(node.text ?? ""), node.marks, ctx);
+    case "hardBreak":
+      return "\\\\\n";
+    case "mathInline":
+      return `$${mathLatex(String(node.attrs.latex ?? ""))}$`;
+    case "footnote":
+      return `\\footnote{${inlines(node, pos + 1, ctx)}}`;
+    case "crossRef": {
+      const target = ctx.numbers.get(String(node.attrs.target ?? ""));
+      if (!target) return "??";
+      const ref = label(PREFIX[target.kind], node.attrs.target);
+      if (target.kind === "equation") return `\\eqref{${ref}}`;
+      const word = {
+        figure: m.numbering.figure,
+        table: m.numbering.table,
+        example: m.numbering.example,
+        definition: m.numbering.definition,
+        theorem: m.numbering.theorem,
+      }[target.kind];
+      return `${word}~\\ref{${ref}}`;
+    }
+    case "citation":
+      return `\\cite{${label("ref", node.attrs.target)}}`;
+    case "problemAnswer":
+      return "";
+    default:
+      return escapeText(domText(ctx.view.nodeDOM(pos)));
+  }
+}
+
+/** Párrafo con sus comentarios (como `%`, que LaTeX no imprime). */
+function withComments(text: string, ctx: Ctx): string {
+  if (!ctx.pendingComments.size) return text;
+  const notes = [...ctx.pendingComments.values()].map(
+    (c) => `% ${m.comments.section}: ${c.replace(/\n/g, " ")}`,
+  );
+  ctx.pendingComments.clear();
+  return `${text}\n${notes.join("\n")}`;
+}
+
+// ─── Bloques ──────────────────────────────────────────────────────────────
+
+async function children(node: PMNode, pos: number, ctx: Ctx, sep = "\n\n"): Promise<string> {
+  const out: string[] = [];
+  const kids: { node: PMNode; pos: number }[] = [];
+  node.forEach((child, offset) => kids.push({ node: child, pos: pos + 1 + offset }));
+  for (const k of kids) out.push(await block(k.node, k.pos, ctx));
+  return out.filter(Boolean).join(sep);
+}
+
+async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
+  const type = node.type.name;
+  switch (type) {
+    case "paragraph": {
+      const text = inlines(node, pos + 1, ctx).trim();
+      if (!text) return "";
+      const align = node.attrs.inkAlign;
+      const body =
+        align === "center"
+          ? `\\begin{center}\n${text}\n\\end{center}`
+          : align === "right"
+            ? `\\begin{flushright}\n${text}\n\\end{flushright}`
+            : text;
+      return withComments(body, ctx);
+    }
+    case "heading": {
+      const level = Math.min(Math.max(Number(node.attrs.level) || 1, 1), 3);
+      const cmd = ["\\section", "\\subsection", "\\subsubsection"][level - 1];
+      return withComments(`${cmd}{${inlines(node, pos + 1, ctx)}}`, ctx);
+    }
+    case "chapterStart": {
+      const title = escapeText(String(node.attrs.title ?? "").trim());
+      const appendix = node.attrs.appendix && !ctx.appendixStarted;
+      if (node.attrs.appendix) ctx.appendixStarted = true;
+      return `${appendix ? "\\appendix\n" : ""}\\chapter{${title}}`;
+    }
+    case "bulletList":
+      return `\\begin{itemize}\n${await children(node, pos, ctx, "\n")}\n\\end{itemize}`;
+    case "orderedList": {
+      const start = Number(node.attrs.start ?? 1);
+      const set = start > 1 ? `\\setcounter{enumi}{${start - 1}}\n` : "";
+      return `\\begin{enumerate}\n${set}${await children(node, pos, ctx, "\n")}\n\\end{enumerate}`;
+    }
+    case "listItem":
+      return `\\item ${await children(node, pos, ctx)}`;
+    case "blockquote":
+      return `\\begin{quote}\n${await children(node, pos, ctx)}\n\\end{quote}`;
+    case "codeBlock":
+      return `\\begin{verbatim}\n${node.textContent.replace(/\\end\{verbatim\}/g, "")}\n\\end{verbatim}`;
+    case "horizontalRule":
+      return "\\noindent\\rule{\\linewidth}{0.4pt}";
+    case "pageBreak":
+      return "\\newpage";
+    case "pageStart":
+      ctx.warnings.add("pageFormat");
+      return "\\newpage";
+    case "columns":
+      return `\\begin{multicols}{2}\n${await children(node, pos, ctx)}\n\\end{multicols}`;
+    case "titlePage":
+      return `\\begin{titlepage}\n\\centering\n${await children(node, pos, ctx)}\n\\end{titlepage}`;
+    case "mathBlock": {
+      const latex = mathLatex(String(node.attrs.latex ?? ""));
+      const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+      return n
+        ? `\\begin{equation}\n${latex}\n\\label{${label("eq", node.attrs.id)}}\n\\end{equation}`
+        : `\\begin{equation*}\n${latex}\n\\end{equation*}`;
+    }
+    case "textbookBox": {
+      const kind = String(node.attrs.kind);
+      const title = escapeText(String(node.attrs.title ?? "").trim());
+      const inner = await children(node, pos, ctx);
+      if (kind === "problems") {
+        // Lo que la hoja pone al número de cada problema (p. ej. «3.»).
+        return `\\subsection*{${m.boxes.problems}}\n${inner}`;
+      }
+      const env =
+        { example: "ejemplo", definition: "definicion", theorem: "teorema" }[kind] ?? "ejemplo";
+      const prefix = { example: "ej", definition: "def", theorem: "teo" }[kind] ?? "ej";
+      return `\\begin{${env}}${title ? `[${title}]` : ""}\\label{${label(prefix, node.attrs.id)}}\n${inner}\n\\end{${env}}`;
+    }
+    case "table":
+      return tableBlock(node, pos, ctx);
+    case "portableImage":
+    case "diagram":
+    case "circuit":
+    case "freeBody":
+    case "plot":
+      return figureBlock(node, pos, ctx);
+    case "documentIndex": {
+      const kind = String(node.attrs.kind);
+      if (kind === "contents") return "\\tableofcontents";
+      if (kind === "figures") return "\\listoffigures";
+      if (kind === "tables") return "\\listoftables";
+      // El índice alfabético va al final (\printindex), con las entradas
+      // de las palabras marcadas.
+      ctx.usesIndex = true;
+      return "";
+    }
+    case "bibliography": {
+      const items: string[] = [];
+      node.forEach((entry, offset) => {
+        items.push(
+          `\\bibitem{${label("ref", entry.attrs.id)}} ${inlines(entry, pos + 1 + offset + 1, ctx)}`,
+        );
+      });
+      return `\\begin{thebibliography}{99}\n${items.join("\n")}\n\\end{thebibliography}`;
+    }
+    case "termList": {
+      const items: string[] = [];
+      node.forEach((entry, offset) => {
+        items.push(`\\item ${inlines(entry, pos + 1 + offset + 1, ctx)}`);
+      });
+      return `\\begin{itemize}\n${items.join("\n")}\n\\end{itemize}`;
+    }
+    case "chapterNotes":
+      // Las notas van como \footnote en su lugar.
+      ctx.warnings.add("endnotes");
+      return "";
+    default: {
+      // Lo que la hoja arma al dibujar (respuestas, cálculo): su texto.
+      const lines = domLines(ctx.view.nodeDOM(pos));
+      return lines.map((l) => escapeText(l)).join("\n\n");
+    }
+  }
+}
+
+async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
+  let cols = 0;
+  node.firstChild?.forEach((cell) => (cols += Number(cell.attrs.colspan) || 1));
+  const rows: string[] = [];
+  const rowNodes: { node: PMNode; pos: number }[] = [];
+  node.forEach((row, offset) => rowNodes.push({ node: row, pos: pos + 1 + offset }));
+  for (const r of rowNodes) {
+    const cells: string[] = [];
+    const cellNodes: { node: PMNode; pos: number }[] = [];
+    r.node.forEach((cell, offset) => cellNodes.push({ node: cell, pos: r.pos + 1 + offset }));
+    for (const c of cellNodes) {
+      let text = (await children(c.node, c.pos, ctx, " \\newline ")).trim();
+      if (c.node.type.name === "tableHeader" && text) text = `\\textbf{${text}}`;
+      const span = Number(c.node.attrs.colspan) || 1;
+      if (Number(c.node.attrs.rowspan) > 1) ctx.warnings.add("rowspan");
+      cells.push(span > 1 ? `\\multicolumn{${span}}{|l|}{${text}}` : text);
+    }
+    rows.push(`${cells.join(" & ")} \\\\ \\hline`);
+  }
+  const caption = String(node.attrs.caption ?? "").trim();
+  const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+  const width = cols ? `|${Array.from({ length: cols }, () => "l").join("|")}|` : "|l|";
+  return [
+    "\\begin{table}[htbp]",
+    "\\centering",
+    ...(caption ? [`\\caption{${escapeText(caption)}}`] : []),
+    ...(n ? [`\\label{${label("tab", node.attrs.id)}}`] : []),
+    `\\begin{tabular}{${width}}`,
+    "\\hline",
+    ...rows,
+    "\\end{tabular}",
+    "\\end{table}",
+  ].join("\n");
+}
+
+/** Imagen o dibujo: el archivo en `figuras/` y su `figure` con pie. */
+async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
+  let file = "";
+  let widthFrac = 0.75;
+  try {
+    if (node.type.name === "portableImage") {
+      const src = String(node.attrs.src ?? "");
+      widthFrac = (Number(node.attrs.width) || 75) / 100;
+      const n = ++ctx.figures;
+      if (src.startsWith("data:image/jpeg")) {
+        file = `figuras/figura-${n}.jpg`;
+        ctx.files[file] = base64Bytes(src);
+      } else if (src.startsWith("data:image/png")) {
+        file = `figuras/figura-${n}.png`;
+        ctx.files[file] = base64Bytes(src);
+      } else {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        file = `figuras/figura-${n}.png`;
+        ctx.files[file] = await rasterize(img);
+      }
+    } else {
+      const dom = ctx.view.nodeDOM(pos) as HTMLElement | null;
+      const svg = dom?.querySelector<SVGSVGElement>("svg");
+      if (svg) {
+        const { svg: text, width, height } = diagramSvg(svg);
+        const n = ++ctx.figures;
+        file = `figuras/figura-${n}.png`;
+        ctx.files[file] = await svgToPng(text, width, height, 3);
+        const shown = svg.getBoundingClientRect().width;
+        const sheet = (dom?.closest(".tiptap") as HTMLElement | null)?.clientWidth || shown;
+        widthFrac = Math.min(1, Math.max(0.2, shown / Math.max(sheet, 1)));
+      }
+    }
+  } catch {
+    file = "";
+  }
+  if (!file) {
+    ctx.warnings.add("drawing");
+    return "";
+  }
+  const caption = String(node.attrs.caption ?? "").trim();
+  const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+  return [
+    "\\begin{figure}[htbp]",
+    "\\centering",
+    `\\includegraphics[width=${round(widthFrac * 100) / 100}\\linewidth]{${file}}`,
+    ...(caption ? [`\\caption{${escapeText(caption)}}`] : []),
+    ...(n ? [`\\label{${label("fig", node.attrs.id)}}`] : []),
+    "\\end{figure}",
+  ].join("\n");
+}

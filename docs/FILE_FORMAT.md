@@ -590,6 +590,9 @@ ecuaciones (OMML → LaTeX). Las limitaciones de ida y vuelta están en el
 ADR. Se probó con LibreOffice y con lectores de `.docx`, no con Microsoft
 Word en sí.
 
+**LaTeX (ADR-0030), hecho.** Exportar da un `.zip` con `main.tex` y las
+figuras, para pdfLaTeX u Overleaf.
+
 ### Planeado
 
 PDF, DOCX, LaTeX, Markdown, HTML, SVG, PNG, CSV, XLSX, JSON. Cada formato

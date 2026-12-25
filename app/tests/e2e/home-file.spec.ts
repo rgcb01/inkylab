@@ -207,14 +207,17 @@ test.describe("Vista Archivo (D04)", () => {
     await expect(
       fileView(page).getByRole("button", { name: "Guardar como plantilla", exact: true }),
     ).toBeEnabled();
-    // Imprimir y Exportar a PDF existen desde M05 (print.spec.ts) y Word
-    // desde ADR-0028 (word.spec.ts), también en el navegador; otros
-    // formatos de exportación todavía no, y no se simulan.
+    // Imprimir y Exportar a PDF existen desde M05 (print.spec.ts), Word
+    // desde ADR-0028 (word.spec.ts) y LaTeX desde ADR-0030 (latex.spec.ts),
+    // también en el navegador; otros formatos todavía no, y no se simulan.
     await expect(
       fileView(page).getByRole("button", { name: "Exportar a Word", exact: true }),
     ).toBeEnabled();
     await expect(
-      fileView(page).getByRole("button", { name: /Exportar a (LaTeX|HTML)/ }),
+      fileView(page).getByRole("button", { name: "Exportar a LaTeX", exact: true }),
+    ).toBeEnabled();
+    await expect(
+      fileView(page).getByRole("button", { name: /Exportar a (ODT|HTML)/ }),
     ).toHaveCount(0);
   });
 

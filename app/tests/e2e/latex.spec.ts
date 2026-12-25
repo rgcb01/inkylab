@@ -1,0 +1,137 @@
+import { test, expect, type Page } from "@playwright/test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import JSZip from "jszip";
+import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
+
+/**
+ * Exportar a LaTeX (ADR-0030): Archivo › Exportar a LaTeX da un `.zip`
+ * con `main.tex` y las figuras. Aquí se abre y se lee el `.tex`.
+ */
+
+test.use({ viewport: { width: 1600, height: 1000 } });
+
+const editor = (page: Page) => page.locator(".editor-slot.active .tiptap");
+const fileView = (page: Page) => page.getByRole("dialog", { name: "Archivo" });
+const dir = mkdtempSync(join(tmpdir(), "ink-latex-"));
+
+async function paste(page: Page, html: string) {
+  await editor(page).evaluate((el, h) => {
+    const dt = new DataTransfer();
+    dt.setData("text/html", h);
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+    );
+  }, html);
+}
+
+async function exportLatex(page: Page): Promise<JSZip> {
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await fileView(page).getByRole("button", { name: "Exportar a LaTeX", exact: true }).click();
+  const d = await download;
+  expect(d.suggestedFilename()).toMatch(/-latex\.zip$/);
+  const path = join(dir, `${Date.now()}-${d.suggestedFilename()}`);
+  await d.saveAs(path);
+  await expect(page.getByText(/exportado a LaTeX/)).toBeVisible();
+  return JSZip.loadAsync(readFileSync(path));
+}
+
+const BOOK =
+  `<div data-chapter-start data-chapter-title="Energía"></div>` +
+  `<h1>Primera ley</h1>` +
+  `<p>La <strong>entalpía</strong> es <em>función de estado</em>; 100 % y 25 °C, a_1 & b.` +
+  `<sup data-footnote-id="n1"><span class="footnote-body">Ver Çengel.</span></sup></p>` +
+  `<div data-math-block data-numbered="true" data-math-id="eq1" data-latex="\\dot{Q}-\\dot{W}=\\frac{\\differentialD E}{\\differentialD t}"></div>` +
+  `<p>Por <span data-xref="eq1"></span>, con <span data-math-inline data-latex="h=u+pv"></span> <span data-cite="r1"></span>.` +
+  ` <span data-comment-id="c1" data-comment-text="¿Unidades?" data-comment-author="Ana">Ojo</span>.</p>` +
+  `<ul><li><p>Uno</p></li><li><p>Dos</p></li></ul>` +
+  `<table data-caption="Propiedades" data-table-id="t1"><tr><th><p>T</p></th><th><p>p</p></th></tr><tr><td><p>100</p></td><td><p>101.3</p></td></tr></table>` +
+  `<div data-textbook-box="theorem" data-box-title="de Carnot"><p>Ninguna máquina supera a la reversible.</p></div>` +
+  `<div data-textbook-box="definition"><p>Sistema cerrado.</p></div>` +
+  `<div data-bibliography><p data-ref-id="r1">Çengel, Y. Termodinámica. 2015.</p></div>`;
+
+test("exportar a LaTeX: capítulo, secciones, ecuaciones, referencias, notas, tabla, cajas y bibliografía", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await expect(editor(page)).toBeFocused();
+  await paste(page, BOOK);
+  await expect(editor(page).locator("[data-textbook-box]")).toHaveCount(2);
+  await page.keyboard.press("Control+End");
+  await clickRibbonCommand(page, "Diagrama", "Contenido científico");
+  const canvas = editor(page).locator("svg.diagram-canvas").first();
+  await expect(canvas).toBeVisible();
+  // Recién insertado, el lienzo muestra sus manijas de tamaño.
+  await expect(canvas.locator(".diagram-canvas-handle")).toHaveCount(3);
+  const canvasWidth = Number((await canvas.getAttribute("viewBox"))!.split(" ")[2]);
+
+  const zip = await exportLatex(page);
+  const tex = await zip.file("main.tex")!.async("string");
+  // INK_LATEX_OUT=ruta.zip guarda el proyecto para compilarlo a mano con pdfLaTeX.
+  if (process.env.INK_LATEX_OUT) writeFileSync(process.env.INK_LATEX_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  expect(tex).toContain("\\documentclass[11pt,oneside,openany]{book}");
+  expect(tex).toContain("\\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}");
+  expect(tex).toMatch(/paperwidth=210mm,paperheight=297mm/);
+  expect(tex).toContain("\\chapter{Energía}");
+  expect(tex).toContain("\\section{Primera ley}");
+  // Texto con sus caracteres especiales escapados.
+  expect(tex).toContain(
+    "La \\textbf{entalpía} es \\emph{función de estado}; 100 \\% y 25 \\textdegree{}C, a\\_1 \\& b.",
+  );
+  expect(tex).toContain("\\footnote{Ver Çengel.}");
+  // La ecuación numerada, con etiqueta, y su referencia.
+  expect(tex).toMatch(
+    /\\begin\{equation\}\n\\dot\{Q\}-\\dot\{W\}=\\frac\{\\mathrm\{d\} E\}\{\\mathrm\{d\} t\}\n\\label\{eq:[\w-]+\}\n\\end\{equation\}/,
+  );
+  const eqLabel = /\\label\{(eq:[\w-]+)\}/.exec(tex)![1];
+  expect(tex).toContain(`Por \\eqref{${eqLabel}}, con $h=u+pv$`);
+  // Cita y bibliografía.
+  const cite = /\\cite\{(ref:[\w-]+)\}/.exec(tex)![1];
+  expect(tex).toContain(`\\bibitem{${cite}} Çengel, Y. Termodinámica. 2015.`);
+  // Comentario como nota del .tex (no se imprime).
+  expect(tex).toContain("% Comentario: Ana: ¿Unidades?");
+  expect(tex).toContain("\\begin{itemize}\n\\item Uno\n\\item Dos\n\\end{itemize}");
+  // Tabla con título y etiqueta.
+  expect(tex).toMatch(
+    /\\caption\{Propiedades\}\n\\label\{tab:[\w-]+\}\n\\begin\{tabular\}\{\|l\|l\|\}/,
+  );
+  expect(tex).toContain("\\textbf{T} & \\textbf{p} \\\\ \\hline");
+  // Cajas como entornos de teorema, numeradas por capítulo.
+  expect(tex).toContain("\\newtheorem{teorema}{Teorema}[chapter]");
+  expect(tex).toMatch(/\\begin\{teorema\}\[de Carnot\]\\label\{teo:[\w-]+\}\nNinguna máquina/);
+  expect(tex).toMatch(/\\begin\{definicion\}\\label\{def:[\w-]+\}\nSistema cerrado\./);
+  // El diagrama, como figura PNG.
+  const figures = Object.keys(zip.files).filter((f) => /^figuras\/figura-\d+\.png$/.test(f));
+  expect(figures).toHaveLength(1);
+  // Recortada a lo dibujado: las manijas del lienzo no salen ni lo agrandan.
+  const png = await zip.file(figures[0])!.async("uint8array");
+  const pngWidth = new DataView(png.buffer, png.byteOffset).getUint32(16);
+  expect(pngWidth / 3).toBeLessThan(canvasWidth * 0.6);
+  expect(tex).toContain(`{${figures[0]}}`);
+  expect(tex).toContain("\\begin{thebibliography}{99}");
+  expect(tex.trimEnd().endsWith("\\end{document}")).toBe(true);
+});
+
+test("el pie con número de página va con fancyhdr", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await page.keyboard.type("Hola");
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Número de página", exact: true })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Número de página: Abajo, centrado", exact: true })
+    .click();
+  const tex = await (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(tex).toContain("\\documentclass[11pt]{article}");
+  expect(tex).toContain("\\usepackage{fancyhdr}");
+  expect(tex).toContain("\\cfoot{\\thepage}");
+  expect(tex).toContain("Hola");
+});

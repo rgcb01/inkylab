@@ -89,6 +89,12 @@
             label: m.backstage.nav.exportDocx,
             icon: "exportDocx",
           },
+          {
+            kind: "command",
+            commandId: "file.exportLatex",
+            label: m.backstage.nav.exportLatex,
+            icon: "exportLatex",
+          },
           { kind: "command", commandId: "doc.close", label: m.backstage.nav.close, icon: "close" },
         ] satisfies NavItem[])
       : []),

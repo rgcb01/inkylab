@@ -70,7 +70,8 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Referencias rotas | No aplica aún | No hay referencias entre archivos. |
 | PDF / impresión | Hecho (básico) | Imprimir (Ctrl+P) y Exportar a PDF vectorial al tamaño del papel, con encabezados y pies (DOCUMENT_DESIGN.md §Impresión y PDF). |
 | Word (`.docx`) | Hecho | Exportar e importar (ADR-0028): formato, listas, tablas, notas, comentarios, ecuaciones editables (OMML ↔ LaTeX), imágenes y dibujos como PNG; advierte pérdidas. `word.spec.ts`. |
-| Otros exportadores (LaTeX, ODT, HTML) | No iniciado | |
+| LaTeX | Hecho | Exportar a un `.zip` con `main.tex` y figuras (ADR-0030): capítulos, secciones, ecuaciones con `\label`/`\eqref`, citas, notas, tablas, cajas `amsthm`, índices, página y pie. `latex.spec.ts`; compilado con pdfLaTeX. |
+| Otros exportadores (ODT, HTML) | No iniciado | |
 | InkVersion, comentarios, permisos | No iniciado | Solo autoguardado y borradores. |
 
 ## 05 · Tinta, accesibilidad y dispositivos

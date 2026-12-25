@@ -71,6 +71,7 @@ export const en: Messages = {
     untitled: (n: number) => `Untitled ${n}`,
     pdfFilter: "PDF document",
     docxFilter: "Word document",
+    latexFilter: "LaTeX project (zip)",
     keyNames: { Más: "Plus", Menos: "Minus" },
   },
 
@@ -157,7 +158,8 @@ export const en: Messages = {
     caption: "Caption",
     tableCaption: "Title",
     captionHint: "With a caption, the figure is numbered by chapter (Figure 3.2) and can be cited.",
-    tableCaptionHint: "With a title, the table is numbered by chapter (Table 3.1) and can be cited.",
+    tableCaptionHint:
+      "With a title, the table is numbered by chapter (Table 3.1) and can be cited.",
     imageHint: "The image caption is above; with a caption, it is numbered.",
     numberedAs: (label: string) => `Numbered as ${label}.`,
     numberEquation: "Number equation",
@@ -203,7 +205,8 @@ export const en: Messages = {
   titlePage: {
     group: "Book",
     insert: "Cover",
-    description: "Book cover at the start of the document, alone on its sheet with no header or footer.",
+    description:
+      "Book cover at the start of the document, alone on its sheet with no header or footer.",
     unavailable: "The document already has a cover.",
     section: "Cover",
     hint: "Type on the sheet. The first line is the title; the second, the subtitle; the third, the author; the rest go at the bottom of the cover (edition, publisher, year).",
@@ -219,7 +222,8 @@ export const en: Messages = {
   comments: {
     group: "Comments",
     add: "New comment",
-    addDescription: "Comments on the selection (or the word at the cursor); the comment is written in the Inspector",
+    addDescription:
+      "Comments on the selection (or the word at the cursor); the comment is written in the Inspector",
     addUnavailable: "Select text or place the cursor in a word",
     previous: "Previous",
     previousDescription: "Goes to the previous comment",
@@ -265,9 +269,11 @@ export const en: Messages = {
     insertList: "Answers",
     listDescription:
       "Answers to selected problems: those of the whole book, by chapter, with their problem number.",
-    listUnavailable: "There is already an answers block, or the cursor is not at the top level of the document.",
+    listUnavailable:
+      "There is already an answers block, or the cursor is not at the top level of the document.",
     title: "Answers to selected problems",
-    listEmpty: "No problem has an answer yet. Put the cursor in a problem and use References › Answer.",
+    listEmpty:
+      "No problem has an answer yet. Put the cursor in a problem and use References › Answer.",
     tag: "Answer",
     label: (n: string, text: string) => `Answer to problem ${n}: ${text}`,
     empty: "empty",
@@ -332,7 +338,8 @@ export const en: Messages = {
     citeDialog: "Insert citation",
     target: "Reference",
     citeHint: "The citation shows the reference number, [1], and updates by itself.",
-    citeHintAuthorYear: "The citation shows authors and year, (Çengel, 2015), and updates by itself.",
+    citeHintAuthorYear:
+      "The citation shows authors and year, (Çengel, 2015), and updates by itself.",
     insert: "Insert",
     emptyEntry: "(empty reference)",
     bibUnavailable: "The document already has a bibliography, or the cursor is not in text",
@@ -382,7 +389,8 @@ export const en: Messages = {
     section: "Box",
     title: "Title",
     titleHint: "The box adds its heading and number (Example 3.1); it can be cited.",
-    namedTitleHint: "The box adds the number; the title goes in parentheses: Theorem 3.1 (Bernoulli). It can be cited.",
+    namedTitleHint:
+      "The box adds the number; the title goes in parentheses: Theorem 3.1 (Bernoulli). It can be cited.",
     problemsHint: "Each problem in the list is numbered with its chapter: 3.1, 3.2…",
     remove: "Remove box",
     removeHint: "What is written inside stays in the document.",
@@ -486,6 +494,7 @@ export const en: Messages = {
     print: "Print",
     exportPdf: "Export to PDF",
     exportDocx: "Export to Word",
+    exportLatex: "Export to LaTeX",
     importDocx: "Import from Word",
     header: "Header",
     footer: "Footer",
@@ -508,6 +517,8 @@ export const en: Messages = {
   desc: {
     print: "System print dialog; it can also save as PDF.",
     exportPdf: "Vector PDF of the document's sheets, at their paper size.",
+    exportLatex:
+      "A .zip project with main.tex and the figures: compile with pdfLaTeX or upload to Overleaf.",
     exportDocx:
       "A .docx file for Word: editable equations, footnotes, comments and drawings as images.",
     importDocx: "Opens a Word .docx as a new document: headings, lists, tables, notes and images.",
@@ -572,6 +583,18 @@ export const en: Messages = {
     pdfExported: (path: string) => `PDF exported: ${path}`,
     pdfFailed: (title: string, e: string) => `Could not export “${title}” to PDF: ${e}`,
     docxExported: (title: string, notes: string) => `“${title}” exported to Word.${notes}`,
+    latexExported: (title: string, notes: string) =>
+      `“${title}” exported to LaTeX (main.tex and figures, for pdfLaTeX or Overleaf).${notes}`,
+    latexFailed: (title: string, e: string) => `Could not export “${title}” to LaTeX: ${e}`,
+    latexNotes: {
+      pageFormat: "sheets with their own format become page breaks",
+      textStyle: "text size and highlight are not kept",
+      rowspan: "cells spanning several rows take one",
+      endnotes: "chapter notes become footnotes",
+      citations: "citations are numbered",
+      drawing: "a drawing could not be included",
+    },
+    latexNotesLead: " In LaTeX: ",
     docxFailed: (title: string, e: string) => `Could not export “${title}” to Word: ${e}`,
     docxImported: (title: string, dropped: number, comments = 0) =>
       `“${title}” imported from Word.` +
@@ -815,8 +838,7 @@ export const en: Messages = {
     name: "Diagram",
     connect: "Connect",
     delete: "Delete shape",
-    noSelection:
-      "Select a shape to edit its values. Double-click a shape to type in it.",
+    noSelection: "Select a shape to edit its values. Double-click a shape to type in it.",
     connectorSelected: "Connector between two shapes",
     multipleTitle: (n: number) => `${n} shapes`,
     groupTitle: (n: number) => `group of ${n} shapes`,
@@ -903,7 +925,13 @@ export const en: Messages = {
     kinds: { rect: "Rectangle", line: "Line", connector: "Connector" },
     palette: "Shapes",
     statics: "Statics",
-    libraries: { statics: "Statics", dynamics: "Dynamics", electrical: "Electrical", control: "Control", thermo: "Thermodynamics" },
+    libraries: {
+      statics: "Statics",
+      dynamics: "Dynamics",
+      electrical: "Electrical",
+      control: "Control",
+      thermo: "Thermodynamics",
+    },
     symbols: {
       "statics.beam": "Beam",
       "statics.pin": "Pin support",
@@ -1035,11 +1063,15 @@ export const en: Messages = {
     // The ordinal index is used only without a custom name — two
     // components of the same kind with no name used to collide on the
     // same bare aria-label ("Resistor" on both).
-    resistorLabel: (name: string, index: number) => (name ? `Resistor ${name}` : `Resistor ${index}`),
+    resistorLabel: (name: string, index: number) =>
+      name ? `Resistor ${name}` : `Resistor ${index}`,
     sourceLabel: (name: string, index: number) => (name ? `Source ${name}` : `Source ${index}`),
-    capacitorLabel: (name: string, index: number) => (name ? `Capacitor ${name}` : `Capacitor ${index}`),
-    inductorLabel: (name: string, index: number) => (name ? `Inductor ${name}` : `Inductor ${index}`),
-    acSourceLabel: (name: string, index: number) => (name ? `AC source ${name}` : `AC source ${index}`),
+    capacitorLabel: (name: string, index: number) =>
+      name ? `Capacitor ${name}` : `Capacitor ${index}`,
+    inductorLabel: (name: string, index: number) =>
+      name ? `Inductor ${name}` : `Inductor ${index}`,
+    acSourceLabel: (name: string, index: number) =>
+      name ? `AC source ${name}` : `AC source ${index}`,
     // No name parameter (unlike the others): ground never has one of its
     // own (tenth porción, ADR-0014 §Diseño) — only the ordinal index tells
     // several of them apart.
@@ -1290,6 +1322,7 @@ export const en: Messages = {
       print: "Print",
       exportPdf: "Export to PDF",
       exportDocx: "Export to Word",
+      exportLatex: "Export to LaTeX",
       importDocx: "Import from Word",
       close: "Close",
       recovery: "Recovery",

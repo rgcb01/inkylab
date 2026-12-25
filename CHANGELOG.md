@@ -4,6 +4,10 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Exportar a LaTeX (ADR-0030).
+  - Archivo › Exportar a LaTeX da un `.zip` con `main.tex` y las figuras, para pdfLaTeX u Overleaf.
+  - Los capítulos, secciones, ecuaciones numeradas, referencias, citas, notas, tablas, cajas, índices, página y pie salen como sus comandos de LaTeX, así que LaTeX los numera solo.
+  - Arreglado: «Exportar imagen» de un diagrama seleccionado ya no incluye las manijas del lienzo ni agranda el recorte.
 - Importar de Word trae los comentarios (ADR-0029): sobre su texto (aunque crucen párrafos), con autor, fecha y si están resueltos; las respuestas se suman al comentario que responden. El aviso dice cuántos llegaron.
 - Word (ADR-0028, sin cambio de esquema).
   - Archivo › Exportar a Word arma un `.docx` en el equipo: títulos, formato, listas, tablas con pie numerado, notas al pie, comentarios de Revisar, página, y encabezado y pie con número de página como campo de Word. Las ecuaciones salen como ecuaciones de Word editables, con su número y acentos (Q̇). Los diagramas, circuitos, cuerpos libres y gráficas salen como imagen PNG; los capítulos, en hoja nueva; las cajas, como recuadro con su encabezado. El aviso dice lo que Word no tiene igual.
