@@ -330,9 +330,10 @@ coordenadas de pantalla.
 - Pruebas: `app/tests/e2e/pagination.spec.ts`; nativo:
   `app/scripts/native-paragraph-lines-check.mjs` (párrafo de 1400 palabras
   repartido en varias hojas, núcleo de layout real de WebView2).
-- **Huérfanas/viudas, el resto**: un párrafo de 3+ líneas que se parte
-  todavía puede dejar 1 sola línea de un lado si la ruptura cae justo en
-  la primera o la última línea — pendiente (ver ROADMAP.md).
+- **Huérfanas/viudas** (ADR-0025, implementado): un párrafo partido deja
+  al menos dos líneas de cada lado o pasa entero (uno de 3 líneas nunca se
+  parte), y un título nunca se queda solo al pie: va con lo que sigue.
+  Pruebas: `app/tests/e2e/widows.spec.ts`.
 
 ## Páginas con formato propio y orientación (ADR-0008, implementadas — primera porción)
 
@@ -411,8 +412,8 @@ Límites conocidos (no se simulan):
   parte** por líneas: empieza en hoja nueva y sobresale por el margen
   inferior. Un párrafo así SÍ se parte por líneas (ver más arriba) desde
   esta porción.
-- Huérfanas/viudas completas (un párrafo de 3+ líneas puede dejar 1 sola
-  línea de un lado) y "conservar con el siguiente" quedan pendientes.
+- ~~Huérfanas/viudas completas y "conservar con el siguiente" para
+  títulos~~ (hecho, ADR-0025).
 - Hojas una debajo de otra; varias hojas lado a lado, pendiente.
 
 ## Tablas con fórmulas (M10, primera porción — implementado)

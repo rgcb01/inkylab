@@ -28,6 +28,7 @@
   import ConfirmCloseDialog from "./ConfirmCloseDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
   import CrossRefDialog from "./CrossRefDialog.svelte";
+  import SpellMenu from "./spellcheck/SpellMenu.svelte";
   import { crossRefDialog } from "./crossRefDialogState.svelte";
   import CitationDialog from "./CitationDialog.svelte";
   import { citationDialog } from "./citationDialogState.svelte";
@@ -390,6 +391,7 @@
 {#if crossRefDialog.editor}
   <CrossRefDialog />
 {/if}
+<SpellMenu />
 {#if citationDialog.editor}
   <CitationDialog />
 {/if}

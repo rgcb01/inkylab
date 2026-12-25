@@ -6,6 +6,19 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-25): viudas, huérfanas y revisión ortográfica
+(ADR-0025).** Sin cambio de esquema (sigue en 24). Verificado:
+`widows.spec.ts` 4/4 (incluye los 40 párrafos iguales de 4 líneas que
+hicieron revertir el intento anterior), `spelling.spec.ts` 9/9 (estable
+en 3 corridas), specs de paginación, cinta y teclas de acceso,
+`svelte-check` 0 errores, eslint limpio, inspección visual de la pestaña
+Revisar y del menú de sugerencias a 1366 px. Arreglado de paso: la causa
+de aquella reversión. Después de un párrafo partido, el relleno de sus
+tramos no se descontaba y los cortes no se estabilizaban (seis pasadas).
+Suite completa 723/729: solo fallan las 6 de galería (sin capturas de referencia Linux, como siempre); la cuarta prueba de viudas se agregó después y pasa 3/3.
+**Siguiente sugerido:** importar y exportar `.docx`, comentarios (pestaña
+Revisar), cajas de Definición y Teorema.
+
 **Última porción (2026-12-25): portada, apéndices y respuestas a
 problemas seleccionados (ADR-0024).** Esquema 23 → 24. Verificado:
 `book-structure.spec.ts` 4/4 (estable en 3 corridas), `project.spec.ts`

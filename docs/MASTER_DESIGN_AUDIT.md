@@ -119,9 +119,8 @@ ya estaba hecho; ver la auditoría de roadmap de esa fecha.)*
 *(actualizado 2026-11-27, continuación)*
 
 1. **Paginación**: ~~encabezados, pies y numeración~~, ~~tablas largas
-   entre hojas~~, ~~párrafos largos por líneas~~ (hecho); falta el resto de
-   líneas huérfanas/viudas (un párrafo de 3+ líneas puede dejar 1 sola
-   línea de un lado; uno de 2 nunca se parte, a propósito).
+   entre hojas~~, ~~párrafos largos por líneas~~, ~~huérfanas/viudas y títulos
+   con lo que sigue~~ (hecho, ADR-0025).
 2. ~~Impresión / PDF básico~~ (hecho).
 3. **Persistencia**: ~~el modelo de proyecto/cuaderno (ADR-0008)~~ (primera
    porción hecha); detección de referencias rotas cuando existan

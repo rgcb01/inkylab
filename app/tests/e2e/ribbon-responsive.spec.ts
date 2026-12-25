@@ -29,6 +29,7 @@ const GROUPS: Record<string, string[]> = {
     "Símbolos",
     "Cómputo",
   ],
+  Revisar: ["Revisión"],
   Vista: ["Paneles", "Zoom", "Apariencia"],
 };
 

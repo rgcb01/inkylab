@@ -486,6 +486,22 @@ export function ribbonTabs(): TabSpec[] {
       ],
     },
     {
+      id: "review",
+      label: m.ribbon.tabs.review,
+      keytip: m.ribbon.keytips.review,
+      groups: [
+        {
+          id: "proofing",
+          label: m.ribbon.groups.proofing,
+          priority: 10,
+          items: [
+            { command: "review.toggleSpelling", size: "large" },
+            { command: "review.nextSpellingError", size: "large" },
+          ],
+        },
+      ],
+    },
+    {
       id: "view",
       label: m.ribbon.tabs.view,
       keytip: m.ribbon.keytips.view,

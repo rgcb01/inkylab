@@ -261,6 +261,10 @@ export type LayoutUnit = {
   /** Notas al pie cuyo número está en esta unidad (ADR-0020), con el alto
       (px sin zoom) que ocupa su texto al pie de la hoja. */
   notes?: (SheetFootnote & { height: number })[];
+  /** Va en la misma hoja que la unidad siguiente (ADR-0025): un título
+      no se queda solo al pie de una hoja, y un párrafo no deja una línea
+      sola al pie (huérfana) ni al principio de la hoja siguiente (viuda). */
+  keepWithNext?: boolean;
 };
 
 export type PageLayout = { breaks: PageBreak[]; pageCount: number; sheets: SheetBox[] };
@@ -272,6 +276,14 @@ const EPS = 0.5;
  * Regla pura de corte. `units` en orden del documento, medidas con los
  * rellenos actuales; `sections[s]` es la geometría de la sección s (la 0,
  * la del documento). Devuelve los rellenos que corresponden y las hojas.
+ *
+ * Viudas, huérfanas y títulos (ADR-0025): una unidad con `keepWithNext`
+ * va en la hoja de la siguiente. Si la siguiente empieza hoja porque no
+ * cabe, el corte se adelanta al principio de la cadena de unidades que
+ * se mantienen juntas (un título y las dos primeras líneas de su párrafo,
+ * por ejemplo) y se vuelve a repartir desde ahí. Nunca se adelanta hasta
+ * la primera unidad de una hoja: una cadena que no cabe en una hoja
+ * entera se parte donde caiga, como antes.
  */
 export function computePageLayout(
   units: LayoutUnit[],
@@ -280,6 +292,45 @@ export function computePageLayout(
   /** Alto de la raya que separa las notas al pie del texto (ADR-0020). */
   footnoteSepPx = 0,
 ): PageLayout {
+  const early = new Set<number>();
+  let result = layoutOnce(units, sections, gapPx, footnoteSepPx, early);
+  // Cada vuelta adelanta al menos un corte; el tope es de seguridad.
+  for (let pass = 0; pass < 50; pass++) {
+    const fix: number[] = [];
+    for (let k = 1; k < units.length; k++) {
+      if (!result.overflowStart[k] || !units[k - 1].keepWithNext) continue;
+      if (result.pageOf[k - 1] === result.pageOf[k]) continue;
+      // Principio de la cadena, en la hoja anterior.
+      let j = k - 1;
+      while (
+        j > 0 &&
+        units[j - 1].keepWithNext &&
+        result.pageOf[j - 1] === result.pageOf[k - 1] &&
+        !result.firstOnPage[j]
+      )
+        j -= 1;
+      if (!result.firstOnPage[j] && !early.has(j)) fix.push(j);
+    }
+    if (!fix.length) break;
+    // De a uno, el primero: adelantarlo mueve todo lo que sigue.
+    early.add(fix[0]);
+    result = layoutOnce(units, sections, gapPx, footnoteSepPx, early);
+  }
+  return { breaks: result.breaks, pageCount: result.pageCount, sheets: result.sheets };
+}
+
+/** Un reparto, con `early`: unidades (por índice) que empiezan hoja si
+    no son ya la primera de la suya. */
+function layoutOnce(
+  units: LayoutUnit[],
+  sections: SheetGeometry[],
+  gapPx: number,
+  footnoteSepPx: number,
+  early: Set<number>,
+): PageLayout & { pageOf: number[]; overflowStart: boolean[]; firstOnPage: boolean[] } {
+  const pageOf: number[] = [];
+  const overflowStart: boolean[] = [];
+  const firstOnPage: boolean[] = [];
   const sheets: SheetBox[] = [];
   const box = (sec: number, top: number, heightsBefore: number): SheetBox => {
     const g = sections[sec] ?? sections[0];
@@ -332,7 +383,7 @@ export function computePageLayout(
   // otra unidad (ver `widgetPad` más abajo).
   const heightByPos = new Map<number, number>();
 
-  for (const u of units) {
+  for (const [index, u] of units.entries()) {
     const sec = u.sec ?? 0;
     const widgetPad = u.widgetPad ?? 0;
     const top = u.top - removed + added - widgetPad;
@@ -374,13 +425,16 @@ export function computePageLayout(
       // hoja, pasan juntos a la siguiente.
       const overflows = bottom > contentBottom(page, notesHere) + EPS;
       const inBottomArea = top > contentBottom(page, notesHere) - EPS;
-      if (u.forced || inBottomArea || (overflows && placed > 0)) {
+      const keep = early.has(index) && placed > 0;
+      if (u.forced || inBottomArea || (overflows && placed > 0) || keep) {
         push(sheets[page].sec);
         page = sheets.length - 1;
         pad = contentTop(page) - top;
         startsPage = true;
+        overflowStart[index] = !u.forced && !keep;
       }
     }
+    firstOnPage[index] = startsPage || placed === 0;
     if (pad > EPS || startsPage) {
       breaks.push({
         pos: u.pos,
@@ -408,6 +462,7 @@ export function computePageLayout(
       added += total - height;
       lastBottom = top + pad + total;
       placed += 1;
+      pageOf[index] = page;
       if (u.notes?.length) {
         noteHeight[page] = (noteHeight[page] ?? 0) + notesHere;
         sheets[page].footnotes.push(...u.notes.map(({ number, html }) => ({ number, html })));
@@ -416,6 +471,7 @@ export function computePageLayout(
     }
     lastBottom = top + pad + height;
     placed += 1;
+    pageOf[index] = page;
     if (u.notes?.length) {
       noteHeight[page] = (noteHeight[page] ?? 0) + notesHere;
       sheets[page].footnotes.push(...u.notes.map(({ number, html }) => ({ number, html })));
@@ -428,7 +484,7 @@ export function computePageLayout(
     last++
   )
     push(sheets[last].sec);
-  return { breaks, pageCount: sheets.length, sheets };
+  return { breaks, pageCount: sheets.length, sheets, pageOf, overflowStart, firstOnPage };
 }
 
 /**
@@ -682,6 +738,8 @@ type Structure = {
     inner?: boolean;
     /** Tramo a dos columnas (ADR-0021). */
     columns?: boolean;
+    /** Un título: va en la hoja de lo que sigue (ADR-0025). */
+    keepNext?: boolean;
   }[];
   /** Nodos de primer nivel con su sección. */
   blocks: { pos: number; sec: number }[];
@@ -750,7 +808,13 @@ function collectStructure(state: EditorState): Structure {
           });
           return;
         }
-        units.push({ pos, forced: false, sec, paragraph: child.type.name === "paragraph" });
+        units.push({
+          pos,
+          forced: false,
+          sec,
+          paragraph: child.type.name === "paragraph",
+          keepNext: child.type.name === "heading" || undefined,
+        });
       });
       return;
     }
@@ -782,6 +846,7 @@ function collectStructure(state: EditorState): Structure {
       paragraph: node.type.name === "paragraph",
       inner: INNER_UNIT_NODES.has(node.type.name) || undefined,
       columns: node.type.name === "columns" || undefined,
+      keepNext: node.type.name === "heading" || undefined,
     });
     // Después de un salto, o de la portada (sola en su hoja, ADR-0024),
     // lo que sigue empieza hoja.
@@ -1061,6 +1126,11 @@ function measureWith(
 ): PageLayout | null {
   const padKey = (pos: number, sub?: number) => `${pos}|${sub ?? 0}`;
   const pads = new Map(breaks.map((b) => [padKey(b.pos, b.sub), b.pad]));
+  const linePads = new Map(
+    breaks
+      .filter((b) => b.line && b.line.index > 0)
+      .map((b) => [`${b.line!.paraPos}#${b.line!.index}`, b.pad]),
+  );
   const units: LayoutUnit[] = [];
   const textWidth = (sec: number) => {
     const g = geos[sec] ?? geos[0];
@@ -1076,27 +1146,34 @@ function measureWith(
       if (lines) {
         const node = view.state.doc.nodeAt(u.pos);
         const paraEnd = node ? u.pos + node.nodeSize - 1 : u.pos;
+        // Rellenos ya aplicados en este párrafo: el de la primera línea
+        // (del nodo) y el de cada tramo en línea, por índice de línea. Las
+        // líneas se miden sobre el clon limpio (sin rellenos, ver el
+        // comentario del módulo), así que cada una se corre por lo que ya
+        // hay encima en el párrafo real, y declara su propio relleno como
+        // cualquier unidad: `computePageLayout` lo descuenta de lo que
+        // sigue (antes no se descontaba y los cortes después de un párrafo
+        // partido no se estabilizaban).
+        let shift = 0;
         lines.forEach((ln, i) => {
           const isFirst = i === 0;
           const pos = isFirst ? u.pos : ln.pos;
           const line: LineInfo = { paraPos: u.pos, paraEnd, index: i, count: lines.length };
+          const pad = isFirst ? (pads.get(padKey(pos)) ?? 0) : (linePads.get(`${u.pos}#${i}`) ?? 0);
           units.push({
             pos,
-            top: (r.top - sc.rect.top + ln.offsetTop) / sc.scale,
-            height: ln.height / sc.scale,
-            // Las líneas (índice > 0) se miden SIEMPRE sobre el clon
-            // limpio (nunca reflejan un relleno ya aplicado — por eso no
-            // oscilan, ver el comentario del módulo): nada que deshacer.
-            // Lo que ya se aplicó antes, EN ESTE MISMO párrafo, lo suma
-            // `added` según avanza este mismo bucle (línea 37 antes que
-            // la 46), no esto. La primera línea sigue la regla normal (es
-            // el propio nodo del párrafo, con su padding-top real si lo
-            // tiene).
-            currentPad: isFirst ? (pads.get(padKey(pos)) ?? 0) : 0,
+            top: (r.top - sc.rect.top) / sc.scale + (ln.offsetTop + shift) / sc.scale,
+            height: ln.height / sc.scale + pad,
+            currentPad: pad,
             forced: isFirst ? u.forced : false,
             sec: u.sec,
             line,
+            // Viudas y huérfanas (ADR-0025): la primera línea va con la
+            // segunda y la penúltima con la última, así que un corte deja
+            // al menos dos líneas a cada lado (o pasa el párrafo entero).
+            keepWithNext: lines.length >= 2 && (i === 0 || i === lines.length - 2),
           });
+          shift += pad * sc.scale;
         });
         continue;
       }
@@ -1188,6 +1265,7 @@ function measureWith(
       sec: u.sec,
       tableHeaderPos: u.tableHeaderPos,
       widgetPad,
+      keepWithNext: u.keepNext,
     });
   }
   assignNotes(units, marks, (note, sec) => meter.height(note, textWidth(sec)));

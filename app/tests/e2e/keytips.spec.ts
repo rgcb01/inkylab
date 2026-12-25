@@ -31,9 +31,9 @@ test("Alt muestra las letras de pestañas, Archivo y acceso rápido; Alt otra ve
   await newDoc(page);
   await page.keyboard.type("Hola");
   await page.keyboard.press("Alt");
-  for (const key of ["A", "I", "N", "D", "R", "M", "V", "1", "2", "3"])
+  for (const key of ["A", "I", "N", "D", "R", "M", "S", "V", "1", "2", "3"])
     await expect(badge(page, key)).toBeVisible();
-  await expect(badges(page)).toHaveCount(10);
+  await expect(badges(page)).toHaveCount(11);
   // El foco no se movió y los nombres accesibles no cambian.
   await expect(editor(page)).toBeFocused();
   await expect(tab(page, "Inicio")).toBeVisible();

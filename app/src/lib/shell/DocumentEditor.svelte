@@ -1251,6 +1251,13 @@
   .editor-slot :global(.tiptap math-field) {
     text-indent: 0;
   }
+  /* Palabra que el diccionario no conoce (ADR-0025): ondulada roja, como
+     en cualquier procesador de textos; de pantalla, no del libro. */
+  .editor-slot :global(.tiptap .spell-error) {
+    text-decoration: underline wavy var(--error-border);
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+  }
   .editor-slot :global(.math-inline-field::part(content)),
   .editor-slot :global(.math-inline-field::part(container)) {
     padding: 0;

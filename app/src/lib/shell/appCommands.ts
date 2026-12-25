@@ -5,6 +5,7 @@ import { shellLayout } from "./shellLayoutState.svelte";
 import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.svelte";
 import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
 import { activeEditorState } from "./activeEditorState.svelte";
+import { spellService } from "./spellcheck/spellService.svelte";
 import { toggleTheme } from "../theme";
 import {
   isPersistenceAvailable,
@@ -1558,6 +1559,29 @@ function registerRibbonRefinementCommands() {
     disabledReason: () => m.answers.listUnavailable,
     execute: () => {
       activeEditorState.editor?.chain().focus().insertAnswerList().run();
+    },
+  });
+  // Revisión ortográfica (ADR-0025).
+  commandRegistry.register({
+    id: "review.toggleSpelling",
+    label: () => m.spelling.toggle,
+    icon: "spelling",
+    description: () => m.spelling.toggleDescription,
+    checked: () => spellService.enabled,
+    execute: () => spellService.setEnabled(!spellService.enabled),
+  });
+  commandRegistry.register({
+    id: "review.nextSpellingError",
+    label: () => m.spelling.next,
+    icon: "nextSpellingError",
+    shortcut: "F7",
+    description: () => m.spelling.nextDescription,
+    isEnabled: () => !!activeEditorState.editor && spellService.enabled,
+    disabledReason: () => (spellService.enabled ? m.common.noDocument : m.spelling.off),
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      if (!editor.commands.nextSpellingError()) notices.reportInfo(m.spelling.none);
     },
   });
   // Notas al final del capítulo (ADR-0022).

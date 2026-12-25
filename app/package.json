@@ -31,6 +31,7 @@
     "@tiptap/pm": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
     "mathlive": "^0.111.4",
+    "nspell": "^2.1.5",
     "phosphor-svelte": "^3.1.1"
   },
   "devDependencies": {

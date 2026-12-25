@@ -27,6 +27,8 @@ import TagIcon from "phosphor-svelte/lib/TagIcon";
 import BookIcon from "phosphor-svelte/lib/BookIcon";
 import BookBookmarkIcon from "phosphor-svelte/lib/BookBookmarkIcon";
 import CheckSquareIcon from "phosphor-svelte/lib/CheckSquareIcon";
+import TextAUnderlineIcon from "phosphor-svelte/lib/TextAUnderlineIcon";
+import ArrowLineRightIcon from "phosphor-svelte/lib/ArrowLineRightIcon";
 import ListChecksIcon from "phosphor-svelte/lib/ListChecksIcon";
 import BookOpenTextIcon from "phosphor-svelte/lib/BookOpenTextIcon";
 import BooksIcon from "phosphor-svelte/lib/BooksIcon";
@@ -165,6 +167,8 @@ export const iconRegistry = {
   newAppendix: BookBookmarkIcon,
   problemAnswer: CheckSquareIcon,
   answerList: ListChecksIcon,
+  spelling: TextAUnderlineIcon,
+  nextSpellingError: ArrowLineRightIcon,
   bibliography: BooksIcon,
   citation: QuotesIcon,
   columns: TextColumnsIcon,

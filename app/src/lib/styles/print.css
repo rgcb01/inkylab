@@ -139,7 +139,8 @@
 
   /* Texto marcado para el índice alfabético (ADR-0023): la marca es de
      pantalla, no del libro impreso. */
-  .index-term {
+  .index-term,
+  .spell-error {
     text-decoration: none !important;
   }
 }

@@ -42,6 +42,7 @@
   import { AnswerList, ProblemAnswer } from "./problemAnswer";
   import { BibEntry, Bibliography, Citation } from "./references";
   import { Columns } from "./columns";
+  import { SpellCheck } from "./spellcheck/SpellCheckExtension";
   import { Pagination, requestRelayout } from "./pagination";
   import { PAGE_GAP_PX } from "./pageFormat";
   import { m } from "$lib/i18n/index.svelte";
@@ -117,6 +118,7 @@
         BibEntry,
         Citation,
         Columns,
+        SpellCheck,
         Pagination.configure({
           format: () => ({
             pageSize: doc.pageSize,
@@ -152,7 +154,9 @@
         },
         // Función: ProseMirror la reevalúa en cada actualización de la vista,
         // así que nunca vuelve a un nombre viejo.
-        attributes: () => ({ "aria-label": m.document.label(doc.title) }),
+        // Sin la revisión del navegador: la de la app (ADR-0025) es la
+        // única, igual en Windows, en la web y al imprimir.
+        attributes: () => ({ "aria-label": m.document.label(doc.title), spellcheck: "false" }),
       },
       onTransaction: ({ editor, transaction }) => {
         if (transaction.docChanged) {

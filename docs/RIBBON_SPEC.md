@@ -107,6 +107,7 @@ español).
 | | Álgebra lineal (7) | Vector, Matriz 2 × 2, Determinante 2 × 2, Vector columna |
 | | Símbolos (6) | Letras griegas (18), Operadores (14): desplegables |
 | | Cómputo (5) | Cálculo (matemática de cómputo, separada de la de presentación) |
+| Revisar (S) | Revisión (10) | Ortografía (alterna; ADR-0025), Siguiente error (F7) |
 | Vista (V) | Paneles (10) | Panel de navegación, Inspector (alternan) |
 | | Zoom (8) | Acercar, Alejar, 100 %, Ajustar al ancho |
 | | Apariencia (5) | Tema claro/oscuro |
@@ -248,7 +249,7 @@ aparecen en la cinta).
 | Barra de título unida visualmente a la cinta | Parcial | Es la barra nativa de Windows (arrastre, acople y botones del sistema intactos, D04). Pintarla con el color del cromo requiere `DwmSetWindowAttribute` (solo Windows 11) desde Rust; queda propuesto, no hecho. |
 | Vista: reglas, cuadrícula, modo concentración, pantalla completa, vistas, ajustar página, galería de papel | Reglas hechas (M05, continuación), sin pestaña propia; el resto no está | Las reglas horizontal/vertical ya son reales (`PageRulers.svelte`, siempre visibles mientras hay un documento abierto — ver DOCUMENT_DESIGN.md §Reglas), pero sin la pestaña Vista todavía no hay dónde poner un botón para ocultarlas ni para el resto de la lista (§10). |
 | Modo táctil | No implementado | Preparado: la densidad vive en tokens (`--control-height-*`) y la escalera de modos; un modo táctil sería otro juego de tokens + otra escalera. |
-| Pestañas Dibujar, Diseño, Ingeniería, Datos, Simulación, Referencias, Revisar | No están | Sin funcionalidad real; contrato en §10. |
+| Pestañas Dibujar, Diseño, Ingeniería, Datos, Simulación | No están (Referencias y Revisar ya existen) | Sin funcionalidad real; contrato en §10. |
 | Rótulo "Normal" en Estilos | "Párrafo" | Es el nombre del comando del registro (mismo en paleta y teclas). |
 | Estado mixto en comandos | No implementado | Ningún comando actual lo necesita. |
 
@@ -297,7 +298,7 @@ Revisar · Vista.
   parámetros, escenarios, resultados, diagnósticos.
 - **Referencias**: citas, bibliografía, tabla de contenido, leyendas,
   numeración de ecuaciones, referencias cruzadas, notas al pie.
-- **Revisar**: ortografía, comentarios, validación del documento,
+- **Revisar**: ~~ortografía~~ (hecho, ADR-0025), comentarios, validación del documento,
   dimensional, diagnósticos científicos, validación de publicación.
 - **Vista (ampliación)**: galería de papel (blanco, papel, marfil, rayado,
   cuadrícula de ingeniería, puntos, logarítmico) con geometría CSS/SVG
