@@ -2,6 +2,12 @@ import mammoth from "mammoth";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { isPortableImage } from "../portableImage";
 import { extractEquations, MATH_TOKEN } from "./ommlToLatex";
+import {
+  applyCommentTokens,
+  markCommentRanges,
+  readComments,
+  type WordComment,
+} from "./wordComments";
 
 /**
  * Importar de Word (`.docx`, ADR-0028).
@@ -17,6 +23,8 @@ export type DocxImport = {
   html: string;
   /** Imágenes que no se pudieron traer (EMF, GIF, demasiado grandes). */
   droppedImages: number;
+  /** Comentarios de Word traídos (ADR-0029). */
+  comments: number;
 };
 
 /** Subrayado, tachado y título de Word, que Mammoth deja fuera por defecto. */
@@ -28,16 +36,22 @@ const STYLE_MAP = [
 ];
 
 export async function docxToHtml(bytes: ArrayBuffer): Promise<DocxImport> {
-  // Las ecuaciones de Word (que Mammoth no lee) se sacan antes como LaTeX.
+  // Lo que Mammoth no lee se saca antes: las ecuaciones de Word como
+  // LaTeX y los comentarios como fichas de texto donde empiezan y acaban.
   let input = bytes;
   let equations: string[] = [];
+  let comments = new Map<string, WordComment>();
   const files = unzipSync(new Uint8Array(bytes));
   const main = files["word/document.xml"];
   if (main) {
     const extracted = extractEquations(strFromU8(main));
     equations = extracted.equations;
-    if (equations.length) {
-      files["word/document.xml"] = strToU8(extracted.xml);
+    let xml = extracted.xml;
+    const text = (name: string) => (files[name] ? strFromU8(files[name]) : undefined);
+    comments = readComments(text("word/comments.xml"), text("word/commentsExtended.xml"));
+    if (comments.size) xml = markCommentRanges(xml, new Set(comments.keys()));
+    if (equations.length || comments.size) {
+      files["word/document.xml"] = strToU8(xml);
       const zipped = zipSync(files);
       input = zipped.buffer.slice(
         zipped.byteOffset,
@@ -46,11 +60,15 @@ export async function docxToHtml(bytes: ArrayBuffer): Promise<DocxImport> {
     }
   }
   const result = await mammoth.convertToHtml({ arrayBuffer: input }, { styleMap: STYLE_MAP });
-  return adaptHtml(result.value, equations);
+  return adaptHtml(result.value, equations, comments);
 }
 
 /** Del HTML de Mammoth al del editor. */
-export function adaptHtml(html: string, equations: string[] = []): DocxImport {
+export function adaptHtml(
+  html: string,
+  equations: string[] = [],
+  comments: Map<string, WordComment> = new Map(),
+): DocxImport {
   const template = document.createElement("template");
   template.innerHTML = html;
   const root = template.content;
@@ -63,13 +81,17 @@ export function adaptHtml(html: string, equations: string[] = []): DocxImport {
   // ecuación en bloque; dentro del texto, en línea.
   const mathBlock = /^⟦EQ(\d+)⟧\s*(\(\s*[\w.\-–]{1,12}\s*\))?$/;
   for (const p of root.querySelectorAll("p")) {
-    const match = mathBlock.exec((p.textContent ?? "").trim());
+    // Sin las fichas de comentario: una ecuación comentada sigue sola.
+    const match = mathBlock.exec((p.textContent ?? "").replace(/⟦C[SE]:\d+⟧/g, "").trim());
     if (!match || equations[Number(match[1])] === undefined) continue;
     const div = d.createElement("div");
     div.setAttribute("data-math-block", "");
     div.setAttribute("data-latex", equations[Number(match[1])]);
     if (match[2]) div.setAttribute("data-numbered", "true");
     p.replaceWith(div);
+    // Las fichas de comentario del párrafo quedan junto a la ecuación.
+    const tokens = (p.textContent ?? "").match(/⟦C[SE]:\d+⟧/g);
+    if (tokens) div.after(d.createTextNode(tokens.join("")));
   }
   const walker = d.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
@@ -154,7 +176,10 @@ export function adaptHtml(html: string, equations: string[] = []): DocxImport {
     h.replaceWith(h3);
   }
 
+  // Comentarios de Word (ADR-0029): al final, con el texto ya en su sitio.
+  const commentCount = applyCommentTokens(root, comments);
+
   const out = d.createElement("div");
   out.appendChild(root);
-  return { html: out.innerHTML || "<p></p>", droppedImages };
+  return { html: out.innerHTML || "<p></p>", droppedImages, comments: commentCount };
 }

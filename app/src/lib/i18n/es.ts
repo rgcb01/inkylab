@@ -580,8 +580,11 @@ export const es = {
     pdfFailed: (title: string, e: string) => `No se pudo exportar «${title}» a PDF: ${e}`,
     docxExported: (title: string, notes: string) => `«${title}» exportado a Word.${notes}`,
     docxFailed: (title: string, e: string) => `No se pudo exportar «${title}» a Word: ${e}`,
-    docxImported: (title: string, dropped: number) =>
+    docxImported: (title: string, dropped: number, comments = 0) =>
       `«${title}» importado de Word.` +
+      (comments
+        ? ` ${comments === 1 ? "Un comentario" : `${comments} comentarios`} (panel de navegación).`
+        : "") +
       (dropped
         ? ` ${dropped === 1 ? "Una imagen no se pudo traer" : `${dropped} imágenes no se pudieron traer`} (formato que el editor no guarda, como EMF o GIF).`
         : ""),

@@ -1176,12 +1176,12 @@ function registerWordCommands() {
       busy = true;
       try {
         const { docxToHtml } = await import("./docx/docxImport");
-        const { html, droppedImages } = await docxToHtml(picked.bytes);
+        const { html, droppedImages, comments } = await docxToHtml(picked.bytes);
         const doc = workspace.newDocument({ content: html });
         doc.title = titleFromFileName(picked.name);
         // Hay que guardarlo: todavía no tiene archivo propio.
         doc.dirty = true;
-        notices.reportInfo(m.notice.docxImported(doc.title, droppedImages));
+        notices.reportInfo(m.notice.docxImported(doc.title, droppedImages, comments));
       } catch (e) {
         notices.reportError(m.notice.docxImportFailed(picked.name, describeError(e)));
       } finally {

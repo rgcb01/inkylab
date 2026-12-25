@@ -573,8 +573,11 @@ export const en: Messages = {
     pdfFailed: (title: string, e: string) => `Could not export “${title}” to PDF: ${e}`,
     docxExported: (title: string, notes: string) => `“${title}” exported to Word.${notes}`,
     docxFailed: (title: string, e: string) => `Could not export “${title}” to Word: ${e}`,
-    docxImported: (title: string, dropped: number) =>
+    docxImported: (title: string, dropped: number, comments = 0) =>
       `“${title}” imported from Word.` +
+      (comments
+        ? ` ${comments === 1 ? "One comment" : `${comments} comments`} (navigation pane).`
+        : "") +
       (dropped
         ? ` ${dropped === 1 ? "One image could not be brought in" : `${dropped} images could not be brought in`} (a format the editor does not store, such as EMF or GIF).`
         : ""),

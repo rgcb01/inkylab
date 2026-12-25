@@ -90,9 +90,9 @@ editor.
 - `@types/node` llega como dependencia de `docx`; `vite.config.js` ya no
   necesita su `@ts-expect-error`.
 - Límites conocidos:
-  - Al importar no se traen los comentarios de Word, ni el control de
-    cambios, ni los estilos propios del documento (solo títulos y
-    formato).
+  - Al importar no se traen el control de cambios ni los estilos propios
+    del documento (solo títulos y formato). Los comentarios sí, desde
+    ADR-0029.
   - Los diagramas van como imagen: en Word no se editan como diagrama.
   - El encabezado de Word no distingue el principio en romanos.
   - No se probó con Microsoft Word en sí (no hay en este equipo). Se

@@ -5,6 +5,9 @@ import { join } from "node:path";
 import JSZip from "jszip";
 import mammoth from "mammoth";
 import {
+  CommentRangeEnd,
+  CommentRangeStart,
+  CommentReference,
   Document,
   Math as DocxMath,
   MathFraction,
@@ -303,6 +306,10 @@ test("ida y vuelta: lo exportado se vuelve a importar igual", async ({ page }) =
     "1 Ver Çengel, cap. 2.",
   );
   await expect(editor(page).locator("img[data-ink-image]")).toHaveCount(1);
+  // El comentario vuelve sobre su texto, con su autor.
+  await expect(editor(page).locator(".comment-mark")).toHaveText("la presión");
+  await expect(page.locator(".comment-list .comment-text")).toHaveText("¿Unidades?");
+  await expect(page.locator(".comment-list .comment-author")).toHaveText("Ana");
 });
 
 test("ida y vuelta de ecuaciones: vuelven como ecuaciones del editor, con su número", async ({
@@ -337,6 +344,89 @@ test("ida y vuelta de ecuaciones: vuelven como ecuaciones del editor, con su nú
   // no un texto suelto.
   await expect(editor(page).locator(".numbered-equation")).toHaveCount(1);
   await expect(editor(page).getByText("(1)", { exact: true })).toHaveCount(0);
+});
+
+test("importar de Word trae los comentarios: rango, autor, fecha, resuelto y respuestas", async ({
+  page,
+}) => {
+  const file = new Document({
+    comments: {
+      children: [
+        {
+          id: 0,
+          author: "Ana",
+          date: new Date("2026-12-20T10:00:00Z"),
+          children: [new Paragraph("¿Definir antes?")],
+        },
+        {
+          id: 1,
+          author: "Luis",
+          date: new Date("2026-12-21T10:00:00Z"),
+          resolved: true,
+          children: [new Paragraph("Listo")],
+        },
+        {
+          id: 2,
+          author: "Luis",
+          date: new Date("2026-12-22T10:00:00Z"),
+          parentId: 0,
+          children: [new Paragraph("Sí, en el capítulo 1")],
+        },
+      ],
+    },
+    sections: [
+      {
+        children: [
+          new Paragraph({
+            children: [
+              new TextRun("La "),
+              new CommentRangeStart(0),
+              new TextRun({ text: "entalpía", bold: true }),
+              new CommentRangeEnd(0),
+              new TextRun({ children: [new CommentReference(0)] }),
+              new TextRun(" importa. Inicio "),
+              new CommentRangeStart(1),
+              new TextRun("del rango"),
+            ],
+          }),
+          new Paragraph({
+            children: [
+              new TextRun("que sigue"),
+              new CommentRangeEnd(1),
+              new TextRun({ children: [new CommentReference(1)] }),
+              new TextRun(" y fin."),
+            ],
+          }),
+        ],
+      },
+    ],
+  });
+  const path = join(dir, "Comentado.docx");
+  writeFileSync(path, await Packer.toBuffer(file));
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await importWord(page, path);
+  await expect(page.getByText(/2 comentarios/)).toBeVisible();
+
+  const marks = editor(page).locator(".comment-mark");
+  // «entalpía» y el que cruza dos párrafos (un tramo en cada uno).
+  await expect(marks).toHaveCount(3);
+  await expect(marks.first()).toHaveText("entalpía");
+  await expect(editor(page).locator("strong")).toHaveText("entalpía");
+  await expect(editor(page).locator(".comment-resolved")).toHaveText(["del rango", "que sigue"]);
+  const list = page.locator(".comment-list li");
+  await expect(list).toHaveCount(2);
+  // La respuesta queda dentro del comentario que responde.
+  await expect(list.first().locator(".comment-text")).toHaveText(
+    "¿Definir antes? — Luis: Sí, en el capítulo 1",
+  );
+  await expect(list.first().locator(".comment-author")).toHaveText("Ana");
+  await expect(list.nth(1).locator(".comment-author")).toHaveText("Luis · Resuelto");
+  // El texto queda igual (sin fichas).
+  await expect(editor(page).locator("p").first()).toHaveText(
+    "La entalpía importa. Inicio del rango",
+  );
+  await expect(editor(page)).not.toContainText("⟦");
 });
 
 test("un archivo que no es .docx avisa sin abrir nada", async ({ page }) => {
