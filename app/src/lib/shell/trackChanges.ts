@@ -1,0 +1,477 @@
+import { Extension, Mark, mergeAttributes } from "@tiptap/core";
+import { Fragment, Slice, type Mark as PMMark, type Node as PMNode } from "@tiptap/pm/model";
+import {
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type EditorState,
+  type Transaction,
+} from "@tiptap/pm/state";
+import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
+import { isHistoryTransaction } from "@tiptap/pm/history";
+import type { EditorView } from "@tiptap/pm/view";
+import { newId } from "./uniqueIds";
+import { m } from "../i18n/index.svelte";
+
+/**
+ * Control de cambios (ADR-0031), como el de Word: con el seguimiento
+ * activado, lo que se escribe queda marcado como insertado y lo que se
+ * borra no se quita, queda tachado como eliminado. Cada cambio lleva su
+ * autor y su fecha. Después se acepta o se rechaza (Revisar › Cambios).
+ *
+ * Son dos marcas sobre el texto, `insertion` y `deletion`, que se guardan
+ * con el documento. El seguimiento lo hace un `appendTransaction`: mira
+ * cada paso que reemplaza texto y, en la misma transacción para el
+ * historial (un solo Deshacer), marca lo insertado y vuelve a poner lo
+ * borrado con la marca de eliminado. Borrar lo que uno mismo insertó sí
+ * lo quita, como en Word.
+ *
+ * No se siguen los cambios de estructura sin texto (unir o partir
+ * párrafos) ni los de bloques enteros (tablas, diagramas, ecuaciones en
+ * bloque): esos se hacen sin marca.
+ */
+
+export type ChangeKind = "insertion" | "deletion";
+
+export type ChangeInfo = {
+  id: string;
+  kind: ChangeKind;
+  author: string;
+  date: string;
+  from: number;
+  to: number;
+  /** El texto del cambio (para la lista y el aviso). */
+  text: string;
+};
+
+/** Meta de las transacciones que no se siguen (aceptar, rechazar, cargar). */
+export const SKIP_TRACKING = "trackChanges.skip";
+
+const trackKey = new PluginKey<{ on: boolean }>("trackChanges");
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    trackChanges: {
+      /** Activa o desactiva el seguimiento de cambios de este documento. */
+      setTrackChanges: (on: boolean) => ReturnType;
+    };
+  }
+}
+
+function changeMark(kind: ChangeKind, tag: "ins" | "del") {
+  return Mark.create({
+    name: kind,
+    inclusive: false,
+    excludes: "insertion deletion",
+    spanning: true,
+
+    addAttributes() {
+      const attr = (name: string, html: string, max: number) => ({
+        default: "",
+        parseHTML: (el: HTMLElement) => (el.getAttribute(html) ?? "").slice(0, max),
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs[name] ? { [html]: String(attrs[name]) } : {},
+      });
+      return {
+        id: {
+          default: null,
+          parseHTML: (el: HTMLElement) => el.getAttribute("data-change-id"),
+          renderHTML: (attrs: Record<string, unknown>) => ({
+            "data-change-id": String(attrs.id ?? ""),
+          }),
+        },
+        author: attr("author", "data-change-author", 200),
+        date: attr("date", "data-change-date", 40),
+        // Solo mientras se arma un borrado (ver `track`); no se guarda.
+        pending: { default: false, rendered: false, parseHTML: () => false },
+      };
+    },
+
+    parseHTML() {
+      return [{ tag: `${tag}[data-change-id]` }];
+    },
+
+    renderHTML({ mark, HTMLAttributes }) {
+      // Al pasar el ratón: quién y cuándo.
+      const date = Date.parse(String(mark.attrs.date ?? ""));
+      const when = Number.isNaN(date) ? "" : new Date(date).toLocaleString();
+      const author = String(mark.attrs.author ?? "") || "?";
+      const title =
+        kind === "insertion" ? m.changes.inserted(author, when) : m.changes.deleted(author, when);
+      return ["span", mergeAttributes({ class: `change-${tag}`, title }, HTMLAttributes), 0];
+    },
+  });
+}
+
+/** Lo insertado con el seguimiento activo: subrayado y de color. */
+export const Insertion = changeMark("insertion", "ins").extend({
+  parseHTML() {
+    // Antes que el subrayado y el tachado, que también leen `ins`/`del`.
+    return [
+      { tag: "ins[data-change-id]", priority: 60 },
+      { tag: "span.change-ins[data-change-id]", priority: 60 },
+    ];
+  },
+});
+
+/** Lo eliminado con el seguimiento activo: tachado, sigue en el texto
+    hasta que se acepta. */
+export const Deletion = changeMark("deletion", "del").extend({
+  parseHTML() {
+    return [
+      { tag: "del[data-change-id]", priority: 60 },
+      { tag: "span.change-del[data-change-id]", priority: 60 },
+    ];
+  },
+});
+
+export type TrackChangesOptions = {
+  /** Nombre con el que se firman los cambios (el de los comentarios). */
+  author: () => string;
+};
+
+export const TrackChanges = Extension.create<TrackChangesOptions>({
+  name: "trackChanges",
+
+  addOptions() {
+    return { author: () => "" };
+  },
+
+  addCommands() {
+    return {
+      setTrackChanges:
+        (on: boolean) =>
+        ({ tr, dispatch }) => {
+          if (dispatch) tr.setMeta(trackKey, on).setMeta("addToHistory", false);
+          return true;
+        },
+    };
+  },
+
+  addProseMirrorPlugins() {
+    const author = this.options.author;
+    return [
+      new Plugin({
+        key: trackKey,
+        state: {
+          init: () => ({ on: false }),
+          apply(tr, value) {
+            const meta = tr.getMeta(trackKey);
+            return typeof meta === "boolean" ? { on: meta } : value;
+          },
+        },
+        props: {
+          // Con el seguimiento activo, lo pegado entra como inserción: sin
+          // las marcas que traía (ni su texto eliminado). Sin él, se pega
+          // tal cual, con sus cambios.
+          transformPasted: (slice, view) =>
+            isTracking(view.state) ? stripChangeMarks(slice) : slice,
+        },
+        appendTransaction(trs, oldState, newState) {
+          if (!trackKey.getState(newState)?.on) return null;
+          return track(trs, oldState, newState, author() || "?");
+        },
+      }),
+    ];
+  },
+});
+
+export function isTracking(state: EditorState): boolean {
+  return !!trackKey.getState(state)?.on;
+}
+
+// ─── Seguimiento ──────────────────────────────────────────────────────────
+
+function track(
+  trs: readonly Transaction[],
+  oldState: EditorState,
+  newState: EditorState,
+  author: string,
+): Transaction | null {
+  const { insertion, deletion } = newState.schema.marks;
+  if (!insertion || !deletion) return null;
+  const atr = newState.tr;
+  const date = new Date().toISOString();
+  let caret: { pos: number; end: number; backward: boolean } | null = null;
+  const before = oldState.selection;
+
+  trs.forEach((tr, k) => {
+    if (
+      !tr.docChanged ||
+      tr.getMeta(SKIP_TRACKING) ||
+      tr.getMeta("appendedTransaction") ||
+      isHistoryTransaction(tr)
+    )
+      return;
+    // Lo que pasa después de este paso: el resto de esta transacción, las
+    // que siguen y lo que este seguimiento ya hizo.
+    const rest = new Mapping();
+    for (const later of trs.slice(k + 1)) rest.appendMapping(later.mapping);
+    const replaceSteps = tr.steps.filter((s) => s instanceof ReplaceStep).length;
+    tr.steps.forEach((step, i) => {
+      if (!(step instanceof ReplaceStep)) return;
+      const { from, to } = step as unknown as { from: number; to: number };
+      const inserted = step.slice.size;
+      const toFinal = (pos: number, assoc: number) =>
+        atr.mapping.map(rest.map(tr.mapping.slice(i + 1).map(pos, assoc), assoc), assoc);
+
+      // Lo insertado: con la marca (siguiendo el cambio de al lado si es
+      // del mismo autor, para que escribir una palabra sea un cambio).
+      if (inserted > 0) {
+        const a = toFinal(from, 1);
+        const b = toFinal(from + inserted, -1);
+        if (b > a && hasInline(atr.doc, a, b)) {
+          const attrs = neighbourAttrs(atr.doc, a, b, "insertion", author) ?? {
+            id: newId(),
+            author,
+            date,
+          };
+          atr.addMark(a, b, insertion.create(attrs));
+        }
+      }
+
+      // Lo borrado vuelve, tachado (menos lo que uno mismo insertó).
+      if (to > from) {
+        const removed = tr.docs[i].slice(from, to);
+        const kept = keepDeleted(removed.content, insertion, deletion);
+        if (!kept || !fragmentHasInline(kept)) return;
+        const slice = new Slice(kept, removed.openStart, removed.openEnd);
+        const at = toFinal(from, -1);
+        const sizeBefore = atr.doc.content.size;
+        atr.replace(at, at, slice);
+        const end = at + (atr.doc.content.size - sizeBefore);
+        const attrs = neighbourAttrs(atr.doc, at, end, "deletion", author) ?? {
+          id: newId(),
+          author,
+          date,
+        };
+        // Lo nuevo de este borrado lleva la marca de este cambio; lo que
+        // ya estaba eliminado conserva la suya.
+        atr.doc.nodesBetween(at, end, (node, pos) => {
+          if (!node.isInline) return true;
+          if (node.marks.some((mk) => mk.type === deletion && mk.attrs.pending)) {
+            const s = Math.max(pos, at);
+            const e = Math.min(pos + node.nodeSize, end);
+            atr.addMark(s, e, deletion.create(attrs));
+          }
+          return false;
+        });
+        if (inserted === 0 && replaceSteps === 1 && trs.length === 1) {
+          caret = { pos: at, end, backward: before.empty && before.head === to };
+        }
+      }
+    });
+  });
+
+  if (!atr.docChanged) return null;
+  if (caret) {
+    const c = caret as { pos: number; end: number; backward: boolean };
+    // Retroceso: el cursor queda antes de lo tachado; Supr: después.
+    atr.setSelection(TextSelection.create(atr.doc, c.backward ? c.pos : c.end));
+  }
+  return atr;
+}
+
+/** Marca provisional: «eliminado en este paso» (se cambia enseguida por
+    la marca con autor e id). */
+const PENDING = { id: "", author: "", date: "", pending: true };
+
+/** El contenido borrado que vuelve: sin lo insertado (se va de verdad) y
+    sin bloques enteros sin texto (diagramas, tablas: se borran). */
+function keepDeleted(
+  fragment: Fragment,
+  insertion: PMMark["type"],
+  deletion: PMMark["type"],
+): Fragment | null {
+  const out: PMNode[] = [];
+  fragment.forEach((node) => {
+    if (node.isInline) {
+      if (node.marks.some((mk) => mk.type === insertion)) return;
+      if (node.marks.some((mk) => mk.type === deletion)) out.push(node);
+      else out.push(node.mark(deletion.create(PENDING).addToSet(node.marks)));
+      return;
+    }
+    if (node.isLeaf || (node.isAtom && !node.isTextblock)) return;
+    const inner = keepDeleted(node.content, insertion, deletion);
+    out.push(node.copy(inner ?? Fragment.empty));
+  });
+  return Fragment.from(out);
+}
+
+function fragmentHasInline(fragment: Fragment): boolean {
+  let found = false;
+  fragment.descendants((node) => {
+    if (found) return false;
+    if (node.isInline) found = true;
+    return !found;
+  });
+  return found;
+}
+
+function hasInline(doc: PMNode, from: number, to: number): boolean {
+  let found = false;
+  doc.nodesBetween(from, to, (node) => {
+    if (found) return false;
+    if (node.isInline) found = true;
+    return !found;
+  });
+  return found;
+}
+
+/** Los datos del cambio pegado a [from, to] del mismo tipo y autor. */
+function neighbourAttrs(
+  doc: PMNode,
+  from: number,
+  to: number,
+  kind: ChangeKind,
+  author: string,
+): { id: string; author: string; date: string } | null {
+  const near = [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter];
+  for (const node of near) {
+    const mk = node?.marks.find(
+      (x) => x.type.name === kind && !x.attrs.pending && x.attrs.author === author,
+    );
+    if (mk) return { id: String(mk.attrs.id), author, date: String(mk.attrs.date ?? "") };
+  }
+  return null;
+}
+
+// ─── Lista, aceptar y rechazar ────────────────────────────────────────────
+
+/** Todos los cambios del documento, en orden de aparición. */
+export function listChanges(doc: PMNode): ChangeInfo[] {
+  const byId = new Map<string, ChangeInfo>();
+  doc.descendants((node, pos) => {
+    if (!node.isInline) return true;
+    for (const mk of node.marks) {
+      const kind = mk.type.name;
+      if (kind !== "insertion" && kind !== "deletion") continue;
+      const id = String(mk.attrs.id ?? "");
+      if (!id) continue;
+      const end = pos + node.nodeSize;
+      const text = node.isText ? (node.text ?? "") : "\uFFFC";
+      const found = byId.get(`${kind}:${id}`);
+      if (found) {
+        found.to = Math.max(found.to, end);
+        found.text += text;
+      } else {
+        byId.set(`${kind}:${id}`, {
+          id,
+          kind,
+          author: String(mk.attrs.author ?? ""),
+          date: String(mk.attrs.date ?? ""),
+          from: pos,
+          to: end,
+          text,
+        });
+      }
+    }
+    return true;
+  });
+  return [...byId.values()].sort((a, b) => a.from - b.from);
+}
+
+/** El cambio donde está el cursor (o el primero de la selección). */
+export function changeAt(state: EditorState): ChangeInfo | null {
+  const { from, to, $from, empty } = state.selection;
+  // Atajo (en cada tecla): sin una marca de cambio junto al cursor no hace
+  // falta recorrer el documento.
+  const near = [...($from.nodeAfter?.marks ?? []), ...($from.nodeBefore?.marks ?? [])];
+  const isChange = (mk: PMMark) => mk.type.name === "insertion" || mk.type.name === "deletion";
+  if (empty && !near.some(isChange)) return null;
+  const all = listChanges(state.doc);
+  return (
+    all.find((c) => (from === to ? c.from <= from && from <= c.to : c.from < to && from < c.to)) ??
+    null
+  );
+}
+
+/** El cambio siguiente (o anterior) al cursor, dando la vuelta. */
+export function neighbourChange(state: EditorState, dir: 1 | -1): ChangeInfo | null {
+  const all = listChanges(state.doc);
+  if (!all.length) return null;
+  const { from, to } = state.selection;
+  if (dir === 1) return all.find((c) => c.from >= to && c.from !== from) ?? all[0];
+  return [...all].reverse().find((c) => c.from < from) ?? all[all.length - 1];
+}
+
+/** Lleva el cursor al cambio (lo selecciona). */
+export function selectChange(view: EditorView, c: Pick<ChangeInfo, "from" | "to">) {
+  view.dispatch(
+    view.state.tr.setSelection(TextSelection.create(view.state.doc, c.from, c.to)).scrollIntoView(),
+  );
+}
+
+/**
+ * Acepta o rechaza los cambios dados (todos si no se dan). Aceptar una
+ * inserción o rechazar una eliminación quita la marca; aceptar una
+ * eliminación o rechazar una inserción quita el texto. Un solo Deshacer.
+ */
+export function resolveChanges(
+  view: EditorView,
+  accept: boolean,
+  only?: Pick<ChangeInfo, "id" | "kind">[],
+): number {
+  const { state } = view;
+  const wanted = only ? new Set(only.map((c) => `${c.kind}:${c.id}`)) : null;
+  const removeText: { from: number; to: number; key: string }[] = [];
+  const unmark: { from: number; to: number; mark: PMMark }[] = [];
+  const ids = new Set<string>();
+  state.doc.descendants((node, pos) => {
+    if (!node.isInline) return true;
+    for (const mk of node.marks) {
+      const kind = mk.type.name;
+      if (kind !== "insertion" && kind !== "deletion") continue;
+      const key = `${kind}:${String(mk.attrs.id)}`;
+      if (wanted && !wanted.has(key)) continue;
+      ids.add(key);
+      const range = { from: pos, to: pos + node.nodeSize };
+      if ((kind === "insertion") === accept) unmark.push({ ...range, mark: mk });
+      else removeText.push({ ...range, key });
+    }
+    return true;
+  });
+  if (!ids.size) return 0;
+  const tr = state.tr.setMeta(SKIP_TRACKING, true);
+  for (const u of unmark) tr.removeMark(u.from, u.to, u.mark);
+  for (const r of joinAcrossBlocks(state.doc, removeText).sort((a, b) => b.from - a.from))
+    tr.delete(r.from, r.to);
+  view.dispatch(tr.scrollIntoView());
+  return ids.size;
+}
+
+/**
+ * Los tramos de un mismo cambio separados solo por el límite entre dos
+ * párrafos se quitan juntos: así, aceptar un borrado que cruzaba párrafos
+ * los vuelve a unir, como en Word.
+ */
+function joinAcrossBlocks(
+  doc: PMNode,
+  ranges: { from: number; to: number; key: string }[],
+): { from: number; to: number }[] {
+  const sorted = [...ranges].sort((a, b) => a.from - b.from);
+  const out: { from: number; to: number; key: string }[] = [];
+  for (const r of sorted) {
+    const last = out.at(-1);
+    if (last && last.key === r.key && r.from >= last.to && !hasInline(doc, last.to, r.from)) {
+      last.to = Math.max(last.to, r.to);
+    } else out.push({ ...r });
+  }
+  return out;
+}
+
+/** Lo pegado con el seguimiento activo: el texto final, sin marcas de
+    cambio (enseguida se marca entero como insertado). */
+export function stripChangeMarks(slice: Slice): Slice {
+  const strip = (fragment: Fragment): Fragment => {
+    const out: PMNode[] = [];
+    fragment.forEach((node) => {
+      if (node.isInline) {
+        if (node.marks.some((mk) => mk.type.name === "deletion")) return;
+        out.push(node.mark(node.marks.filter((mk) => mk.type.name !== "insertion")));
+      } else out.push(node.copy(strip(node.content)));
+    });
+    return Fragment.from(out);
+  };
+  return new Slice(strip(slice.content), slice.openStart, slice.openEnd);
+}

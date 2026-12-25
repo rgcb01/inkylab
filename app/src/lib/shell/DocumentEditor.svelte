@@ -1272,6 +1272,17 @@
   .editor-slot :global(.tiptap .comment-active) {
     background: var(--comment-mark-active-bg);
   }
+  /* Control de cambios (ADR-0031): insertado subrayado y de color;
+     eliminado tachado. Se imprime igual, como el marcado de Word. */
+  .editor-slot :global(.tiptap .change-ins) {
+    color: var(--change-ins-fg);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+  .editor-slot :global(.tiptap .change-del) {
+    color: var(--change-del-fg);
+    text-decoration: line-through;
+  }
   /* Palabra que el diccionario no conoce (ADR-0025): ondulada roja, como
      en cualquier procesador de textos; de pantalla, no del libro. */
   .editor-slot :global(.tiptap .spell-error) {

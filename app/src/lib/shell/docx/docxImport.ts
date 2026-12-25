@@ -4,8 +4,10 @@ import { isPortableImage } from "../portableImage";
 import { extractEquations, MATH_TOKEN } from "./ommlToLatex";
 import {
   applyCommentTokens,
+  markChangeRanges,
   markCommentRanges,
   readComments,
+  type WordChange,
   type WordComment,
 } from "./wordComments";
 
@@ -25,6 +27,8 @@ export type DocxImport = {
   droppedImages: number;
   /** Comentarios de Word traídos (ADR-0029). */
   comments: number;
+  /** Cambios marcados de Word traídos (ADR-0031). */
+  changes: number;
 };
 
 /** Subrayado, tachado y título de Word, que Mammoth deja fuera por defecto. */
@@ -41,6 +45,7 @@ export async function docxToHtml(bytes: ArrayBuffer): Promise<DocxImport> {
   let input = bytes;
   let equations: string[] = [];
   let comments = new Map<string, WordComment>();
+  let changes = new Map<string, WordChange>();
   const files = unzipSync(new Uint8Array(bytes));
   const main = files["word/document.xml"];
   if (main) {
@@ -50,7 +55,12 @@ export async function docxToHtml(bytes: ArrayBuffer): Promise<DocxImport> {
     const text = (name: string) => (files[name] ? strFromU8(files[name]) : undefined);
     comments = readComments(text("word/comments.xml"), text("word/commentsExtended.xml"));
     if (comments.size) xml = markCommentRanges(xml, new Set(comments.keys()));
-    if (equations.length || comments.size) {
+    if (/<w:(ins|del)\b/.test(xml)) {
+      const marked = markChangeRanges(xml);
+      xml = marked.xml;
+      changes = marked.changes;
+    }
+    if (equations.length || comments.size || changes.size) {
       files["word/document.xml"] = strToU8(xml);
       const zipped = zipSync(files);
       input = zipped.buffer.slice(
@@ -60,7 +70,7 @@ export async function docxToHtml(bytes: ArrayBuffer): Promise<DocxImport> {
     }
   }
   const result = await mammoth.convertToHtml({ arrayBuffer: input }, { styleMap: STYLE_MAP });
-  return adaptHtml(result.value, equations, comments);
+  return adaptHtml(result.value, equations, comments, changes);
 }
 
 /** Del HTML de Mammoth al del editor. */
@@ -68,6 +78,7 @@ export function adaptHtml(
   html: string,
   equations: string[] = [],
   comments: Map<string, WordComment> = new Map(),
+  changes: Map<string, WordChange> = new Map(),
 ): DocxImport {
   const template = document.createElement("template");
   template.innerHTML = html;
@@ -82,7 +93,7 @@ export function adaptHtml(
   const mathBlock = /^⟦EQ(\d+)⟧\s*(\(\s*[\w.\-–]{1,12}\s*\))?$/;
   for (const p of root.querySelectorAll("p")) {
     // Sin las fichas de comentario: una ecuación comentada sigue sola.
-    const match = mathBlock.exec((p.textContent ?? "").replace(/⟦C[SE]:\d+⟧/g, "").trim());
+    const match = mathBlock.exec((p.textContent ?? "").replace(/⟦[CID][SE]:\d+⟧/g, "").trim());
     if (!match || equations[Number(match[1])] === undefined) continue;
     const div = d.createElement("div");
     div.setAttribute("data-math-block", "");
@@ -90,7 +101,7 @@ export function adaptHtml(
     if (match[2]) div.setAttribute("data-numbered", "true");
     p.replaceWith(div);
     // Las fichas de comentario del párrafo quedan junto a la ecuación.
-    const tokens = (p.textContent ?? "").match(/⟦C[SE]:\d+⟧/g);
+    const tokens = (p.textContent ?? "").match(/⟦[CID][SE]:\d+⟧/g);
     if (tokens) div.after(d.createTextNode(tokens.join("")));
   }
   const walker = d.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -177,9 +188,14 @@ export function adaptHtml(
   }
 
   // Comentarios de Word (ADR-0029): al final, con el texto ya en su sitio.
-  const commentCount = applyCommentTokens(root, comments);
+  const tokens = applyCommentTokens(root, comments, changes);
 
   const out = d.createElement("div");
   out.appendChild(root);
-  return { html: out.innerHTML || "<p></p>", droppedImages, comments: commentCount };
+  return {
+    html: out.innerHTML || "<p></p>",
+    droppedImages,
+    comments: tokens.comments,
+    changes: tokens.changes,
+  };
 }

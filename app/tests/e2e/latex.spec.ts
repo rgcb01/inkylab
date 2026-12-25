@@ -72,7 +72,8 @@ test("exportar a LaTeX: capítulo, secciones, ecuaciones, referencias, notas, ta
   const zip = await exportLatex(page);
   const tex = await zip.file("main.tex")!.async("string");
   // INK_LATEX_OUT=ruta.zip guarda el proyecto para compilarlo a mano con pdfLaTeX.
-  if (process.env.INK_LATEX_OUT) writeFileSync(process.env.INK_LATEX_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  if (process.env.INK_LATEX_OUT)
+    writeFileSync(process.env.INK_LATEX_OUT, await zip.generateAsync({ type: "nodebuffer" }));
   expect(tex).toContain("\\documentclass[11pt,oneside,openany]{book}");
   expect(tex).toContain("\\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}");
   expect(tex).toMatch(/paperwidth=210mm,paperheight=297mm/);
@@ -114,6 +115,20 @@ test("exportar a LaTeX: capítulo, secciones, ecuaciones, referencias, notas, ta
   expect(tex).toContain(`{${figures[0]}}`);
   expect(tex).toContain("\\begin{thebibliography}{99}");
   expect(tex.trimEnd().endsWith("\\end{document}")).toBe(true);
+});
+
+test("los cambios marcados salen como si se aceptaran, con aviso", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    `<p>La presión <span class="change-ins" data-change-id="i1" data-change-author="Ana">absoluta </span>es <span class="change-del" data-change-id="d1" data-change-author="Luis">muy </span>alta.</p>`,
+  );
+  await expect(editor(page).locator(".change-del")).toHaveCount(1);
+  const tex = await (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(tex).toContain("La presión absoluta es alta.");
+  await expect(page.getByText(/los cambios marcados van como si se aceptaran/)).toBeVisible();
 });
 
 test("el pie con número de página va con fancyhdr", async ({ page }) => {

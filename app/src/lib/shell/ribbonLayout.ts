@@ -524,6 +524,21 @@ export function ribbonTabs(): TabSpec[] {
             { command: "review.removeComment", size: "large" },
           ],
         },
+        {
+          // Control de cambios (ADR-0031): seguir, y aceptar o rechazar.
+          id: "changes",
+          label: m.ribbon.groups.changes,
+          priority: 8,
+          items: [
+            { command: "review.trackChanges", size: "large" },
+            { command: "review.acceptChange", size: "large" },
+            { command: "review.rejectChange", size: "large" },
+            { command: "review.acceptAllChanges", size: "large" },
+            { command: "review.rejectAllChanges", size: "large" },
+            { command: "review.previousChange", size: "large" },
+            { command: "review.nextChange", size: "large" },
+          ],
+        },
       ],
     },
     {

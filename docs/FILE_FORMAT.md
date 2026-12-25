@@ -26,7 +26,23 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 26, ADR-0027: comentarios)
+### Esquema actual (versión 27, ADR-0031: control de cambios)
+
+- **Insertado:** `<span class="change-ins" data-change-id="…"
+  data-change-author="…" data-change-date="2026-12-25T10:00:00.000Z">`
+  sobre el texto insertado.
+- **Eliminado:** `<span class="change-del" …>` con los mismos datos,
+  sobre el texto eliminado, que sigue en el documento hasta que se
+  acepta.
+- Un cambio con varios formatos va en varios `span` con el mismo id.
+- Se leen también `<ins>` y `<del>` con esos datos.
+- El `title` del `span` (quién y cuándo) es de vista: no se lee.
+
+Un archivo del esquema 26 no tiene nada de esto y se abre igual. Una
+versión anterior mostraría lo eliminado como texto normal. Probado en
+`project.spec.ts` ("esquema 27").
+
+### Esquema 26 (ADR-0027: comentarios)
 
 - **Comentario:** `<span data-comment-id="…" data-comment-text="…"
   data-comment-author="…" data-comment-date="2026-12-25T10:00:00.000Z"

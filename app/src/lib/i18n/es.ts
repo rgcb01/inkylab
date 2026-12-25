@@ -226,6 +226,34 @@ export const es = {
       publisher: "Editorial · ciudad · año",
     },
   },
+  changes: {
+    track: "Control de cambios",
+    trackDescription:
+      "Con el control activo, lo que escribes se marca como insertado y lo que borras queda tachado, con tu nombre y la fecha (Ctrl+Mayús+E)",
+    on: "Control de cambios activado: lo que escribas o borres queda marcado.",
+    off: "Control de cambios desactivado.",
+    accept: "Aceptar",
+    acceptDescription: "Acepta el cambio donde está el cursor y va al siguiente",
+    reject: "Rechazar",
+    rejectDescription: "Rechaza el cambio donde está el cursor (lo deshace) y va al siguiente",
+    acceptAll: "Aceptar todos",
+    acceptAllDescription: "Acepta todos los cambios del documento",
+    rejectAll: "Rechazar todos",
+    rejectAllDescription: "Rechaza todos los cambios del documento",
+    previous: "Cambio anterior",
+    previousDescription: "Va al cambio anterior",
+    next: "Cambio siguiente",
+    nextDescription: "Va al cambio siguiente",
+    notInChange: "Pon el cursor en un cambio marcado",
+    none: "El documento no tiene cambios marcados",
+    acceptedAll: (n: number) =>
+      n === 1 ? "Se aceptó un cambio." : `Se aceptaron ${n} cambios.`,
+    rejectedAll: (n: number) =>
+      n === 1 ? "Se rechazó un cambio." : `Se rechazaron ${n} cambios.`,
+    inserted: (author: string, date: string) => `Insertado por ${author}${date ? `, ${date}` : ""}`,
+    deleted: (author: string, date: string) => `Eliminado por ${author}${date ? `, ${date}` : ""}`,
+  },
+
   comments: {
     group: "Comentarios",
     add: "Nuevo comentario",
@@ -601,13 +629,17 @@ export const es = {
       endnotes: "las notas del capítulo van como notas al pie",
       citations: "las citas van numeradas",
       drawing: "algún dibujo no se pudo incluir",
+      changes: "los cambios marcados van como si se aceptaran",
     },
     latexNotesLead: " En LaTeX: ",
     docxFailed: (title: string, e: string) => `No se pudo exportar «${title}» a Word: ${e}`,
-    docxImported: (title: string, dropped: number, comments = 0) =>
+    docxImported: (title: string, dropped: number, comments = 0, changes = 0) =>
       `«${title}» importado de Word.` +
       (comments
         ? ` ${comments === 1 ? "Un comentario" : `${comments} comentarios`} (panel de navegación).`
+        : "") +
+      (changes
+        ? ` ${changes === 1 ? "Un cambio marcado" : `${changes} cambios marcados`} (Revisar › Control de cambios).`
         : "") +
       (dropped
         ? ` ${dropped === 1 ? "Una imagen no se pudo traer" : `${dropped} imágenes no se pudieron traer`} (formato que el editor no guarda, como EMF o GIF).`
@@ -694,6 +726,7 @@ export const es = {
       clipboard: "Portapapeles",
       proofing: "Revisión",
       comments: "Comentarios",
+      changes: "Control de cambios",
       insert: "Insertar",
       undo: "Deshacer",
       font: "Fuente",

@@ -219,6 +219,32 @@ export const en: Messages = {
       publisher: "Publisher · city · year",
     },
   },
+  changes: {
+    track: "Track changes",
+    trackDescription:
+      "While on, what you type is marked as inserted and what you delete stays struck through, with your name and the date (Ctrl+Shift+E)",
+    on: "Track changes on: what you type or delete is marked.",
+    off: "Track changes off.",
+    accept: "Accept",
+    acceptDescription: "Accepts the change at the cursor and moves to the next",
+    reject: "Reject",
+    rejectDescription: "Rejects the change at the cursor (undoes it) and moves to the next",
+    acceptAll: "Accept all",
+    acceptAllDescription: "Accepts every change in the document",
+    rejectAll: "Reject all",
+    rejectAllDescription: "Rejects every change in the document",
+    previous: "Previous change",
+    previousDescription: "Goes to the previous change",
+    next: "Next change",
+    nextDescription: "Goes to the next change",
+    notInChange: "Put the cursor in a tracked change",
+    none: "The document has no tracked changes",
+    acceptedAll: (n: number) => (n === 1 ? "One change accepted." : `${n} changes accepted.`),
+    rejectedAll: (n: number) => (n === 1 ? "One change rejected." : `${n} changes rejected.`),
+    inserted: (author: string, date: string) => `Inserted by ${author}${date ? `, ${date}` : ""}`,
+    deleted: (author: string, date: string) => `Deleted by ${author}${date ? `, ${date}` : ""}`,
+  },
+
   comments: {
     group: "Comments",
     add: "New comment",
@@ -593,13 +619,17 @@ export const en: Messages = {
       endnotes: "chapter notes become footnotes",
       citations: "citations are numbered",
       drawing: "a drawing could not be included",
+      changes: "tracked changes are written as if accepted",
     },
     latexNotesLead: " In LaTeX: ",
     docxFailed: (title: string, e: string) => `Could not export “${title}” to Word: ${e}`,
-    docxImported: (title: string, dropped: number, comments = 0) =>
+    docxImported: (title: string, dropped: number, comments = 0, changes = 0) =>
       `“${title}” imported from Word.` +
       (comments
         ? ` ${comments === 1 ? "One comment" : `${comments} comments`} (navigation pane).`
+        : "") +
+      (changes
+        ? ` ${changes === 1 ? "One tracked change" : `${changes} tracked changes`} (Review › Track changes).`
         : "") +
       (dropped
         ? ` ${dropped === 1 ? "One image could not be brought in" : `${dropped} images could not be brought in`} (a format the editor does not store, such as EMF or GIF).`
@@ -684,6 +714,7 @@ export const en: Messages = {
       clipboard: "Clipboard",
       proofing: "Proofing",
       comments: "Comments",
+      changes: "Track changes",
       insert: "Insert",
       undo: "Undo",
       font: "Font",

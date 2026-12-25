@@ -30,6 +30,8 @@ import {
   type ICommentOptions,
   type IParagraphOptions,
   type ParagraphChild,
+  InsertedTextRun,
+  DeletedTextRun,
 } from "docx";
 import { convertLatexToMathMl } from "mathlive";
 import type { Mark as PMMark, Node as PMNode } from "@tiptap/pm/model";
@@ -79,6 +81,8 @@ type Ctx = {
   comments: Map<string, CommentInfo & { wordId: number; started: boolean; ended: boolean }>;
   footnotes: Record<number, { children: Paragraph[] }>;
   nextFootnote: number;
+  /** Ids de Word de los cambios (ADR-0031), aparte de los comentarios. */
+  changeIds: Map<string, number>;
   /** Ancho del texto, en px a 96 ppp (para imágenes). */
   textWidthPx: number;
   /** Lista numerada en curso: cada lista empieza en 1 (`instance`). */
@@ -105,6 +109,7 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     comments,
     footnotes: {},
     nextFootnote: 1,
+    changeIds: new Map(),
     textWidthPx: (size.widthMm - 2 * marginMm) * PX_PER_MM,
     listInstance: 0,
     warnings: new Set(),
@@ -703,10 +708,31 @@ function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
       : runs;
   };
   switch (node.type.name) {
-    case "text":
+    case "text": {
+      // Control de cambios (ADR-0031): el de Word, con su autor y fecha.
+      const change = node.marks.find(
+        (mk) => mk.type.name === "insertion" || mk.type.name === "deletion",
+      );
+      if (change) {
+        const key = `${change.type.name}:${String(change.attrs.id)}`;
+        if (!ctx.changeIds.has(key)) ctx.changeIds.set(key, 10000 + ctx.changeIds.size);
+        const date = String(change.attrs.date ?? "");
+        const meta = {
+          id: ctx.changeIds.get(key)!,
+          author: String(change.attrs.author ?? "") || "?",
+          date: Number.isNaN(Date.parse(date)) ? new Date().toISOString() : date,
+        };
+        const options = { ...style, ...meta, text: node.text ?? "" };
+        return [
+          change.type.name === "insertion"
+            ? new InsertedTextRun(options)
+            : new DeletedTextRun(options),
+        ];
+      }
       return wrap([
         new TextRun({ text: node.text ?? "", ...style, ...(link ? { style: "Hyperlink" } : {}) }),
       ]);
+    }
     case "hardBreak":
       return [new TextRun({ text: "", break: 1 })];
     case "mathInline":

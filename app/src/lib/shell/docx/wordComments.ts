@@ -17,8 +17,13 @@ const W15_NS = "http://schemas.microsoft.com/office/word/2012/wordml";
 
 export type WordComment = { text: string; author: string; date: string; resolved: boolean };
 
-export const COMMENT_TOKEN = /⟦C([SE]):(\d+)⟧/g;
-const token = (kind: "S" | "E", id: string) => `⟦C${kind}:${id}⟧`;
+/** Fichas de comentario (C), inserción (I) y eliminación (D). */
+export const COMMENT_TOKEN = /⟦([CID])([SE]):(\d+)⟧/g;
+const token = (kind: "S" | "E", id: string, type: "C" | "I" | "D" = "C") =>
+  `⟦${type}${kind}:${id}⟧`;
+
+/** Un cambio de Word (control de cambios, ADR-0031). */
+export type WordChange = { kind: "insertion" | "deletion"; author: string; date: string };
 
 const MAX_TEXT = 4000;
 
@@ -136,46 +141,111 @@ export function markCommentRanges(xml: string, known: Set<string>): string {
 }
 
 /**
+ * Control de cambios de Word (ADR-0031): Mammoth trae lo insertado como
+ * texto y deja fuera lo eliminado. Aquí cada `w:ins` y `w:del` con texto
+ * se cambia por sus fichas alrededor de su contenido, y lo eliminado
+ * (`w:delText`) pasa a texto normal para que Mammoth lo traiga.
+ */
+export function markChangeRanges(xml: string): { xml: string; changes: Map<string, WordChange> } {
+  const changes = new Map<string, WordChange>();
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) return { xml, changes };
+  const run = (text: string) => {
+    const r = doc.createElementNS(W_NS, "w:r");
+    const t = doc.createElementNS(W_NS, "w:t");
+    t.textContent = text;
+    r.appendChild(t);
+    return r;
+  };
+  const marks = [
+    ...Array.from(doc.getElementsByTagNameNS(W_NS, "ins")),
+    ...Array.from(doc.getElementsByTagNameNS(W_NS, "del")),
+  ];
+  for (const el of marks) {
+    // Las de las propiedades (marca de párrafo insertada) no llevan texto.
+    const parent = el.parentElement?.localName;
+    if (parent === "rPr" || parent === "pPr" || parent === "trPr") continue;
+    const deleted = el.localName === "del";
+    for (const dt of Array.from(el.getElementsByTagNameNS(W_NS, "delText"))) {
+      const t = doc.createElementNS(W_NS, "w:t");
+      t.setAttribute("xml:space", "preserve");
+      t.textContent = dt.textContent;
+      dt.replaceWith(t);
+    }
+    if (!el.getElementsByTagNameNS(W_NS, "t").length) continue;
+    const id = String(changes.size);
+    const date = wAttr(el, "date");
+    changes.set(id, {
+      kind: deleted ? "deletion" : "insertion",
+      author: wAttr(el, "author").slice(0, 200),
+      date: date && !Number.isNaN(Date.parse(date)) ? new Date(date).toISOString() : "",
+    });
+    const type = deleted ? "D" : "I";
+    el.before(run(token("S", id, type)));
+    while (el.firstChild) el.before(el.firstChild);
+    el.replaceWith(run(token("E", id, type)));
+  }
+  return { xml: new XMLSerializer().serializeToString(doc), changes };
+}
+
+/**
  * En el HTML ya convertido: lo que hay entre las fichas de un comentario
  * se envuelve en `span[data-comment-id]` (el formato del editor), un
  * tramo por nodo de texto, aunque cruce párrafos.
  */
-export function applyCommentTokens(root: DocumentFragment, comments: Map<string, WordComment>) {
+export function applyCommentTokens(
+  root: DocumentFragment,
+  comments: Map<string, WordComment>,
+  changes: Map<string, WordChange> = new Map(),
+) {
   const d = root.ownerDocument;
   const ids = new Map<string, string>();
+  // Lo abierto, como «C3», «I0», «D1».
   const open: string[] = [];
   const walker = d.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n as Text);
   for (const t of texts) {
-    if (!t.data.includes("⟦C") && !open.length) continue;
+    if (!t.data.includes("⟦") && !open.length) continue;
     const parts: Node[] = [];
     let last = 0;
     const push = (text: string) => {
       if (!text) return;
       let node: Node = d.createTextNode(text);
-      for (const id of open) {
-        const c = comments.get(id);
-        if (!c) continue;
-        if (!ids.has(id)) ids.set(id, crypto.randomUUID());
-        const span = d.createElement("span");
-        span.setAttribute("data-comment-id", ids.get(id)!);
-        if (c.text) span.setAttribute("data-comment-text", c.text);
-        if (c.author) span.setAttribute("data-comment-author", c.author);
-        if (c.date) span.setAttribute("data-comment-date", c.date);
-        if (c.resolved) span.setAttribute("data-comment-resolved", "true");
-        span.appendChild(node);
-        node = span;
+      for (const key of open) {
+        const id = key.slice(1);
+        if (!ids.has(key)) ids.set(key, crypto.randomUUID());
+        if (key[0] === "C") {
+          const c = comments.get(id);
+          if (!c) continue;
+          const span = d.createElement("span");
+          span.setAttribute("data-comment-id", ids.get(key)!);
+          if (c.text) span.setAttribute("data-comment-text", c.text);
+          if (c.author) span.setAttribute("data-comment-author", c.author);
+          if (c.date) span.setAttribute("data-comment-date", c.date);
+          if (c.resolved) span.setAttribute("data-comment-resolved", "true");
+          span.appendChild(node);
+          node = span;
+        } else {
+          const c = changes.get(id);
+          if (!c) continue;
+          const el = d.createElement(c.kind === "insertion" ? "ins" : "del");
+          el.setAttribute("data-change-id", ids.get(key)!);
+          if (c.author) el.setAttribute("data-change-author", c.author);
+          if (c.date) el.setAttribute("data-change-date", c.date);
+          el.appendChild(node);
+          node = el;
+        }
       }
       parts.push(node);
     };
     for (const m of t.data.matchAll(COMMENT_TOKEN)) {
       push(t.data.slice(last, m.index));
-      const id = m[2];
-      if (m[1] === "S") {
-        if (!open.includes(id)) open.push(id);
+      const key = m[1] + m[3];
+      if (m[2] === "S") {
+        if (!open.includes(key)) open.push(key);
       } else {
-        const i = open.indexOf(id);
+        const i = open.indexOf(key);
         if (i >= 0) open.splice(i, 1);
       }
       last = m.index! + m[0].length;
@@ -183,5 +253,8 @@ export function applyCommentTokens(root: DocumentFragment, comments: Map<string,
     push(t.data.slice(last));
     t.replaceWith(...parts);
   }
-  return ids.size;
+  return {
+    comments: [...ids.keys()].filter((k) => k[0] === "C").length,
+    changes: [...ids.keys()].filter((k) => k[0] !== "C").length,
+  };
 }

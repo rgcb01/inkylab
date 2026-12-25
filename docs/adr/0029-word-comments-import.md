@@ -35,4 +35,4 @@ La ida y vuelta con un revisor que comenta en Word no servía.
   - un `.docx` de otra librería con un comentario sobre negrita, otro
     resuelto que cruza dos párrafos, y una respuesta;
   - la ida y vuelta conserva el comentario, su texto y su autor.
-- Límites: el control de cambios de Word se sigue sin traer.
+- Límites: el control de cambios de Word llegó después, con las mismas fichas (ADR-0031).

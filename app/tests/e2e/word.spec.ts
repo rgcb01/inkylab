@@ -8,7 +8,9 @@ import {
   CommentRangeEnd,
   CommentRangeStart,
   CommentReference,
+  DeletedTextRun,
   Document,
+  InsertedTextRun,
   Math as DocxMath,
   MathFraction,
   MathRun,
@@ -426,6 +428,73 @@ test("importar de Word trae los comentarios: rango, autor, fecha, resuelto y res
   await expect(editor(page).locator("p").first()).toHaveText(
     "La entalpía importa. Inicio del rango",
   );
+  await expect(editor(page)).not.toContainText("⟦");
+});
+
+test("control de cambios: sale como el de Word y vuelve como cambios marcados", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    `<p>La presión <span class="change-ins" data-change-id="i1" data-change-author="Ana" data-change-date="2026-12-25T10:00:00.000Z">absoluta </span>es <span class="change-del" data-change-id="d1" data-change-author="Luis" data-change-date="2026-12-25T11:00:00.000Z">muy </span>alta.</p>`,
+  );
+  await expect(editor(page).locator(".change-del")).toHaveText("muy ");
+  const path = await exportWord(page);
+  const xml = await (
+    await JSZip.loadAsync(readFileSync(path))
+  )
+    .file("word/document.xml")!
+    .async("string");
+  expect(xml).toMatch(/<w:ins [^>]*w:author="Ana"[^>]*>[\s\S]*?absoluta [\s\S]*?<\/w:ins>/);
+  expect(xml).toMatch(/<w:del [^>]*w:author="Luis"[^>]*>[\s\S]*?<w:delText[^>]*>muy <\/w:delText>/);
+
+  // Importar el mismo archivo: los cambios vuelven marcados, con su autor.
+  await importWord(page, path);
+  await expect(page.getByText(/2 cambios marcados/)).toBeVisible();
+  await expect(editor(page).locator(".change-ins")).toHaveText("absoluta ");
+  await expect(editor(page).locator(".change-del")).toHaveText("muy ");
+  await expect(editor(page).locator(".change-del")).toHaveAttribute("title", /^Eliminado por Luis/);
+  await expect(editor(page).locator("p").first()).toHaveText("La presión absoluta es muy alta.");
+});
+
+test("importar cambios hechos en Word (otra librería)", async ({ page }) => {
+  const file = new Document({
+    sections: [
+      {
+        children: [
+          new Paragraph({
+            children: [
+              new TextRun("Calor "),
+              new InsertedTextRun({
+                text: "específico",
+                id: 1,
+                author: "Eva",
+                date: "2026-12-20T10:00:00Z",
+                bold: true,
+              }),
+              new TextRun(" a presión "),
+              new DeletedTextRun({
+                text: "variable",
+                id: 2,
+                author: "Eva",
+                date: "2026-12-20T10:00:00Z",
+              }),
+              new TextRun("constante."),
+            ],
+          }),
+        ],
+      },
+    ],
+  });
+  const path = join(dir, "Cambios.docx");
+  writeFileSync(path, await Packer.toBuffer(file));
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await importWord(page, path);
+  await expect(editor(page).locator(".change-ins")).toHaveText("específico");
+  await expect(editor(page).locator(".change-ins strong, strong .change-ins")).toHaveCount(1);
+  await expect(editor(page).locator(".change-del")).toHaveText("variable");
   await expect(editor(page)).not.toContainText("⟦");
 });
 

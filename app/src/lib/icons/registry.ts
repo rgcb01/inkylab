@@ -13,6 +13,10 @@
  * símbolos científicos dentro de diagramas (eso es el sistema B, con su
  * propia geometría, puertos y convenciones IEC/ANSI).
  */
+import PencilSimpleLineIcon from "phosphor-svelte/lib/PencilSimpleLineIcon";
+import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
+import XCircleIcon from "phosphor-svelte/lib/XCircleIcon";
+import XSquareIcon from "phosphor-svelte/lib/XSquareIcon";
 import type { Component } from "svelte";
 import type { IconComponentProps } from "phosphor-svelte";
 
@@ -177,6 +181,13 @@ export const iconRegistry = {
   commentRemove: ChatCircleSlashIcon,
   commentPrevious: ArrowUpIcon,
   commentNext: ArrowDownIcon,
+  trackChanges: PencilSimpleLineIcon,
+  changeAccept: CheckCircleIcon,
+  changeReject: XCircleIcon,
+  changeAcceptAll: ListChecksIcon,
+  changeRejectAll: XSquareIcon,
+  changePrevious: ArrowUpIcon,
+  changeNext: ArrowDownIcon,
   documentIndex: ListDashesIcon,
   footnote: AsteriskIcon,
   chapterNotes: ArticleIcon,

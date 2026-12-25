@@ -4,6 +4,10 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Control de cambios (ADR-0031, esquema 27).
+  - Revisar › Control de cambios (Ctrl+Mayús+E): lo escrito queda insertado y lo borrado, tachado, con autor y fecha.
+  - Aceptar y Rechazar (pasan al siguiente), Aceptar todos, Rechazar todos, Cambio anterior y Cambio siguiente.
+  - Sale y entra en Word como su control de cambios. A LaTeX sale como si se aceptara.
 - Exportar a LaTeX (ADR-0030).
   - Archivo › Exportar a LaTeX da un `.zip` con `main.tex` y las figuras, para pdfLaTeX u Overleaf.
   - Los capítulos, secciones, ecuaciones numeradas, referencias, citas, notas, tablas, cajas, índices, página y pie salen como sus comandos de LaTeX, así que LaTeX los numera solo.

@@ -44,6 +44,8 @@
   import { Columns } from "./columns";
   import { SpellCheck } from "./spellcheck/SpellCheckExtension";
   import { Comment } from "./comments";
+  import { Deletion, Insertion, TrackChanges } from "./trackChanges";
+  import { getCommentAuthor } from "./commentAuthor";
   import { Pagination, requestRelayout } from "./pagination";
   import { PAGE_GAP_PX } from "./pageFormat";
   import { m } from "$lib/i18n/index.svelte";
@@ -121,6 +123,11 @@
         Columns,
         SpellCheck,
         Comment,
+        Insertion,
+        Deletion,
+        TrackChanges.configure({
+          author: () => getCommentAuthor() || m.comments.defaultAuthor,
+        }),
         Pagination.configure({
           format: () => ({
             pageSize: doc.pageSize,

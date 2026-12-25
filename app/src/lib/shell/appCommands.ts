@@ -6,6 +6,13 @@ import { shellLayout } from "./shellLayoutState.svelte";
 import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.svelte";
 import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
 import { activeEditorState } from "./activeEditorState.svelte";
+import {
+  changeAt,
+  isTracking,
+  neighbourChange,
+  resolveChanges,
+  selectChange,
+} from "./trackChanges";
 import { spellService } from "./spellcheck/spellService.svelte";
 import { BOX_KINDS } from "./textbookBox";
 import {
@@ -1208,12 +1215,12 @@ function registerWordCommands() {
       busy = true;
       try {
         const { docxToHtml } = await import("./docx/docxImport");
-        const { html, droppedImages, comments } = await docxToHtml(picked.bytes);
+        const { html, droppedImages, comments, changes } = await docxToHtml(picked.bytes);
         const doc = workspace.newDocument({ content: html });
         doc.title = titleFromFileName(picked.name);
         // Hay que guardarlo: todavía no tiene archivo propio.
         doc.dirty = true;
-        notices.reportInfo(m.notice.docxImported(doc.title, droppedImages, comments));
+        notices.reportInfo(m.notice.docxImported(doc.title, droppedImages, comments, changes));
       } catch (e) {
         notices.reportError(m.notice.docxImportFailed(picked.name, describeError(e)));
       } finally {
@@ -1757,6 +1764,92 @@ function registerRibbonRefinementCommands() {
       editor.view.focus();
     },
   });
+  // Control de cambios (ADR-0031).
+  commandRegistry.register({
+    id: "review.trackChanges",
+    label: () => m.changes.track,
+    icon: "trackChanges",
+    shortcut: "Ctrl+Shift+E",
+    description: () => m.changes.trackDescription,
+    isEnabled: () => !!activeEditorState.editor,
+    disabledReason: () => m.common.noDocument,
+    checked: () => {
+      void activeEditorState.version;
+      const editor = activeEditorState.editor;
+      return !!editor && isTracking(editor.state);
+    },
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      const on = !isTracking(editor.state);
+      editor.commands.setTrackChanges(on);
+      notices.reportInfo(on ? m.changes.on : m.changes.off);
+    },
+  });
+  for (const accept of [true, false]) {
+    commandRegistry.register({
+      id: accept ? "review.acceptChange" : "review.rejectChange",
+      label: () => (accept ? m.changes.accept : m.changes.reject),
+      icon: accept ? "changeAccept" : "changeReject",
+      description: () => (accept ? m.changes.acceptDescription : m.changes.rejectDescription),
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && !!changeAt(editor.state);
+      },
+      disabledReason: () => m.changes.notInChange,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        const change = editor ? changeAt(editor.state) : null;
+        if (!editor || !change) return;
+        resolveChanges(editor.view, accept, [change]);
+        // Como en Word: sigue al cambio siguiente.
+        const next = neighbourChange(editor.state, 1);
+        if (next) selectChange(editor.view, next);
+        editor.view.focus();
+      },
+    });
+    commandRegistry.register({
+      id: accept ? "review.acceptAllChanges" : "review.rejectAllChanges",
+      label: () => (accept ? m.changes.acceptAll : m.changes.rejectAll),
+      icon: accept ? "changeAcceptAll" : "changeRejectAll",
+      description: () => (accept ? m.changes.acceptAllDescription : m.changes.rejectAllDescription),
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && !!neighbourChange(editor.state, 1);
+      },
+      disabledReason: () => m.changes.none,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        if (!editor) return;
+        const n = resolveChanges(editor.view, accept);
+        notices.reportInfo(accept ? m.changes.acceptedAll(n) : m.changes.rejectedAll(n));
+        editor.view.focus();
+      },
+    });
+  }
+  for (const dir of [-1, 1] as const) {
+    commandRegistry.register({
+      id: dir === 1 ? "review.nextChange" : "review.previousChange",
+      label: () => (dir === 1 ? m.changes.next : m.changes.previous),
+      icon: dir === 1 ? "changeNext" : "changePrevious",
+      description: () => (dir === 1 ? m.changes.nextDescription : m.changes.previousDescription),
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && !!neighbourChange(editor.state, dir);
+      },
+      disabledReason: () => m.changes.none,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        const target = editor ? neighbourChange(editor.state, dir) : null;
+        if (!editor || !target) return;
+        selectChange(editor.view, target);
+        editor.view.focus();
+      },
+    });
+  }
   // Revisión ortográfica (ADR-0025).
   commandRegistry.register({
     id: "review.toggleSpelling",

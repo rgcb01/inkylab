@@ -72,7 +72,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Word (`.docx`) | Hecho | Exportar e importar (ADR-0028): formato, listas, tablas, notas, comentarios, ecuaciones editables (OMML ↔ LaTeX), imágenes y dibujos como PNG; advierte pérdidas. `word.spec.ts`. |
 | LaTeX | Hecho | Exportar a un `.zip` con `main.tex` y figuras (ADR-0030): capítulos, secciones, ecuaciones con `\label`/`\eqref`, citas, notas, tablas, cajas `amsthm`, índices, página y pie. `latex.spec.ts`; compilado con pdfLaTeX. |
 | Otros exportadores (ODT, HTML) | No iniciado | |
-| InkVersion, comentarios, permisos | No iniciado | Solo autoguardado y borradores. |
+| InkVersion, comentarios, permisos | Parcial | Comentarios (ADR-0027) y control de cambios (ADR-0031) en Revisar, de ida y vuelta con Word; sin historial de versiones ni permisos. |
 
 ## 05 · Tinta, accesibilidad y dispositivos
 

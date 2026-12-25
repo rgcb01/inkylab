@@ -311,6 +311,11 @@ function inlines(parent: PMNode, start: number, ctx: Ctx): string {
 }
 
 function inline(node: PMNode, pos: number, ctx: Ctx): string {
+  // Control de cambios (ADR-0031): sale el texto como si se aceptaran.
+  if (node.marks.some((mk) => mk.type.name === "insertion" || mk.type.name === "deletion")) {
+    ctx.warnings.add("changes");
+    if (node.marks.some((mk) => mk.type.name === "deletion")) return "";
+  }
   switch (node.type.name) {
     case "text":
       return wrapMarks(escapeText(node.text ?? ""), node.marks, ctx);
