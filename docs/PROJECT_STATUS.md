@@ -6,6 +6,26 @@
 
 ## Milestone actual
 
+**Última tanda (2026-12-25): importar comentarios de Word (ADR-0029),
+Exportar a LaTeX (ADR-0030) y control de cambios (ADR-0031, esquema 27).**
+Verificado:
+- `track-changes.spec.ts` (6), `word.spec.ts` (10), `latex.spec.ts` (3)
+  y `project.spec.ts` («esquema 27»);
+- cargo test;
+- `svelte-check` 0 errores;
+- el `main.tex` exportado se compiló con pdfLaTeX sin errores ni avisos y
+  se revisó el PDF;
+- capturas de Revisar a 1600 y 1366 px (todos los botones con nombre).
+
+Arreglado de paso: las manijas del lienzo de un diagrama seleccionado
+salían en «Exportar imagen» y en Word, y agrandaban el recorte.
+**Suite completa: 755 pasan, 6 fallan**: las 6 de `gallery.spec.ts`, que
+aquí siempre fallan por no tener capturas de referencia de Linux.
+**Siguiente sugerido:**
+- vista «final» u «original» del control de cambios;
+- seguir también los cambios de formato;
+- importar de LaTeX, o exportar los dibujos como TikZ.
+
 **Última porción (2026-12-25): importar y exportar Word `.docx`
 (ADR-0028).** Sin cambio de esquema (sigue en 26). Verificado:
 `word.spec.ts` 8/8 (estable en 2 corridas), specs relacionadas (87),
