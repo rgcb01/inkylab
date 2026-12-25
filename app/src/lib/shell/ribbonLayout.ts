@@ -298,9 +298,21 @@ export function ribbonTabs(): TabSpec[] {
           id: "book",
           label: m.boxes.group,
           priority: 5,
+          // Las cuatro cajas en un solo botón con menú (ADR-0026): así
+          // Insertar sigue cabiendo con nombres a 1366–1500 px.
           items: [
-            { command: "insert.exampleBox", size: "large" },
-            { command: "insert.problemsBox", size: "large" },
+            {
+              menu: "insert.boxMenu",
+              label: m.boxes.menu,
+              icon: "boxMenu",
+              size: "large",
+              commands: [
+                "insert.exampleBox",
+                "insert.problemsBox",
+                "insert.definitionBox",
+                "insert.theoremBox",
+              ],
+            },
           ],
         },
         {

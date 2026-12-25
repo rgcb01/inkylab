@@ -6,6 +6,7 @@ import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.sv
 import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
 import { activeEditorState } from "./activeEditorState.svelte";
 import { spellService } from "./spellcheck/spellService.svelte";
+import { BOX_KINDS } from "./textbookBox";
 import { toggleTheme } from "../theme";
 import {
   isPersistenceAvailable,
@@ -1442,12 +1443,13 @@ function registerRibbonRefinementCommands() {
     disabledReason: () => m.link.selectionHint,
     execute: () => linkDialog.open(),
   });
-  // Cajas de libro (ADR-0018): sin caja dentro de otra caja.
-  for (const kind of ["example", "problems"] as const) {
+  // Cajas de libro (ADR-0018, ADR-0026): sin caja dentro de otra caja.
+  for (const kind of BOX_KINDS) {
     commandRegistry.register({
-      id: kind === "example" ? "insert.exampleBox" : "insert.problemsBox",
-      label: () => (kind === "example" ? m.boxes.example : m.boxes.problems),
-      icon: kind === "example" ? "exampleBox" : "problemsBox",
+      id: `insert.${kind}Box`,
+      label: () => m.boxes[kind],
+      icon: `${kind}Box`,
+      description: () => m.boxes.descriptions[kind],
       isEnabled: () => {
         void activeEditorState.version;
         return !!activeEditorState.editor?.can().insertTextbookBox(kind);

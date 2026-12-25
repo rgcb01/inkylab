@@ -49,7 +49,7 @@
   import type { OpenDocument } from "./workspaceState.svelte";
   import { circuitContext } from "./circuitContext.svelte";
   import { numberTargetOf, numberingOf, referenceLabel, setNumberAttrs } from "./numbering";
-  import { boxAt, setBoxTitle, unwrapBox } from "./textbookBox";
+  import { boxAt, setBoxTitle, unwrapBox, type BoxKind } from "./textbookBox";
   import { documentHasChapters, setFrontMatterRoman } from "./appCommands";
   import {
     bibliographyAt,
@@ -264,7 +264,7 @@
     if (!found) return null;
     const n = numberingOf(editor.state).get(String(found.node.attrs.id ?? ""));
     return {
-      kind: found.node.attrs.kind as "example" | "problems",
+      kind: found.node.attrs.kind as BoxKind,
       title: String(found.node.attrs.title ?? ""),
       label: n ? referenceLabel(n) : null,
     };
@@ -1105,9 +1105,9 @@
     {#if box}
       {@const b = box}
       <InspectorSection
-        title={`${m.boxes.section}: ${b.label ?? (b.kind === "example" ? m.boxes.example : m.boxes.problems)}`}
+        title={`${m.boxes.section}: ${b.label ?? m.boxes[b.kind]}`}
       >
-        {#if b.kind === "example"}
+        {#if b.kind !== "problems"}
           <PropertyField label={m.boxes.title} for="inspector-box-title">
             <TextInput
               id="inspector-box-title"
@@ -1122,7 +1122,9 @@
               }
             />
           </PropertyField>
-          <p class="inspector-hint">{m.boxes.titleHint}</p>
+          <p class="inspector-hint">
+            {b.kind === "example" ? m.boxes.titleHint : m.boxes.namedTitleHint}
+          </p>
         {:else}
           <p class="inspector-hint">{m.boxes.problemsHint}</p>
         {/if}

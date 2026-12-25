@@ -477,6 +477,15 @@
   .editor-slot :global(.tiptap .textbook-box > :first-child) {
     margin-top: 0;
   }
+  /* Teorema (ADR-0026): enunciado en cursiva, como en un libro; lo que se
+     marque con cursiva adentro se ve recto. Definición: texto normal (el
+     término definido se pone en negrita a mano, como en un libro). */
+  .editor-slot :global(.tiptap .textbook-box-theorem > *) {
+    font-style: italic;
+  }
+  .editor-slot :global(.tiptap .textbook-box-theorem em) {
+    font-style: normal;
+  }
   /* Problemas: 3.1, 3.2… (el prefijo es el capítulo, por decoración). */
   .editor-slot :global(.tiptap .textbook-box-problems > ol) {
     list-style: none;

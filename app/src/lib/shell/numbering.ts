@@ -17,7 +17,12 @@ import { idAttribute, uniqueIdPlugin } from "./uniqueIds";
  * cruzada, el id del bloque al que apunta.
  */
 
-export type NumberKind = "figure" | "table" | "equation" | "example";
+export type NumberKind = "figure" | "table" | "equation" | "example" | "definition" | "theorem";
+
+/** Cajas que se numeran y se citan (ADR-0018, ADR-0026); la de Problemas no. */
+const NUMBERED_BOXES = ["example", "definition", "theorem"] as const;
+const isNumberedBox = (k: unknown): k is (typeof NUMBERED_BOXES)[number] =>
+  (NUMBERED_BOXES as readonly unknown[]).includes(k);
 
 /** Bloques que son figuras: se numeran si tienen pie. */
 export const FIGURE_TYPES = ["diagram", "plot", "circuit", "freeBody", "portableImage"] as const;
@@ -36,7 +41,14 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
   // Número de cada capítulo: "3", o "A" en un apéndice (ADR-0024).
   const labels = documentChapters(doc).map((c) => c.label);
   let chapter = 0;
-  const counters: Record<NumberKind, number> = { figure: 0, table: 0, equation: 0, example: 0 };
+  const counters: Record<NumberKind, number> = {
+    figure: 0,
+    table: 0,
+    equation: 0,
+    example: 0,
+    definition: 0,
+    theorem: 0,
+  };
   const next = (kind: NumberKind) => {
     counters[kind] += 1;
     return chapter > 0 ? `${labels[chapter - 1]}.${counters[kind]}` : String(counters[kind]);
@@ -45,7 +57,7 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
     const type = node.type.name;
     if (type === "chapterStart") {
       chapter += 1;
-      counters.figure = counters.table = counters.equation = counters.example = 0;
+      for (const k of Object.keys(counters) as NumberKind[]) counters[k] = 0;
       return false;
     }
     const id = node.attrs.id as string | null | undefined;
@@ -58,13 +70,15 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
       if (id && caption) out.set(id, { kind: "table", number: next("table"), pos, caption });
       return false;
     }
-    // Caja de Ejemplo (ADR-0018): siempre numerada; su "pie" es su título.
-    // Lo de adentro (figuras, ecuaciones) se sigue numerando.
+    // Caja de Ejemplo, Definición o Teorema (ADR-0018, ADR-0026): siempre
+    // numerada; su "pie" es su título. Lo de adentro (figuras, ecuaciones)
+    // se sigue numerando.
     if (type === "textbookBox") {
-      if (id && node.attrs.kind === "example")
+      const kind = node.attrs.kind;
+      if (id && isNumberedBox(kind))
         out.set(id, {
-          kind: "example",
-          number: next("example"),
+          kind,
+          number: next(kind),
           pos,
           caption: String(node.attrs.title ?? "").trim(),
         });
@@ -89,12 +103,13 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
 /** Cómo se nombra un bloque numerado en el texto: "Figura 3.2", "(3.5)". */
 export function referenceLabel(n: Pick<Numbered, "kind" | "number">): string {
   if (n.kind === "equation") return `(${n.number})`;
-  const word =
-    n.kind === "figure"
-      ? m.numbering.figure
-      : n.kind === "table"
-        ? m.numbering.table
-        : m.numbering.example;
+  const word = {
+    figure: m.numbering.figure,
+    table: m.numbering.table,
+    example: m.numbering.example,
+    definition: m.numbering.definition,
+    theorem: m.numbering.theorem,
+  }[n.kind];
   return `${word} ${n.number}`;
 }
 
@@ -114,7 +129,7 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
   const decos: Decoration[] = [];
   for (const n of numbers.values()) {
     const node = state.doc.nodeAt(n.pos);
-    if (!node || n.kind === "example") continue;
+    if (!node || isNumberedBox(n.kind)) continue;
     const label = referenceLabel(n);
     decos.push(
       Decoration.node(n.pos, n.pos + node.nodeSize, {
@@ -134,9 +149,16 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
     if (node.type.name === "chapterStart") chapter += 1;
     if (node.type.name !== "textbookBox") return true;
     const n = numbers.get(String(node.attrs.id ?? ""));
-    const example = node.attrs.kind === "example";
-    const label = example ? (n ? referenceLabel(n) : m.numbering.example) : m.boxes.problems;
-    const title = String(node.attrs.title ?? "").trim();
+    const kind = node.attrs.kind;
+    const label = isNumberedBox(kind)
+      ? n
+        ? referenceLabel(n)
+        : m.numbering[kind]
+      : m.boxes.problems;
+    const raw = String(node.attrs.title ?? "").trim();
+    // Definición y Teorema llevan el título entre paréntesis, como en un
+    // libro: «Teorema 3.1 (de Bernoulli)».
+    const title = raw && (kind === "definition" || kind === "theorem") ? `(${raw})` : raw;
     const prefix = chapter > 0 ? `${labels[chapter - 1]}.` : "";
     decos.push(
       Decoration.node(pos, pos + node.nodeSize, {

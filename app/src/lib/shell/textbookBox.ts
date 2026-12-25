@@ -7,14 +7,17 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 /**
  * Cajas de libro de texto (ADR-0018): **Ejemplo** (enunciado y solución,
  * numerado por capítulo, "Ejemplo 3.1", y citable) y **Problemas** (lista
- * numerada con el capítulo delante: 3.1, 3.2…). Es un contenedor de
+ * numerada con el capítulo delante: 3.1, 3.2…). **Definición** y
+ * **Teorema** (ADR-0026) se numeran y se citan como un Ejemplo, cada una
+ * con su propio contador ("Definición 3.1", "Teorema 3.1 (de Bernoulli)"). Es un contenedor de
  * bloques comunes: adentro se escribe, se ponen ecuaciones, diagramas y
  * tablas como en cualquier lugar. El encabezado no es contenido: lo pone
  * una decoración (numbering.ts), como los números de figura.
  */
 
-export type BoxKind = "example" | "problems";
-const KINDS: BoxKind[] = ["example", "problems"];
+export type BoxKind = "example" | "problems" | "definition" | "theorem";
+export const BOX_KINDS: BoxKind[] = ["example", "problems", "definition", "theorem"];
+const KINDS = BOX_KINDS;
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -92,6 +95,7 @@ function initialContent(state: EditorState, kind: BoxKind): PMNode[] {
       text ? schema.text(text, [schema.marks.bold.create()]) : null,
     );
   if (kind === "example") return [p(), p(m.boxes.solution), p()];
+  if (kind === "definition" || kind === "theorem") return [p()];
   return [schema.nodes.orderedList.create(null, schema.nodes.listItem.create(null, p()))];
 }
 

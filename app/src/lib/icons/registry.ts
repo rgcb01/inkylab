@@ -28,6 +28,9 @@ import BookIcon from "phosphor-svelte/lib/BookIcon";
 import BookBookmarkIcon from "phosphor-svelte/lib/BookBookmarkIcon";
 import CheckSquareIcon from "phosphor-svelte/lib/CheckSquareIcon";
 import TextAUnderlineIcon from "phosphor-svelte/lib/TextAUnderlineIcon";
+import SealCheckIcon from "phosphor-svelte/lib/SealCheckIcon";
+import TextAaIcon from "phosphor-svelte/lib/TextAaIcon";
+import StackIcon from "phosphor-svelte/lib/StackIcon";
 import ArrowLineRightIcon from "phosphor-svelte/lib/ArrowLineRightIcon";
 import ListChecksIcon from "phosphor-svelte/lib/ListChecksIcon";
 import BookOpenTextIcon from "phosphor-svelte/lib/BookOpenTextIcon";
@@ -157,6 +160,9 @@ export const iconRegistry = {
   crossRef: BookmarkSimpleIcon,
   exampleBox: ChalkboardTeacherIcon,
   problemsBox: ExamIcon,
+  definitionBox: TextAaIcon,
+  theoremBox: SealCheckIcon,
+  boxMenu: StackIcon,
   documentIndex: ListDashesIcon,
   footnote: AsteriskIcon,
   chapterNotes: ArticleIcon,

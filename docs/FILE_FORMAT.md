@@ -26,7 +26,18 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 24, ADR-0024: portada, apéndices, respuestas)
+### Esquema actual (versión 25, ADR-0026: cajas de Definición y Teorema)
+
+- **Caja de Definición o Teorema:** `<div data-textbook-box="definition">` o
+  `<div data-textbook-box="theorem">`, con `data-box-id` y `data-box-title`
+  opcional, igual que un Ejemplo. Se numeran por capítulo, cada una con su
+  propio contador.
+
+Un archivo del esquema 24 no tiene nada de esto y se abre igual. Una
+versión anterior abriría estas cajas como Ejemplo (por eso el cambio de
+esquema). Probado en `project.spec.ts` ("esquema 25").
+
+### Esquema 24 (ADR-0024: portada, apéndices, respuestas)
 
 - **Portada:** `<div data-title-page>` con sus párrafos, siempre el primer
   bloque del documento.

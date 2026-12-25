@@ -6,6 +6,16 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-25): cajas de Definición y Teorema
+(ADR-0026).** Esquema 24 → 25. Verificado: `textbook-boxes.spec.ts` 8/8
+(estable en 2 corridas), `project.spec.ts` 20/20 con esquema 25, specs de
+cinta, teclas de acceso, numeración y referencias, `svelte-check` 0
+errores, `cargo test` del core, inspección visual de las cajas y de
+Insertar a 1280, 1366 y 1500 px. Suite completa: pendiente para el final
+de esta tanda (comentarios y `.docx` van después).
+**Siguiente:** comentarios en la pestaña Revisar; importar y exportar
+`.docx`.
+
 **Última porción (2026-12-25): viudas, huérfanas y revisión ortográfica
 (ADR-0025).** Sin cambio de esquema (sigue en 24). Verificado:
 `widows.spec.ts` 4/4 (incluye los 40 párrafos iguales de 4 líneas que

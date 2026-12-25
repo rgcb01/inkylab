@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 24;
+pub const FILE_SCHEMA_VERSION: u32 = 25;
 
 pub mod circuit;
 pub mod contract;
@@ -40,7 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_schema_version_is_24_since_title_page_appendices_and_answers() {
+    fn file_schema_version_is_25_since_definition_and_theorem_boxes() {
         // 0 → 1 (M05): tamaño de página y márgenes. 1 → 2 (M05):
         // encabezados y pies. 2 → 3 (ADR-0008): orientación del documento y
         // páginas conceptuales con formato propio. 3 → 4 (ADR-0007):
@@ -87,7 +87,10 @@ mod tests {
         // 23 → 24 (ADR-0024): portada (`div[data-title-page]`), apéndices
         // (`data-chapter-appendix`), respuestas de problemas
         // (`span[data-answer-id]`) y su bloque (`div[data-answer-list]`).
-        assert_eq!(FILE_SCHEMA_VERSION, 24);
+        // 24 → 25 (ADR-0026): cajas de Definición y Teorema
+        // (`data-textbook-box="definition"` / `"theorem"`); una versión
+        // anterior las abriría como Ejemplo.
+        assert_eq!(FILE_SCHEMA_VERSION, 25);
     }
 
     #[test]

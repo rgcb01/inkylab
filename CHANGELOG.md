@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Cajas de Definición y Teorema (ADR-0026, esquema 25). Insertar › Libro › Caja (menú con Ejemplo, Problemas, Definición y Teorema). Se numeran por capítulo, cada una con su contador (Definición 3.1, Teorema 3.1), con título opcional entre paréntesis, y se citan con Referencia cruzada. El enunciado del Teorema va en cursiva. 1 prueba E2E nueva y 1 de esquema.
 - Viudas, huérfanas y revisión ortográfica (ADR-0025, sin cambio de esquema).
   - Un párrafo partido deja al menos dos líneas en cada hoja y un título ya no se queda solo al pie: pasa a la hoja de su texto.
   - Nueva pestaña Revisar (tecla S) con Ortografía y Siguiente error (F7). Diccionario de español de México incluido, sin red, más vocabulario técnico (adiabático, exergía, fasor, kPa…).

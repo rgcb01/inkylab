@@ -19,10 +19,18 @@ const pseudo = (page: Page, selector: string, which: "::before" | "::after", n =
     .nth(n)
     .evaluate((el, p) => getComputedStyle(el, p).content, which);
 
+const BOXES = ["Ejemplo", "Problemas", "Definición", "Teorema"];
+
 async function insert(page: Page, name: string) {
   // Referencias cruzadas e índices viven en Referencias (ADR-0020).
   const tab = ["Referencia cruzada", "Índices"].includes(name) ? "Referencias" : "Insertar";
   await page.getByRole("tab", { name: tab, exact: true }).click();
+  if (BOXES.includes(name)) {
+    // Las cuatro cajas van en el menú «Caja» (ADR-0026).
+    await page.getByRole("tabpanel").getByRole("button", { name: "Caja", exact: true }).click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+    return;
+  }
   await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();
 }
 
@@ -91,10 +99,10 @@ test("una caja no va dentro de otra; Quitar la caja deja lo escrito", async ({ p
   await insert(page, "Ejemplo");
   await page.keyboard.type("Enunciado");
   await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  // Dentro de una caja no va otra: el menú «Caja» entero se desactiva.
   await expect(
-    page.getByRole("tabpanel").getByRole("button", { name: "Problemas" }),
+    page.getByRole("tabpanel").getByRole("button", { name: "Caja", exact: true }),
   ).toBeDisabled();
-  await expect(page.getByRole("tabpanel").getByRole("button", { name: "Ejemplo" })).toBeDisabled();
 
   await page.waitForTimeout(600);
   await inspector(page).getByRole("button", { name: "Quitar la caja" }).click();
@@ -187,4 +195,49 @@ test("la sección Caja del Inspector pasa axe", async ({ page }) => {
   await expect(inspector(page).getByText("Caja: Ejemplo 1")).toBeVisible();
   const results = await new AxeBuilder({ page }).include(".inspector").analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("Definición y Teorema: numerados por capítulo, cada uno con su contador, y citables", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insert(page, "Definición");
+  await page.keyboard.type("Entalpía: h = u + Pv.");
+  await expect(boxes(page)).toHaveCount(1);
+  expect(await pseudo(page, ".textbook-box-definition", "::before")).toBe('"Definición 1"');
+  // Título en el Inspector: va entre paréntesis en el encabezado.
+  await inspector(page).locator("#inspector-box-title").fill("entalpía");
+  await expect
+    .poll(() => pseudo(page, ".textbook-box-definition", "::before"))
+    .toBe('"Definición 1  (entalpía)"');
+  await page.waitForTimeout(600);
+
+  // Un teorema después: su propio contador (1, no 2) y en cursiva.
+  await toEnd(page);
+  await insert(page, "Teorema");
+  await page.keyboard.type("La energía se conserva.");
+  await expect(editor(page).locator(".textbook-box-theorem")).toHaveCount(1);
+  expect(await pseudo(page, ".textbook-box-theorem", "::before")).toBe('"Teorema 1"');
+  await expect(editor(page).locator(".textbook-box-theorem > p").first()).toHaveCSS(
+    "font-style",
+    "italic",
+  );
+  await expect(editor(page).locator(".textbook-box-definition > p").first()).toHaveCSS(
+    "font-style",
+    "normal",
+  );
+  await page.waitForTimeout(600);
+
+  // Se citan con su nombre.
+  await toEnd(page);
+  await page.keyboard.type("Por el ");
+  await insert(page, "Referencia cruzada");
+  const dialog = page.getByRole("dialog", { name: "Referencia cruzada" });
+  const target = dialog.getByLabel("Referirse a");
+  await expect(target.locator("option")).toHaveText(["Definición 1: entalpía", "Teorema 1: "]);
+  await target.selectOption({ index: 1 });
+  await dialog.getByRole("button", { name: "Insertar", exact: true }).click();
+  await expect.poll(() => pseudo(page, "span.xref", "::before")).toBe('"Teorema 1"');
 });

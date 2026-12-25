@@ -88,7 +88,7 @@ español).
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
 | | Texto (6) | Línea horizontal, Hipervínculo |
-| | Libro (5, después de Contenido científico) | Ejemplo, Problemas (cajas de libro; deshabilitados dentro de otra caja; ADR-0018) |
+| | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Principio en romanos (ADR-0022), Quitar) |
 | Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado |
