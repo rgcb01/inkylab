@@ -6,6 +6,22 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-25): importar y exportar Word `.docx`
+(ADR-0028).** Sin cambio de esquema (sigue en 26). Verificado:
+`word.spec.ts` 8/8 (estable en 2 corridas), specs relacionadas (87),
+`svelte-check` 0 errores, build de producción (las librerías de Word se
+cargan al usarlas), y el `.docx` exportado abierto en LibreOffice con
+LibreOffice Math (ecuaciones, caja, tabla, figura, nota al pie).
+**Suite completa de la tanda (cajas, comentarios y Word): 742 pasan, 6
+fallan**: las 6 de `gallery.spec.ts`, que siempre fallan aquí por no
+tener capturas de referencia de Linux.
+**Pendiente conocido:** a 1366 px, Insertar › Encabezado y pie se ve
+solo con iconos; esto ya pasaba antes de esta tanda.
+**Siguiente sugerido:**
+- control de cambios en Revisar;
+- importar comentarios de Word;
+- exportar a LaTeX.
+
 **Última porción (2026-12-25): comentarios (ADR-0027).** Esquema 25 →
 26. Verificado: `comments.spec.ts` 8/8 (estable en 3 corridas),
 `project.spec.ts` 21/21 con esquema 26, specs de cinta, teclas de
