@@ -94,6 +94,8 @@ bloque de control o una masa con resorte.
    se interpreta. La etiqueta va afuera del dibujo, junto a `labelAt`,
    y nunca gira. En cursiva y con la tipografía del documento, como una
    variable en un libro.
+   Ampliado en ADR-0033: lo que va entre `$…$` es LaTeX completo
+   (fracciones, raíces, sumatorias), dibujado como MathML.
 9. **Estilo de tinta.** Todo el diagrama (figuras, símbolos, conectores,
    puntas) se dibuja con el color de texto del documento sobre el color
    de la página. El color de acento queda solo para la selección y

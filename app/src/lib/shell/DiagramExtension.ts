@@ -1,3 +1,4 @@
+import { mathElement, splitMath } from "./diagramMath";
 import {
   avoidingRoute,
   axisToward,
@@ -522,15 +523,27 @@ const LABEL_H = 22;
 /** Llena `el` con el texto de una etiqueta en notación de libro
     (subíndices, superíndices, griegas; ver `parseLabel`). Nodos de texto,
     nunca HTML: el texto del usuario no se interpreta. */
-function fillLabel(el: HTMLElement, text: string) {
-  el.replaceChildren();
-  for (const run of parseLabel(text)) {
-    if (run.kind === "normal") {
-      el.append(document.createTextNode(run.text));
-    } else {
-      const sub = document.createElement(run.kind);
-      sub.textContent = run.text;
-      el.append(sub);
+function fillLabel(box: HTMLElement, text: string) {
+  // Todo en una sola línea de texto: si cada pedazo fuera un elemento de
+  // la caja flexible, se perderían los espacios de las orillas y el
+  // subíndice no bajaría.
+  const el = document.createElement("span");
+  box.replaceChildren(el);
+  // `$…$`: fórmula en LaTeX (ADR-0033); lo demás, la notación simple.
+  for (const part of splitMath(text)) {
+    if (part.math) {
+      const math = mathElement(part.text);
+      el.append(math ?? document.createTextNode(`$${part.text}$`));
+      continue;
+    }
+    for (const run of parseLabel(part.text)) {
+      if (run.kind === "normal") {
+        el.append(document.createTextNode(run.text));
+      } else {
+        const sub = document.createElement(run.kind);
+        sub.textContent = run.text;
+        el.append(sub);
+      }
     }
   }
 }
@@ -653,10 +666,7 @@ function lineBounds(shape: LineShape) {
 }
 
 /** La caja de una línea, agrandada hasta su zona sombreada. */
-function withShade(
-  shape: LineShape,
-  b: { x: number; y: number; width: number; height: number },
-) {
+function withShade(shape: LineShape, b: { x: number; y: number; width: number; height: number }) {
   if (shape.shadeTo === undefined) return b;
   const top = Math.min(b.y, shape.shadeTo);
   const bottom = Math.max(b.y + b.height, shape.shadeTo);
@@ -666,7 +676,9 @@ function withShade(
 /** Trayecto de la zona sombreada: la línea o curva y, de vuelta, por la
     horizontal y = `shadeTo`. */
 function shadePath(shape: LineShape): string {
-  const edge = shape.bend ? curvePath(shape) : `M ${shape.x1} ${shape.y1} L ${shape.x2} ${shape.y2}`;
+  const edge = shape.bend
+    ? curvePath(shape)
+    : `M ${shape.x1} ${shape.y1} L ${shape.x2} ${shape.y2}`;
   return `${edge} L ${shape.x2} ${shape.shadeTo} L ${shape.x1} ${shape.shadeTo} Z`;
 }
 
@@ -853,7 +865,9 @@ function createDiagramNodeView() {
         pertenezca alguna de ellas, sin repetir. */
     const withGroups = (ids: string[]): string[] => {
       const groups = new Set(
-        shapes.flatMap((s) => (s.kind !== "connector" && s.group && ids.includes(s.id) ? [s.group] : [])),
+        shapes.flatMap((s) =>
+          s.kind !== "connector" && s.group && ids.includes(s.id) ? [s.group] : [],
+        ),
       );
       const out = [...ids];
       for (const s of shapes) {
@@ -1095,7 +1109,10 @@ function createDiagramNodeView() {
           } else {
             const el = figureElement(shape);
             const figureClass = shape.figure === "text" ? " diagram-shape-text" : "";
-            el.setAttribute("class", `diagram-shape${figureClass}${paintClasses(shape)}${extraClass}`);
+            el.setAttribute(
+              "class",
+              `diagram-shape${figureClass}${paintClasses(shape)}${extraClass}`,
+            );
             el.setAttribute("data-shape-id", shape.id);
             el.setAttribute("data-figure", shape.figure ?? "rect");
             // Giro libre de una figura: la figura y su texto, juntos.
@@ -1212,7 +1229,11 @@ function createDiagramNodeView() {
         // Giro libre (ADR-0016 §Giro libre): una manija redonda arriba
         // de la forma; arrastrarla la gira sobre su centro.
         {
-          const top = rotateAround({ x: midX, y: y - ROTATE_HANDLE_GAP }, { x: midX, y: midY }, shape.tilt ?? 0);
+          const top = rotateAround(
+            { x: midX, y: y - ROTATE_HANDLE_GAP },
+            { x: midX, y: midY },
+            shape.tilt ?? 0,
+          );
           const stem = rotateAround({ x: midX, y }, { x: midX, y: midY }, shape.tilt ?? 0);
           const line = document.createElementNS(svgNS, "line");
           line.setAttribute("x1", String(stem.x));
@@ -1282,7 +1303,9 @@ function createDiagramNodeView() {
       }
       // Un grupo (Agrupar) seleccionado: además, su caja entera.
       const groupIds = new Set(
-        preview.flatMap((s) => (s.kind !== "connector" && group.has(s.id) && s.group ? [s.group] : [])),
+        preview.flatMap((s) =>
+          s.kind !== "connector" && group.has(s.id) && s.group ? [s.group] : [],
+        ),
       );
       for (const g of groupIds) {
         const members = preview.filter(
@@ -1329,7 +1352,9 @@ function createDiagramNodeView() {
         for (const g of dragGuides) {
           const line = document.createElementNS(svgNS, "line");
           const [x1, y1, x2, y2] =
-            g.axis === "x" ? [g.at, g.from - 8, g.at, g.to + 8] : [g.from - 8, g.at, g.to + 8, g.at];
+            g.axis === "x"
+              ? [g.at, g.from - 8, g.at, g.to + 8]
+              : [g.from - 8, g.at, g.to + 8, g.at];
           line.setAttribute("x1", String(x1));
           line.setAttribute("y1", String(y1));
           line.setAttribute("x2", String(x2));
@@ -1615,7 +1640,8 @@ function createDiagramNodeView() {
       }
       // Una esquina o un extremo de otra forma gana; si no, las guías de
       // alineación, y en el eje sin guía, la grilla.
-      const [ax, ay] = original.kind === "rect" ? [original.x, original.y] : [original.x1, original.y1];
+      const [ax, ay] =
+        original.kind === "rect" ? [original.x, original.y] : [original.x1, original.y1];
       const corner = nearestTarget(ax + dx, ay + dy, original.id);
       if (corner) return translatedShape(original, corner.x - ax, corner.y - ay);
       const raw = translatedShape(original, dx, dy);
@@ -1650,17 +1676,18 @@ function createDiagramNodeView() {
         otra forma); un borde ajusta su única coordenada libre solo con
         `snap()` (grilla) — no es un punto 2D contra otras formas, así que
         `snapAnchor` no aplica ahí (ver ADR-0011 §Sexta porción). */
-    function resizedShape(original: RectShape, handle: ResizeHandle, dx: number, dy: number): RectShape {
+    function resizedShape(
+      original: RectShape,
+      handle: ResizeHandle,
+      dx: number,
+      dy: number,
+    ): RectShape {
       const left = original.x;
       const top = original.y;
       const right = original.x + original.width;
       const bottom = original.y + original.height;
 
-      function fromCorner(
-        fixed: { x: number; y: number },
-        rawX: number,
-        rawY: number,
-      ): RectShape {
+      function fromCorner(fixed: { x: number; y: number }, rawX: number, rawY: number): RectShape {
         const anchor = snapAnchor(rawX, rawY, original.id);
         return {
           ...original,
@@ -2125,7 +2152,13 @@ function createDiagramNodeView() {
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
-      const moved = draggedResult(dragging.original, dragging.endpoint, dragging.resizeHandle, dx, dy);
+      const moved = draggedResult(
+        dragging.original,
+        dragging.endpoint,
+        dragging.resizeHandle,
+        dx,
+        dy,
+      );
       const preview = shapes.map((s) => (s.id === dragging!.id ? moved : s));
       const glued = withDetectedGlue(moved, dragging, preview);
       glueHint =
@@ -2137,7 +2170,11 @@ function createDiagramNodeView() {
         dragging.endpoint || dragging.resizeHandle || (dx === 0 && dy === 0)
           ? []
           : guidesFor(shapeBounds(moved), moving);
-      renderShapes(dragging.resizeHandle ? resolveGlue(preview as GlueShape[], portsOf) as DiagramShape[] : previewGlued(preview, moving));
+      renderShapes(
+        dragging.resizeHandle
+          ? (resolveGlue(preview as GlueShape[], portsOf) as DiagramShape[])
+          : previewGlued(preview, moving),
+      );
       glueHint = [];
       dragGuides = [];
     };
@@ -2369,8 +2406,7 @@ function createDiagramNodeView() {
     // Mover varias formas: la que se agarró se ajusta a la grilla y las
     // demás se trasladan lo mismo (los conectores las siguen solos).
     let groupDrag:
-      | { anchorId: string; start: Point; originals: (RectShape | LineShape)[] }
-      | undefined;
+      { anchorId: string; start: Point; originals: (RectShape | LineShape)[] } | undefined;
 
     function startGroupDrag(event: MouseEvent, anchorId: string) {
       const ids = new Set(getGroup());
@@ -3124,7 +3160,12 @@ function createDiagramNodeView() {
     /** Cambiar el tamaño de un símbolo inclinado: el arrastre se lleva al
         marco del símbolo y, al final, la caja se corre para que la
         esquina (o el lado) opuesta quede donde estaba. */
-    function tiltedResize(original: RectShape, handle: ResizeHandle, dx: number, dy: number): RectShape {
+    function tiltedResize(
+      original: RectShape,
+      handle: ResizeHandle,
+      dx: number,
+      dy: number,
+    ): RectShape {
       const tilt = original.tilt ?? 0;
       if (!tilt) return resizedShape(original, handle, dx, dy);
       const local = rotateAround({ x: dx, y: dy }, { x: 0, y: 0 }, -tilt);
@@ -3172,7 +3213,12 @@ function createDiagramNodeView() {
       return {
         ...rest,
         ...(swap
-          ? { x: cx - shape.height / 2, y: cy - shape.width / 2, width: shape.height, height: shape.width }
+          ? {
+              x: cx - shape.height / 2,
+              y: cy - shape.width / 2,
+              width: shape.height,
+              height: shape.width,
+            }
           : {}),
         rotation,
         ...(tilt ? { tilt } : {}),
@@ -3378,8 +3424,7 @@ function createDiagramNodeView() {
     }
 
     let canvasDrag:
-      | { edge: CanvasEdge; start: Point; size: { width: number; height: number } }
-      | undefined;
+      { edge: CanvasEdge; start: Point; size: { width: number; height: number } } | undefined;
 
     function startCanvasResize(event: MouseEvent, edge: CanvasEdge) {
       canvasDrag = { edge, start: clientToSvg(svg, event.clientX, event.clientY), size: canvas };

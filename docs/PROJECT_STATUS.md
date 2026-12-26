@@ -6,6 +6,26 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-26): fórmulas LaTeX en las etiquetas de los
+diagramas (ADR-0033, sin cambio de esquema).**
+
+Qué hay:
+- `$…$` en una etiqueta o en una caja se dibuja con MathLive → MathML
+  filtrado, en STIX Two Math;
+- la exportación SVG y PNG saca la fórmula como `<text>` más trazos;
+- el PNG lleva las tipografías incrustadas;
+- arreglo del espacio y del subíndice en las etiquetas.
+
+Verificado:
+- `diagram-math.spec.ts` (3);
+- las specs de diagramas, circuitos, Word y LaTeX (254, todas pasan);
+- `svelte-check` y ESLint sin errores;
+- inspección visual de la hoja y del PNG exportado.
+
+**Siguiente sugerido:**
+- bibliotecas propias de figuras, con buscador;
+- capas en el lienzo.
+
 **Última porción (2026-12-25): cambios de formato y vistas del control
 de cambios (ADR-0032, esquema 28).**
 Verificado:

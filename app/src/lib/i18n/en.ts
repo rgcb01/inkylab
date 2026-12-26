@@ -1040,7 +1040,8 @@ export const en: Messages = {
     rotate: "Rotate 90°",
     flip: "Flip",
     label: "Label",
-    labelHint: "F_1 subscript · x^2 superscript · \\theta Greek · \\dot{Q} dot",
+    labelHint:
+      "F_1 subscript · x^2 superscript · \\theta Greek · \\dot{Q} dot · $\\frac{a}{b}$ LaTeX formula",
     arrowStart: "Arrow at start",
     arrowEnd: "Arrow at end",
     dashed: "Dashed line",

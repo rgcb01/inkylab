@@ -1052,7 +1052,8 @@ export const es = {
     rotate: "Girar 90°",
     flip: "Voltear",
     label: "Etiqueta",
-    labelHint: "F_1 subíndice · x^2 superíndice · \\theta griega · \\dot{Q} punto",
+    labelHint:
+      "F_1 subíndice · x^2 superíndice · \\theta griega · \\dot{Q} punto · $\\frac{a}{b}$ fórmula LaTeX",
     arrowStart: "Flecha al inicio",
     arrowEnd: "Flecha al final",
     dashed: "Línea punteada",

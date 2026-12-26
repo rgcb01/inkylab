@@ -1621,6 +1621,16 @@
   }
   .editor-slot :global(.diagram-text-box) {
     pointer-events: none;
+    /* Una fórmula alta (fracción) sale de la caja de la etiqueta. */
+    overflow: visible;
+  }
+  /* Fórmula LaTeX en una etiqueta (ADR-0033): STIX Two Math, la pareja de
+     la tipografía del documento; MathML pone su propia cursiva. */
+  .editor-slot :global(.diagram-label math),
+  .editor-slot :global(.diagram-text math) {
+    font-family: "STIX Two Math", math;
+    font-style: normal;
+    font-size: 1.05em;
   }
   .editor-slot :global(.diagram-text) {
     display: flex;

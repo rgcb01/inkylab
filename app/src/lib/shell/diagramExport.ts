@@ -145,8 +145,8 @@ export function diagramSvg(live: SVGSVGElement): { svg: string; width: number; h
 
   /** Las palabras del texto de un `foreignObject`, como `<text>` en el
       lugar en que se ven. */
-  const textOf = (fo: Element): SVGTextElement[] => {
-    const texts: SVGTextElement[] = [];
+  const textOf = (fo: Element): SVGElement[] => {
+    const texts: SVGElement[] = [];
     const walker = document.createTreeWalker(fo, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
@@ -182,7 +182,56 @@ export function diagramSvg(live: SVGSVGElement): { svg: string; width: number; h
         bounds = grow(bounds, at.x, top.y, end.x, toUser(r.right, r.bottom).y);
       }
     }
+    texts.push(...mathRulesOf(fo));
     return texts;
+  };
+
+  /** Lo que una fórmula (ADR-0033) dibuja sin ser texto: la raya de las
+      fracciones y el signo de las raíces, como trazos. */
+  const mathRulesOf = (fo: Element): SVGElement[] => {
+    const out: SVGElement[] = [];
+    for (const el of Array.from(fo.querySelectorAll("mfrac, msqrt, mroot"))) {
+      const color = getComputedStyle(el).color;
+      const em = parseFloat(getComputedStyle(el).fontSize) * unitsPerPx;
+      const stroke = (d: string) => {
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("d", d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", color);
+        path.setAttribute("stroke-width", round(Math.max(0.6, em * 0.066)));
+        out.push(path);
+      };
+      const box = el.getBoundingClientRect();
+      if (el.localName === "mfrac") {
+        const [num, den] = Array.from(el.children).map((c) => c.getBoundingClientRect());
+        if (!num || !den) continue;
+        const a = toUser(box.left, (num.bottom + den.top) / 2);
+        const b = toUser(box.right, (num.bottom + den.top) / 2);
+        stroke(`M${round(a.x)} ${round(a.y)}H${round(b.x)}`);
+        continue;
+      }
+      // Raíz: el signo a la izquierda del radicando (sus hijos; en
+      // `mroot`, el primero) y la raya encima.
+      const parts = (el.localName === "mroot" ? [el.children[0]] : Array.from(el.children))
+        .filter(Boolean)
+        .map((c) => c.getBoundingClientRect());
+      if (!parts.length) continue;
+      const contentLeft = Math.min(...parts.map((r) => r.left));
+      const signPx = Math.min(contentLeft - box.left, (em / unitsPerPx) * 0.7);
+      const a = toUser(contentLeft - signPx, box.bottom);
+      const top = toUser(contentLeft, box.top);
+      const right = toUser(box.right, box.top);
+      const w = top.x - a.x;
+      const y1 = top.y + em * 0.06;
+      const h = a.y - y1;
+      stroke(
+        `M${round(a.x)} ${round(a.y - h * 0.4)}` +
+          `L${round(a.x + w * 0.25)} ${round(a.y - h * 0.48)}` +
+          `L${round(a.x + w * 0.55)} ${round(a.y)}` +
+          `L${round(top.x)} ${round(y1)}H${round(right.x)}`,
+      );
+    }
+    return out;
   };
 
   for (const child of Array.from(live.children)) {
@@ -219,7 +268,9 @@ export async function svgToPng(
   scale = 3,
 ): Promise<Uint8Array> {
   const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  // Con sus tipografías (ADR-0033): una imagen no ve las de la página.
+  const { withEmbeddedFonts } = await import("./exportFonts");
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await withEmbeddedFonts(svg))}`;
   await img.decode();
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);

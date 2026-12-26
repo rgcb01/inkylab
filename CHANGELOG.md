@@ -4,6 +4,10 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Fórmulas LaTeX en las etiquetas de los diagramas (ADR-0033, sin cambio de esquema).
+  - Lo que va entre `$…$` se dibuja como fórmula (fracciones, raíces, sumatorias, `\dot{Q}_{\text{sal}}`), junto a la notación simple, en la hoja y en la imagen exportada (y por eso en Word y LaTeX).
+  - Las imágenes de diagramas llevan sus tipografías incrustadas: ya no salen con la letra del sistema.
+  - Arreglado: en las etiquetas se perdía el espacio después de un subíndice y el subíndice no bajaba.
 - Control de cambios: formato y vistas (ADR-0032, esquema 28).
   - Poner o quitar negrita, cursiva, color, etc. con el control activo queda marcado (subrayado punteado). Rechazarlo devuelve el formato de antes. Sale a Word como cambio de formato.
   - Revisar › Mostrar: Con marcas, Final u Original; solo cambia la vista.
