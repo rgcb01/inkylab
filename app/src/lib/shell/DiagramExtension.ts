@@ -18,6 +18,20 @@ import { alignToOthers, type Box as GuideBox, type Guide } from "./diagramGuides
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { diagramLibrary, type LibraryFigure } from "./diagramLibrary.svelte";
 import {
+  BASE_LAYER,
+  MAX_LAYERS,
+  MAX_LAYER_NAME,
+  drawOrder,
+  isEditable,
+  layerOf,
+  movedLayer,
+  parseLayers,
+  serializeLayers,
+  stampLayers,
+  topEditableLayer,
+  type DiagramLayer,
+} from "./diagramLayers";
+import {
   bendToward,
   curveBounds,
   curveMid,
@@ -268,6 +282,8 @@ export const TEXT_SCALE: Record<TextSize, number> = {
     `group` se seleccionan, mueven, copian y borran juntas. */
 type Grouping = {
   group?: string;
+  /** Capa del lienzo (ADR-0035); sin el campo, la de más abajo. */
+  layer?: string;
   /** Pegado a otra forma (ADR-0016 §Pegado): la sigue cuando se mueve. */
   glue?: Glue[];
 };
@@ -326,6 +342,8 @@ export type ConnectorShape = {
       conector sale y entra en horizontal, y si en vertical). Sin ella, el
       tramo va a mitad de camino y el trazado esquiva las otras formas. */
   mid?: number;
+  /** Capa del lienzo (ADR-0035). */
+  layer?: string;
 } & TextStyle;
 
 /** Estilo efectivo del texto de una forma, para el Inspector. */
@@ -868,6 +886,13 @@ function createDiagramNodeView() {
   return ({ node: initialNode, getPos, editor }: NodeViewRendererProps) => {
     let node = initialNode;
     let shapes = parseShapes(node.attrs.shapes);
+    /** Capas del lienzo (ADR-0035), de abajo hacia arriba. */
+    let layers = parseLayers(node.attrs.layers);
+    /** Capa a la que van las formas nuevas: no se guarda (como en
+        draw.io, es de la sesión); al abrir, la de más arriba. */
+    let activeLayer = topEditableLayer(layers) ?? layers[layers.length - 1].id;
+    /** Se puede seleccionar y cambiar (su capa no está oculta ni bloqueada). */
+    const editableShape = (s: DiagramShape) => isEditable(s, layers);
     /** Tamaño del lienzo guardado en el nodo (ADR-0016 §Tamaño del lienzo). */
     const storedCanvas = () =>
       canvasSize(
@@ -914,7 +939,11 @@ function createDiagramNodeView() {
           out.push(s.id);
         }
       }
-      return out;
+      // Lo de una capa oculta o bloqueada no entra (ADR-0035).
+      return out.filter((id) => {
+        const s = shapes.find((x) => x.id === id);
+        return !s || editableShape(s);
+      });
     };
 
     // Estado del modo "Conectar" (ADR-0011 §Cuarta porción): ninguno de los
@@ -956,6 +985,9 @@ function createDiagramNodeView() {
       raw: DiagramShape[],
       glueOptions: { keep?: ReadonlySet<string>; explicit?: ReadonlySet<string> } = {},
     ) => {
+      const placed = placeNew(raw);
+      if (!placed) return;
+      raw = placed;
       const next = settleGlue(
         shapes as GlueShape[],
         raw as GlueShape[],
@@ -975,6 +1007,157 @@ function createDiagramNodeView() {
 
     const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
 
+    /** Nombre visible de una capa. */
+    const layerName = (layer: DiagramLayer) =>
+      layer.name || m.diagram.layers.defaultName(layers.indexOf(layer) + 1);
+
+    /** Las formas nuevas de `raw` van a la capa actual (ADR-0035). `null`
+        si esa capa está oculta o bloqueada: no se agrega nada y se avisa. */
+    function placeNew(raw: DiagramShape[]): DiagramShape[] | null {
+      const old = new Set(shapes.map((s) => s.id));
+      if (raw.every((s) => old.has(s.id))) return raw;
+      const target = layers.find((l) => l.id === activeLayer) ?? layers[layers.length - 1];
+      if (target.hidden || target.locked) {
+        notices.reportInfo(m.diagram.layers.notEditable(layerName(target)));
+        setSelected(null);
+        render();
+        return null;
+      }
+      // Sin capas, el diagrama se guarda igual que antes (y lo pegado o
+      // traído de Mis figuras pierde la capa de su diagrama de origen).
+      const base = layers.length === 1 && target.id === BASE_LAYER;
+      return raw.map((s) => {
+        if (old.has(s.id)) return s;
+        if (!base) return { ...s, layer: target.id };
+        const { layer: _layer, ...rest } = s;
+        return rest as DiagramShape;
+      });
+    }
+
+    /** Guarda capas (y formas) en un paso de deshacer. */
+    function commitLayers(nextLayers: DiagramLayer[], nextShapes: DiagramShape[] = shapes) {
+      const pos = getPos();
+      if (typeof pos !== "number") return;
+      layers = nextLayers;
+      shapes = nextShapes;
+      editor.view.dispatch(
+        editor.view.state.tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          shapes: JSON.stringify(nextShapes),
+          layers: serializeLayers(nextLayers),
+        }),
+      );
+    }
+
+    /** La selección pierde lo que quedó en una capa oculta o bloqueada. */
+    function dropUneditableSelection() {
+      const keep = selectedIds().filter((id) => {
+        const s = shapes.find((x) => x.id === id);
+        return s && editableShape(s);
+      });
+      if (keep.length !== selectedIds().length) selectMany(keep);
+    }
+
+    /** Si la capa actual ya no admite formas nuevas, pasa a la de más
+        arriba que sí. */
+    function settleActiveLayer() {
+      const current = layers.find((l) => l.id === activeLayer);
+      if (!current || current.hidden || current.locked) {
+        activeLayer = topEditableLayer(layers) ?? current?.id ?? layers[layers.length - 1].id;
+      }
+    }
+
+    function addLayer() {
+      if (layers.length >= MAX_LAYERS) {
+        notices.reportInfo(m.diagram.layers.full(MAX_LAYERS));
+        return;
+      }
+      const used = new Set(layers.map((l) => layerName(l)));
+      let n = layers.length + 1;
+      while (used.has(m.diagram.layers.defaultName(n))) n++;
+      const layer: DiagramLayer = { id: newId(), name: m.diagram.layers.defaultName(n) };
+      // La primera capa toma su nombre de siempre, ya escrito.
+      const base = layers.map((l, i) =>
+        l.name ? l : { ...l, name: m.diagram.layers.defaultName(i + 1) },
+      );
+      commitLayers([...base, layer], stampLayers(shapes, layers));
+      activeLayer = layer.id;
+      render();
+    }
+
+    function patchLayer(id: string, patch: Partial<Omit<DiagramLayer, "id">>) {
+      const next = layers.map((l) => {
+        if (l.id !== id) return l;
+        const out: DiagramLayer = { ...l, ...patch };
+        if (!out.hidden) delete out.hidden;
+        if (!out.locked) delete out.locked;
+        return out;
+      });
+      commitLayers(next);
+      dropUneditableSelection();
+      settleActiveLayer();
+      render();
+    }
+
+    function renameLayer(id: string, name: string) {
+      const clean = name.trim().slice(0, MAX_LAYER_NAME);
+      const layer = layers.find((l) => l.id === id);
+      if (!layer || !clean || clean === layerName(layer)) return;
+      patchLayer(id, { name: clean });
+    }
+
+    function moveLayer(id: string, step: 1 | -1) {
+      const next = movedLayer(layers, id, step);
+      if (next === layers) return;
+      commitLayers(next, stampLayers(shapes, layers));
+      render();
+    }
+
+    /** Borra una capa con lo que tiene (un paso de deshacer); nunca la
+        última. */
+    function deleteLayer(id: string) {
+      if (layers.length <= 1) return;
+      const gone = new Set(shapes.filter((s) => layerOf(s, layers).id === id).map((s) => s.id));
+      const next = layers.filter((l) => l.id !== id);
+      const kept = stampLayers(
+        shapes.filter(
+          (s) =>
+            !gone.has(s.id) &&
+            !(s.kind === "connector" && (gone.has(s.fromId) || gone.has(s.toId))),
+        ),
+        layers,
+      );
+      commitLayers(next, kept);
+      selectMany(selectedIds().filter((sid) => kept.some((s) => s.id === sid)));
+      settleActiveLayer();
+      render();
+    }
+
+    /** Pasa lo seleccionado (con sus grupos) a otra capa. */
+    function moveSelectionToLayer(id: string) {
+      const target = layers.find((l) => l.id === id);
+      const ids = new Set(selectedIds());
+      if (!target || !ids.size) return;
+      const next = stampLayers(shapes, layers).map((s) =>
+        ids.has(s.id) ? { ...s, layer: id } : s,
+      );
+      commitLayers(layers, next);
+      dropUneditableSelection();
+      render();
+    }
+
+    /** La capa de lo seleccionado, si es una sola. */
+    function selectionLayer(): string | null {
+      const ids = selectedIds();
+      const found = new Set(
+        ids.flatMap((id) => {
+          const s = shapes.find((x) => x.id === id);
+          return s ? [layerOf(s, layers).id] : [];
+        }),
+      );
+      return found.size === 1 ? [...found][0] : null;
+    }
+
     /** Dibujar sin selección, manijas ni modo Conectar (para exportar). */
     let cleanRender = false;
     /** Mientras se arrastra: los puntos donde la forma quedaría pegada. */
@@ -987,6 +1170,8 @@ function createDiagramNodeView() {
 
     function renderShapes(preview: DiagramShape[] = shapes) {
       svg.replaceChildren();
+      // Capas (ADR-0035): sin las ocultas y de abajo hacia arriba.
+      preview = drawOrder(preview, layers);
 
       const defs = document.createElementNS(svgNS, "defs");
       const pattern = document.createElementNS(svgNS, "pattern");
@@ -1441,6 +1626,16 @@ function createDiagramNodeView() {
           h.setAttribute("data-axis", mid.axis);
           h.setAttribute("data-value", String(mid.value));
           svg.appendChild(h);
+        }
+      }
+
+      // Una capa bloqueada se ve, pero el puntero pasa de largo.
+      if (layers.some((l) => l.locked)) {
+        const locked = new Set(preview.filter((s) => !editableShape(s)).map((s) => s.id));
+        for (const el of svg.querySelectorAll<SVGElement>("[data-shape-id]")) {
+          if (locked.has(el.getAttribute("data-shape-id") ?? "")) {
+            el.style.pointerEvents = "none";
+          }
         }
       }
     }
@@ -2423,7 +2618,9 @@ function createDiagramNodeView() {
         b.y >= box.y &&
         b.x + b.width <= box.x + box.width &&
         b.y + b.height <= box.y + box.height;
-      const movable = shapes.filter((s): s is RectShape | LineShape => s.kind !== "connector");
+      const movable = shapes.filter(
+        (s): s is RectShape | LineShape => s.kind !== "connector" && editableShape(s),
+      );
       const within = new Set(movable.filter((s) => inside(shapeBounds(s))).map((s) => s.id));
       // Un grupo entra solo si queda entero adentro.
       selectMany(
@@ -3514,6 +3711,9 @@ function createDiagramNodeView() {
     function commitCanvas(size: { width: number; height: number }, next = shapes) {
       const pos = getPos();
       if (typeof pos !== "number") return;
+      const placed = placeNew(next);
+      if (!placed) return;
+      next = placed;
       shapes = next;
       canvas = size;
       editor.view.dispatch(
@@ -3690,6 +3890,33 @@ function createDiagramNodeView() {
         return shapes.some((s) => s.kind !== "connector");
       },
       fitCanvas: fromRibbon(fitCanvas),
+      get layers() {
+        return layers.map((l) => ({
+          id: l.id,
+          name: layerName(l),
+          hidden: !!l.hidden,
+          locked: !!l.locked,
+          count: shapes.filter((s) => layerOf(s, layers).id === l.id).length,
+        }));
+      },
+      get activeLayer() {
+        return activeLayer;
+      },
+      setActiveLayer(id: string) {
+        if (!layers.some((l) => l.id === id)) return;
+        activeLayer = id;
+        render();
+      },
+      addLayer,
+      renameLayer,
+      setLayerHidden: (id: string, hidden: boolean) => patchLayer(id, { hidden }),
+      setLayerLocked: (id: string, locked: boolean) => patchLayer(id, { locked }),
+      moveLayer,
+      deleteLayer,
+      get selectionLayer() {
+        return selectionLayer();
+      },
+      moveSelectionToLayer: fromRibbon(moveSelectionToLayer),
       get selected(): DiagramSelection | null {
         const group = getGroup();
         if (group.length) {
@@ -3847,6 +4074,10 @@ function createDiagramNodeView() {
         if (updatedNode.type.name !== node.type.name) return false;
         node = updatedNode;
         shapes = parseShapes(node.attrs.shapes);
+        layers = parseLayers(node.attrs.layers);
+        if (!layers.some((l) => l.id === activeLayer)) {
+          activeLayer = topEditableLayer(layers) ?? layers[layers.length - 1].id;
+        }
         if (!canvasDrag) {
           canvas = storedCanvas();
           applyCanvasSize(canvas);
@@ -3858,6 +4089,7 @@ function createDiagramNodeView() {
         if (selected && !shapes.some((s) => s.id === selected)) setSelected(null);
         const group = getGroup();
         if (group.length) selectMany(group.filter((id) => shapes.some((s) => s.id === id)));
+        dropUneditableSelection();
         render();
         return true;
       },
@@ -3942,6 +4174,13 @@ export const Diagram = Node.create({
         parseHTML: (element: HTMLElement) =>
           Number(element.getAttribute("data-height")) || DEFAULT_CANVAS.height,
         renderHTML: (attributes: { height: number }) => ({ "data-height": attributes.height }),
+      },
+      // Capas del lienzo (ADR-0035); vacío: una sola, como antes.
+      layers: {
+        default: "",
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-layers") ?? "",
+        renderHTML: (attributes: { layers: string }) =>
+          attributes.layers ? { "data-layers": attributes.layers } : {},
       },
     };
   },

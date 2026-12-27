@@ -21,6 +21,7 @@
   import Select from "$lib/ui/Select.svelte";
   import NumericInput from "$lib/ui/NumericInput.svelte";
   import InspectorSection from "$lib/ui/InspectorSection.svelte";
+  import DiagramLayersPanel from "./DiagramLayersPanel.svelte";
   import { workspace } from "./workspaceState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { describeSelection, wordCount, type SelectionContext } from "./documentInsights";
@@ -445,6 +446,7 @@
   let openCircuit = $state(true);
   let openFreeBody = $state(true);
   let openDiagram = $state(true);
+  let openLayers = $state(true);
   let openHeaderFooter = $state(false);
 
   // Encabezado y pie (M05): cada celda se guarda en el documento y lo
@@ -480,7 +482,9 @@
   $effect(() => {
     const r = inspectorRequest.current;
     if (!r) return;
-    openHeaderFooter = true;
+    // Capas del diagrama (ADR-0035) o encabezado y pie.
+    if (r.fieldId.startsWith("inspector-layers")) openLayers = true;
+    else openHeaderFooter = true;
     void tick().then(() => document.getElementById(r.fieldId)?.focus());
   });
 </script>
@@ -941,6 +945,11 @@
           {/if}
         {/if}
       </InspectorSection>
+      {#if diagramContext.active}
+        <InspectorSection title={m.diagram.layers.section} bind:open={openLayers}>
+          <DiagramLayersPanel handle={diagramContext.active} />
+        </InspectorSection>
+      {/if}
     {/if}
 
     {#if comment}

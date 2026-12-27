@@ -74,6 +74,7 @@ import { diagramContext, DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramC
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { diagramLibrary } from "./diagramLibrary.svelte";
+import { MAX_LAYERS } from "./diagramLayers";
 import { figureDialogs } from "./figureDialogs.svelte";
 import { LIBRARY_ITEM } from "./DiagramExtension";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
@@ -1015,6 +1016,66 @@ export function registerAppCommands() {
     description: () => m.diagram.library.manageDescription,
     icon: "manageFigures",
     execute: () => figureDialogs.openManage(),
+  });
+  // Capas del lienzo (ADR-0035). "Mover a" tiene un comando por lugar
+  // de la lista (hasta MAX_LAYERS): su nombre lee la capa de ese lugar
+  // del diagrama actual.
+  const layersOf = () => diagramContext.active?.layers ?? [];
+  commandRegistry.register({
+    id: "diagram.layer.new",
+    label: () => m.diagram.layers.add,
+    description: () => m.diagram.layers.addDescription,
+    icon: "newLayer",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => layersOf().length < MAX_LAYERS,
+    disabledReason: () =>
+      diagramContext.active ? m.diagram.layers.full(MAX_LAYERS) : m.reason.notInDiagram,
+    execute: () => diagramContext.active?.addLayer(),
+  });
+  for (let i = 0; i < MAX_LAYERS; i++) {
+    commandRegistry.register({
+      id: `diagram.layer.to.${i}`,
+      label: () => m.diagram.layers.moveTo(layersOf()[i]?.name ?? ""),
+      description: () => m.diagram.layers.moveToDescription,
+      icon: "toLayer",
+      isAvailable: () => !!diagramContext.active && i < layersOf().length,
+      isEnabled: () => (diagramContext.active?.canDelete ?? false) && layersOf().length > 1,
+      disabledReason: () =>
+        !diagramContext.active
+          ? m.reason.notInDiagram
+          : layersOf().length < 2
+            ? m.diagram.layers.needsLayers
+            : m.diagram.layers.needsSelection,
+      checked: () => {
+        const id = layersOf()[i]?.id;
+        return !!id && diagramContext.active?.selectionLayer === id;
+      },
+      execute: () => {
+        const layer = layersOf()[i];
+        if (layer) diagramContext.active?.moveSelectionToLayer(layer.id);
+      },
+    });
+  }
+  commandRegistry.register({
+    id: "diagram.layer.showAll",
+    label: () => m.diagram.layers.showAll,
+    icon: "changesView",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => layersOf().some((l) => l.hidden),
+    disabledReason: () => m.reason.notInDiagram,
+    execute: () => {
+      for (const l of layersOf()) if (l.hidden) diagramContext.active?.setLayerHidden(l.id, false);
+    },
+  });
+  commandRegistry.register({
+    id: "diagram.layer.panel",
+    label: () => m.diagram.layers.panel,
+    description: () => m.diagram.layers.panelDescription,
+    icon: "layers",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => !!diagramContext.active,
+    disabledReason: () => m.reason.notInDiagram,
+    execute: () => inspectorRequest.focus("inspector-layers-new"),
   });
   commandRegistry.register({
     id: "diagram.findShape",

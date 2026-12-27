@@ -917,6 +917,40 @@ export const en: Messages = {
     shadeTo: "Shade down to y",
     shadeHint: "Shades the area between the line and the axis below it (work in P-v, heat in T-s).",
     shadeCycle: "Shade cycle",
+    layers: {
+      menu: "Layers",
+      section: "Canvas layers",
+      defaultName: (n: number) => `Layer ${n}`,
+      add: "New layer",
+      addDescription: "Adds a layer above the others; what you draw next goes there.",
+      moveTo: (name: string) => `Move to “${name}”`,
+      moveToDescription: "Moves the selection to that layer.",
+      showAll: "Show all layers",
+      panel: "Manage layers",
+      panelDescription:
+        "Opens the layers in the Inspector: show, lock, rename, reorder and delete.",
+      active: (name: string) => `Draw on “${name}”`,
+      activeHint: "New shapes go on the checked layer. Upper layers cover lower ones.",
+      name: (name: string) => `Name of “${name}”`,
+      hide: (name: string) => `Hide “${name}”`,
+      lock: (name: string) => `Lock “${name}”`,
+      up: (name: string) => `Move “${name}” up`,
+      down: (name: string) => `Move “${name}” down`,
+      remove: (name: string) => `Delete “${name}”`,
+      removeTitle: (n: number) =>
+        n === 0
+          ? "Delete the layer"
+          : n === 1
+            ? "Delete the layer and its shape"
+            : `Delete the layer and its ${n} shapes`,
+      count: (n: number) => (n === 1 ? "1 shape" : `${n} shapes`),
+      moveSelection: "Move the selection here",
+      notEditable: (name: string) =>
+        `Layer “${name}” is hidden or locked: show and unlock it to draw on it.`,
+      full: (max: number) => `A diagram has at most ${max} layers.`,
+      needsSelection: "Select one or more shapes first",
+      needsLayers: "The diagram has a single layer: add another with New layer",
+    },
     library: {
       group: "My shapes",
       galleryDescription:

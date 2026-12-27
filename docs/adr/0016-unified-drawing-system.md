@@ -387,6 +387,9 @@ las bibliotecas conservan su panel "Más".
 
 Pruebas: `app/tests/e2e/diagram-text-order-group.spec.ts` (7).
 
+**Capas** (después): el orden de dibujo es primero por capa y luego por
+este orden; ver ADR-0035.
+
 ### Exportar como imagen (novena porción)
 
 El grupo Lienzo (antes Imagen) de la pestaña Diagrama tiene el menú **Exportar imagen**

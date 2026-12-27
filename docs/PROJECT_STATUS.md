@@ -6,6 +6,26 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-27): capas en el lienzo (ADR-0035, sin cambio
+de esquema).**
+
+- Atributo `layers` del diagrama y campo `layer` de cada forma.
+- Capa marcada para lo nuevo; ocultar, bloquear, ordenar, renombrar,
+  eliminar y mover entre capas.
+- Sección «Capas del lienzo» en el Inspector y menú Capas en Organizar.
+
+Verificado:
+- `diagram-layers.spec.ts` (4);
+- suites de diagramas, cinta, atajos de teclado, paleta e Inspector
+  (245, todas pasan);
+- `svelte-check` y ESLint sin errores;
+- capturas a 1024, 1366, 1600 y 1920 px.
+
+**Siguiente sugerido:**
+- exportar e importar Mis figuras;
+- estilos de figura propios;
+- figuras flotantes.
+
 **Última porción (2026-12-27): Mis figuras y Buscar figura (ADR-0034,
 sin cambio de esquema).**
 

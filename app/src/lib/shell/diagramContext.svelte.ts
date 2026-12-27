@@ -80,6 +80,17 @@ export type TextStyleValue = {
   fill: (typeof FILL_COLORS)[number] | null;
 };
 
+/** Una capa del lienzo, para el Inspector y la cinta (ADR-0035). */
+export type DiagramLayerInfo = {
+  id: string;
+  /** Nombre visible (el de siempre si no tiene uno propio). */
+  name: string;
+  hidden: boolean;
+  locked: boolean;
+  /** Formas que tiene. */
+  count: number;
+};
+
 export const STROKE_WEIGHTS = ["thin", "normal", "thick"] as const;
 /** "paper" es el de siempre (el color de la hoja). */
 export const FILL_COLORS = ["paper", "none", "gray", "blue", "green", "yellow", "red"] as const;
@@ -180,6 +191,22 @@ export type DiagramHandle = {
   /** Hay algo dibujado / ajustar el lienzo alrededor del dibujo. */
   readonly canFitCanvas: boolean;
   fitCanvas(): void;
+  /** Capas del lienzo (ADR-0035), de abajo hacia arriba. */
+  readonly layers: DiagramLayerInfo[];
+  /** Capa a la que van las formas nuevas. */
+  readonly activeLayer: string;
+  setActiveLayer(id: string): void;
+  addLayer(): void;
+  renameLayer(id: string, name: string): void;
+  setLayerHidden(id: string, hidden: boolean): void;
+  setLayerLocked(id: string, locked: boolean): void;
+  /** +1: un lugar más arriba (tapa más); −1: más abajo. */
+  moveLayer(id: string, step: 1 | -1): void;
+  /** Borra la capa con lo que tiene; nunca la única. */
+  deleteLayer(id: string): void;
+  /** La capa de lo seleccionado si es una sola, o `null`. */
+  readonly selectionLayer: string | null;
+  moveSelectionToLayer(id: string): void;
   readonly selected: DiagramSelection | null;
   setSelectedField(patch: DiagramField): void;
 };

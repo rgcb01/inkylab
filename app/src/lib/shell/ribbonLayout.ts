@@ -5,7 +5,7 @@ import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapter
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
-import { DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
+import { diagramContext, DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { diagramLibrary } from "./diagramLibrary.svelte";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
@@ -812,6 +812,21 @@ export function ribbonTabs(): TabSpec[] {
                 "diagram.ungroup",
                 "diagram.unglue",
                 "diagram.shadeCycle",
+              ],
+            },
+            // Capas (ADR-0035): "Mover a" una por capa, la de arriba
+            // primero, como se ven en el Inspector.
+            {
+              menu: "diagram.menu.layers",
+              label: m.diagram.layers.menu,
+              icon: "layers",
+              commands: [
+                "diagram.layer.new",
+                ...((diagramContext.active?.layers.length ?? 0) > 1
+                  ? diagramContext.active!.layers.map((_, i) => `diagram.layer.to.${i}`).reverse()
+                  : []),
+                "diagram.layer.showAll",
+                "diagram.layer.panel",
               ],
             },
           ],

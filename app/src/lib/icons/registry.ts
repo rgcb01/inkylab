@@ -14,6 +14,11 @@
  * propia geometría, puertos y convenciones IEC/ANSI).
  */
 import EyeIcon from "phosphor-svelte/lib/EyeIcon";
+import EyeSlashIcon from "phosphor-svelte/lib/EyeSlashIcon";
+import LockSimpleIcon from "phosphor-svelte/lib/LockSimpleIcon";
+import StackSimpleIcon from "phosphor-svelte/lib/StackSimpleIcon";
+import PlusSquareIcon from "phosphor-svelte/lib/PlusSquareIcon";
+import ArrowFatLinesRightIcon from "phosphor-svelte/lib/ArrowFatLinesRightIcon";
 import PencilSimpleLineIcon from "phosphor-svelte/lib/PencilSimpleLineIcon";
 import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
 import XCircleIcon from "phosphor-svelte/lib/XCircleIcon";
@@ -177,6 +182,14 @@ export const iconRegistry = {
   // Mis figuras (ADR-0034).
   saveFigure: StackPlusIcon,
   manageFigures: FolderStarIcon,
+  // Capas del lienzo (ADR-0035).
+  layers: StackSimpleIcon,
+  newLayer: PlusSquareIcon,
+  toLayer: ArrowFatLinesRightIcon,
+  layerHidden: EyeSlashIcon,
+  layerLocked: LockSimpleIcon,
+  layerUp: ArrowUpIcon,
+  layerDown: ArrowDownIcon,
   crossRef: BookmarkSimpleIcon,
   exampleBox: ChalkboardTeacherIcon,
   problemsBox: ExamIcon,

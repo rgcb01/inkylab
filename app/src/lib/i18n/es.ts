@@ -925,6 +925,40 @@ export const es = {
     angleHint:
       "Gira el símbolo sobre su centro, en sentido horario. También: arrastrá la manija redonda de arriba (de a 15°; con Alt, de a 1°).",
     shadeCycle: "Sombrear ciclo",
+    layers: {
+      menu: "Capas",
+      section: "Capas del lienzo",
+      defaultName: (n: number) => `Capa ${n}`,
+      add: "Nueva capa",
+      addDescription: "Agrega una capa encima de las demás; lo que dibujes después va ahí.",
+      moveTo: (name: string) => `Mover a «${name}»`,
+      moveToDescription: "Pasa lo seleccionado a esa capa.",
+      showAll: "Mostrar todas las capas",
+      panel: "Administrar capas",
+      panelDescription:
+        "Abre las capas en el Inspector: mostrar, bloquear, renombrar, ordenar y borrar.",
+      active: (name: string) => `Dibujar en «${name}»`,
+      activeHint: "Lo nuevo se dibuja en la capa marcada. Las de arriba tapan a las de abajo.",
+      name: (name: string) => `Nombre de «${name}»`,
+      hide: (name: string) => `Ocultar «${name}»`,
+      lock: (name: string) => `Bloquear «${name}»`,
+      up: (name: string) => `Subir «${name}»`,
+      down: (name: string) => `Bajar «${name}»`,
+      remove: (name: string) => `Eliminar «${name}»`,
+      removeTitle: (n: number) =>
+        n === 0
+          ? "Eliminar la capa"
+          : n === 1
+            ? "Eliminar la capa y su forma"
+            : `Eliminar la capa y sus ${n} formas`,
+      count: (n: number) => (n === 1 ? "1 forma" : `${n} formas`),
+      moveSelection: "Pasar lo seleccionado aquí",
+      notEditable: (name: string) =>
+        `La capa «${name}» está oculta o bloqueada: muéstrala y desbloquéala para dibujar en ella.`,
+      full: (max: number) => `Un diagrama tiene como máximo ${max} capas.`,
+      needsSelection: "Selecciona primero una o más formas",
+      needsLayers: "El diagrama tiene una sola capa: agrega otra con Nueva capa",
+    },
     library: {
       group: "Mis figuras",
       galleryDescription:

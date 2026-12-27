@@ -171,6 +171,11 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Alinear abajo": { tab: DIAGRAM_TAB, group: "Alinear" },
   "Repartir en horizontal": { tab: DIAGRAM_TAB, group: "Alinear" },
   "Repartir en vertical": { tab: DIAGRAM_TAB, group: "Alinear" },
+  // Menú "Capas" del grupo Organizar (ADR-0035).
+  "Nueva capa": { tab: DIAGRAM_TAB, group: "Capas" },
+  "Mostrar todas las capas": { tab: DIAGRAM_TAB, group: "Capas" },
+  "Administrar capas": { tab: DIAGRAM_TAB, group: "Capas" },
+  "Mover a «Capa 1»": { tab: DIAGRAM_TAB, group: "Capas" },
   "Traer al frente": { tab: DIAGRAM_TAB, group: "Orden" },
   "Traer adelante": { tab: DIAGRAM_TAB, group: "Orden" },
   "Enviar atrás": { tab: DIAGRAM_TAB, group: "Orden" },

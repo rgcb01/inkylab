@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Capas en el lienzo de los diagramas (ADR-0035, sin cambio de esquema): ocultar (no se ve, no se imprime ni se exporta), bloquear (se ve pero no se mueve), renombrar, subir, bajar, eliminar y mover lo seleccionado a otra capa. En el Inspector («Capas del lienzo») y en Diagrama › Organizar › Capas.
 - Mis figuras y Buscar figura (ADR-0034, sin cambio de esquema).
   - Diagrama › Lienzo › Mis figuras: guarda lo seleccionado de un diagrama (con nombre y miniatura) para usarlo en cualquier documento; se agrega con clic o arrastrándolo al lienzo. Se renombran y eliminan en Administrar. Viven en el equipo, sin red.
   - Buscar figura: encuentra cualquier forma, símbolo o figura propia por su nombre, en español o inglés y sin acentos («resistor», «termo»).
