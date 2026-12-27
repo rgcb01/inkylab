@@ -17,6 +17,11 @@
 Verificado:
 - `diagram-library.spec.ts` (5);
 - suites de diagramas, paleta, comandos y cinta (234, todas pasan);
+- suite E2E completa: 770 pasan. Fallan las 6 capturas de `gallery.spec`
+  (esperado) y una vez `comments.spec` «con selección comenta lo
+  seleccionado»: con la máquina cargada, comentó solo «Primera». No toca
+  nada de esta porción; sola pasa 24 de 24. Queda anotada como prueba
+  inestable por revisar;
 - `svelte-check` y ESLint sin errores;
 - captura del diálogo.
 
