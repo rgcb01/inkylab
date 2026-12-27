@@ -40,7 +40,14 @@
       };
     }
     if (cmd.kind === "gallery") {
-      return { id: cmd.id, label: cmd.label, disabled: cmd.disabled, items: galleryItems(cmd) };
+      // Un panel (Mis figuras) lleva también sus acciones al final.
+      const actions = (cmd.actions ?? []).map(toMenuItem);
+      return {
+        id: cmd.id,
+        label: cmd.label,
+        disabled: cmd.disabled,
+        items: [...galleryItems(cmd), ...actions],
+      };
     }
     // dropdown: submenú anidado (infraestructura de menú compartida).
     return { id: cmd.id, label: cmd.label, disabled: cmd.disabled, items: cmd.items };
@@ -67,7 +74,10 @@
   const segments = $derived.by((): Segment[] => {
     const out: Segment[] = [];
     for (const cmd of group.commands) {
-      const goesInStack = cmd.kind !== "gallery" && (mode !== "full" || cmd.size !== "large");
+      // Un desplegable con panel (Mis figuras) va con los chicos.
+      const goesInStack =
+        (cmd.kind !== "gallery" || cmd.layout === "panel") &&
+        (mode !== "full" || cmd.size !== "large");
       const last = out[out.length - 1];
       if (goesInStack) {
         if (last?.kind === "stack") last.cmds.push(cmd);
@@ -112,7 +122,9 @@
       keytip={keytips?.get(cmd.id)}
     />
   {:else if cmd.kind === "gallery"}
-    {#if mode === "full"}
+    {#if cmd.layout === "panel"}
+      <RibbonGallery gallery={cmd} {keytips} iconOnly={mode === "simplified"} />
+    {:else if mode === "full"}
       <RibbonGallery gallery={cmd} {keytips} />
     {:else if mode === "compact" && cmd.layout === "tile" && cmd.items.some((i) => i.onDragStart)}
       <!-- Fichas que se arrastran al lienzo (símbolos de diagrama): un

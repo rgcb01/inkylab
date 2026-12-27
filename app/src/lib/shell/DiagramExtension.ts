@@ -16,6 +16,7 @@ import { insertBlockAtom } from "./insertBlockAtom";
 import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExport";
 import { alignToOthers, type Box as GuideBox, type Guide } from "./diagramGuides";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
+import { diagramLibrary, type LibraryFigure } from "./diagramLibrary.svelte";
 import {
   bendToward,
   curveBounds,
@@ -408,6 +409,27 @@ export function drawingExtent(shapes: readonly DiagramShape[]): { width: number;
   }
   return { width, height };
 }
+/** Caja de lo dibujado (con giros, curvas y sombreados), desde su
+    esquina de arriba a la izquierda. */
+function drawingBox(shapes: readonly DiagramShape[]) {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const s of shapes) {
+    if (s.kind === "connector") continue;
+    const b = s.kind === "rect" ? tiltedBounds(s) : withShade(s, curveBounds(s));
+    x0 = Math.min(x0, b.x);
+    y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.width);
+    y1 = Math.max(y1, b.y + b.height);
+  }
+  return Number.isFinite(x0) ? { x0, y0, x1, y1 } : null;
+}
+
+/** Prefijo del ítem de galería de una figura de Mis figuras (ADR-0034). */
+export const LIBRARY_ITEM = "lib:";
+
 /** Tamaño de la grilla (unidades del diagrama): el rectángulo por defecto
     (40, 40, 160×100) cae justo en ella a propósito, para que el primer
     diagrama ya se vea alineado. */
@@ -550,6 +572,23 @@ function fillLabel(box: HTMLElement, text: string) {
 
 /** Miniatura de una figura que sigue al puntero mientras se la arrastra
     desde la galería "Formas" de la cinta (trazo en `currentColor`). */
+/** Miniatura de una figura de Mis figuras que sigue al puntero mientras
+    se arrastra desde la cinta: su SVG como imagen (no se ejecuta nada). */
+function libraryIcon(figure: LibraryFigure): HTMLImageElement {
+  const img = document.createElement("img");
+  img.alt = "";
+  img.src = libraryThumbnailUrl(figure.thumbnail);
+  const scale = Math.min(1, 64 / Math.max(figure.width, figure.height, 1));
+  img.width = Math.max(8, Math.round(figure.width * scale));
+  img.height = Math.max(8, Math.round(figure.height * scale));
+  return img;
+}
+
+/** La miniatura como dirección `data:` para un `<img>`. */
+export function libraryThumbnailUrl(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 function paletteIcon(figure: Figure | "line"): SVGSVGElement {
   const icon = document.createElementNS(svgNS, "svg") as SVGSVGElement;
   icon.setAttribute("viewBox", "0 0 32 24");
@@ -2617,6 +2656,16 @@ function createDiagramNodeView() {
     /** Pega copias de `source`, corridas una celda de la grilla, y las deja
         seleccionadas. Devuelve las copias. */
     function pasteShapes(source: DiagramShape[]): DiagramShape[] {
+      const copies = copiesOf(source, GRID_SIZE, GRID_SIZE);
+      commit([...shapes, ...copies]);
+      selectMany(copies.filter((c) => c.kind !== "connector").map((c) => c.id));
+      render();
+      return copies;
+    }
+
+    /** Copias de `source` con ids nuevos, corridas `(dx, dy)`: los grupos
+        copiados forman grupos nuevos y el pegado se queda entre copias. */
+    function copiesOf(source: DiagramShape[], dx: number, dy: number): DiagramShape[] {
       const ids = new Map(source.map((s) => [s.id, newId()]));
       // Las copias de un grupo forman un grupo nuevo.
       const groups = new Map<string, string>();
@@ -2627,7 +2676,7 @@ function createDiagramNodeView() {
       const copies: DiagramShape[] = source.map((s) => {
         const id = ids.get(s.id)!;
         if (s.kind !== "connector") {
-          const { glue: _glue, ...moved } = { ...translatedShape(s, GRID_SIZE, GRID_SIZE), id };
+          const { glue: _glue, ...moved } = { ...translatedShape(s, dx, dy), id };
           // Una copia sigue pegada solo a la copia de su madre.
           const glue = remapGlue(s.glue, ids);
           const withGlue = glue ? { ...moved, glue } : moved;
@@ -2638,13 +2687,81 @@ function createDiagramNodeView() {
           id,
           fromId: ids.get(s.fromId)!,
           toId: ids.get(s.toId)!,
-          ...(s.mid !== undefined ? { mid: s.mid + GRID_SIZE } : {}),
+          // El tramo del medio es una x o una y según el trazado: con
+          // corrimiento distinto en cada eje, se deja que se trace solo.
+          ...(s.mid !== undefined && dx === dy ? { mid: s.mid + dx } : {}),
         };
       });
-      commit([...shapes, ...copies]);
-      selectMany(copies.filter((c) => c.kind !== "connector").map((c) => c.id));
+      return copies.map((c) => {
+        if (c.kind !== "connector" || dx === dy) return c;
+        const { mid: _mid, ...rest } = c;
+        return rest;
+      });
+    }
+
+    /** La selección como figura de Mis figuras (ADR-0034): sus formas con
+        la esquina del dibujo en (0, 0) y su miniatura. */
+    function captureFigure(): Omit<LibraryFigure, "id" | "name"> | null {
+      if (editingTextId) finishTextEdit(true);
+      const chosen = copyableSelection();
+      const box = drawingBox(chosen);
+      if (!box) return null;
+      const keep = new Map(chosen.map((s) => [s.id, s.id]));
+      const moved = chosen.map((s): DiagramShape => {
+        if (s.kind === "connector") {
+          const { mid: _mid, ...rest } = s;
+          return rest;
+        }
+        const { glue: _glue, ...rest } = translatedShape(s, -box.x0, -box.y0);
+        const glue = remapGlue(s.glue, keep);
+        return glue ? { ...rest, glue } : rest;
+      });
+      let image: ReturnType<typeof diagramSvg>;
+      cleanRender = true;
+      try {
+        renderShapes(chosen);
+        image = diagramSvg(svg);
+      } finally {
+        cleanRender = false;
+        renderShapes();
+      }
+      return {
+        shapes: structuredClone(moved),
+        width: Math.ceil(box.x1 - box.x0),
+        height: Math.ceil(box.y1 - box.y0),
+        thumbnail: image.svg.replace(/^<\?xml[^>]*>\s*/, ""),
+      };
+    }
+
+    function libraryFigure(item: string): LibraryFigure | undefined {
+      return item.startsWith(LIBRARY_ITEM)
+        ? diagramLibrary.get(item.slice(LIBRARY_ITEM.length))
+        : undefined;
+    }
+
+    /** Dónde va una figura de Mis figuras: centrada en `center` (soltada
+        sobre el lienzo) o en el primer hueco libre. */
+    function libraryPlacement(figure: LibraryFigure, center?: { x: number; y: number }) {
+      return center
+        ? dropPosition(center, figure.width, figure.height)
+        : freeSlot(shapes, figure.width, figure.height, canvas);
+    }
+
+    /** Agrega una figura de Mis figuras, seleccionada y en un paso de
+        deshacer; el lienzo crece si no cabe. */
+    function insertLibraryFigure(figure: LibraryFigure, center?: { x: number; y: number }) {
+      const at = libraryPlacement(figure, center);
+      const added = copiesOf(figure.shapes, at.x, at.y);
+      const next = [...shapes, ...added];
+      const size = canvasSize(canvas.width, canvas.height, drawingExtent(next));
+      if (size.width !== canvas.width || size.height !== canvas.height) {
+        commitCanvas(size, next);
+        applyCanvasSize(size);
+      } else {
+        commit(next);
+      }
+      selectMany(added.filter((s) => s.kind !== "connector").map((s) => s.id));
       render();
-      return copies;
     }
 
     function copySelected(): boolean {
@@ -3002,8 +3119,14 @@ function createDiagramNodeView() {
       return clientToSvg(svg, clientX, clientY);
     }
 
-    function previewShape(item: string, center: { x: number; y: number }): DiagramShape {
-      return droppedShape(item, "__palette-preview", center);
+    function previewShapes(item: string, center: { x: number; y: number }): DiagramShape[] {
+      const figure = libraryFigure(item);
+      if (figure) {
+        const at = libraryPlacement(figure, center);
+        return copiesOf(figure.shapes, at.x, at.y);
+      }
+      if (item.startsWith(LIBRARY_ITEM)) return [];
+      return [droppedShape(item, "__palette-preview", center)];
     }
 
     /** La forma de un ítem soltado con su centro en `center`: un símbolo
@@ -3039,14 +3162,19 @@ function createDiagramNodeView() {
           opacity: "0.7",
           color: getComputedStyle(svg).getPropertyValue("--document-accent") || "currentColor",
         });
-        ghost.appendChild(symbolIcon(drag.figure) ?? paletteIcon(drag.figure as Figure | "line"));
+        const figure = libraryFigure(drag.figure);
+        ghost.appendChild(
+          figure
+            ? libraryIcon(figure)
+            : (symbolIcon(drag.figure) ?? paletteIcon(drag.figure as Figure | "line")),
+        );
         document.body.appendChild(ghost);
         drag.ghost = ghost;
       }
       drag.ghost.style.left = `${event.clientX + 8}px`;
       drag.ghost.style.top = `${event.clientY + 8}px`;
       const point = canvasPoint(event.clientX, event.clientY);
-      renderShapes(point ? [...shapes, previewShape(drag.figure, point)] : shapes);
+      renderShapes(point ? [...shapes, ...previewShapes(drag.figure, point)] : shapes);
     }
 
     function onPaletteUp(event: MouseEvent) {
@@ -3129,6 +3257,11 @@ function createDiagramNodeView() {
         el lienzo) queda centrado ahí, alineado a la grilla y dentro del
         lienzo; sin él (clic o teclado) va al primer hueco libre. */
     function addFigure(item: string, center?: { x: number; y: number }) {
+      const figure = libraryFigure(item);
+      if (item.startsWith(LIBRARY_ITEM)) {
+        if (figure) insertLibraryFigure(figure, center);
+        return;
+      }
       const id = newId();
       let shape: DiagramShape;
       if (center) {
@@ -3496,6 +3629,7 @@ function createDiagramNodeView() {
     // patrón que CircuitExtension.ts/circuitContext.svelte.ts.
     const handle: DiagramHandle = {
       addFigure: (item: string) => addFigure(item),
+      captureFigure,
       beginFigureDrag: (item: string, event: MouseEvent) => startPaletteDrag(event, item),
       get canTransform() {
         const shape = selectedShape();

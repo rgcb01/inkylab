@@ -73,6 +73,9 @@ import { freeBodyContext, type FreeBodyItemKind } from "./freeBodyContext.svelte
 import { diagramContext, DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
+import { diagramLibrary } from "./diagramLibrary.svelte";
+import { figureDialogs } from "./figureDialogs.svelte";
+import { LIBRARY_ITEM } from "./DiagramExtension";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
 import {
@@ -979,6 +982,81 @@ export function registerAppCommands() {
       execute: () => diagramContext.active?.insertTemplate(template.id),
     });
   }
+  // Mis figuras y Buscar figura (ADR-0034).
+  commandRegistry.register({
+    id: "diagram.saveToLibrary",
+    label: () => m.diagram.library.save,
+    description: () => m.diagram.library.saveDescription,
+    icon: "saveFigure",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => diagramContext.active?.canDuplicate ?? false,
+    disabledReason: () =>
+      diagramContext.active ? m.diagram.library.nothingSelected : m.reason.notInDiagram,
+    execute: () => {
+      const figure = diagramContext.active?.captureFigure();
+      if (!figure) {
+        notices.reportError(m.diagram.library.nothingSelected);
+        return;
+      }
+      // El nombre que se propone: el primer texto del dibujo que diga algo
+      // (no una sola letra como "R"), o "Figura".
+      const text = figure.shapes
+        .map((shape) => (shape.text ?? "").replace(/\$[^$]*\$/g, "").trim())
+        .find((t) => t.length >= 3);
+      figureDialogs.openSave(
+        figure,
+        diagramLibrary.suggestName((text ?? "").slice(0, 40) || m.diagram.library.defaultName),
+      );
+    },
+  });
+  commandRegistry.register({
+    id: "diagram.manageLibrary",
+    label: () => m.diagram.library.manage,
+    description: () => m.diagram.library.manageDescription,
+    icon: "manageFigures",
+    execute: () => figureDialogs.openManage(),
+  });
+  commandRegistry.register({
+    id: "diagram.findShape",
+    label: () => m.diagram.findShape,
+    description: () => m.diagram.findShapeDescription,
+    icon: "search",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => !!diagramContext.active,
+    disabledReason: () => m.reason.notInDiagram,
+    execute: () => {
+      const target = diagramContext.active;
+      if (target) figureDialogs.openFind(target);
+    },
+  });
+  // Un comando por figura guardada: la galería Mis figuras los muestra y
+  // se rehacen al guardar, renombrar o eliminar.
+  const libraryCommands = new Set<string>();
+  const syncLibraryCommands = () => {
+    const now = new Set(diagramLibrary.figures.map((f) => `diagram.lib.${f.id}`));
+    for (const id of libraryCommands) {
+      if (!now.has(id)) {
+        commandRegistry.unregister(id);
+        libraryCommands.delete(id);
+      }
+    }
+    for (const figure of diagramLibrary.figures) {
+      const id = `diagram.lib.${figure.id}`;
+      const item = `${LIBRARY_ITEM}${figure.id}`;
+      commandRegistry.register({
+        id,
+        label: () => diagramLibrary.get(figure.id)?.name ?? figure.name,
+        isAvailable: () => !!diagramContext.active,
+        isEnabled: () => !!diagramContext.active,
+        disabledReason: () => m.reason.notInDiagram,
+        execute: () => diagramContext.active?.addFigure(item),
+        dragStart: (event) => diagramContext.active?.beginFigureDrag(item, event),
+      });
+      libraryCommands.add(id);
+    }
+  };
+  syncLibraryCommands();
+  diagramLibrary.onChange(syncLibraryCommands);
   commandRegistry.register({
     id: "diagram.shadeCycle",
     label: () => m.diagram.shadeCycle,

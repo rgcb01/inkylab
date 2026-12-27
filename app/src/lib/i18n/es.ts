@@ -925,6 +925,42 @@ export const es = {
     angleHint:
       "Gira el símbolo sobre su centro, en sentido horario. También: arrastrá la manija redonda de arriba (de a 15°; con Alt, de a 1°).",
     shadeCycle: "Sombrear ciclo",
+    library: {
+      group: "Mis figuras",
+      galleryDescription:
+        "Tus figuras guardadas: un clic agrega una al diagrama, o se arrastra al lugar. Abajo: Buscar figura, Guardar y Administrar.",
+      save: "Guardar en Mis figuras",
+      saveDescription:
+        "Guarda lo seleccionado del diagrama para usarlo en cualquier documento: aparece en la galería Mis figuras.",
+      manage: "Administrar",
+      manageDescription: "Cambia el nombre o elimina las figuras guardadas.",
+      manageTitle: "Mis figuras",
+      empty:
+        "Todavía no hay figuras guardadas. Selecciona algo de un diagrama y usa Guardar en Mis figuras.",
+      name: "Nombre",
+      defaultName: "Figura",
+      saveTitle: "Guardar en Mis figuras",
+      saveHint: "Queda en este equipo, para todos tus documentos.",
+      saved: (name: string) => `«${name}» quedó en Mis figuras.`,
+      full: (max: number) =>
+        `Mis figuras ya tiene ${max} figuras. Elimina alguna para guardar otra.`,
+      noSpace: "No hay espacio para guardar la figura en este equipo.",
+      nothingSelected: "Selecciona primero lo que quieres guardar del diagrama.",
+      remove: (name: string) => `Eliminar «${name}»`,
+      removed: (name: string) => `«${name}» se eliminó de Mis figuras.`,
+      rename: (name: string) => `Nombre de «${name}»`,
+      count: (n: number) => (n === 1 ? "1 figura" : `${n} figuras`),
+      delete: "Eliminar",
+    },
+    findShape: "Buscar figura",
+    findShapeDescription:
+      "Busca entre todas las formas, símbolos y Mis figuras por su nombre, en español o en inglés.",
+    findTitle: "Buscar figura",
+    findLabel: "Buscar",
+    findPlaceholder: "Resistencia, apoyo, turbina…",
+    findNone: "No hay figuras con ese nombre.",
+    findResults: (n: number) => (n === 1 ? "1 resultado" : `${n} resultados`),
+    findHint: "Enter o clic la agrega al diagrama.",
     template: "Plantilla",
     templates: {
       pv: "Diagrama P-v (trabajo de frontera)",

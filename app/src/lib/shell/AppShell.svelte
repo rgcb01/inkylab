@@ -27,6 +27,10 @@
   import { recoverUnsavedDocuments } from "./crashRecovery";
   import ConfirmCloseDialog from "./ConfirmCloseDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
+  import SaveFigureDialog from "./SaveFigureDialog.svelte";
+  import ManageFiguresDialog from "./ManageFiguresDialog.svelte";
+  import FindFigureDialog from "./FindFigureDialog.svelte";
+  import { figureDialogs } from "./figureDialogs.svelte";
   import CrossRefDialog from "./CrossRefDialog.svelte";
   import SpellMenu from "./spellcheck/SpellMenu.svelte";
   import { crossRefDialog } from "./crossRefDialogState.svelte";
@@ -242,7 +246,7 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (linkDialog.draft) return;
+    if (linkDialog.draft || figureDialogs.anyOpen) return;
     if (
       e.key === "F6" &&
       !e.ctrlKey &&
@@ -386,6 +390,19 @@
     initialHref={linkDialog.draft.href}
     insertion={linkDialog.draft.from === linkDialog.draft.to}
   />
+{/if}
+
+{#if figureDialogs.saveDraft}
+  <SaveFigureDialog
+    figure={figureDialogs.saveDraft.figure}
+    initialName={figureDialogs.saveDraft.name}
+  />
+{/if}
+{#if figureDialogs.manageOpen}
+  <ManageFiguresDialog />
+{/if}
+{#if figureDialogs.findTarget}
+  <FindFigureDialog target={figureDialogs.findTarget} />
 {/if}
 
 {#if crossRefDialog.editor}

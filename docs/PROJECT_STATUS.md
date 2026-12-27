@@ -6,6 +6,30 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-27): Mis figuras y Buscar figura (ADR-0034,
+sin cambio de esquema).**
+
+Qué hay:
+- se guarda lo seleccionado de un diagrama en una biblioteca del equipo
+  (`localStorage`), con miniatura SVG;
+- el desplegable con panel «Mis figuras» en el grupo Lienzo: fichas que
+  se arrastran, más Buscar, Guardar y Administrar. Es un modo `panel`
+  nuevo de `RibbonGallery`;
+- buscador en todas las bibliotecas, en los dos idiomas.
+
+Verificado:
+- `diagram-library.spec.ts` (4);
+- las suites de diagramas, cinta, atajos de teclado, paleta,
+  matemáticas y estilos (322, todas pasan);
+- `svelte-check` y ESLint sin errores;
+- capturas de la cinta a 1024, 1366, 1600 y 1920 px: no le quita ancho a
+  las galerías ni los nombres a Edición. Un grupo propio sí lo hacía y
+  se descartó.
+
+**Siguiente sugerido:**
+- capas en el lienzo;
+- exportar e importar Mis figuras.
+
 **Última porción (2026-12-26): fórmulas LaTeX en las etiquetas de los
 diagramas (ADR-0033, sin cambio de esquema).**
 

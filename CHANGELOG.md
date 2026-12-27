@@ -4,6 +4,9 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Mis figuras y Buscar figura (ADR-0034, sin cambio de esquema).
+  - Diagrama › Lienzo › Mis figuras: guarda lo seleccionado de un diagrama (con nombre y miniatura) para usarlo en cualquier documento; se agrega con clic o arrastrándolo al lienzo. Se renombran y eliminan en Administrar. Viven en el equipo, sin red.
+  - Buscar figura: encuentra cualquier forma, símbolo o figura propia por su nombre, en español o inglés y sin acentos («resistor», «termo»).
 - Fórmulas LaTeX en las etiquetas de los diagramas (ADR-0033, sin cambio de esquema).
   - Lo que va entre `$…$` se dibuja como fórmula (fracciones, raíces, sumatorias, `\dot{Q}_{\text{sal}}`), junto a la notación simple, en la hoja y en la imagen exportada (y por eso en Word y LaTeX).
   - Las imágenes de diagramas llevan sus tipografías incrustadas: ya no salen con la letra del sistema.

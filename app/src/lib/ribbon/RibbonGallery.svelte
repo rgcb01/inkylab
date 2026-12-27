@@ -23,11 +23,18 @@
     gallery,
     keytips,
     compact = false,
+    iconOnly = false,
   }: {
     gallery: RibbonGalleryCommand;
     keytips?: Map<string, string>;
     compact?: boolean;
+    /** Solo "panel", cinta simplificada: icono y flecha, sin el nombre. */
+    iconOnly?: boolean;
   } = $props();
+
+  /** "panel" (Mis figuras, ADR-0034): un desplegable con nombre; sus
+      fichas y acciones solo se ven en el panel. */
+  const asPanel = $derived(gallery.layout === "panel");
 
   /** Fichas visibles en modo compacto: dos columnas de dos filas. */
   const COMPACT_VISIBLE = 4;
@@ -44,11 +51,14 @@
 
   function openPanel() {
     if (!moreButton) return;
-    const gallery = moreButton.closest(".ribbon-gallery")!.getBoundingClientRect();
-    panelPos = { left: gallery.left, top: gallery.bottom + 4 };
+    const anchor = (moreButton.closest(".ribbon-gallery") ?? moreButton).getBoundingClientRect();
+    panelPos = { left: anchor.left, top: anchor.bottom + 4 };
     open = true;
-    // El foco entra al panel, en su primera ficha (teclado).
-    queueMicrotask(() => panel?.querySelector<HTMLButtonElement>(".gallery-item")?.focus());
+    // El foco entra al panel, en su primera ficha (teclado), o en su
+    // primera acción si no tiene fichas.
+    queueMicrotask(() =>
+      panel?.querySelector<HTMLButtonElement>(".gallery-item, .gallery-action")?.focus(),
+    );
   }
 
   function closePanel(returnFocus = false) {
@@ -103,6 +113,26 @@
   }}
 />
 
+{#snippet panelTrigger()}
+  <button
+    bind:this={moreButton}
+    type="button"
+    class="gallery-dropdown"
+    class:icon-only={iconOnly}
+    aria-haspopup="true"
+    aria-expanded={open}
+    aria-label={gallery.label}
+    title={gallery.description ? `${gallery.label}\n${gallery.description}` : gallery.label}
+    disabled={gallery.disabled}
+    data-keytip={keytips?.get(gallery.id)}
+    onclick={() => (open ? closePanel() : openPanel())}
+  >
+    <Icon name={gallery.icon} size={20} />
+    {#if !iconOnly}<span class="gallery-dropdown-label">{gallery.label}</span>{/if}
+    <span class="gallery-dropdown-caret"><Icon name="chevronDown" size={12} /></span>
+  </button>
+{/snippet}
+
 {#snippet tile(item: RibbonGalleryItem, inPanel: boolean)}
   <button
     type="button"
@@ -122,35 +152,44 @@
     }}
   >
     <span class="paper"><CommandPreview preview={item.preview} label={item.label} /></span>
+    {#if asPanel}
+      <!-- Mis figuras: sus nombres son del usuario y las miniaturas se
+           parecen; el nombre va a la vista. -->
+      <span class="gallery-item-name" aria-hidden="true">{item.label}</span>
+    {/if}
   </button>
 {/snippet}
 
-<div
-  class="ribbon-gallery {gallery.layout}"
-  class:compact
-  role="group"
-  aria-label={gallery.label}
-  style:grid-template-columns="repeat({columns}, auto){compact ? ' auto' : ''}"
->
-  {#each shown as item (item.id)}
-    {@render tile(item, false)}
-  {/each}
-  {#if compact}
-    <button
-      bind:this={moreButton}
-      type="button"
-      class="gallery-more"
-      aria-label={m.ribbon.galleryMore(gallery.label)}
-      aria-haspopup="true"
-      aria-expanded={open}
-      title={gallery.label}
-      data-keytip={keytips?.get(gallery.id)}
-      onclick={() => (open ? closePanel() : openPanel())}
-    >
-      <Icon name="chevronDown" size={12} />
-    </button>
-  {/if}
-</div>
+{#if asPanel}
+  {@render panelTrigger()}
+{:else}
+  <div
+    class="ribbon-gallery {gallery.layout}"
+    class:compact
+    role="group"
+    aria-label={gallery.label}
+    style:grid-template-columns="repeat({columns}, auto){compact ? ' auto' : ''}"
+  >
+    {#each shown as item (item.id)}
+      {@render tile(item, false)}
+    {/each}
+    {#if compact}
+      <button
+        bind:this={moreButton}
+        type="button"
+        class="gallery-more"
+        aria-label={m.ribbon.galleryMore(gallery.label)}
+        aria-haspopup="true"
+        aria-expanded={open}
+        title={gallery.label}
+        data-keytip={keytips?.get(gallery.id)}
+        onclick={() => (open ? closePanel() : openPanel())}
+      >
+        <Icon name="chevronDown" size={12} />
+      </button>
+    {/if}
+  </div>
+{/if}
 
 {#if open}
   <div
@@ -160,11 +199,47 @@
     aria-label={gallery.label}
     style:left="{panelPos.left}px"
     style:top="{panelPos.top}px"
-    style:grid-template-columns="repeat({Math.min(PANEL_COLUMNS, gallery.items.length)}, auto)"
+    style:grid-template-columns={asPanel
+      ? undefined
+      : `repeat(${Math.min(PANEL_COLUMNS, gallery.items.length)}, auto)`}
   >
-    {#each gallery.items as item (item.id)}
-      {@render tile(item, true)}
-    {/each}
+    {#if asPanel}
+      {#if gallery.items.length}
+        <div
+          class="gallery-panel-tiles"
+          style:grid-template-columns="repeat({Math.min(PANEL_COLUMNS, gallery.items.length)}, auto)"
+        >
+          {#each gallery.items as item (item.id)}
+            {@render tile(item, true)}
+          {/each}
+        </div>
+      {:else if gallery.emptyText}
+        <p class="gallery-panel-empty">{gallery.emptyText}</p>
+      {/if}
+      {#if gallery.actions?.length}
+        <div class="gallery-panel-actions">
+          {#each gallery.actions as action (action.id)}
+            <button
+              type="button"
+              class="gallery-action"
+              disabled={action.disabled}
+              title={action.disabled ? action.disabledReason : action.description}
+              onclick={() => {
+                closePanel();
+                action.onSelect();
+              }}
+            >
+              <Icon name={action.icon} size={16} />
+              <span>{action.label}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {:else}
+      {#each gallery.items as item (item.id)}
+        {@render tile(item, true)}
+      {/each}
+    {/if}
   </div>
 {/if}
 
@@ -203,6 +278,96 @@
   .gallery-more[aria-expanded="true"] {
     background: var(--state-hover-bg);
     border-color: var(--border-strong);
+  }
+  /* Desplegable con panel (Mis figuras): como un desplegable chico. */
+  .gallery-dropdown {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--control-height-md);
+    padding: 0 var(--space-2);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .gallery-dropdown:hover:not(:disabled) {
+    background: var(--accent-subtle-bg);
+    border-color: var(--border-default);
+  }
+  .gallery-dropdown[aria-expanded="true"] {
+    background: var(--state-pressed-bg);
+    border-color: var(--border-strong);
+  }
+  .gallery-dropdown.icon-only {
+    gap: 0;
+    padding: 0 var(--space-1);
+  }
+  .gallery-dropdown-caret {
+    display: flex;
+    color: var(--text-secondary);
+  }
+  .gallery-panel-tiles {
+    display: grid;
+    justify-content: start;
+    gap: var(--space-2);
+  }
+  .gallery-panel.panel .gallery-item {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 84px;
+  }
+  .gallery-panel.panel .paper {
+    width: 76px;
+    height: 52px;
+  }
+  .gallery-item-name {
+    max-width: 80px;
+    overflow: hidden;
+    color: var(--text-primary);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-xs, 11px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gallery-panel-empty {
+    max-width: 260px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+  }
+  .gallery-panel-actions {
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .gallery-action {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-sm);
+    text-align: start;
+    cursor: pointer;
+  }
+  .gallery-action:hover:not(:disabled),
+  .gallery-action:focus-visible {
+    background: var(--state-hover-bg);
+  }
+  .gallery-action:disabled {
+    color: var(--text-disabled);
+    cursor: not-allowed;
   }
   .gallery-panel {
     position: fixed;

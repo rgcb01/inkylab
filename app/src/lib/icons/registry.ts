@@ -49,6 +49,8 @@ import BookOpenTextIcon from "phosphor-svelte/lib/BookOpenTextIcon";
 import BooksIcon from "phosphor-svelte/lib/BooksIcon";
 import TextColumnsIcon from "phosphor-svelte/lib/TextColumnsIcon";
 import ShapesIcon from "phosphor-svelte/lib/ShapesIcon";
+import StackPlusIcon from "phosphor-svelte/lib/StackPlusIcon";
+import FolderStarIcon from "phosphor-svelte/lib/FolderStarIcon";
 import PaintBucketIcon from "phosphor-svelte/lib/PaintBucketIcon";
 import ArrowsLeftRightIcon from "phosphor-svelte/lib/ArrowsLeftRightIcon";
 import FlipHorizontalIcon from "phosphor-svelte/lib/FlipHorizontalIcon";
@@ -172,6 +174,9 @@ export const iconRegistry = {
   unglue: LinkBreakIcon,
   shadeCycle: PaintBucketIcon,
   template: ShapesIcon,
+  // Mis figuras (ADR-0034).
+  saveFigure: StackPlusIcon,
+  manageFigures: FolderStarIcon,
   crossRef: BookmarkSimpleIcon,
   exampleBox: ChalkboardTeacherIcon,
   problemsBox: ExamIcon,

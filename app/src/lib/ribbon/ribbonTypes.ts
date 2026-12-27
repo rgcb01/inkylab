@@ -64,9 +64,15 @@ export type RibbonGalleryItem = {
 export type RibbonGalleryCommand = RibbonCommandBase & {
   kind: "gallery";
   /** "slip": muestras anchas de una fila (estilos); "tile": muestras
-      chicas en dos filas (notación matemática). */
-  layout: "slip" | "tile";
+      chicas en dos filas (notación matemática); "panel": un desplegable
+      con nombre que abre las fichas (que se arrastran) y, al pie, sus
+      `actions`, como Elementos rápidos de Word (Mis figuras, ADR-0034). */
+  layout: "slip" | "tile" | "panel";
   items: RibbonGalleryItem[];
+  /** Solo "panel": botones al pie del panel. */
+  actions?: RibbonButtonCommand[];
+  /** Solo "panel": texto del panel sin fichas. */
+  emptyText?: string;
 };
 
 export type RibbonCommand =

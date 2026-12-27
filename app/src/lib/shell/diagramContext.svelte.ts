@@ -1,3 +1,4 @@
+import type { LibraryFigure } from "./diagramLibrary.svelte";
 import { activeEditorState } from "./activeEditorState.svelte";
 
 /**
@@ -136,6 +137,9 @@ export type DiagramHandle = {
   /** Las líneas seleccionadas cierran un ciclo (ADR-0016 §Área de un ciclo). */
   readonly canShadeCycle: boolean;
   shadeCycle(): void;
+  /** La selección como figura de Mis figuras (ADR-0034), o `null` sin
+      nada dibujado seleccionado. */
+  captureFigure(): Omit<LibraryFigure, "id" | "name"> | null;
   /** Agrega una plantilla de libro (ADR-0016 §Plantillas). */
   insertTemplate(id: string): void;
   /** Hay un símbolo o una figura seleccionada (se puede girar). */
@@ -236,7 +240,10 @@ function isOutsideDiagramUi(event: Event): boolean {
   return (
     !elementInPath(event, ".diagram-block") &&
     !elementInPath(event, ".ribbon") &&
-    !elementInPath(event, ".inspector")
+    !elementInPath(event, ".inspector") &&
+    // Un diálogo modal (Guardar en Mis figuras, Buscar figura) se abre
+    // encima y devuelve el foco al cerrarse: tampoco sale (ADR-0034).
+    !elementInPath(event, "dialog[open]")
   );
 }
 

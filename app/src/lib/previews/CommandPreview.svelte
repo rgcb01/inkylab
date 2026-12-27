@@ -2,6 +2,7 @@
   import MathPreview from "./MathPreview.svelte";
   import ShapePreview from "./ShapePreview.svelte";
   import SymbolPreview from "./SymbolPreview.svelte";
+  import LibraryPreview from "./LibraryPreview.svelte";
   import StylePreview from "./StylePreview.svelte";
 
   /**
@@ -21,4 +22,6 @@
   <ShapePreview {name} />
 {:else if family === "symbol"}
   <SymbolPreview {name} />
+{:else if family === "lib"}
+  <LibraryPreview {name} />
 {/if}

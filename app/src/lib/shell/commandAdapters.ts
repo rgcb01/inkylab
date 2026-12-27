@@ -115,12 +115,21 @@ export function toRibbonGallery(
     icon: RibbonCommand["icon"];
     layout: RibbonGalleryCommand["layout"];
     description?: string;
+    emptyText?: string;
   },
   items: { command: Command; preview: string }[],
+  actions: Command[] = [],
 ): RibbonGalleryCommand {
   return {
     ...spec,
     kind: "gallery",
+    ...(actions.length
+      ? {
+          actions: actions.map(
+            (a) => toRibbonCommand(a) as Extract<RibbonCommand, { kind: "button" }>,
+          ),
+        }
+      : {}),
     items: items.map(({ command, preview }): RibbonGalleryItem => ({
       id: command.id,
       label: command.label,
@@ -142,6 +151,9 @@ export function toRibbonGallery(
       onDragStart: command.dragStart,
     })),
     get disabled() {
+      // Un panel con acciones (Guardar, Administrar) sirve aunque no
+      // tenga fichas.
+      if (actions.length) return false;
       return items.every(({ command }) => !enabled(command));
     },
   };

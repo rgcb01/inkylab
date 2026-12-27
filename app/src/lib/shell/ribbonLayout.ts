@@ -7,6 +7,7 @@ import { PAGE_NUMBER_PRESETS } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
 import { DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
+import { diagramLibrary } from "./diagramLibrary.svelte";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
@@ -37,6 +38,9 @@ type ItemSpec =
       icon: IconName;
       layout: RibbonGalleryCommand["layout"];
       description?: string;
+      /** Solo "panel" (ADR-0034): texto sin fichas y botones al pie. */
+      emptyText?: string;
+      actions?: string[];
       items: { command: string; preview: string }[];
     };
 
@@ -835,6 +839,23 @@ export function ribbonTabs(): TabSpec[] {
               size: "large",
               commands: DIAGRAM_TEMPLATES.map((t) => `diagram.template.${t.id}`),
             },
+            // Mis figuras (ADR-0034): un desplegable con las figuras
+            // guardadas (se arrastran al lienzo) y, al pie, Buscar figura,
+            // Guardar y Administrar. Ocupa el lugar libre de la cuadrícula
+            // del grupo: no le quita ancho a las galerías.
+            {
+              gallery: "diagram.gallery.library",
+              label: m.diagram.library.group,
+              icon: "manageFigures" as const,
+              layout: "panel" as const,
+              description: m.diagram.library.galleryDescription,
+              emptyText: m.diagram.library.empty,
+              items: diagramLibrary.figures.map((figure) => ({
+                command: `diagram.lib.${figure.id}`,
+                preview: `lib:${figure.id}`,
+              })),
+              actions: ["diagram.findShape", "diagram.saveToLibrary", "diagram.manageLibrary"],
+            },
           ],
         },
       ],
@@ -879,8 +900,10 @@ export function buildRibbonGroups(
           icon: item.icon,
           layout: item.layout,
           description: item.description,
+          emptyText: item.emptyText,
         },
         item.items.map((i) => ({ command: need(i.command), preview: i.preview })),
+        (item.actions ?? []).map(need),
       );
     }),
   }));
