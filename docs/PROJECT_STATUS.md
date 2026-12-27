@@ -21,6 +21,8 @@ Verificado:
 - `diagram-library.spec.ts` (4);
 - las suites de diagramas, cinta, atajos de teclado, paleta,
   matemáticas y estilos (322, todas pasan);
+- suite E2E completa: 766 pasan; fallan solo las 6 capturas de
+  `gallery.spec` (esperado: sus referencias son de otra plataforma);
 - `svelte-check` y ESLint sin errores;
 - capturas de la cinta a 1024, 1366, 1600 y 1920 px: no le quita ancho a
   las galerías ni los nombres a Edición. Un grupo propio sí lo hacía y
