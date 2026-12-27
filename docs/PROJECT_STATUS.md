@@ -18,6 +18,10 @@ Verificado:
 - `diagram-layers.spec.ts` (4);
 - suites de diagramas, cinta, atajos de teclado, paleta e Inspector
   (245, todas pasan);
+- suite E2E completa: 769 pasan. Fallan las 6 capturas de `gallery.spec`
+  (esperado) y una vez la de plantilla en `diagram-layers`: la prueba
+  recargaba sin esperar a que la plantilla quedara guardada. Ya espera;
+  pasa 24 de 24 con 4 en paralelo;
 - `svelte-check` y ESLint sin errores;
 - capturas a 1024, 1366, 1600 y 1920 px.
 

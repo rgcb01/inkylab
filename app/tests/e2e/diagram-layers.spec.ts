@@ -201,6 +201,8 @@ test("las capas se guardan con el documento (plantilla personal tras recargar)",
   await file.getByLabel("Nombre de la plantilla").fill("Con capas");
   await file.getByLabel("Incluir contenido y estructura").check();
   await file.getByRole("button", { name: "Guardar como plantilla" }).click();
+  // Que quede guardada antes de recargar.
+  await expect(file.getByRole("button", { name: "Con capas", exact: true })).toBeVisible();
   await page.reload();
   await page
     .getByRole("region", { name: "Inicio" })
