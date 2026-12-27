@@ -1017,6 +1017,27 @@ export function registerAppCommands() {
     icon: "manageFigures",
     execute: () => figureDialogs.openManage(),
   });
+  // Exportar e importar Mis figuras (ADR-0036); también en Administrar.
+  commandRegistry.register({
+    id: "diagram.exportLibrary",
+    label: () => m.diagram.library.exportCommand,
+    description: () => m.diagram.library.exportDescription,
+    icon: "exportImage",
+    isEnabled: () => diagramLibrary.figures.length > 0,
+    disabledReason: () => m.diagram.library.empty,
+    execute: () => {
+      void import("./figureFiles").then((f) => f.exportFigures());
+    },
+  });
+  commandRegistry.register({
+    id: "diagram.importLibrary",
+    label: () => m.diagram.library.importCommand,
+    description: () => m.diagram.library.importDescription,
+    icon: "importDocx",
+    execute: () => {
+      void import("./figureFiles").then((f) => f.importFigures());
+    },
+  });
   // Capas del lienzo (ADR-0035). "Mover a" tiene un comando por lugar
   // de la lista (hasta MAX_LAYERS): su nombre lee la capa de ese lugar
   // del diagrama actual.

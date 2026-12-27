@@ -7,6 +7,7 @@
   import { libraryThumbnailUrl } from "./DiagramExtension";
   import { figureDialogs } from "./figureDialogs.svelte";
   import { notices } from "./notices.svelte";
+  import { exportFigures, importFigures } from "./figureFiles";
 
   /** Administrar Mis figuras (ADR-0034): renombrar y eliminar. El nombre
       se guarda al salir del campo (o con Enter). */
@@ -16,7 +17,7 @@
   );
 
   function commitName(figure: LibraryFigure) {
-    const value = (names[figure.id] ?? "").trim();
+    const value = (names[figure.id] ?? figure.name).trim();
     if (!value) {
       names[figure.id] = figure.name;
       return;
@@ -52,9 +53,11 @@
               }}
               onfocusout={() => commitName(figure)}
             >
+              <!-- Las importadas con el diálogo abierto no están en `names`:
+                   su campo empieza con su nombre. -->
               <TextInput
                 ariaLabel={m.diagram.library.rename(figure.name)}
-                bind:value={names[figure.id]}
+                bind:value={() => names[figure.id] ?? figure.name, (v) => (names[figure.id] = v)}
               />
             </form>
             <Button
@@ -70,6 +73,17 @@
       <p class="figure-empty">{m.diagram.library.empty}</p>
     {/if}
     <div class="figure-actions">
+      <Button title={m.diagram.library.importDescription} onclick={() => void importFigures()}>
+        {m.diagram.library.importFile}
+      </Button>
+      <Button
+        title={m.diagram.library.exportDescription}
+        disabled={!diagramLibrary.figures.length}
+        onclick={() => void exportFigures()}
+      >
+        {m.diagram.library.exportFile}
+      </Button>
+      <span class="figure-actions-gap"></span>
       <Button variant="primary" onclick={() => figureDialogs.closeManage()}>
         {m.common.close}
       </Button>
@@ -121,6 +135,9 @@
   }
   .figure-actions {
     display: flex;
-    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+  .figure-actions-gap {
+    flex: 1;
   }
 </style>

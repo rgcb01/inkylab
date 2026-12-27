@@ -104,8 +104,7 @@ por nombre entre miles. Aquí había bibliotecas fijas por dominio
 
 ## Límites
 
-- No hay exportar ni importar la biblioteca, para pasarla a otro equipo o
-  compartirla. Es lo siguiente natural.
+- ~~No hay exportar ni importar la biblioteca.~~ Hecho en ADR-0036.
 - La miniatura queda con los colores del tema en que se guardó.
 - La miniatura no lleva las tipografías incrustadas: usa la letra del
   sistema.

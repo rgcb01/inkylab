@@ -170,3 +170,84 @@ test("Buscar figura encuentra por nombre en español o inglés y agrega la elegi
   await expect(find).toBeHidden();
   await expect(symbol(page, "electrical.resistor")).toHaveCount(2);
 });
+
+test("exportar e importar Mis figuras: sin repetir, con nombre libre y sin las dañadas", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await emptyDiagram(page);
+  await saveRc(page);
+
+  // Exportar desde Administrar: un archivo con el formato y sin ids.
+  await (await library(page, "Administrar")).click();
+  const manage = dialog(page, "Mis figuras");
+  const download = page.waitForEvent("download");
+  await manage.getByRole("button", { name: "Exportar…" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Mis figuras.json");
+  const text = await (
+    await file.createReadStream()
+  )
+    .toArray()
+    .then((c) => Buffer.concat(c as Buffer[]).toString("utf8"));
+  const parsed = JSON.parse(text) as {
+    format: string;
+    version: number;
+    figures: { name: string; shapes: { x?: number }[]; id?: string }[];
+  };
+  expect(parsed.format).toBe("scientific-ink/figures");
+  expect(parsed.version).toBe(1);
+  expect(parsed.figures.map((f) => f.name)).toEqual(["RC propio"]);
+  expect(parsed.figures[0].id).toBeUndefined();
+  await expect(page.getByText("Se exportó 1 figura.")).toBeVisible();
+
+  async function importText(content: string) {
+    const chooser = page.waitForEvent("filechooser");
+    await manage.getByRole("button", { name: "Importar…" }).click();
+    await (
+      await chooser
+    ).setFiles({
+      name: "figuras.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(content),
+    });
+  }
+
+  // La misma figura otra vez: no se repite.
+  await importText(text);
+  await expect(page.getByText("No se agregó ninguna figura. 1 ya estaba.")).toBeVisible();
+  await expect(manage.getByText("1 figura")).toBeVisible();
+
+  // Otra con el mismo nombre y otro dibujo, y una dañada.
+  const other = structuredClone(parsed.figures[0]);
+  for (const s of other.shapes) if (typeof s.x === "number") s.x += 20;
+  const damaged = { ...structuredClone(parsed.figures[0]), name: "Mala" };
+  (damaged.shapes[0] as Record<string, unknown>).x = "abc";
+  (damaged.shapes[0] as Record<string, unknown>).kind = "rect";
+  await importText(JSON.stringify({ ...parsed, figures: [other, damaged] }));
+  await expect(page.getByText("Se agregó 1 figura. 1 estaba dañada.")).toBeVisible();
+  await expect(manage.getByLabel("Nombre de «RC propio 2»")).toHaveValue("RC propio 2");
+
+  // Un archivo que no es de figuras no cambia nada.
+  await importText('{"hola": 1}');
+  await expect(page.getByText("Ese archivo no es de Mis figuras.")).toBeVisible();
+  await expect(manage.getByText("2 figuras")).toBeVisible();
+
+  // En un equipo nuevo (sin figuras), importar trae la figura y se usa.
+  for (const name of ["RC propio", "RC propio 2"]) {
+    await manage.getByRole("button", { name: `Eliminar «${name}»` }).click();
+  }
+  await expect(manage.getByText(/Todavía no hay figuras/)).toBeVisible();
+  await expect(manage.getByRole("button", { name: "Exportar…" })).toBeDisabled();
+  await importText(text);
+  await expect(page.getByText("Se agregó 1 figura.")).toBeVisible();
+  expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations).toEqual([]);
+  await manage.getByRole("button", { name: "Cerrar", exact: true }).last().click();
+  const before = await blocks(page).locator("[data-shape-id]").count();
+  await (await library(page, "RC propio")).click();
+  await expect
+    .poll(async () => blocks(page).locator("[data-shape-id]").count())
+    .toBeGreaterThan(before);
+  expect(errors).toEqual([]);
+});

@@ -952,6 +952,35 @@ export const en: Messages = {
       needsLayers: "The diagram has a single layer: add another with New layer",
     },
     library: {
+      exportFile: "Export…",
+      exportDescription: "Saves all your shapes to a file, for another computer or to share them.",
+      importFile: "Import…",
+      importDescription:
+        "Adds the shapes from an exported file. The ones you already have are not repeated.",
+      fileName: "My shapes",
+      exportCommand: "Export My shapes…",
+      importCommand: "Import into My shapes…",
+      exported: (n: number) => (n === 1 ? "Exported 1 shape." : `Exported ${n} shapes.`),
+      exportFailed: (reason: string) => `Could not export: ${reason}`,
+      importFailed: (reason: string) => `Could not import: ${reason}`,
+      notFiguresFile: "That file is not a My shapes file.",
+      imported: (r: { added: number; duplicates: number; overflow: number; invalid: number }) =>
+        [
+          r.added === 0
+            ? "No shapes were added."
+            : r.added === 1
+              ? "Added 1 shape."
+              : `Added ${r.added} shapes.`,
+          r.duplicates
+            ? r.duplicates === 1
+              ? "1 was already there."
+              : `${r.duplicates} were already there.`
+            : "",
+          r.overflow ? `${r.overflow} did not fit (200 at most).` : "",
+          r.invalid ? (r.invalid === 1 ? "1 was damaged." : `${r.invalid} were damaged.`) : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       group: "My shapes",
       galleryDescription:
         "Your saved shapes: click one to add it to the diagram, or drag it into place. Below: Find shape, Save and Manage.",

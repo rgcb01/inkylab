@@ -47,7 +47,7 @@ otra cosa que el documento: requiere decisión, no se cambió en silencio).
 | Inspector contextual | Parcial | Muestra documento, página y tipo de selección; sin propiedades científicas, dependencias ni geometría. |
 | Propiedades tipadas con unidades | No iniciado | M08. |
 | Perfiles visuales, paletas científicas | No iniciado | Contrato en SCIENTIFIC_VISUAL_LANGUAGE.md. |
-| Bibliotecas de recursos | Parcial | Bibliotecas de símbolos por dominio (ADR-0016) y Mis figuras: dibujos propios guardados en el equipo, con búsqueda en todas (ADR-0034); sin exportar o compartir bibliotecas. |
+| Bibliotecas de recursos | Parcial | Bibliotecas de símbolos por dominio (ADR-0016) y Mis figuras: dibujos propios guardados en el equipo, con búsqueda en todas (ADR-0034) y archivo para exportarlas, importarlas y compartirlas (ADR-0036). |
 
 ## 03 · Matemáticas y cálculos vivos
 

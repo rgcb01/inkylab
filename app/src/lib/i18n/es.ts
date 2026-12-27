@@ -960,6 +960,32 @@ export const es = {
       needsLayers: "El diagrama tiene una sola capa: agrega otra con Nueva capa",
     },
     library: {
+      exportFile: "Exportar…",
+      exportDescription:
+        "Guarda todas tus figuras en un archivo, para otra computadora o para compartirlas.",
+      importFile: "Importar…",
+      importDescription:
+        "Agrega las figuras de un archivo exportado. Las que ya tienes no se repiten.",
+      fileName: "Mis figuras",
+      exportCommand: "Exportar Mis figuras…",
+      importCommand: "Importar a Mis figuras…",
+      exported: (n: number) => (n === 1 ? "Se exportó 1 figura." : `Se exportaron ${n} figuras.`),
+      exportFailed: (reason: string) => `No se pudo exportar: ${reason}`,
+      importFailed: (reason: string) => `No se pudo importar: ${reason}`,
+      notFiguresFile: "Ese archivo no es de Mis figuras.",
+      imported: (r: { added: number; duplicates: number; overflow: number; invalid: number }) =>
+        [
+          r.added === 0
+            ? "No se agregó ninguna figura."
+            : r.added === 1
+              ? "Se agregó 1 figura."
+              : `Se agregaron ${r.added} figuras.`,
+          r.duplicates ? (r.duplicates === 1 ? "1 ya estaba." : `${r.duplicates} ya estaban.`) : "",
+          r.overflow ? `${r.overflow} no cupieron (máximo 200).` : "",
+          r.invalid ? (r.invalid === 1 ? "1 estaba dañada." : `${r.invalid} estaban dañadas.`) : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       group: "Mis figuras",
       galleryDescription:
         "Tus figuras guardadas: un clic agrega una al diagrama, o se arrastra al lugar. Abajo: Buscar figura, Guardar y Administrar.",

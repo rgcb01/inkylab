@@ -6,6 +6,25 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-27): exportar e importar Mis figuras (ADR-0036).**
+
+- Archivo JSON `scientific-ink/figures` v1.
+- Importar sin repetir, con nombre libre y descartando las dañadas.
+- Validación de formas más estricta, porque una figura puede venir de
+  otra persona.
+- Botones en Administrar y comandos en la paleta.
+
+Verificado:
+- `diagram-library.spec.ts` (5);
+- suites de diagramas, paleta, comandos y cinta (234, todas pasan);
+- `svelte-check` y ESLint sin errores;
+- captura del diálogo.
+
+**Siguiente sugerido:**
+- estilos de figura propios;
+- figuras flotantes;
+- conectores dentro del orden por capas.
+
 **Última porción (2026-12-27): capas en el lienzo (ADR-0035, sin cambio
 de esquema).**
 
