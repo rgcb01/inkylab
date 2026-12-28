@@ -46,7 +46,15 @@
   import Checkbox from "$lib/ui/Checkbox.svelte";
   import Button from "$lib/ui/Button.svelte";
   import { tick } from "svelte";
-  import { MAX_CELL_LENGTH, type HeaderFooterBand, type HeaderFooterSlot } from "./headerFooter";
+  import {
+    GUTTERS,
+    MAX_CELL_LENGTH,
+    gutterMm,
+    type Gutter,
+    type HeaderFooterBand,
+    type HeaderFooterSlot,
+  } from "./headerFooter";
+  import { commandRegistry } from "../commands/commandRegistry.svelte";
   import { inspectorRequest } from "./inspectorRequest.svelte";
   import type { OpenDocument } from "./workspaceState.svelte";
   import { circuitContext } from "./circuitContext.svelte";
@@ -472,6 +480,25 @@
     doc.headerFooter[band][slot] = v;
     workspace.markChanged(doc);
   }
+  function setEvenCell(
+    doc: OpenDocument,
+    band: HeaderFooterBand,
+    slot: HeaderFooterSlot,
+    value: string,
+  ) {
+    const v = value.slice(0, MAX_CELL_LENGTH);
+    if (doc.headerFooter.even[band][slot] === v) return;
+    doc.headerFooter.even[band][slot] = v;
+    workspace.markChanged(doc);
+  }
+  /** Interruptores de imprenta (ADR-0039): los mismos comandos que la
+      cinta (Disposición › Imprenta). */
+  function toggle(id: string, value: boolean, current: boolean) {
+    if (value !== current) commandRegistry.get(id)?.execute();
+  }
+  const gutterOptions = $derived(
+    (Object.keys(GUTTERS) as Gutter[]).map((g) => ({ value: g, label: m.page.gutters[g] })),
+  );
   function setDifferentFirstPage(doc: OpenDocument, value: boolean) {
     if (doc.headerFooter.differentFirstPage === value) return;
     doc.headerFooter.differentFirstPage = value;
@@ -1578,7 +1605,7 @@
       </PropertyField>
       <PropertyField label={m.inspector.textWidth}>
         <NumericInput
-          value={fmt(size.widthMm - 2 * margin)}
+          value={fmt(size.widthMm - 2 * margin - gutterMm(doc.headerFooter))}
           unit="mm"
           readonly
           compact
@@ -1623,11 +1650,69 @@
       {#if !hasChapters}
         <p class="inspector-hint">{m.page.frontMatterNeedsChapters}</p>
       {/if}
+      <!-- Libro impreso a doble cara (ADR-0039). -->
+      <p class="inspector-subhead">{m.inspector.printing}</p>
+      {@const hf = doc.headerFooter}
+      <div class="inspector-check">
+        <Checkbox
+          label={m.page.twoSided}
+          bind:checked={() => hf.twoSided, (v) => toggle("layout.twoSided", v, hf.twoSided)}
+        />
+      </div>
+      <PropertyField label={m.page.gutter} for="inspector-gutter">
+        <Select
+          id="inspector-gutter"
+          compact
+          disabled={!hf.twoSided}
+          options={gutterOptions}
+          value={hf.gutter}
+          onchange={(e: Event) =>
+            commandRegistry
+              .get(`layout.gutter.${(e.target as HTMLSelectElement).value}`)
+              ?.execute()}
+        />
+      </PropertyField>
+      <div class="inspector-check">
+        <Checkbox
+          label={m.page.chaptersOnRight}
+          bind:checked={
+            () => hf.chaptersOnRight, (v) => toggle("layout.chaptersOnRight", v, hf.chaptersOnRight)
+          }
+        />
+      </div>
+      <div class="inspector-check">
+        <Checkbox
+          label={m.page.differentOddEven}
+          bind:checked={
+            () => hf.differentOddEven,
+            (v) => toggle("insert.header.differentOddEven", v, hf.differentOddEven)
+          }
+        />
+      </div>
+      {#if hf.differentOddEven}
+        {#each BANDS as b (b.band)}
+          <p class="inspector-subhead">{m.inspector.evenBand(b.label)}</p>
+          {#each SLOTS as s (s.slot)}
+            {@const id = `inspector-even-${b.band}-${s.slot}`}
+            <PropertyField label={s.label} for={id}>
+              <TextInput
+                {id}
+                compact
+                ariaLabel={m.inspector.cellName(m.inspector.evenBand(b.label), s.label)}
+                bind:value={
+                  () => hf.even[b.band][s.slot], (v) => setEvenCell(doc, b.band, s.slot, v)
+                }
+              />
+            </PropertyField>
+          {/each}
+        {/each}
+      {/if}
       <p class="inspector-hint">
         {m.inspector.fieldsHintBefore} <code>{m.inspector.fieldNames.page}</code>,
-        <code>{m.inspector.fieldNames.pages}</code>
-        {m.inspector.and}
+        <code>{m.inspector.fieldNames.pages}</code>,
         <code>{m.inspector.fieldNames.title}</code>
+        {m.inspector.and}
+        <code>{m.inspector.fieldNames.chapter}</code>
         {m.inspector.fieldsHintAfter}
       </p>
     </InspectorSection>

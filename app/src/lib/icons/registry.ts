@@ -290,6 +290,7 @@ export const iconRegistry = {
   pageNumber: HashIcon,
   pageSize: FrameCornersIcon,
   margins: RulerIcon,
+  twoSided: FlipHorizontalIcon,
   rowAbove: RowsPlusTopIcon,
   rowBelow: RowsPlusBottomIcon,
   columnLeft: ColumnsPlusLeftIcon,

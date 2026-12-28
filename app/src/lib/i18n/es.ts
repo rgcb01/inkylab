@@ -765,6 +765,7 @@ export const es = {
       pageNumber: "Número de página",
       size: "Tamaño",
       margins: "Márgenes",
+      printing: "Imprenta",
       orientation: "Orientación",
       delete: "Eliminar",
       greek: "Letras griegas",
@@ -1381,6 +1382,26 @@ export const es = {
     frontMatterRomanHint:
       "Las hojas antes del primer capítulo se numeran i, ii, iii… y el capítulo 1 empieza en 1",
     frontMatterNeedsChapters: "Hace falta al menos un capítulo (Disposición › Capítulo nuevo)",
+    twoSided: "Páginas pares e impares",
+    twoSidedHint:
+      "Libro impreso a doble cara: márgenes espejo con el medianil del lado de la encuadernación y el número de página siempre afuera",
+    gutter: "Medianil",
+    gutters: {
+      none: "Sin medianil",
+      small: "Medianil de 5 mm",
+      medium: "Medianil de 10 mm",
+      large: "Medianil de 15 mm",
+    },
+    gutterNeedsTwoSided: "Primero activa «Páginas pares e impares»",
+    chaptersOnRight: "Capítulos en página impar",
+    chaptersOnRightHint:
+      "Cada capítulo empieza en una página derecha; si toca en par, queda una hoja en blanco antes",
+    differentOddEven: "Pares e impares diferentes",
+    differentOddEvenHint:
+      "Las páginas pares tienen su propio encabezado y pie (por ejemplo, el título del libro en las pares y el capítulo en las impares)",
+    chapterHeader: "Encabezado con el capítulo",
+    chapterHeaderHint: "Pone «Capítulo 3 · Título» en el encabezado de cada hoja ({capítulo})",
+    chapterHeaderNeedsChapters: "Hace falta al menos un capítulo (Disposición › Capítulo nuevo)",
     sizes: { a4: "A4", letter: "Carta (Letter)" },
     margins: { narrow: "Estrecho (12.7 mm)", normal: "Normal (25.4 mm)", wide: "Ancho (38.1 mm)" },
     orientations: { portrait: "Vertical", landscape: "Horizontal" },
@@ -1397,6 +1418,8 @@ export const es = {
     pageOfPages: "Página {página} de {páginas}",
     /** Campo del número de página en este idioma. */
     pageField: "{página}",
+    /** Campo del capítulo (ADR-0039). */
+    chapterField: "{capítulo}",
   },
 
   status: {
@@ -1517,7 +1540,15 @@ export const es = {
     right: "Derecha",
     cellName: (band: string, slot: string) => `${band}, ${slot.toLowerCase()}`,
     differentFirstPage: "Primera página diferente (sin encabezado ni pie)",
-    fieldNames: { page: "{página}", pages: "{páginas}", title: "{título}" },
+    fieldNames: {
+      page: "{página}",
+      pages: "{páginas}",
+      title: "{título}",
+      chapter: "{capítulo}",
+    },
+    printing: "Imprenta",
+    evenPages: "Páginas pares",
+    evenBand: (band: string) => `${band} de las páginas pares`,
     fieldsHintBefore: "Campos:",
     fieldsHintAfter: "se reemplazan en cada hoja.",
     and: "y",

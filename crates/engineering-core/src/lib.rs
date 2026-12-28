@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 28;
+pub const FILE_SCHEMA_VERSION: u32 = 29;
 
 pub mod circuit;
 pub mod contract;
@@ -97,7 +97,10 @@ mod tests {
         // versión anterior mostraría lo eliminado como texto normal.
         // 27 → 28 (ADR-0032): cambios de formato (`span.change-fmt` con el
         // formato de antes en `data-change-before`).
-        assert_eq!(FILE_SCHEMA_VERSION, 28);
+        // 28 → 29 (ADR-0039): libro a doble cara en `headerFooter`
+        // (`twoSided`, `gutter`, `chaptersOnRight`, `differentOddEven`,
+        // `even`) y el campo `{capítulo}`; ausentes, una sola cara.
+        assert_eq!(FILE_SCHEMA_VERSION, 29);
     }
 
     #[test]

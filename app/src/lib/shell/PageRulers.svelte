@@ -38,8 +38,25 @@
    * documento distinto al real). Al superponerse, el conjunto mide
    * exactamente `widthPx`×`heightPx`, igual que la propia `.page-sheet`.
    */
-  type Props = { widthPx: number; heightPx: number; marginPx: number };
-  const { widthPx, heightPx, marginPx }: Props = $props();
+  type Props = {
+    widthPx: number;
+    heightPx: number;
+    marginPx: number;
+    /** Medianil (ADR-0039): margen extra a la izquierda (página impar)
+        o a la derecha (par) de la regla horizontal, y cuánto se corre
+        la hoja par. */
+    gutterStartPx?: number;
+    gutterEndPx?: number;
+    shiftPx?: number;
+  };
+  const {
+    widthPx,
+    heightPx,
+    marginPx,
+    gutterStartPx = 0,
+    gutterEndPx = 0,
+    shiftPx = 0,
+  }: Props = $props();
 
   const RULER_PX = 18;
 
@@ -55,7 +72,9 @@
   <div class="page-ruler-corner"></div>
   <div
     class="page-ruler page-ruler-h"
-    style="width: {widthPx}px; --margin-px: {marginPx}px; --sheet-size: {widthPx}px;"
+    style="width: {widthPx}px; --margin-px: {marginPx +
+      gutterStartPx}px; --margin-end-px: {marginPx +
+      gutterEndPx}px; --sheet-size: {widthPx}px; left: {shiftPx}px;"
   >
     {#each cmTicks(widthPx) as px, i (i)}
       <span class="ruler-tick ruler-tick-h" style="left: {px}px;">{i}</span>
@@ -105,14 +124,13 @@
      --margin-px. */
   .page-ruler-h {
     top: 0;
-    left: 0;
     height: var(--ruler-size);
     border-bottom: 1px solid var(--border-default);
     background-image: linear-gradient(
       to right,
       var(--state-hover-bg) 0 var(--margin-px),
-      var(--surface-ribbon) var(--margin-px) calc(var(--sheet-size) - var(--margin-px)),
-      var(--state-hover-bg) calc(var(--sheet-size) - var(--margin-px)) 100%
+      var(--surface-ribbon) var(--margin-px) calc(var(--sheet-size) - var(--margin-end-px)),
+      var(--state-hover-bg) calc(var(--sheet-size) - var(--margin-end-px)) 100%
     );
   }
   .page-ruler-v {

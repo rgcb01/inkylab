@@ -182,8 +182,9 @@ test("libro: capítulo, caja de Ejemplo, diagrama y pie con número de página",
   const path = await exportWord(page);
   const zip = await JSZip.loadAsync(readFileSync(path));
   const xml = await zip.file("word/document.xml")!.async("string");
-  // El capítulo empieza en hoja nueva, como título 1.
-  expect(xml).toMatch(/Heading1"\/><w:pageBreakBefore\/>[\s\S]*Capítulo 1[\s\S]*Energía/);
+  // El capítulo empieza en hoja nueva, con el estilo Capítulo (basado
+  // en Título 1, ADR-0039).
+  expect(xml).toMatch(/w:val="Chapter"\/><w:pageBreakBefore\/>[\s\S]*Capítulo 1[\s\S]*Energía/);
   // La caja: tabla de una celda con su encabezado numerado.
   expect(xml).toContain("Ejemplo 1.1  Una turbina");
   expect(xml).toContain("Vapor a 3 MPa.");
@@ -525,4 +526,41 @@ test("un archivo que no es .docx avisa sin abrir nada", async ({ page }) => {
   await importWord(page, path);
   await expect(page.getByText(/No se pudo importar «roto.docx»/)).toBeVisible();
   await expect(editor(page)).toHaveCount(0);
+});
+
+test("a Word: libro a doble cara con medianil, pares propias y capítulos en impar", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    `<p>Prólogo.</p><div data-chapter-start data-chapter-id="c1" data-chapter-title="Primera ley"></div><p>Uno.</p><div data-chapter-start data-chapter-id="c2" data-chapter-title="Segunda ley"></div><p>Dos.</p>`,
+  );
+  const printing = async (option: string) => {
+    await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+    await page.getByRole("tabpanel").getByRole("button", { name: "Imprenta", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: option, exact: true }).click();
+  };
+  await printing("Páginas pares e impares");
+  await printing("Capítulos en página impar");
+  await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Imprenta", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Encabezado con el capítulo", exact: true }).click();
+
+  const path = await exportWord(page);
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  const settings = await zip.file("word/settings.xml")!.async("string");
+  expect(settings).toContain("<w:mirrorMargins/>");
+  expect(settings).toContain("<w:evenAndOddHeaders/>");
+  // Medianil de 10 mm (567 twips) y una sección por capítulo, en impar.
+  expect(xml).toMatch(/w:gutter="567"/);
+  expect(xml.match(/<w:type w:val="oddPage"\/>/g)).toHaveLength(2);
+  expect(xml).not.toMatch(/w:val="Chapter"\/><w:pageBreakBefore\/>/);
+  // El encabezado lleva el capítulo como campo STYLEREF; el de las pares,
+  // el mismo campo a la izquierda.
+  const headers = Object.keys(zip.files).filter((f) => /^word\/header\d*\.xml$/.test(f));
+  const headerXml = (await Promise.all(headers.map((f) => zip.file(f)!.async("string")))).join("");
+  expect(headerXml.match(/STYLEREF &quot;Chapter&quot;|STYLEREF "Chapter"/g)?.length).toBe(2);
+  expect(xml).toContain('w:type="even"');
 });

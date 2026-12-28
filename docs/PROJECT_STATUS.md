@@ -6,6 +6,43 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-28): libro a doble cara (ADR-0039, esquema 29).**
+
+Disposición › Configurar página › Imprenta, y en el Inspector:
+- páginas pares e impares: márgenes espejo, medianil de 0, 5, 10 o
+  15 mm y el número de página afuera;
+- capítulos en página impar, con hoja en blanco antes si hace falta;
+- campo `{capítulo}` («Capítulo 3 · Primera ley») y «Encabezado con el
+  capítulo»;
+- encabezado y pie propios de las páginas pares.
+
+Sale igual en el PDF, en Word y en LaTeX.
+
+Corregido de paso: al imprimir, el encabezado y el pie subían 0.75 pt
+cada dos páginas (más de 100 pt en 300 páginas). Chromium corta el papel
+en px enteros; ahora las hojas impresas también.
+
+Verificado:
+- `print-two-sided.spec.ts` (5), con conteo de páginas del PDF real;
+- Word y LaTeX: una prueba cada una;
+- esquema 29 y 28 en `project.spec.ts`;
+- suites de capítulos, encabezado y pie, impresión, paginación, formato
+  de página, secciones, persistencia, cinta, atajos, Word, LaTeX, notas,
+  Inspector y paleta: 166;
+- PDF medido con `pdftotext -bbox`:
+  - impares con el texto a 100.5 pt y pares a 72 pt;
+  - hojas en blanco vacías;
+  - el pie en el mismo lugar en las 8 páginas;
+- LaTeX compilado con pdfLaTeX: 5 páginas, las mismas que la app;
+- `cargo test`, `svelte-check` y ESLint sin errores;
+- capturas de la cinta, el Inspector y las hojas a 100 % y 50 %;
+- suite completa: PENDIENTE.
+
+**Siguiente sugerido:**
+- figuras flotantes con texto alrededor y recorte de imágenes;
+- cajas Nota, Advertencia, Objetivos y Resumen, y notas al margen;
+- inicio de la numeración en otro número.
+
 **Última porción (2026-12-28): polilíneas, curvas libres y arcos (ADR-0038), y la interfaz sin voseo.**
 
 - Una línea puede ser recta, curva, arco de círculo, polilínea o curva

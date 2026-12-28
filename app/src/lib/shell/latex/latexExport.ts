@@ -4,7 +4,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { m, i18n } from "../../i18n/index.svelte";
 import { numberingOf, type Numbered } from "../numbering";
 import { citationStyleOf } from "../references";
-import { FIELD } from "../headerFooter";
+import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
 import { MARGIN_PRESETS, sheetSizeMm } from "../pageFormat";
 import { TEXT_COLORS } from "../TextFormatExtension";
 import { diagramSvg, svgToPng } from "../diagramExport";
@@ -89,20 +89,29 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
   const es = i18n.locale === "es";
   const within = ctx.hasChapters ? "[chapter]" : "";
   const hf = doc.headerFooter;
-  const hasHf = [hf.header, hf.footer].some((c) => c.left || c.center || c.right);
-  const usesTotal = [hf.header, hf.footer].some((c) =>
+  // Libro a doble cara (ADR-0039). Las pares propias también piden
+  // `twoside`: fancyhdr solo distingue pares e impares así.
+  const twoside = hf.twoSided || hf.differentOddEven;
+  const gutter = gutterMm(hf);
+  const bands = [
+    hf.header,
+    hf.footer,
+    ...(hf.differentOddEven ? [hf.even.header, hf.even.footer] : []),
+  ];
+  const hasHf = bands.some((c) => c.left || c.center || c.right);
+  const usesTotal = bands.some((c) =>
     [c.left, c.center, c.right].some((t) => /\{\s*(p[aá]ginas|pages)\s*\}/i.test(t)),
   );
   const lines = [
     "% Exportado desde Engineering Notebook. Compila con pdfLaTeX (o súbelo a Overleaf).",
     ctx.hasChapters
-      ? "\\documentclass[11pt,oneside,openany]{book}"
-      : "\\documentclass[11pt]{article}",
+      ? `\\documentclass[11pt,${twoside ? "twoside" : "oneside"},${hf.chaptersOnRight ? "openright" : "openany"}]{book}`
+      : `\\documentclass[11pt${twoside ? ",twoside" : ""}]{article}`,
     "\\usepackage[T1]{fontenc}",
     "\\usepackage[utf8]{inputenc}",
     "\\usepackage{lmodern}",
     es ? "\\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}" : "\\usepackage[english]{babel}",
-    `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,margin=${round(margin)}mm]{geometry}`,
+    `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,margin=${round(margin)}mm${gutter ? `,bindingoffset=${round(gutter)}mm` : ""}]{geometry}`,
     "\\usepackage{amsmath,amssymb,amsthm}",
     "\\usepackage{graphicx}",
     "\\usepackage[normalem]{ulem}",
@@ -121,21 +130,49 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     `\\newtheorem{teorema}{${m.numbering.theorem}}${within}`,
   ];
   if (hasHf) {
-    const cell = (t: string) => fieldTex(t, doc.title);
+    const cell = (t: string) => fieldTex(t, doc.title, ctx.hasChapters);
+    const put = (cmd: "fancyhead" | "fancyfoot", cells: HeaderFooterCells, side: string) =>
+      (["left", "center", "right"] as const).map(
+        (slot) => `\\${cmd}[${slot[0].toUpperCase()}${side}]{${cell(cells[slot])}}`,
+      );
     lines.push(
       "",
       "\\pagestyle{fancy}",
       "\\fancyhf{}",
-      `\\lhead{${cell(hf.header.left)}}`,
-      `\\chead{${cell(hf.header.center)}}`,
-      `\\rhead{${cell(hf.header.right)}}`,
-      `\\lfoot{${cell(hf.footer.left)}}`,
-      `\\cfoot{${cell(hf.footer.center)}}`,
-      `\\rfoot{${cell(hf.footer.right)}}`,
+      ...(twoside
+        ? [
+            ...put("fancyhead", hf.header, "O"),
+            ...put("fancyfoot", hf.footer, "O"),
+            ...put("fancyhead", cellsFor(hf, "header", 1), "E"),
+            ...put("fancyfoot", cellsFor(hf, "footer", 1), "E"),
+          ]
+        : [
+            `\\lhead{${cell(hf.header.left)}}`,
+            `\\chead{${cell(hf.header.center)}}`,
+            `\\rhead{${cell(hf.header.right)}}`,
+            `\\lfoot{${cell(hf.footer.left)}}`,
+            `\\cfoot{${cell(hf.footer.center)}}`,
+            `\\rfoot{${cell(hf.footer.right)}}`,
+          ]),
       "\\renewcommand{\\headrulewidth}{0pt}",
     );
+    // {capítulo}: «Capítulo 3 · Título» (o «Apéndice A · …») sin las
+    // mayúsculas que pone el estilo de libro.
+    if (ctx.hasChapters)
+      lines.push(
+        "\\renewcommand{\\chaptermark}[1]{\\markboth{\\chaptername\\ \\thechapter\\ \\textperiodcentered\\ #1}{}}",
+      );
     if (hf.differentFirstPage) lines.push("\\AtBeginDocument{\\thispagestyle{empty}}");
   }
+  // Capítulo en página impar (ADR-0039): la hoja en blanco de antes va
+  // sin encabezado ni pie, y también a una sola cara, como en la app.
+  if (ctx.hasChapters && hf.chaptersOnRight)
+    lines.push(
+      "",
+      "\\makeatletter",
+      "\\renewcommand{\\cleardoublepage}{\\clearpage\\ifodd\\c@page\\else\\hbox{}\\thispagestyle{empty}\\newpage\\fi}",
+      "\\makeatother",
+    );
   lines.push("", `\\hypersetup{pdftitle={${escapeText(doc.title)}}}`);
   return lines.join("\n") + "\n";
 }
@@ -146,7 +183,7 @@ function round(v: number) {
 
 /** Celda de encabezado o pie: `{página}` → `\thepage`, `{páginas}` →
     `\pageref{LastPage}`, `{título}` → el título. */
-function fieldTex(text: string, title: string): string {
+function fieldTex(text: string, title: string, chapters = false): string {
   let out = "";
   let last = 0;
   for (const match of text.matchAll(new RegExp(FIELD.source, "gi"))) {
@@ -157,7 +194,11 @@ function fieldTex(text: string, title: string): string {
         ? "\\pageref{LastPage}"
         : n === "pagina" || n === "page"
           ? "\\thepage"
-          : escapeText(title);
+          : n === "capitulo" || n === "chapter"
+            ? chapters
+              ? "\\leftmark"
+              : ""
+            : escapeText(title);
     last = match.index! + match[0].length;
   }
   return out + escapeText(text.slice(last));

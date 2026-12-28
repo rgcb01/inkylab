@@ -4,6 +4,15 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Libro a doble cara (ADR-0039, esquema 29), en Disposición › Imprenta:
+  - páginas pares e impares, con márgenes espejo y medianil de 5, 10 o 15 mm;
+  - el número de página siempre afuera;
+  - capítulos en página impar, con hoja en blanco antes si hace falta;
+  - el campo `{capítulo}` («Capítulo 3 · Primera ley») y «Encabezado con el capítulo»;
+  - encabezado y pie propios de las páginas pares.
+
+  Sale igual en el PDF, en Word (márgenes simétricos, secciones en página impar, campo STYLEREF) y en LaTeX (`twoside`, `openright`).
+- Corregido: al imprimir, el encabezado y el pie subían medio píxel por página (más de 100 pt en un libro de 300 páginas).
 - Polilíneas, curvas libres y arcos (ADR-0038): en Formas, Curva libre, Polilínea y Arco; en Estática, Cota angular. Los vértices se arrastran, se agregan desde el punto del medio de cada tramo y se quitan con doble clic. El Inspector cambia el trazo de cualquier línea: recta, curva, arco, polilínea o curva libre.
 - Corregido: Ctrl+Y no rehacía con el foco fuera de la página (por ejemplo, en la cinta después de usar un menú); solo Ctrl+Mayús+Z. Era la causa de la falla intermitente de `diagram-layers.spec`.
 - Interfaz en español sin voseo: «Selecciona», «Arrastra», «puedes».

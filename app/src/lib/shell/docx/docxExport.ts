@@ -19,7 +19,10 @@ import {
   PageBreak,
   PageNumber,
   PageOrientation,
+  MultiplePagesType,
   Paragraph,
+  SectionType,
+  SimpleField,
   ShadingType,
   TabStopType,
   Table,
@@ -41,7 +44,7 @@ import { base64Bytes, cssVar, domLines, domText, rasterize } from "./exportShare
 import { numberingOf, referenceLabel, type Numbered } from "../numbering";
 import { citationLabels } from "../references";
 import { listComments, type CommentInfo } from "../comments";
-import { FIELD } from "../headerFooter";
+import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
 import { sheetSizeMm, MARGIN_PRESETS } from "../pageFormat";
 import { FONT_FAMILIES, HIGHLIGHT_COLORS, TEXT_COLORS } from "../TextFormatExtension";
 import { diagramSvg, svgToPng } from "../diagramExport";
@@ -88,7 +91,13 @@ type Ctx = {
   /** Lista numerada en curso: cada lista empieza en 1 (`instance`). */
   listInstance: number;
   warnings: Set<string>;
+  /** Cada capítulo en su sección «página impar» (ADR-0039): sin salto
+      de página propio, que lo pone la sección. */
+  chaptersOnRight: boolean;
 };
+
+/** Estilo de párrafo de los capítulos en Word (ADR-0039). */
+const CHAPTER_STYLE = "Chapter";
 
 export type DocxResult = { bytes: Uint8Array; warnings: string[] };
 
@@ -113,13 +122,20 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     textWidthPx: (size.widthMm - 2 * marginMm) * PX_PER_MM,
     listInstance: 0,
     warnings: new Set(),
+    chaptersOnRight: doc.headerFooter.chaptersOnRight,
   };
 
-  const body: Block[] = [];
+  // Con capítulos en impar (ADR-0039), cada capítulo abre una sección de
+  // Word que empieza en página impar; si no, todo va en una.
+  const parts: Block[][] = [[]];
   const children: { node: PMNode; pos: number }[] = [];
   state.doc.forEach((node, offset) => children.push({ node, pos: offset }));
-  for (const { node, pos } of children) body.push(...(await block(node, pos, ctx)));
-  if (!body.length) body.push(new Paragraph(""));
+  for (const { node, pos } of children) {
+    if (ctx.chaptersOnRight && node.type.name === "chapterStart" && parts.at(-1)!.length)
+      parts.push([]);
+    parts.at(-1)!.push(...(await block(node, pos, ctx)));
+  }
+  if (!parts[0].length) parts[0].push(new Paragraph(""));
 
   const commentList: ICommentOptions[] = [...comments.values()].map((c) => ({
     id: c.wordId,
@@ -130,8 +146,9 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
   }));
 
   const hf = doc.headerFooter;
-  const textWidthTw = Math.round((size.widthMm - 2 * marginMm) * TWIP_PER_MM);
-  const band = (cells: { left: string; center: string; right: string }) =>
+  const gutter = gutterMm(hf);
+  const textWidthTw = Math.round((size.widthMm - 2 * marginMm - gutter) * TWIP_PER_MM);
+  const band = (cells: HeaderFooterCells) =>
     cells.left || cells.center || cells.right
       ? [
           new Paragraph({
@@ -151,6 +168,11 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
       : null;
   const header = band(hf.header);
   const footer = band(hf.footer);
+  // Pares propias, o a doble cara las de siempre con izquierda y derecha
+  // intercambiadas (número afuera): Word las lleva como «pares».
+  const evenPages = hf.differentOddEven || hf.twoSided;
+  const evenHeader = evenPages ? band(cellsFor(hf, "header", 1)) : null;
+  const evenFooter = evenPages ? band(cellsFor(hf, "footer", 1)) : null;
 
   const file = new Document({
     title: doc.title,
@@ -174,6 +196,16 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
           paragraph: { spacing: { before: 160, after: 80 } },
         },
       },
+      paragraphStyles: [
+        {
+          id: CHAPTER_STYLE,
+          name: CHAPTER_STYLE,
+          basedOn: "Heading1",
+          next: "Normal",
+          quickFormat: true,
+          paragraph: { outlineLevel: 0 },
+        },
+      ],
     },
     numbering: {
       config: [
@@ -203,42 +235,51 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     },
     footnotes: ctx.footnotes,
     comments: { children: commentList },
-    sections: [
-      {
-        properties: {
-          titlePage: hf.differentFirstPage,
-          page: {
-            size: {
-              width: Math.round(size.widthMm * TWIP_PER_MM),
-              height: Math.round(size.heightMm * TWIP_PER_MM),
-              orientation:
-                doc.orientation === "landscape"
-                  ? PageOrientation.LANDSCAPE
-                  : PageOrientation.PORTRAIT,
-            },
-            margin: {
-              top: Math.round(marginMm * TWIP_PER_MM),
-              bottom: Math.round(marginMm * TWIP_PER_MM),
-              left: Math.round(marginMm * TWIP_PER_MM),
-              right: Math.round(marginMm * TWIP_PER_MM),
-            },
+    evenAndOddHeaderAndFooters: evenPages,
+    // Márgenes simétricos (ADR-0039): el izquierdo es el interior.
+    ...(hf.twoSided ? { multiplePages: { type: MultiplePagesType.MIRROR_MARGINS } } : {}),
+    sections: parts.map((children, k) => ({
+      properties: {
+        // Las secciones siguientes heredan encabezado y pie de la
+        // primera; la primera página distinta es solo la del libro.
+        titlePage: k === 0 && hf.differentFirstPage,
+        ...(k > 0 ? { type: SectionType.ODD_PAGE } : {}),
+        page: {
+          size: {
+            width: Math.round(size.widthMm * TWIP_PER_MM),
+            height: Math.round(size.heightMm * TWIP_PER_MM),
+            orientation:
+              doc.orientation === "landscape"
+                ? PageOrientation.LANDSCAPE
+                : PageOrientation.PORTRAIT,
+          },
+          margin: {
+            top: Math.round(marginMm * TWIP_PER_MM),
+            bottom: Math.round(marginMm * TWIP_PER_MM),
+            left: Math.round(marginMm * TWIP_PER_MM),
+            right: Math.round(marginMm * TWIP_PER_MM),
+            gutter: Math.round(gutter * TWIP_PER_MM),
           },
         },
-        headers: header
+      },
+      headers:
+        k === 0 && (header || evenHeader)
           ? {
-              default: new Header({ children: header }),
+              default: new Header({ children: header ?? [] }),
+              ...(evenHeader ? { even: new Header({ children: evenHeader }) } : {}),
               ...(hf.differentFirstPage ? { first: new Header({ children: [] }) } : {}),
             }
           : undefined,
-        footers: footer
+      footers:
+        k === 0 && (footer || evenFooter)
           ? {
-              default: new Footer({ children: footer }),
+              default: new Footer({ children: footer ?? [] }),
+              ...(evenFooter ? { even: new Footer({ children: evenFooter }) } : {}),
               ...(hf.differentFirstPage ? { first: new Footer({ children: [] }) } : {}),
             }
           : undefined,
-        children: body,
-      },
-    ],
+      children,
+    })),
   });
   const blob = await Packer.toBlob(file);
   return { bytes: new Uint8Array(await blob.arrayBuffer()), warnings: [...ctx.warnings] };
@@ -246,9 +287,9 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
 
 /** Celda de encabezado o pie con sus campos: número de página y total
     como campos de Word, el título como texto. */
-function fieldRuns(text: string, title: string): TextRun[] {
+function fieldRuns(text: string, title: string): (TextRun | SimpleField)[] {
   if (!text) return [];
-  const out: TextRun[] = [];
+  const out: (TextRun | SimpleField)[] = [];
   let last = 0;
   for (const match of text.matchAll(new RegExp(FIELD.source, "gi"))) {
     if (match.index! > last) out.push(new TextRun(text.slice(last, match.index)));
@@ -257,6 +298,10 @@ function fieldRuns(text: string, title: string): TextRun[] {
       out.push(new TextRun({ children: [PageNumber.TOTAL_PAGES] }));
     else if (n === "pagina" || n === "page")
       out.push(new TextRun({ children: [PageNumber.CURRENT] }));
+    else if (n === "capitulo" || n === "chapter")
+      // El capítulo de la página: el último párrafo con estilo Capítulo
+      // (ADR-0039), como lo hace Word con STYLEREF.
+      out.push(new SimpleField(`STYLEREF "${CHAPTER_STYLE}"`, ""));
     else out.push(new TextRun(title));
     last = match.index! + match[0].length;
   }
@@ -396,8 +441,10 @@ async function block(node: PMNode, pos: number, ctx: Ctx, opts: BlockOpts = {}):
       const lines = [label, title].filter(Boolean);
       return [
         new Paragraph({
-          pageBreakBefore: true,
-          heading: HeadingLevel.HEADING_1,
+          pageBreakBefore: !ctx.chaptersOnRight,
+          // Estilo propio basado en Título 1 (ADR-0039): el campo del
+          // encabezado {capítulo} lo busca a él y no a cualquier título.
+          style: CHAPTER_STYLE,
           children: lines.map((text, k) => new TextRun({ text, break: k ? 1 : 0 })),
         }),
       ];

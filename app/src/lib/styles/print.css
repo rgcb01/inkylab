@@ -54,6 +54,18 @@
        derecha sobre su propio papel, más ancho (página con nombre). */
     width: var(--print-width) !important;
     --page-inset-right: var(--page-margin) !important;
+    /* El medianil (ADR-0039) lo ponen las reglas @page :left / :right
+       (printPage.ts): el papel corre el área entera, texto y hojas. */
+    --page-gutter: 0mm !important;
+  }
+  /* Hoja en blanco antes de un capítulo que empieza en impar: un salto de
+     papel más (el capítulo trae el suyo). Chromium no hace páginas en
+     blanco con break-before: right (comprobado en un PDF real). */
+  .editor-slot.active .tiptap .page-blank-sheet {
+    display: block !important;
+    break-before: page;
+    height: 1px;
+    visibility: hidden;
   }
   /* Más específica que la regla de pantalla de DocumentEditor.svelte
      (.editor-slot.svelte-… .tiptap .page-start, también !important), que se
@@ -89,7 +101,20 @@
     width: 100% !important;
   }
   .page-sheet .page-band {
+    left: var(--sheet-margin) !important;
     right: calc(var(--sheet-margin) - var(--sheet-extra, 0px)) !important;
+  }
+  /* Chromium corta el papel en altos de px enteros hacia arriba (A4:
+     1123 px, no 1122.52): con el alto exacto, encabezado y pie subían
+     medio px por página (medido en un PDF de 8 páginas: 0.75 pt cada
+     dos). Cada hoja va donde empieza su papel. */
+  .page-sheet {
+    left: 0 !important;
+    top: var(--print-top) !important;
+  }
+  .page-sheet .page-footnotes {
+    left: var(--sheet-margin) !important;
+    right: var(--sheet-margin) !important;
   }
 
   /* Marcas de pantalla que no son contenido: el rótulo del salto de

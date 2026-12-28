@@ -37,6 +37,8 @@ const STYLE_MAP = [
   "strike => s",
   "p[style-name='Title'] => h1:fresh",
   "p[style-name='Subtitle'] => h2:fresh",
+  // Capítulos que exporta la app (ADR-0039): un título como antes.
+  "p[style-name='Chapter'] => h1:fresh",
 ];
 
 export async function docxToHtml(bytes: ArrayBuffer): Promise<DocxImport> {

@@ -150,3 +150,37 @@ test("el pie con número de página va con fancyhdr", async ({ page }) => {
   expect(tex).toContain("\\cfoot{\\thepage}");
   expect(tex).toContain("Hola");
 });
+
+test("a LaTeX: libro a doble cara con medianil, capítulos en impar y {capítulo}", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await expect(editor(page)).toBeFocused();
+  await paste(
+    page,
+    `<p>Prólogo.</p><div data-chapter-start data-chapter-id="c1" data-chapter-title="Primera ley"></div><p>Uno.</p><div data-chapter-start data-chapter-id="c2" data-chapter-title="Segunda ley"></div><p>Dos.</p>`,
+  );
+  const menu = async () => {
+    await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+    await page.getByRole("tabpanel").getByRole("button", { name: "Imprenta", exact: true }).click();
+  };
+  await menu();
+  await page.getByRole("menuitemcheckbox", { name: "Páginas pares e impares", exact: true }).click();
+  await menu();
+  await page.getByRole("menuitemcheckbox", { name: "Capítulos en página impar", exact: true }).click();
+  await menu();
+  await page.getByRole("menuitem", { name: "Encabezado con el capítulo", exact: true }).click();
+  const zip = await exportLatex(page);
+  const tex = await zip.file("main.tex")!.async("string");
+  if (process.env.INK_LATEX_BOOK_OUT)
+    writeFileSync(process.env.INK_LATEX_BOOK_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  expect(tex).toContain("\\documentclass[11pt,twoside,openright]{book}");
+  expect(tex).toContain("bindingoffset=10mm]{geometry}");
+  // Número de capítulo afuera: derecha en impares, izquierda en pares.
+  expect(tex).toContain("\\fancyhead[RO]{\\leftmark}");
+  expect(tex).toContain("\\fancyhead[LE]{\\leftmark}");
+  expect(tex).toContain("\\renewcommand{\\chaptermark}");
+  expect(tex).toContain("\\renewcommand{\\cleardoublepage}");
+});

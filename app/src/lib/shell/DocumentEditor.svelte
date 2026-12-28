@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pageLabels, renderCell } from "./headerFooter";
+  import { cellsFor, chapterField, gutterMm, pageLabels, renderCell } from "./headerFooter";
   import { styleOverrideVariables, styleProfileVariables } from "./documentStyles";
   import { pageRule } from "./printPage";
 
@@ -81,6 +81,11 @@
   {@const numbering = pageLabels(sheets, doc.headerFooter.frontMatterRoman)}
   {@const last = sheets[pages - 1]}
   {@const baseWidthPx = size.widthMm * PX_PER_MM}
+  <!-- Medianil (ADR-0039): a doble cara, el texto queda corrido `gutter`
+       a la derecha del borde de la hoja impar; la hoja par se dibuja
+       corrida `gutter` a la derecha, así su margen grande queda adentro.
+       Al imprimir lo hacen las reglas @page :left / :right. -->
+  {@const gutter = gutterMm(doc.headerFooter)}
   <!-- Ancho del lienzo: la hoja más ancha (las hojas se alinean a la
        izquierda). El relleno derecho del texto es el del formato del
        documento; las secciones con otro ancho lo ajustan por nodo
@@ -88,12 +93,13 @@
        documento (print.css). -->
   {@const widthPx = Math.max(baseWidthPx, doc.layoutWidthPx ?? baseWidthPx)}
   {@const activeSheet = sheets[(doc.currentPage ?? 1) - 1] ?? sheets[0]}
+  {@const activeVerso = gutter > 0 && (doc.currentPage ?? 1) % 2 === 0}
   <div
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
-    style="width: {widthPx}px; min-height: calc({last.heightsBefore + last.heightPx}px + {pages -
-      1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
-      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm}mm; --cover-height: calc({size.heightMm}mm - {2 *
+    style="width: {widthPx + gutter * PX_PER_MM}px; min-height: calc({last.heightsBefore + last.heightPx}px + {pages -
+      1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --page-gutter: {gutter}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
+      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm - gutter}mm; --cover-height: calc({size.heightMm}mm - {2 *
       margin.mm}mm - 8px); {styleProfileVariables(
       doc.styleProfile,
     )} {styleOverrideVariables(doc.styleOverrides)}"
@@ -115,26 +121,34 @@
       widthPx={Math.round(activeSheet.widthPx)}
       heightPx={Math.round(activeSheet.heightPx)}
       marginPx={Math.round(activeSheet.marginPx)}
+      gutterStartPx={activeVerso ? 0 : Math.round(gutter * PX_PER_MM)}
+      gutterEndPx={activeVerso ? Math.round(gutter * PX_PER_MM) : 0}
+      shiftPx={activeVerso ? Math.round(gutter * PX_PER_MM) : 0}
     />
     <!-- Hojas de papel detrás del texto (paginación de vista, pagination.ts):
          decorativas para el lector de pantalla — el texto es uno solo. -->
     <div class="page-sheets" aria-hidden="true">
       {#each sheets as sheet, i (i)}
+        {@const verso = gutter > 0 && i % 2 === 1}
+        {@const printTop = sheets.slice(0, i).reduce((t, x) => t + Math.ceil(x.heightPx), 0)}
         <div
           class="page-sheet"
           class:page-sheet-other={sheet.sec !== 0}
+          class:page-sheet-blank={sheet.blank}
           data-sheet-width={Math.round(sheet.widthPx / PX_PER_MM)}
           data-sheet-height={Math.round(sheet.heightPx / PX_PER_MM)}
           data-page-label={numbering.labels[i] ?? String(i + 1)}
-          style="top: calc({sheet.heightsBefore}px + {i} * var(--sheet-gap)); height: {sheet.heightPx}px; width: {sheet.widthPx}px; --sheet-margin: {sheet.marginPx}px; --sheet-extra: {sheet.widthPx -
-            baseWidthPx}px;"
+          style="top: calc({sheet.heightsBefore}px + {i} * var(--sheet-gap)); --print-top: {printTop}px; height: {sheet.heightPx}px; width: {sheet.widthPx}px; --sheet-margin: {sheet.marginPx}px; --sheet-extra: {sheet.widthPx -
+            baseWidthPx}px; --sheet-shift: {verso ? gutter : 0}mm; --sheet-margin-left: calc({sheet.marginPx}px + {verso
+            ? 0
+            : gutter}mm); --sheet-margin-right: calc({sheet.marginPx}px + {verso ? gutter : 0}mm);"
         >
           <!-- Encabezado y pie (headerFooter.ts) en los márgenes de cada
                hoja, con sus campos ya sustituidos. Ocupan solo el margen:
                nunca mueven el texto ni cambian la paginación. -->
-          {#if !sheet.cover && !(i === 0 && doc.headerFooter.differentFirstPage)}
+          {#if !sheet.cover && !sheet.blank && !(i === 0 && doc.headerFooter.differentFirstPage)}
             {#each ["header", "footer"] as const as band (band)}
-              {@const cells = doc.headerFooter[band]}
+              {@const cells = cellsFor(doc.headerFooter, band, i)}
               {#if cells.left || cells.center || cells.right}
                 <div class="page-band page-{band}" data-page={i + 1}>
                   {#each ["left", "center", "right"] as const as slot (slot)}
@@ -143,6 +157,7 @@
                         page: numbering.labels[i] ?? String(i + 1),
                         pages: numbering.total,
                         title: doc.title,
+                        chapter: chapterField(sheet.chapter),
                       })}</span
                     >
                   {/each}
@@ -191,9 +206,15 @@
     inset: 0;
     pointer-events: none;
   }
+  /* Hoja en blanco antes de un capítulo (ADR-0039): en pantalla, solo
+     la hoja de papel; el salto lo hace el relleno del capítulo. Al
+     imprimir es un salto de papel (print.css). */
+  .editor-slot :global(.page-blank-sheet) {
+    display: none;
+  }
   .page-sheet {
     position: absolute;
-    left: 0;
+    left: var(--sheet-shift, 0px);
     box-sizing: border-box;
     background: var(--document-page-bg);
     border: 1px solid var(--document-page-border);
@@ -205,8 +226,8 @@
      libro). */
   .page-band {
     position: absolute;
-    left: var(--sheet-margin, var(--page-margin));
-    right: var(--sheet-margin, var(--page-margin));
+    left: var(--sheet-margin-left, var(--sheet-margin, var(--page-margin)));
+    right: var(--sheet-margin-right, var(--sheet-margin, var(--page-margin)));
     height: var(--sheet-margin, var(--page-margin));
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -385,7 +406,11 @@
   .editor-slot :global(.tiptap) {
     min-height: 100%;
     padding: var(--page-margin, var(--space-6));
-    padding-right: var(--page-inset-right, var(--page-margin, var(--space-6)));
+    /* El medianil (ADR-0039) corre el texto; a una cara vale 0. */
+    padding-left: calc(var(--page-margin, var(--space-6)) + var(--page-gutter, 0mm));
+    padding-right: calc(
+      var(--page-inset-right, var(--page-margin, var(--space-6))) + var(--page-gutter, 0mm)
+    );
     outline: none;
     font-family: var(--ink-body-font, var(--font-family-document));
     font-size: var(--ink-body-size, 16px);
@@ -578,8 +603,8 @@
      espacio de la raya, que se dibuja en ::before. */
   .editor-slot :global(.page-footnotes) {
     position: absolute;
-    left: var(--sheet-margin, var(--page-margin));
-    right: var(--sheet-margin, var(--page-margin));
+    left: var(--sheet-margin-left, var(--sheet-margin, var(--page-margin)));
+    right: var(--sheet-margin-right, var(--sheet-margin, var(--page-margin)));
     bottom: var(--sheet-margin, var(--page-margin));
     box-sizing: border-box;
     padding-top: 3mm;

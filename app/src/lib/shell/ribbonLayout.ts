@@ -3,7 +3,7 @@ import type { IconName } from "../icons";
 import type { RibbonGroupDef, RibbonGalleryCommand } from "../ribbon/ribbonTypes";
 import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapters";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
-import { PAGE_NUMBER_PRESETS } from "./headerFooter";
+import { GUTTERS, PAGE_NUMBER_PRESETS, type Gutter } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
 import { diagramContext, DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
@@ -52,6 +52,8 @@ type GroupSpec = {
   menuOnly?: boolean;
   items: ItemSpec[];
 };
+
+const GUTTER_IDS = Object.keys(GUTTERS) as Gutter[];
 
 export type TabSpec = {
   id: string;
@@ -372,6 +374,20 @@ export function ribbonTabs(): TabSpec[] {
               icon: "orientation",
               size: "large",
               commands: ["layout.orientation.portrait", "layout.orientation.landscape"],
+            },
+            {
+              // Libro impreso a doble cara (ADR-0039).
+              menu: "layout.printing",
+              label: m.ribbon.menus.printing,
+              icon: "twoSided",
+              size: "large",
+              commands: [
+                "layout.twoSided",
+                ...GUTTER_IDS.map((g) => `layout.gutter.${g}`),
+                "layout.chaptersOnRight",
+                "insert.header.differentOddEven",
+                "insert.header.chapter",
+              ],
             },
           ],
         },

@@ -26,7 +26,24 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 28, ADR-0032: cambios de formato)
+### Esquema actual (versión 29, ADR-0039: libro a doble cara)
+
+Campos nuevos de `headerFooter`, todos opcionales:
+
+- `twoSided: true`: páginas pares e impares (márgenes espejo).
+- `gutter`: `"none"`, `"small"`, `"medium"` o `"large"` (0, 5, 10 o
+  15 mm; por omisión `"medium"`). Solo cuenta con `twoSided`.
+- `chaptersOnRight: true`: cada capítulo empieza en página impar.
+- `differentOddEven: true`: las páginas pares usan `even`.
+- `even: { header: {left, center, right}, footer: {…} }`: celdas de las
+  páginas pares.
+- Campo `{capítulo}` (o `{chapter}`) en cualquier celda.
+
+Un archivo del esquema 28 no tiene nada de esto y abre a una sola cara.
+Una versión anterior perdería estos campos al guardar. Probado en
+`project.spec.ts` («esquema 29»).
+
+### Esquema 28 (ADR-0032: cambios de formato)
 
 - **Cambio de formato:** `<span class="change-fmt" data-change-id="…"
   data-change-author="…" data-change-date="…"

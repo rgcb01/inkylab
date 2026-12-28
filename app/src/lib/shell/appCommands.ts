@@ -81,8 +81,12 @@ import { LIBRARY_ITEM } from "./DiagramExtension";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { ribbonPrefs } from "./ribbonPrefs.svelte";
 import {
+  GUTTERS,
   PAGE_NUMBER_PRESETS,
   applyPageNumberPreset,
+  cellsFor,
+  type Gutter,
+  type HeaderFooter,
   hasPageNumbers,
   isPresetActive,
   removePageNumbers,
@@ -2319,6 +2323,84 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+
+  // Libro impreso a doble cara (ADR-0039).
+  const setPrinting = (change: (hf: HeaderFooter) => void, relayout = false) => {
+    const doc = workspace.active;
+    if (!doc) return;
+    change(doc.headerFooter);
+    workspace.markChanged(doc);
+    const view = activeEditorState.editor?.view;
+    if (relayout && view) requestRelayout(view);
+  };
+  commandRegistry.register({
+    id: "layout.twoSided",
+    label: () => m.page.twoSided,
+    description: () => m.page.twoSidedHint,
+    icon: "twoSided",
+    isEnabled: () => !!workspace.active,
+    checked: () => !!workspace.active?.headerFooter.twoSided,
+    execute: () => setPrinting((hf) => (hf.twoSided = !hf.twoSided)),
+  });
+  for (const g of Object.keys(GUTTERS) as Gutter[]) {
+    commandRegistry.register({
+      id: `layout.gutter.${g}`,
+      label: () => m.page.gutters[g],
+      icon: "margins",
+      isEnabled: () => !!workspace.active?.headerFooter.twoSided,
+      disabledReason: () => (workspace.active ? m.page.gutterNeedsTwoSided : m.common.noDocument),
+      checked: () =>
+        !!workspace.active?.headerFooter.twoSided && workspace.active.headerFooter.gutter === g,
+      execute: () => setPrinting((hf) => (hf.gutter = g)),
+    });
+  }
+  commandRegistry.register({
+    id: "layout.chaptersOnRight",
+    label: () => m.page.chaptersOnRight,
+    description: () => m.page.chaptersOnRightHint,
+    icon: "newChapter",
+    isEnabled: () => !!workspace.active,
+    checked: () => !!workspace.active?.headerFooter.chaptersOnRight,
+    execute: () => setPrinting((hf) => (hf.chaptersOnRight = !hf.chaptersOnRight), true),
+  });
+  commandRegistry.register({
+    id: "insert.header.differentOddEven",
+    label: () => m.page.differentOddEven,
+    description: () => m.page.differentOddEvenHint,
+    icon: "pageHeader",
+    isEnabled: () => !!workspace.active,
+    checked: () => !!workspace.active?.headerFooter.differentOddEven,
+    execute: () =>
+      setPrinting((hf) => {
+        // Al encenderlo por primera vez, las pares empiezan como se veían
+        // hasta ahora (con doble cara, izquierda y derecha intercambiadas).
+        const empty = [hf.even.header, hf.even.footer].every(
+          (c) => !c.left && !c.center && !c.right,
+        );
+        if (!hf.differentOddEven && empty)
+          hf.even = {
+            header: { ...cellsFor(hf, "header", 1) },
+            footer: { ...cellsFor(hf, "footer", 1) },
+          };
+        hf.differentOddEven = !hf.differentOddEven;
+      }),
+  });
+  commandRegistry.register({
+    id: "insert.header.chapter",
+    label: () => m.page.chapterHeader,
+    description: () => m.page.chapterHeaderHint,
+    icon: "newChapter",
+    isEnabled: () => !!workspace.active && documentHasChapters(),
+    disabledReason: () =>
+      workspace.active ? m.page.chapterHeaderNeedsChapters : m.common.noDocument,
+    execute: () =>
+      // Afuera: a la derecha en las impares (con doble cara, a la
+      // izquierda en las pares). Con pares propias, en las pares también.
+      setPrinting((hf) => {
+        hf.header.right = m.page.chapterField;
+        if (hf.differentOddEven) hf.even.header.left = m.page.chapterField;
+      }),
+  });
 
   for (const [value, def] of Object.entries(ORIENTATIONS) as [
     Orientation,

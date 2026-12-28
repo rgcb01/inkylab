@@ -167,7 +167,7 @@ Word o Affinity Publisher (`app/src/lib/shell/PageRulers.svelte`).
   con el ancho del área de texto. Tipografía del documento a 9 pt, tinta
   secundaria. Una celda demasiado larga se recorta con "…".
 - **Campos**: `{página}`, `{páginas}`, `{título}` (el título del
-  documento).
+  documento) y `{capítulo}` («Capítulo 3 · Primera ley», ADR-0039).
 - **Número de página** (Insertar › Número de página): Arriba a la
   derecha, Abajo centrado, Abajo a la derecha, Abajo centrado «Página X de
   N», o Quitar. Elegir una posición quita la anterior: nunca dos números
@@ -181,8 +181,12 @@ Word o Affinity Publisher (`app/src/lib/shell/PageRulers.svelte`).
   Insertar › Encabezado / Pie de página lo abren y enfocan el campo.
 - Por ADR-0008 son propiedades **heredables**: hoy del documento; con
   páginas conceptuales, cada página o sección podrá sobrescribirlas.
-- Pendiente: formato de número (romanos, inicio en otro número), texto
-  con formato, encabezados distintos en páginas pares e impares.
+- **Libro a doble cara** (ADR-0039, Disposición › Imprenta):
+  - márgenes espejo con medianil de 0, 5, 10 o 15 mm;
+  - el número de página afuera;
+  - capítulos en página impar, con hoja en blanco antes si hace falta;
+  - encabezado y pie propios de las páginas pares.
+- Pendiente: inicio de la numeración en otro número y texto con formato.
 
 ## Impresión y PDF (M05, implementados — versión básica)
 

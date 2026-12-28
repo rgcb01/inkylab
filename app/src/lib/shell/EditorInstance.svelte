@@ -47,7 +47,8 @@
   import { Deletion, FormatChange, Insertion, TrackChanges } from "./trackChanges";
   import { getCommentAuthor } from "./commentAuthor";
   import { Pagination, requestRelayout } from "./pagination";
-  import { PAGE_GAP_PX } from "./pageFormat";
+  import { PAGE_GAP_PX, PX_PER_MM } from "./pageFormat";
+  import { gutterMm } from "./headerFooter";
   import { m } from "$lib/i18n/index.svelte";
 
   /**
@@ -136,6 +137,10 @@
             orientation: doc.orientation,
           }),
           gapPx: PAGE_GAP_PX,
+          book: () => ({
+            chaptersOnRight: doc.headerFooter.chaptersOnRight,
+            gutterPx: gutterMm(doc.headerFooter) * PX_PER_MM,
+          }),
           onLayout: ({ pageCount, currentPage, sheets, widthPx }) => {
             doc.pageCount = pageCount;
             doc.currentPage = currentPage;
@@ -200,6 +205,9 @@
     void doc.orientation;
     void doc.styleProfile;
     void doc.styleOverrides;
+    void doc.headerFooter.chaptersOnRight;
+    void doc.headerFooter.twoSided;
+    void doc.headerFooter.gutter;
     if (editor) requestRelayout(editor.view);
   });
 

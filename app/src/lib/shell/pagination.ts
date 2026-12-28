@@ -1,3 +1,4 @@
+import { documentChapters } from "./ChapterStartExtension";
 import { footnoteList } from "./footnote";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
@@ -139,6 +140,12 @@ export type SheetBox = {
   /** Notas al pie de esta hoja (ADR-0020): las de los números que caen en
       ella, en orden. La hoja las dibuja sobre su margen inferior. */
   footnotes: SheetFootnote[];
+  /** Hoja en blanco antes de un capítulo que empieza en página impar
+      (ADR-0039): sin texto, encabezado ni pie. */
+  blank?: boolean;
+  /** Capítulo al que pertenece la hoja (ADR-0039, campo `{capítulo}`):
+      su número o letra y su título; `null` antes del primero. */
+  chapter?: { label: string; title: string; appendix: boolean } | null;
 };
 
 /** Una nota al pie tal como la dibuja su hoja. */
@@ -154,6 +161,9 @@ export type PageBreak = {
   pos: number;
   pad: number;
   startsPage: boolean;
+  /** Antes de esta unidad (un capítulo) queda una hoja en blanco
+      (ADR-0039): al imprimir hace falta un salto de papel más. */
+  blank?: boolean;
   /** Parte interna (desde 1) de un nodo que se parte por dentro, como las
       entradas de un índice (ver `SubBreak`). Ausente: el nodo mismo. */
   sub?: number;
@@ -265,6 +275,8 @@ export type LayoutUnit = {
       no se queda solo al pie de una hoja, y un párrafo no deja una línea
       sola al pie (huérfana) ni al principio de la hoja siguiente (viuda). */
   keepWithNext?: boolean;
+  /** Empieza un capítulo (ADR-0039: con `chaptersOnRight`, en impar). */
+  chapter?: boolean;
 };
 
 export type PageLayout = { breaks: PageBreak[]; pageCount: number; sheets: SheetBox[] };
@@ -291,9 +303,11 @@ export function computePageLayout(
   gapPx: number,
   /** Alto de la raya que separa las notas al pie del texto (ADR-0020). */
   footnoteSepPx = 0,
+  /** Cada capítulo empieza en página impar (ADR-0039). */
+  chaptersOnRight = false,
 ): PageLayout {
   const early = new Set<number>();
-  let result = layoutOnce(units, sections, gapPx, footnoteSepPx, early);
+  let result = layoutOnce(units, sections, gapPx, footnoteSepPx, early, chaptersOnRight);
   // Cada vuelta adelanta al menos un corte; el tope es de seguridad.
   for (let pass = 0; pass < 50; pass++) {
     const fix: number[] = [];
@@ -314,7 +328,7 @@ export function computePageLayout(
     if (!fix.length) break;
     // De a uno, el primero: adelantarlo mueve todo lo que sigue.
     early.add(fix[0]);
-    result = layoutOnce(units, sections, gapPx, footnoteSepPx, early);
+    result = layoutOnce(units, sections, gapPx, footnoteSepPx, early, chaptersOnRight);
   }
   return { breaks: result.breaks, pageCount: result.pageCount, sheets: result.sheets };
 }
@@ -327,6 +341,7 @@ function layoutOnce(
   gapPx: number,
   footnoteSepPx: number,
   early: Set<number>,
+  chaptersOnRight = false,
 ): PageLayout & { pageOf: number[]; overflowStart: boolean[]; firstOnPage: boolean[] } {
   const pageOf: number[] = [];
   const overflowStart: boolean[] = [];
@@ -400,6 +415,7 @@ function layoutOnce(
     }
     let pad = 0;
     let startsPage = false;
+    let blank = false;
     if (sec !== sheets[page].sec) {
       // Página conceptual nueva: siempre en hoja nueva con su formato,
       // salvo que la hoja actual siga vacía (p. ej. el documento empieza
@@ -407,6 +423,21 @@ function layoutOnce(
       if (placed === 0 && page === sheets.length - 1) {
         sheets[page] = box(sec, sheets[page].top, sheets[page].heightsBefore);
       } else {
+        push(sec);
+        page = sheets.length - 1;
+        startsPage = true;
+      }
+      // Capítulo en página impar (ADR-0039): la hoja de índice impar es
+      // una página par y el capítulo pasa a la siguiente. Si la hoja era
+      // nueva, queda en blanco (en papel, un salto más). Si se
+      // reaprovechó, ya tiene en papel lo que sobresale de la anterior:
+      // no es blanca ni hace falta otro salto. (Un salto de página antes
+      // del capítulo no la reaprovecha: el cambio de sección abre hoja.)
+      if (chaptersOnRight && u.chapter && page % 2 === 1) {
+        if (startsPage) {
+          sheets[page].blank = true;
+          blank = true;
+        }
         push(sec);
         page = sheets.length - 1;
         startsPage = true;
@@ -440,6 +471,7 @@ function layoutOnce(
         pos: u.pos,
         pad,
         startsPage,
+        ...(blank ? { blank: true } : {}),
         line: u.line,
         tableHeaderPos: u.tableHeaderPos,
         sub: u.sub,
@@ -559,6 +591,7 @@ function sameBreaks(a: PageBreak[], b: PageBreak[]): boolean {
         x.sub === b[i].sub &&
         JSON.stringify(x.col) === JSON.stringify(b[i].col) &&
         x.startsPage === b[i].startsPage &&
+        !!x.blank === !!b[i].blank &&
         Math.abs(x.pad - b[i].pad) < EPS,
     )
   );
@@ -655,6 +688,23 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
       );
       if (b.pad <= EPS && !b.startsPage) continue;
     }
+    if (b.blank) {
+      // Hoja en blanco antes del capítulo (ADR-0039): en pantalla no ocupa
+      // nada (el relleno del capítulo ya la incluye); al imprimir es un
+      // salto de papel más (print.css).
+      tableHeaderDecos.push(
+        Decoration.widget(
+          b.pos,
+          () => {
+            const el = document.createElement("div");
+            el.className = "page-blank-sheet";
+            el.setAttribute("aria-hidden", "true");
+            return el;
+          },
+          { side: -1, key: `page-blank-${b.pos}` },
+        ),
+      );
+    }
     const isTableContinuation = b.startsPage && b.tableHeaderPos !== undefined;
     if (!isTableContinuation) {
       const e = at(b.pos);
@@ -740,7 +790,12 @@ type Structure = {
     columns?: boolean;
     /** Un título: va en la hoja de lo que sigue (ADR-0025). */
     keepNext?: boolean;
+    /** La marca de un capítulo (ADR-0039). */
+    chapter?: boolean;
   }[];
+  /** Índice del capítulo de cada sección (en orden del documento), o
+      `null` antes del primero (ADR-0039). */
+  chapterOfSec: (number | null)[];
   /** Nodos de primer nivel con su sección. */
   blocks: { pos: number; sec: number }[];
   /** Formato propio de cada sección; la 0 (implícita) no fija nada. */
@@ -758,6 +813,8 @@ function collectStructure(state: EditorState): Structure {
   const units: Structure["units"] = [];
   const blocks: Structure["blocks"] = [];
   const sections: Structure["sections"] = [null];
+  const chapterOfSec: Structure["chapterOfSec"] = [null];
+  let chapterIndex = -1;
   let firstChapterSec: number | null = null;
   let forceNext = false;
   state.doc.forEach((node, offset) => {
@@ -767,8 +824,11 @@ function collectStructure(state: EditorState): Structure {
         margins: node.attrs.margins ?? null,
         orientation: node.attrs.orientation ?? null,
       });
+      chapterOfSec.push(chapterIndex < 0 ? null : chapterIndex);
       forceNext = false;
     } else if (node.type.name === "chapterStart") {
+      chapterIndex += 1;
+      chapterOfSec.push(chapterIndex);
       // Un capítulo también empieza hoja nueva (ADR-0008); hereda el
       // formato del documento salvo que una marca de página lo cambie.
       sections.push({ pageSize: null, margins: null, orientation: null });
@@ -847,6 +907,7 @@ function collectStructure(state: EditorState): Structure {
       inner: INNER_UNIT_NODES.has(node.type.name) || undefined,
       columns: node.type.name === "columns" || undefined,
       keepNext: node.type.name === "heading" || undefined,
+      chapter: node.type.name === "chapterStart" || undefined,
     });
     // Después de un salto, o de la portada (sola en su hoja, ADR-0024),
     // lo que sigue empieza hoja.
@@ -856,6 +917,7 @@ function collectStructure(state: EditorState): Structure {
     units,
     blocks,
     sections,
+    chapterOfSec,
     firstChapterSec,
     cover: state.doc.firstChild?.type.name === "titlePage",
   };
@@ -1098,18 +1160,23 @@ function assignNotes(
   }
 }
 
+/** Libro impreso a doble cara (ADR-0039). */
+type BookLayout = { chaptersOnRight: boolean; gutterPx: number };
+const NO_BOOK: BookLayout = { chaptersOnRight: false, gutterPx: 0 };
+
 function measure(
   view: EditorView,
   s: Structure,
   geos: SheetGeometry[],
   gapPx: number,
   breaks: PageBreak[],
+  book: BookLayout = NO_BOOK,
 ): PageLayout | null {
   const sc = scaleOf(view);
   if (!sc) return null;
   const meter = footnoteMeter(view, sc.scale);
   try {
-    return measureWith(view, s, geos, gapPx, breaks, sc, meter);
+    return measureWith(view, s, geos, gapPx, breaks, sc, meter, book);
   } finally {
     meter.destroy();
   }
@@ -1123,6 +1190,7 @@ function measureWith(
   breaks: PageBreak[],
   sc: NonNullable<ReturnType<typeof scaleOf>>,
   meter: ReturnType<typeof footnoteMeter>,
+  book: BookLayout = NO_BOOK,
 ): PageLayout | null {
   const padKey = (pos: number, sub?: number) => `${pos}|${sub ?? 0}`;
   const pads = new Map(breaks.map((b) => [padKey(b.pos, b.sub), b.pad]));
@@ -1134,7 +1202,7 @@ function measureWith(
   const units: LayoutUnit[] = [];
   const textWidth = (sec: number) => {
     const g = geos[sec] ?? geos[0];
-    return g.pageWidthPx - 2 * g.marginPx;
+    return g.pageWidthPx - 2 * g.marginPx - book.gutterPx;
   };
   const marks = footnoteList(view.state.doc);
   for (const u of s.units) {
@@ -1266,10 +1334,17 @@ function measureWith(
       tableHeaderPos: u.tableHeaderPos,
       widgetPad,
       keepWithNext: u.keepNext,
+      chapter: u.chapter,
     });
   }
   assignNotes(units, marks, (note, sec) => meter.height(note, textWidth(sec)));
-  return computePageLayout(units, geos, gapPx, marks.length ? meter.sep(textWidth(0)) : 0);
+  return computePageLayout(
+    units,
+    geos,
+    gapPx,
+    marks.length ? meter.sep(textWidth(0)) : 0,
+    book.chaptersOnRight,
+  );
 }
 
 /** Página (desde 1) donde está el cursor. */
@@ -1303,6 +1378,8 @@ export type PaginationOptions = {
   /** Separación entre hojas (px sin zoom). */
   gapPx: number;
   onLayout: (info: LayoutInfo) => void;
+  /** Libro a doble cara (ADR-0039): capítulos en impar y medianil (px). */
+  book?: () => BookLayout;
 };
 
 const relayoutHooks = new WeakMap<EditorView, () => void>();
@@ -1334,6 +1411,8 @@ const sameSheets = (a: SheetBox[], b: SheetBox[]) =>
       x.sec === b[i].sec &&
       x.front === b[i].front &&
       x.cover === b[i].cover &&
+      !!x.blank === !!b[i].blank &&
+      JSON.stringify(x.chapter ?? null) === JSON.stringify(b[i].chapter ?? null) &&
       Math.abs(x.top - b[i].top) < EPS &&
       Math.abs(x.widthPx - b[i].widthPx) < EPS &&
       Math.abs(x.heightPx - b[i].heightPx) < EPS &&
@@ -1430,11 +1509,24 @@ export const Pagination = Extension.create<PaginationOptions>({
               );
               return;
             }
-            const layout = measure(view, structure, geos, options.gapPx, current.breaks);
+            const layout = measure(
+              view,
+              structure,
+              geos,
+              options.gapPx,
+              current.breaks,
+              options.book?.() ?? NO_BOOK,
+            );
             if (!layout) return;
             sheets = layout.sheets;
             const first = structure.firstChapterSec;
             for (const s of sheets) s.front = first !== null && s.sec < first;
+            // Capítulo de cada hoja, para el campo `{capítulo}`.
+            const chapters = documentChapters(view.state.doc);
+            for (const s of sheets) {
+              const c = chapters[structure.chapterOfSec[s.sec] ?? -1];
+              s.chapter = c ? { label: c.label, title: c.title, appendix: c.appendix } : null;
+            }
             sheets.forEach((s, i) => (s.cover = structure.cover && i === 0));
             // Tope de seguridad: si una medición no se estabiliza (no
             // debería: cada corte solo depende de lo que hay encima), se

@@ -55,7 +55,9 @@ test("en impresión las hojas van sin separación y cada corte es un salto de pa
     .locator(".page-sheet")
     .evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetTop));
   expect(tops).toHaveLength(pages);
-  tops.forEach((t, i) => expect(t).toBeCloseTo(i * A4_H, 0));
+  // Chromium corta el papel en px enteros hacia arriba (1123 px por A4):
+  // cada hoja va donde empieza su papel, sin derivar página a página.
+  tops.forEach((t, i) => expect(t).toBe(i * Math.ceil(A4_H)));
   // Un corte real por hoja siguiente, con salto de papel y solo el margen.
   const breaks = slot(page).locator(".tiptap .page-start-break");
   await expect(breaks).toHaveCount(pages - 1);

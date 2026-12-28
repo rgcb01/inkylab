@@ -755,6 +755,7 @@ export const en: Messages = {
       pageNumber: "Page number",
       size: "Size",
       margins: "Margins",
+      printing: "Printing",
       orientation: "Orientation",
       delete: "Delete",
       greek: "Greek letters",
@@ -1365,6 +1366,26 @@ export const en: Messages = {
     frontMatterRomanHint:
       "Pages before the first chapter are numbered i, ii, iii… and chapter 1 starts at 1",
     frontMatterNeedsChapters: "Needs at least one chapter (Layout › New chapter)",
+    twoSided: "Odd and even pages",
+    twoSidedHint:
+      "Double-sided book: mirror margins with the gutter on the binding side and the page number always outside",
+    gutter: "Gutter",
+    gutters: {
+      none: "No gutter",
+      small: "5 mm gutter",
+      medium: "10 mm gutter",
+      large: "15 mm gutter",
+    },
+    gutterNeedsTwoSided: "Turn on «Odd and even pages» first",
+    chaptersOnRight: "Chapters on odd pages",
+    chaptersOnRightHint:
+      "Each chapter starts on a right-hand page; if it would fall on an even page, a blank page goes before it",
+    differentOddEven: "Different odd and even",
+    differentOddEvenHint:
+      "Even pages have their own header and footer (for example, the book title on even pages and the chapter on odd ones)",
+    chapterHeader: "Chapter in the header",
+    chapterHeaderHint: "Puts «Chapter 3 · Title» in the header of every sheet ({chapter})",
+    chapterHeaderNeedsChapters: "Needs at least one chapter (Layout › New chapter)",
     sizes: { a4: "A4", letter: "Letter" },
     margins: { narrow: "Narrow (12.7 mm)", normal: "Normal (25.4 mm)", wide: "Wide (38.1 mm)" },
     orientations: { portrait: "Portrait", landscape: "Landscape" },
@@ -1378,6 +1399,7 @@ export const en: Messages = {
     },
     pageOfPages: "Page {page} of {pages}",
     pageField: "{page}",
+    chapterField: "{chapter}",
   },
 
   status: {
@@ -1498,7 +1520,10 @@ export const en: Messages = {
     right: "Right",
     cellName: (band: string, slot: string) => `${band}, ${slot.toLowerCase()}`,
     differentFirstPage: "Different first page (no header or footer)",
-    fieldNames: { page: "{page}", pages: "{pages}", title: "{title}" },
+    fieldNames: { page: "{page}", pages: "{pages}", title: "{title}", chapter: "{chapter}" },
+    printing: "Printing",
+    evenPages: "Even pages",
+    evenBand: (band: string) => `${band} on even pages`,
     fieldsHintBefore: "Fields:",
     fieldsHintAfter: "are replaced on each sheet.",
     and: "and",

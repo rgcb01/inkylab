@@ -18,6 +18,18 @@ import { m } from "../i18n/index.svelte";
  * vuelve a empezar en 1, como en un libro (portada, prólogo y contenido
  * antes del capítulo 1). `{páginas}` cuenta entonces solo las de números
  * arábigos. Sin capítulos no cambia nada.
+ *
+ * Libro impreso a doble cara (ADR-0039):
+ * - `twoSided`: páginas pares e impares. La impar (derecha) lleva el
+ *   medianil (`gutter`) a la izquierda y la par, a la derecha: márgenes
+ *   espejo. Sin encabezados propios de las pares, las celdas izquierda y
+ *   derecha se intercambian en ellas, así el número queda siempre afuera.
+ * - `differentOddEven`: las páginas pares tienen su propio encabezado y
+ *   pie (`even`), como en Word.
+ * - `chaptersOnRight`: cada capítulo empieza en página impar; si toca en
+ *   par, queda una hoja en blanco antes (sin encabezado ni pie).
+ * - El campo `{capítulo}` pone «Capítulo 3 · Título» del capítulo de esa
+ *   hoja (vacío antes del primero).
  */
 
 export type HeaderFooterSlot = "left" | "center" | "right";
@@ -29,7 +41,22 @@ export type HeaderFooter = {
   footer: HeaderFooterCells;
   differentFirstPage: boolean;
   frontMatterRoman: boolean;
+  twoSided: boolean;
+  gutter: Gutter;
+  chaptersOnRight: boolean;
+  differentOddEven: boolean;
+  /** Encabezado y pie de las páginas pares, con `differentOddEven`. */
+  even: { header: HeaderFooterCells; footer: HeaderFooterCells };
 };
+
+/** Medianil: margen extra del lado de la encuadernación, en mm. */
+export const GUTTERS = { none: 0, small: 5, medium: 10, large: 15 } as const;
+export type Gutter = keyof typeof GUTTERS;
+
+/** Medianil en mm que se aplica (0 si no es a doble cara). */
+export function gutterMm(hf: HeaderFooter): number {
+  return hf.twoSided ? GUTTERS[hf.gutter] : 0;
+}
 
 /** Límite por celda: una línea de encabezado, no un párrafo. */
 export const MAX_CELL_LENGTH = 200;
@@ -42,11 +69,36 @@ export function emptyHeaderFooter(): HeaderFooter {
     footer: emptyCells(),
     differentFirstPage: false,
     frontMatterRoman: false,
+    twoSided: false,
+    gutter: "medium",
+    chaptersOnRight: false,
+    differentOddEven: false,
+    even: { header: emptyCells(), footer: emptyCells() },
   };
 }
 
 export function isHeaderFooterEmpty(hf: HeaderFooter): boolean {
-  return [hf.header, hf.footer].every((c) => !c.left && !c.center && !c.right);
+  const bands = [
+    hf.header,
+    hf.footer,
+    ...(hf.differentOddEven ? [hf.even.header, hf.even.footer] : []),
+  ];
+  return bands.every((c) => !c.left && !c.center && !c.right);
+}
+
+/** Celdas de una banda para la hoja `index` (desde 0; la 0 es la página
+    1, impar). En las pares: las suyas propias, o con doble cara las de
+    siempre con izquierda y derecha intercambiadas (número afuera). */
+export function cellsFor(
+  hf: HeaderFooter,
+  band: HeaderFooterBand,
+  index: number,
+): HeaderFooterCells {
+  const evenPage = index % 2 === 1;
+  if (!evenPage) return hf[band];
+  if (hf.differentOddEven) return hf.even[band];
+  if (hf.twoSided) return { left: hf[band].right, center: hf[band].center, right: hf[band].left };
+  return hf[band];
 }
 
 /**
@@ -58,16 +110,27 @@ export function normalizeHeaderFooter(raw: unknown): HeaderFooter {
   const hf = emptyHeaderFooter();
   if (typeof raw !== "object" || raw === null) return hf;
   const r = raw as Record<string, unknown>;
-  for (const band of ["header", "footer"] as const) {
-    const cells = r[band];
-    if (typeof cells !== "object" || cells === null) continue;
+  const readCells = (from: unknown, into: HeaderFooterCells) => {
+    if (typeof from !== "object" || from === null) return;
     for (const slot of ["left", "center", "right"] as const) {
-      const v = (cells as Record<string, unknown>)[slot];
-      if (typeof v === "string") hf[band][slot] = v.slice(0, MAX_CELL_LENGTH);
+      const v = (from as Record<string, unknown>)[slot];
+      if (typeof v === "string") into[slot] = v.slice(0, MAX_CELL_LENGTH);
     }
-  }
+  };
+  readCells(r.header, hf.header);
+  readCells(r.footer, hf.footer);
   hf.differentFirstPage = r.differentFirstPage === true;
   hf.frontMatterRoman = r.frontMatterRoman === true;
+  // Libro a doble cara (ADR-0039, esquema 29): ausente → una cara.
+  hf.twoSided = r.twoSided === true;
+  if (typeof r.gutter === "string" && r.gutter in GUTTERS) hf.gutter = r.gutter as Gutter;
+  hf.chaptersOnRight = r.chaptersOnRight === true;
+  hf.differentOddEven = r.differentOddEven === true;
+  if (typeof r.even === "object" && r.even !== null) {
+    const even = r.even as Record<string, unknown>;
+    readCells(even.header, hf.even.header);
+    readCells(even.footer, hf.even.footer);
+  }
   return hf;
 }
 
@@ -117,17 +180,19 @@ export function pageLabels(
 
 /** Campos en español (con o sin tilde) y en inglés: un documento creado en
     un idioma se dibuja igual con la interfaz en el otro. */
-export const FIELD = /\{\s*(p[aá]ginas|p[aá]gina|t[ií]tulo|pages|page|title)\s*\}/gi;
+export const FIELD =
+  /\{\s*(p[aá]ginas|p[aá]gina|t[ií]tulo|cap[ií]tulo|pages|page|title|chapter)\s*\}/gi;
 
 /** Sustituye los campos de una celda para una hoja concreta. */
 export function renderCell(
   text: string,
-  ctx: { page: number | string; pages: number; title: string },
+  ctx: { page: number | string; pages: number; title: string; chapter?: string },
 ): string {
   return text.replace(FIELD, (_, name: string) => {
     const n = name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     if (n === "paginas" || n === "pages") return String(ctx.pages);
     if (n === "pagina" || n === "page") return String(ctx.page);
+    if (n === "capitulo" || n === "chapter") return ctx.chapter ?? "";
     return ctx.title;
   });
 }
@@ -184,4 +249,18 @@ export function hasPageNumbers(hf: HeaderFooter): boolean {
 
 export function isPresetActive(hf: HeaderFooter, preset: PageNumberPreset): boolean {
   return hf[preset.band][preset.slot] === preset.text;
+}
+
+/** Texto del campo `{capítulo}` de una hoja (ADR-0039): «Capítulo 3 ·
+    Primera ley», «Apéndice A · Tablas», o solo «Capítulo 3» sin título;
+    vacío antes del primer capítulo. */
+export function chapterField(
+  chapter: { label: string; title: string; appendix: boolean } | null | undefined,
+): string {
+  if (!chapter) return "";
+  const caption = chapter.appendix
+    ? m.chapter.appendixCaption(chapter.label)
+    : m.chapter.numberedCaption(chapter.label);
+  const title = chapter.title.trim();
+  return title ? `${caption} · ${title}` : caption;
 }
