@@ -36,7 +36,8 @@ Verificado:
 - LaTeX compilado con pdfLaTeX: 5 páginas, las mismas que la app;
 - `cargo test`, `svelte-check` y ESLint sin errores;
 - capturas de la cinta, el Inspector y las hojas a 100 % y 50 %;
-- suite completa: PENDIENTE.
+- suite completa: 786 pasan; fallan solo las 6 de `gallery.spec` (de
+  siempre).
 
 **Siguiente sugerido:**
 - figuras flotantes con texto alrededor y recorte de imágenes;
