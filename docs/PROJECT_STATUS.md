@@ -21,7 +21,11 @@ Verificado:
 - suites de diagramas, cinta, atajos de teclado y paleta (250; la prueba
   de Termodinámica ajustada a la galería compacta);
 - `svelte-check` y ESLint sin errores;
-- capturas a 1024, 1366, 1600 y 1920 px.
+- capturas a 1024, 1366, 1600 y 1920 px;
+- suite completa: 773 pasan. Fallan las 6 de `gallery.spec` (de
+  siempre) y una vez `diagram-layers.spec` «lo nuevo va a la capa
+  marcada», que sola pasó 48 de 48 repeticiones: inestable con carga,
+  sin corregir.
 
 **Siguiente sugerido:**
 - figuras flotantes en el documento;
