@@ -1,3 +1,4 @@
+import type { LineTrace } from "./diagramCurves";
 import type { LibraryFigure } from "./diagramLibrary.svelte";
 import type { FigureStyle } from "./figureStyles.svelte";
 import { activeEditorState } from "./activeEditorState.svelte";
@@ -39,6 +40,10 @@ export type DiagramSelection = { style: TextStyleValue } & (
       gluedTo: string[];
       /** Curvatura (0: recta). */
       bend: number;
+      /** Recta, curva, arco, polilínea o curva libre (ADR-0038). */
+      trace: LineTrace;
+      /** Cuántos vértices de en medio tiene. */
+      points: number;
       /** Hasta qué y se sombrea debajo; `null`: sin sombra. */
       shadeTo: number | null;
       /** Es la que guarda un área de ciclo. */
@@ -116,6 +121,7 @@ export type DiagramField = Partial<{
   dashed: boolean;
   orthogonal: boolean;
   bend: number;
+  trace: LineTrace;
   angle: number;
   shade: boolean;
   shadeTo: number;

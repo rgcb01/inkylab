@@ -66,6 +66,12 @@ export type LinePreset = {
   defaultLabel?: string;
   /** Curva (ADR-0016 §Curvas y gráficas): ver `LineShape.bend`. */
   bend?: number;
+  /** Arco de círculo (ADR-0038): ver `LineShape.arc`. */
+  arc?: boolean;
+  /** Vértices de en medio, relativos al extremo 1 (ADR-0038). */
+  points?: { dx: number; dy: number }[];
+  /** Con `points`, curva suave por ellos. */
+  smooth?: boolean;
   /** Sombrear debajo hasta el eje (ver `LineShape.shadeTo`). */
   shade?: boolean;
 };

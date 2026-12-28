@@ -23,7 +23,7 @@ const inspector = (page: Page) =>
 const diagramField = (page: Page, key: string) =>
   inspector(page).locator(`#inspector-diagram-${key}`);
 const noSelectionHint = (page: Page) =>
-  inspector(page).getByText("Seleccioná una forma para editar sus valores", { exact: false });
+  inspector(page).getByText("Selecciona una forma para editar sus valores", { exact: false });
 
 function insertDiagram(page: Page) {
   return clickRibbonCommand(page, "Diagrama", "Contenido científico");

@@ -35,6 +35,7 @@ type Seg = {
   x2: number;
   y2: number;
   shadeTo?: number;
+  points?: Point[];
 };
 type Other = { kind: "connector"; id: string };
 export type GlueShape = (Box | Seg | Other) & { glue?: Glue[] };
@@ -167,6 +168,7 @@ function placed<T extends GlueShape>(child: T, glue: Glue, target: Point, portsO
   return {
     ...child,
     ...(child.shadeTo !== undefined ? { shadeTo: child.shadeTo + dy } : {}),
+    ...(child.points ? { points: child.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) } : {}),
     x1: child.x1 + dx,
     y1: child.y1 + dy,
     x2: child.x2 + dx,

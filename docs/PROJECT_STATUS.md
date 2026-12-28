@@ -6,6 +6,27 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-28): polilíneas, curvas libres y arcos (ADR-0038), y la interfaz sin voseo.**
+
+- Una línea puede ser recta, curva, arco de círculo, polilínea o curva
+  libre (campo «Trazo» del Inspector).
+- Los vértices se arrastran, se agregan y se quitan con el ratón.
+- Formas suma Curva libre, Polilínea y Arco; Estática, la Cota angular.
+- 25 cadenas en voseo pasaron a tú.
+
+Verificado:
+- `diagram-polylines.spec.ts` (3);
+- suites de diagramas, cinta, atajos, paleta e Inspector (253; la prueba
+  de la galería Estática ahora acepta la galería compacta);
+- `svelte-check` y ESLint sin errores;
+- capturas a 1024, 1366, 1600 y 1920 px y del lienzo.
+
+**Siguiente sugerido:**
+- figuras flotantes con texto alrededor;
+- más símbolos (transistores, amplificadores operacionales, engranes,
+  cojinetes, accesorios de tubería);
+- cuadrícula isométrica.
+
 **Última porción (2026-12-28): estilos de figura (ADR-0037).**
 
 - Estilos de fábrica y propios (en `localStorage`).

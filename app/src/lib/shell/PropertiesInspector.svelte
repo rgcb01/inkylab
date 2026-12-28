@@ -19,6 +19,7 @@
   import PropertyField from "$lib/ui/PropertyField.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
   import Select from "$lib/ui/Select.svelte";
+  import { LINE_TRACES, type LineTrace } from "./diagramCurves";
   import NumericInput from "$lib/ui/NumericInput.svelte";
   import InspectorSection from "$lib/ui/InspectorSection.svelte";
   import DiagramLayersPanel from "./DiagramLayersPanel.svelte";
@@ -909,15 +910,29 @@
               />
             </PropertyField>
           {/each}
-          <PropertyField label={m.diagram.bend} for="inspector-diagram-bend">
-            <NumericInput
-              id="inspector-diagram-bend"
+          <PropertyField label={m.diagram.trace} for="inspector-diagram-trace">
+            <Select
+              id="inspector-diagram-trace"
               compact
-              ariaLabel={m.diagram.bend}
-              bind:value={() => l.bend, (v) => setDiagramField({ bend: v })}
+              options={LINE_TRACES.map((t) => ({ value: t, label: m.diagram.traces[t] }))}
+              value={l.trace}
+              onchange={(e: Event) =>
+                setDiagramField({ trace: (e.target as HTMLSelectElement).value as LineTrace })}
             />
           </PropertyField>
-          <p class="inspector-hint">{m.diagram.bendHint}</p>
+          {#if l.points > 0}
+            <p class="inspector-hint">{m.diagram.pointsHint(l.points)}</p>
+          {:else}
+            <PropertyField label={m.diagram.bend} for="inspector-diagram-bend">
+              <NumericInput
+                id="inspector-diagram-bend"
+                compact
+                ariaLabel={m.diagram.bend}
+                bind:value={() => l.bend, (v) => setDiagramField({ bend: v })}
+              />
+            </PropertyField>
+            <p class="inspector-hint">{m.diagram.bendHint}</p>
+          {/if}
           <div class="inspector-checks">
             <Checkbox
               label={m.diagram.shade}

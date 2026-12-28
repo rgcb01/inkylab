@@ -185,6 +185,17 @@ export const STATICS_SYMBOLS: SymbolDef[] = [
 export const STATICS_LINES: LinePreset[] = [
   { id: "statics.force", dx: 0, dy: 60, arrowStart: false, arrowEnd: true, defaultLabel: "F" },
   { id: "statics.dimension", dx: 160, dy: 0, arrowStart: true, arrowEnd: true, defaultLabel: "L" },
+  // Cota angular (ADR-0038): un arco con sus dos puntas y la letra.
+  {
+    id: "statics.angle",
+    dx: 0,
+    dy: -60,
+    arrowStart: true,
+    arrowEnd: true,
+    defaultLabel: "\\theta",
+    bend: -18,
+    arc: true,
+  },
 ];
 
 /** Orden de la galería "Estática" de la cinta. */
@@ -200,4 +211,5 @@ export const STATICS_ITEMS: string[] = [
   "statics.distributed",
   "statics.triangular",
   "statics.dimension",
+  "statics.angle",
 ];

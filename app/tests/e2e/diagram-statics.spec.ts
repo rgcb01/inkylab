@@ -28,6 +28,7 @@ const STATICS = [
   "Carga distribuida",
   "Carga triangular",
   "Cota",
+  "Cota angular",
 ];
 
 /** Las dos puntas de un conector, sea recto (`<line>`) o con codos a 90°
@@ -89,11 +90,16 @@ test("la galería Estática de la cinta ofrece los símbolos de libro", async ({
     .getByRole("region", { name: "Cinta de opciones" })
     .getByRole("group", { name: "Estática" })
     .first();
+  // Completa o, si no cabe (desde ADR-0038, con Formas más ancha),
+  // compacta con el resto en "Más".
+  const more = gallery.getByRole("button", { name: "Más: Estática" });
+  const where = (await more.isVisible()) ? page.locator(".gallery-panel") : gallery;
+  if (await more.isVisible()) await more.click();
   for (const name of STATICS) {
-    await expect(gallery.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
   // Cada muestra es el mismo dibujo del lienzo, no un icono genérico.
-  await expect(gallery.locator(".symbol-preview svg")).toHaveCount(STATICS.length);
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(STATICS.length);
 });
 
 test("un clic en Viga agrega el símbolo seleccionado, con su tamaño y su nombre", async ({

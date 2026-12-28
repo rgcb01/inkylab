@@ -103,6 +103,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Carga distribuida": { tab: DIAGRAM_TAB, group: "Estática" },
   "Carga triangular": { tab: DIAGRAM_TAB, group: "Estática" },
   Cota: { tab: DIAGRAM_TAB, group: "Estática" },
+  "Cota angular": { tab: DIAGRAM_TAB, group: "Estática" },
   // Galería "Eléctrica" de la pestaña Diagrama (ADR-0016).
   Resistencia: { tab: DIAGRAM_TAB, group: "Eléctrica" },
   Capacitor: { tab: DIAGRAM_TAB, group: "Eléctrica" },
@@ -143,6 +144,10 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Curva: { tab: DIAGRAM_TAB, group: "Formas" },
   Ejes: { tab: DIAGRAM_TAB, group: "Formas" },
   Punto: { tab: DIAGRAM_TAB, group: "Formas" },
+  // Curva libre, polilínea y arco (ADR-0038).
+  "Curva libre": { tab: DIAGRAM_TAB, group: "Formas" },
+  Polilínea: { tab: DIAGRAM_TAB, group: "Formas" },
+  Arco: { tab: DIAGRAM_TAB, group: "Formas" },
   "Curva de proceso": { tab: DIAGRAM_TAB, group: "Termodinámica" },
   "Campana de saturación": { tab: DIAGRAM_TAB, group: "Termodinámica" },
   "Área bajo la curva": { tab: DIAGRAM_TAB, group: "Termodinámica" },

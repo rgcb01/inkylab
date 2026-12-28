@@ -1885,6 +1885,21 @@
     stroke-width: 1.5;
     cursor: grab;
   }
+  /* Vértices de una polilínea o curva libre (ADR-0038), y el punto del
+     medio de cada tramo para agregar uno: más tenue. */
+  .editor-slot :global(.diagram-vertex-handle) {
+    fill: var(--document-accent);
+    stroke: var(--document-page-bg);
+    stroke-width: 1.5;
+    cursor: move;
+  }
+  .editor-slot :global(.diagram-vertex-add) {
+    fill: var(--document-page-bg);
+    stroke: var(--document-accent);
+    stroke-width: 1;
+    opacity: 0.8;
+    cursor: copy;
+  }
   .editor-slot :global(.diagram-line-handle) {
     fill: var(--document-page-bg);
     stroke: var(--document-accent);

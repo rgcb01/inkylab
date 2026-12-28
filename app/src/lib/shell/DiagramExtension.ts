@@ -34,8 +34,16 @@ import {
 } from "./diagramLayers";
 import {
   bendToward,
-  curveBounds,
   curveMid,
+  hasPoints,
+  isStraight,
+  lineBox,
+  polylineMid,
+  shiftedPoints,
+  traceOf,
+  validPoints,
+  vertices,
+  withTrace,
   curveNormal,
   curvePath,
   cyclePath,
@@ -56,6 +64,7 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import { activeEditorState } from "./activeEditorState.svelte";
 import {
   linePreset,
+  type LinePreset,
   parseLabel,
   placedPoint,
   angleOf,
@@ -306,6 +315,12 @@ export type LineShape = {
       medio a un costado de la recta. Sin el campo, una recta; con él, se
       ve la manija para doblarla. */
   bend?: number;
+  /** Arco de círculo en vez de Bézier (ADR-0038); ver `CurveLike.arc`. */
+  arc?: boolean;
+  /** Vértices de en medio: polilínea o curva libre (ADR-0038). */
+  points?: { x: number; y: number }[];
+  /** Con `points`, una curva suave por todos ellos. */
+  smooth?: boolean;
   /** Zona sombreada (ADR-0016 §Zonas sombreadas): el área entre la línea
       o curva y la horizontal y = `shadeTo` (el eje de una gráfica), como
       el trabajo bajo un proceso en un diagrama P-v. */
@@ -421,7 +436,7 @@ export function drawingExtent(shapes: readonly DiagramShape[]): { width: number;
       width = Math.max(width, b.x + b.width);
       height = Math.max(height, b.y + b.height);
     } else if (s.kind === "line") {
-      const b = withShade(s, curveBounds(s));
+      const b = withShade(s, lineBox(s));
       width = Math.max(width, b.x + b.width);
       height = Math.max(height, b.y + b.height);
     }
@@ -437,7 +452,7 @@ function drawingBox(shapes: readonly DiagramShape[]) {
   let y1 = -Infinity;
   for (const s of shapes) {
     if (s.kind === "connector") continue;
-    const b = s.kind === "rect" ? tiltedBounds(s) : withShade(s, curveBounds(s));
+    const b = s.kind === "rect" ? tiltedBounds(s) : withShade(s, lineBox(s));
     x0 = Math.min(x0, b.x);
     y0 = Math.min(y0, b.y);
     x1 = Math.max(x1, b.x + b.width);
@@ -470,15 +485,17 @@ export function freeSlot(
   const boxes = existing.flatMap((shape) => {
     if (shape.kind === "rect")
       return [{ x0: shape.x, y0: shape.y, x1: shape.x + shape.width, y1: shape.y + shape.height }];
-    if (shape.kind === "line")
+    if (shape.kind === "line") {
+      const b = lineBox(shape);
       return [
         {
-          x0: Math.min(shape.x1, shape.x2),
-          y0: Math.min(shape.y1, shape.y2),
-          x1: Math.max(shape.x1, shape.x2),
-          y1: Math.max(shape.y1, shape.y2),
+          x0: b.x,
+          y0: b.y,
+          x1: b.x + b.width,
+          y1: b.y + b.height,
         },
       ];
+    }
     return [];
   });
   const start = 2 * GRID_SIZE;
@@ -529,7 +546,16 @@ function parseShapes(raw: string | null): DiagramShape[] {
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DiagramShape[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    // Vértices de en medio que no son puntos (un archivo dañado o
+    // editado a mano): la línea queda recta, no con un trazo roto.
+    return (parsed as DiagramShape[]).map((shape) => {
+      if (shape?.kind !== "line" || shape.points === undefined || validPoints(shape.points)) {
+        return shape;
+      }
+      const { points: _points, smooth: _smooth, ...rest } = shape;
+      return rest;
+    });
   } catch {
     return [];
   }
@@ -691,6 +717,7 @@ function translatedShape<T extends RectShape | LineShape>(shape: T, dx: number, 
   return {
     ...shape,
     ...(shape.shadeTo !== undefined ? { shadeTo: shape.shadeTo + dy } : {}),
+    ...shiftedPoints(shape, dx, dy),
     x1: shape.x1 + dx,
     y1: shape.y1 + dy,
     x2: shape.x2 + dx,
@@ -717,10 +744,7 @@ function shapeBounds(shape: RectShape | LineShape) {
 }
 
 function lineBounds(shape: LineShape) {
-  if (shape.bend) return curveBounds(shape);
-  const x = Math.min(shape.x1, shape.x2);
-  const y = Math.min(shape.y1, shape.y2);
-  return { x, y, width: Math.abs(shape.x2 - shape.x1), height: Math.abs(shape.y2 - shape.y1) };
+  return lineBox(shape);
 }
 
 /** La caja de una línea, agrandada hasta su zona sombreada. */
@@ -734,9 +758,7 @@ function withShade(shape: LineShape, b: { x: number; y: number; width: number; h
 /** Trayecto de la zona sombreada: la línea o curva y, de vuelta, por la
     horizontal y = `shadeTo`. */
 function shadePath(shape: LineShape): string {
-  const edge = shape.bend
-    ? curvePath(shape)
-    : `M ${shape.x1} ${shape.y1} L ${shape.x2} ${shape.y2}`;
+  const edge = curvePath(shape);
   return `${edge} L ${shape.x2} ${shape.shadeTo} L ${shape.x1} ${shape.shadeTo} Z`;
 }
 
@@ -1376,8 +1398,9 @@ function createDiagramNodeView() {
             area.setAttribute("class", "diagram-shade");
             svg.appendChild(area);
           }
-          // Una curva es un `<path>`; una recta, `<line>` como siempre.
-          const curved = shape.bend !== undefined;
+          // Una curva, un arco o una polilínea es un `<path>`; una recta,
+          // `<line>` como siempre.
+          const curved = !isStraight(shape);
           const stroke = (): SVGElement => {
             if (curved) {
               const path = document.createElementNS(svgNS, "path");
@@ -1435,8 +1458,33 @@ function createDiagramNodeView() {
         };
         handle(shape.x1, shape.y1, 1);
         handle(shape.x2, shape.y2, 2);
-        // Curva: un punto en su medio para doblarla arrastrando.
-        if (shape.bend !== undefined) {
+        // Polilínea o curva libre (ADR-0038): un punto por vértice, para
+        // moverlo (doble clic lo quita), y uno más chico en el medio de
+        // cada tramo, para agregar un vértice ahí arrastrándolo.
+        if (hasPoints(shape)) {
+          const all = vertices(shape);
+          for (let i = 0; i < all.length - 1; i++) {
+            const a = all[i];
+            const b = all[i + 1];
+            const add = document.createElementNS(svgNS, "circle");
+            add.setAttribute("cx", String((a.x + b.x) / 2));
+            add.setAttribute("cy", String((a.y + b.y) / 2));
+            add.setAttribute("r", "3.5");
+            add.setAttribute("class", "diagram-vertex-add");
+            add.setAttribute("data-vertex-add", `${shape.id}:${i}`);
+            svg.appendChild(add);
+          }
+          shape.points.forEach((p, i) => {
+            const v = document.createElementNS(svgNS, "circle");
+            v.setAttribute("cx", String(p.x));
+            v.setAttribute("cy", String(p.y));
+            v.setAttribute("r", "5");
+            v.setAttribute("class", "diagram-vertex-handle");
+            v.setAttribute("data-vertex", `${shape.id}:${i}`);
+            svg.appendChild(v);
+          });
+        } else if (shape.bend !== undefined) {
+          // Curva o arco: un punto en su medio para doblarla arrastrando.
           const mid = curveMid(shape);
           const b = document.createElementNS(svgNS, "circle");
           b.setAttribute("cx", String(mid.x));
@@ -1723,7 +1771,12 @@ function createDiagramNodeView() {
       const h = LABEL_H * scale;
       let anchor: { x: number; y: number };
       let dir: { x: number; y: number };
-      if (shape.kind === "line" && shape.bend) {
+      if (shape.kind === "line" && hasPoints(shape)) {
+        // Polilínea: a la mitad de su largo, del lado de afuera del tramo.
+        const mid = polylineMid(shape);
+        anchor = mid.at;
+        dir = mid.normal;
+      } else if (shape.kind === "line" && shape.bend) {
         // Curva: la etiqueta afuera de la panza, junto a su punto del medio.
         anchor = curveMid(shape);
         const n = curveNormal(shape);
@@ -2483,6 +2536,15 @@ function createDiagramNodeView() {
       if (rotateHandle && event.button === 0) {
         event.preventDefault();
         startRotateDrag(rotateHandle.getAttribute("data-rotate")!);
+        return;
+      }
+      const vertexHandle = (event.target as Element).closest("[data-vertex], [data-vertex-add]");
+      if (vertexHandle && event.button === 0) {
+        event.preventDefault();
+        const add = vertexHandle.getAttribute("data-vertex-add");
+        const [id, index] = (add ?? vertexHandle.getAttribute("data-vertex")!).split(":");
+        if (!add && event.detail >= 2) removeVertex(id, Number(index));
+        else startVertexDrag(id, Number(index), !!add);
         return;
       }
       const bendHandle = (event.target as Element).closest("[data-bend]");
@@ -3445,8 +3507,31 @@ function createDiagramNodeView() {
       const def = symbolDef(item);
       if (def) return def.size;
       const line = linePreset(item);
+      if (line?.points || line?.arc) {
+        const b = lineBox(presetLine(line, 0, 0));
+        return { width: b.width, height: b.height };
+      }
       if (line) return { width: Math.abs(line.dx), height: Math.abs(line.dy) };
       return FIGURE_SIZE.rect;
+    }
+
+    /** Una línea de biblioteca con vértices o arco, con su extremo 1 en
+        (x1, y1) (ADR-0038). */
+    function presetLine(line: LinePreset, x1: number, y1: number): LineShape {
+      return {
+        id: "",
+        kind: "line",
+        x1,
+        y1,
+        x2: x1 + line.dx,
+        y2: y1 + line.dy,
+        ...(line.bend !== undefined ? { bend: line.bend } : {}),
+        ...(line.arc ? { arc: true } : {}),
+        ...(line.points
+          ? { points: line.points.map((p) => ({ x: x1 + p.dx, y: y1 + p.dy })) }
+          : {}),
+        ...(line.smooth ? { smooth: true } : {}),
+      };
     }
 
     /** La forma nueva de un ítem de galería, con su caja en (x, y). */
@@ -3454,6 +3539,19 @@ function createDiagramNodeView() {
       const { width, height } = itemSize(item);
       if (item === "line") return { id, kind: "line", x1: x, y1: y, x2: x + width, y2: y + height };
       const line = linePreset(item);
+      if (line?.points || line?.arc) {
+        // La caja es la del trazo entero (vértices, panza del arco), no la
+        // de los dos extremos: así no queda afuera del lienzo ni encima
+        // de otra forma.
+        const b = lineBox(presetLine(line, 0, 0));
+        return {
+          ...presetLine(line, Math.round(x - b.x), Math.round(y - b.y)),
+          id,
+          ...(line.arrowStart ? { arrowStart: true } : {}),
+          ...(line.arrowEnd ? { arrowEnd: true } : {}),
+          ...(line.defaultLabel ? { text: line.defaultLabel } : {}),
+        };
+      }
       if (line) {
         const x1 = line.dx < 0 ? x + width : x;
         const y1 = line.dy < 0 ? y + height : y;
@@ -3468,6 +3566,11 @@ function createDiagramNodeView() {
           ...(line.arrowEnd ? { arrowEnd: true } : {}),
           ...(line.defaultLabel ? { text: line.defaultLabel } : {}),
           ...(line.bend !== undefined ? { bend: line.bend } : {}),
+          ...(line.arc ? { arc: true } : {}),
+          ...(line.points
+            ? { points: line.points.map((p) => ({ x: x1 + p.dx, y: y1 + p.dy })) }
+            : {}),
+          ...(line.smooth ? { smooth: true } : {}),
           ...(line.shade
             ? { shadeTo: shadeBaseline({ x1, y1, x2: x1 + line.dx, y2: y1 + line.dy }) }
             : {}),
@@ -3712,6 +3815,67 @@ function createDiagramNodeView() {
           if (!editor.isDestroyed) editor.view.focus();
         }, 0);
       };
+
+    // Mover un vértice de una polilínea, o agregar uno arrastrando el
+    // punto del medio de un tramo (ADR-0038).
+    let vertexDrag: { id: string; index: number; insert: boolean } | undefined;
+
+    function startVertexDrag(id: string, index: number, insert: boolean) {
+      vertexDrag = { id, index, insert };
+      window.addEventListener("mousemove", onVertexMove);
+      window.addEventListener("mouseup", onVertexUp);
+    }
+
+    function vertexShapes(event: MouseEvent): DiagramShape[] {
+      const drag = vertexDrag;
+      if (!drag) return shapes;
+      const raw = clientToSvg(svg, event.clientX, event.clientY);
+      return shapes.map((s) => {
+        if (s.id !== drag.id || s.kind !== "line" || !s.points) return s;
+        // Se ajusta como un extremo: a la grilla, a otra forma o a un
+        // ángulo notable respecto del vértice anterior.
+        const before = vertices(s)[drag.index];
+        // Redondeado: el ajuste a un ángulo notable puede dejar decimales.
+        const snapped = snappedEndpoint(raw, before, s.id);
+        const p = { x: Math.round(snapped.x), y: Math.round(snapped.y) };
+        const points = [...s.points];
+        if (drag.insert) points.splice(drag.index, 0, p);
+        else points[drag.index] = p;
+        return { ...s, points };
+      });
+    }
+
+    const onVertexMove = (event: MouseEvent) => {
+      if (vertexDrag) renderShapes(vertexShapes(event));
+    };
+
+    const onVertexUp = (event: MouseEvent) => {
+      if (!vertexDrag) return;
+      const next = vertexShapes(event);
+      endVertexDrag();
+      commit(next);
+      render();
+    };
+
+    function endVertexDrag() {
+      vertexDrag = undefined;
+      window.removeEventListener("mousemove", onVertexMove);
+      window.removeEventListener("mouseup", onVertexUp);
+    }
+
+    /** Quita un vértice (doble clic en él); sin ninguno, queda recta. */
+    function removeVertex(id: string, index: number) {
+      commit(
+        shapes.map((s) => {
+          if (s.id !== id || s.kind !== "line" || !s.points) return s;
+          const points = s.points.filter((_, i) => i !== index);
+          if (points.length) return { ...s, points };
+          const { points: _p, smooth: _s, ...rest } = s;
+          return rest;
+        }),
+      );
+      render();
+    }
 
     // Doblar una curva arrastrando el punto de su medio.
     let bendDrag: string | undefined;
@@ -4018,6 +4182,8 @@ function createDiagramNodeView() {
               text: shape.text ?? "",
               gluedTo: gluedToName(shape),
               bend: shape.bend ?? 0,
+              trace: traceOf(shape),
+              points: shape.points?.length ?? 0,
               shadeTo: shape.shadeTo ?? null,
               cycle: !!shape.cycle,
               arrowStart: !!shape.arrowStart,
@@ -4081,6 +4247,13 @@ function createDiagramNodeView() {
           if (shape.kind !== "line" || !shape.cycle) return;
           const { cycle: _cycle, ...rest } = shape;
           commit(shapes.map((s) => (s.id === shape.id ? rest : s)));
+          renderShapes();
+          return;
+        }
+        if (patch.trace !== undefined) {
+          // Otro trazo (ADR-0038): recta, curva, arco, polilínea o curva libre.
+          if (shape.kind !== "line") return;
+          commit(shapes.map((s) => (s.id === shape.id ? withTrace(shape, patch.trace!) : s)));
           renderShapes();
           return;
         }

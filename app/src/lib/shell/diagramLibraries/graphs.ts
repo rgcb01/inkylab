@@ -70,6 +70,33 @@ export const GRAPHS_SYMBOLS: SymbolDef[] = [
 export const GRAPHS_LINES: LinePreset[] = [
   // Una curva suave; la panza se ajusta arrastrando el punto del medio.
   { id: "graphs.curve", dx: 120, dy: -60, arrowStart: false, arrowEnd: false, bend: 20 },
+  // Curva libre y polilínea (ADR-0038): pasan por sus vértices, que se
+  // mueven, agregan y quitan con el ratón.
+  {
+    id: "graphs.freeCurve",
+    dx: 160,
+    dy: -20,
+    arrowStart: false,
+    arrowEnd: false,
+    points: [
+      { dx: 40, dy: -50 },
+      { dx: 100, dy: 20 },
+    ],
+    smooth: true,
+  },
+  {
+    id: "graphs.polyline",
+    dx: 160,
+    dy: 0,
+    arrowStart: false,
+    arrowEnd: false,
+    points: [
+      { dx: 40, dy: -40 },
+      { dx: 100, dy: -40 },
+    ],
+  },
+  // Un arco de círculo (ADR-0038), para marcar un ángulo o una trayectoria.
+  { id: "graphs.arc", dx: 80, dy: 0, arrowStart: false, arrowEnd: false, bend: 30, arc: true },
   // Proceso de un estado a otro de un diagrama P-v o T-s, con su sentido.
   { id: "graphs.process", dx: 120, dy: 60, arrowStart: false, arrowEnd: true, bend: -20 },
   // El área bajo un proceso (el trabajo en P-v, el calor en T-s),
@@ -86,6 +113,13 @@ export const GRAPHS_LINES: LinePreset[] = [
 ];
 
 /** Lo que va al final de la galería "Formas": sirve en cualquier gráfica. */
-export const GRAPHS_SHAPE_ITEMS: string[] = ["graphs.curve", "graphs.axes", "graphs.point"];
+export const GRAPHS_SHAPE_ITEMS: string[] = [
+  "graphs.curve",
+  "graphs.freeCurve",
+  "graphs.polyline",
+  "graphs.arc",
+  "graphs.axes",
+  "graphs.point",
+];
 /** Lo que va al final de la galería "Termodinámica". */
 export const GRAPHS_THERMO_ITEMS: string[] = ["graphs.process", "graphs.area", "graphs.dome"];

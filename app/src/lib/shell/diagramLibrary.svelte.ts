@@ -1,3 +1,4 @@
+import { validPoints } from "./diagramCurves";
 import type { DiagramShape } from "./DiagramExtension";
 
 /**
@@ -49,7 +50,11 @@ function validShape(raw: unknown): boolean {
       optionalString(s.figure)
     );
   }
-  if (s.kind === "line") return [s.x1, s.y1, s.x2, s.y2].every(finite);
+  if (s.kind === "line") {
+    return (
+      [s.x1, s.y1, s.x2, s.y2].every(finite) && (s.points === undefined || validPoints(s.points))
+    );
+  }
   if (s.kind === "connector") return typeof s.fromId === "string" && typeof s.toId === "string";
   return false;
 }

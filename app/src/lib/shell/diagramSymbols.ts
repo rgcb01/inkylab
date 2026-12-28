@@ -408,6 +408,42 @@ export function symbolIcon(id: string, width = 32, height = 24): SVGSVGElement |
     icon.append(...primitiveElements(prims, "icon"));
     return icon;
   }
+  if (line?.points) {
+    // Polilínea o curva libre (ADR-0038): su trazo, con un punto en cada
+    // vértice de en medio.
+    const d = line.smooth
+      ? "M 2 24 C 6 6, 14 2, 20 12 S 34 24, 40 6"
+      : "M 2 24 L 12 6 L 28 6 L 40 22";
+    const dots: [number, number][] = line.smooth
+      ? [[20, 12]]
+      : [
+          [12, 6],
+          [28, 6],
+        ];
+    const prims: SymbolPrimitive[] = [
+      { tag: "path", d, style: "ink" },
+      ...dots.map(([cx, cy]) => ({ tag: "circle" as const, cx, cy, r: 2, style: "fill" as const })),
+    ];
+    icon.setAttribute("viewBox", "-4 -4 50 34");
+    icon.append(...primitiveElements(prims, "icon"));
+    return icon;
+  }
+  if (line?.arc) {
+    // Arco de círculo; con puntas y letra, la cota angular.
+    const prims: SymbolPrimitive[] = line.arrowEnd
+      ? [
+          { tag: "line", x1: 4, y1: 26, x2: 40, y2: 26, style: "ink" },
+          { tag: "line", x1: 4, y1: 26, x2: 30, y2: 2, style: "ink" },
+          { tag: "path", d: "M 26 26 A 22 22 0 0 0 20 11", style: "ink" },
+          arrowHead(26, 26, Math.PI / 2, 5),
+          arrowHead(20, 11, (-3 * Math.PI) / 4 - 0.4, 5),
+          { tag: "text", x: 34, y: 16, text: "θ", size: 12, style: "fill", italic: true },
+        ]
+      : [{ tag: "path", d: "M 4 24 A 18 18 0 0 1 40 24", style: "ink" }];
+    icon.setAttribute("viewBox", "-4 -4 50 34");
+    icon.append(...primitiveElements(prims, "icon"));
+    return icon;
+  }
   if (line?.bend) {
     // Una curva de proceso: un arco con su punta.
     const prims: SymbolPrimitive[] = [{ tag: "path", d: "M 2 22 Q 8 2 38 4", style: "ink" }];

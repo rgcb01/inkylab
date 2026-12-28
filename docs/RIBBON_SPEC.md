@@ -120,7 +120,7 @@ español).
 | | Estructuras, Cálculo infinitesimal, Álgebra lineal, Símbolos | Las mismas galerías que Matemáticas, sobre la ecuación actual |
 | **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC, tierra |
 | | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |
-| **Diagrama** (G, contextual) | Formas (10) | Galería: rectángulo, redondeado, elipse, rombo, paralelogramo, texto, línea, curva, ejes, punto (clic o arrastrar al lienzo; ADR-0016 §Curvas y gráficas) |
+| **Diagrama** (G, contextual) | Formas (13) | Galería: rectángulo, redondeado, elipse, rombo, paralelogramo, texto, línea, curva, curva libre, polilínea, arco (ADR-0038), ejes, punto (clic o arrastrar al lienzo; ADR-0016 §Curvas y gráficas) |
 | | Estática (9) | Galería (ADR-0016): viga, apoyos articulado/rodillo/empotrado, suelo, nudo, fuerza, par, carga distribuida, carga triangular, cota |
 | | Dinámica (9) | Galería (ADR-0016): masa, resorte, amortiguador, polea, cuerda, plano inclinado, techo, péndulo, velocidad, aceleración, velocidad angular, ejes |
 | | Eléctrica (9) | Galería (ADR-0016): resistencia, capacitor, inductor, batería, fuentes de voltaje/corriente/CA, tierra, interruptor, diodo, amperímetro, voltímetro, amplificador operacional, nodo, conductor |
