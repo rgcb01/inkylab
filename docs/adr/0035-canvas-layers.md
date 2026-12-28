@@ -37,7 +37,7 @@ otra había que desagrupar y reagrupar.
    dibuja, y por eso tampoco sale al exportar SVG o PNG, a Word, a LaTeX
    ni al imprimir: todos parten del mismo dibujo. Un conector con un
    extremo en una capa oculta tampoco se dibuja.
-3. **Bloqueo.** Una capa bloqueada se ve, pero el puntero la atraviesa
+3. **Bloqueo** (Ctrl+A tampoco las toma desde ADR-0037). Una capa bloqueada se ve, pero el puntero la atraviesa
    (`pointer-events: none` en sus formas). Sus formas no se seleccionan
    con un clic ni con un recuadro, y no entran por estar en un grupo con
    otra seleccionada. Al ocultar o bloquear una capa, lo seleccionado de

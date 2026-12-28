@@ -75,6 +75,7 @@ import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { diagramLibrary } from "./diagramLibrary.svelte";
 import { MAX_LAYERS } from "./diagramLayers";
+import { BUILTIN_STYLES, figureStyles } from "./figureStyles.svelte";
 import { figureDialogs } from "./figureDialogs.svelte";
 import { LIBRARY_ITEM } from "./DiagramExtension";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
@@ -1016,6 +1017,98 @@ export function registerAppCommands() {
     description: () => m.diagram.library.manageDescription,
     icon: "manageFigures",
     execute: () => figureDialogs.openManage(),
+  });
+  // Estilos de figura (ADR-0037).
+  const hasSelection = () => diagramContext.active?.canDelete ?? false;
+  const styleReason = () =>
+    diagramContext.active ? m.diagram.styles.needsSelection : m.reason.notInDiagram;
+  for (const { id } of BUILTIN_STYLES) {
+    commandRegistry.register({
+      id: `diagram.style.${id}`,
+      label: () => m.diagram.styles.builtin[id],
+      description: () => m.diagram.styles.builtinDescription[id],
+      icon: "figureStyles",
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: hasSelection,
+      disabledReason: styleReason,
+      execute: () => {
+        const style = figureStyles.get(id);
+        if (style) diagramContext.active?.applyStyle(style);
+      },
+    });
+  }
+  const syncStyleCommands = () => {
+    const now = new Set(figureStyles.saved.map((s) => `diagram.ustyle.${s.id}`));
+    for (const cmd of commandRegistry.list()) {
+      if (cmd.id.startsWith("diagram.ustyle.") && !now.has(cmd.id)) {
+        commandRegistry.unregister(cmd.id);
+      }
+    }
+    for (const saved of figureStyles.saved) {
+      commandRegistry.register({
+        id: `diagram.ustyle.${saved.id}`,
+        label: () => figureStyles.saved.find((s) => s.id === saved.id)?.name ?? saved.name,
+        description: () => m.diagram.styles.mine(saved.name),
+        icon: "figureStyles",
+        isAvailable: () => !!diagramContext.active,
+        isEnabled: hasSelection,
+        disabledReason: styleReason,
+        execute: () => {
+          const style = figureStyles.get(saved.id);
+          if (style) diagramContext.active?.applyStyle(style);
+        },
+      });
+    }
+  };
+  syncStyleCommands();
+  figureStyles.onChange(syncStyleCommands);
+  commandRegistry.register({
+    id: "diagram.style.copy",
+    label: () => m.diagram.styles.copy,
+    description: () => m.diagram.styles.copyDescription,
+    icon: "copyStyle",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: hasSelection,
+    disabledReason: styleReason,
+    execute: () => {
+      const style = diagramContext.active?.captureStyle();
+      if (!style) return;
+      figureStyles.copy(style);
+      notices.reportInfo(m.diagram.styles.copied);
+    },
+  });
+  commandRegistry.register({
+    id: "diagram.style.paste",
+    label: () => m.diagram.styles.paste,
+    description: () => m.diagram.styles.pasteDescription,
+    icon: "pasteStyle",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => hasSelection() && !!figureStyles.copied,
+    disabledReason: () => (figureStyles.copied ? styleReason() : m.diagram.styles.nothingCopied),
+    execute: () => {
+      if (figureStyles.copied) diagramContext.active?.applyStyle(figureStyles.copied);
+    },
+  });
+  commandRegistry.register({
+    id: "diagram.style.save",
+    label: () => m.diagram.styles.save,
+    description: () => m.diagram.styles.saveDescription,
+    icon: "saveStyle",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: hasSelection,
+    disabledReason: styleReason,
+    execute: () => {
+      const style = diagramContext.active?.captureStyle();
+      if (style) {
+        figureDialogs.openSaveStyle(style, figureStyles.suggestName(m.diagram.styles.defaultName));
+      }
+    },
+  });
+  commandRegistry.register({
+    id: "diagram.style.manage",
+    label: () => m.diagram.styles.manage,
+    icon: "manageStyles",
+    execute: () => figureDialogs.openStyles(),
   });
   // Exportar e importar Mis figuras (ADR-0036); también en Administrar.
   commandRegistry.register({

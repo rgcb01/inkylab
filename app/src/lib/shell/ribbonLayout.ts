@@ -8,6 +8,7 @@ import { m } from "../i18n/index.svelte";
 import { diagramContext, DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { diagramLibrary } from "./diagramLibrary.svelte";
+import { BUILTIN_STYLES, figureStyles } from "./figureStyles.svelte";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { IMAGE_WIDTHS } from "./portableImage";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
@@ -812,6 +813,32 @@ export function ribbonTabs(): TabSpec[] {
                 "diagram.ungroup",
                 "diagram.unglue",
                 "diagram.shadeCycle",
+              ],
+            },
+            // Estilos de figura (ADR-0037): un desplegable con panel, como
+            // Mis figuras: las muestras de fábrica y las del usuario, y al
+            // pie copiar, pegar, guardar y administrar.
+            {
+              gallery: "diagram.gallery.styles",
+              label: m.diagram.styles.menu,
+              icon: "figureStyles" as const,
+              layout: "panel" as const,
+              description: m.diagram.styles.galleryDescription,
+              items: [
+                ...BUILTIN_STYLES.map(({ id }) => ({
+                  command: `diagram.style.${id}`,
+                  preview: `figstyle:${id}`,
+                })),
+                ...figureStyles.saved.map((s) => ({
+                  command: `diagram.ustyle.${s.id}`,
+                  preview: `figstyle:${s.id}`,
+                })),
+              ],
+              actions: [
+                "diagram.style.copy",
+                "diagram.style.paste",
+                "diagram.style.save",
+                "diagram.style.manage",
               ],
             },
             // Capas (ADR-0035): "Mover a" una por capa, la de arriba

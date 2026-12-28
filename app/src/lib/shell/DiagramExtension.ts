@@ -17,6 +17,7 @@ import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExpo
 import { alignToOthers, type Box as GuideBox, type Guide } from "./diagramGuides";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { diagramLibrary, type LibraryFigure } from "./diagramLibrary.svelte";
+import { figureStyles, styleOfShape, withStyle, type FigureStyle } from "./figureStyles.svelte";
 import {
   BASE_LAYER,
   MAX_LAYERS,
@@ -1006,6 +1007,24 @@ function createDiagramNodeView() {
     };
 
     const selectedShape = () => shapes.find((s) => s.id === getSelected()) ?? null;
+
+    /** Lleva relleno: una figura, no un símbolo ni una línea. */
+    const canFill = (s: DiagramShape) => s.kind === "rect" && !symbolDef(s.figure);
+
+    /** Estilo de la forma seleccionada (la primera, si son varias), para
+        copiarlo o guardarlo (ADR-0037). */
+    function captureStyle(): FigureStyle | null {
+      const first = shapes.find((s) => s.id === selectedIds()[0]);
+      return first ? styleOfShape(first, canFill(first)) : null;
+    }
+
+    /** Aplica un estilo a todo lo seleccionado, en un paso de deshacer. */
+    function applyStyle(style: FigureStyle) {
+      const ids = new Set(selectedIds());
+      if (!ids.size) return;
+      commit(shapes.map((s) => (ids.has(s.id) ? withStyle(s, style, canFill(s)) : s)));
+      render();
+    }
 
     /** Nombre visible de una capa. */
     const layerName = (layer: DiagramLayer) =>
@@ -3059,6 +3078,25 @@ function createDiagramNodeView() {
       if (editingTextId || event.altKey) return false;
       const ids = selectedIds();
       if (event.ctrlKey || event.metaKey) {
+        // Ctrl+Mayús+C / Ctrl+Mayús+V: copiar y pegar el estilo, como el
+        // formato en Word (ADR-0037).
+        if (
+          event.shiftKey &&
+          (event.key.toLowerCase() === "c" || event.key.toLowerCase() === "v")
+        ) {
+          if (!ids.length) return false;
+          if (event.key.toLowerCase() === "c") {
+            const style = captureStyle();
+            if (style) {
+              figureStyles.copy(style);
+              notices.reportInfo(m.diagram.styles.copied);
+            }
+          } else if (figureStyles.copied) {
+            applyStyle(figureStyles.copied);
+          } else return false;
+          render();
+          return true;
+        }
         switch (event.key.toLowerCase()) {
           case "c":
             return copySelected();
@@ -3083,7 +3121,10 @@ function createDiagramNodeView() {
             return true;
           case "a":
             if (!ids.length) return false;
-            selectMany(shapes.filter((s) => s.kind !== "connector").map((s) => s.id));
+            // Sin lo de capas ocultas o bloqueadas (ADR-0035).
+            selectMany(
+              shapes.filter((s) => s.kind !== "connector" && editableShape(s)).map((s) => s.id),
+            );
             render();
             return true;
         }
@@ -3890,6 +3931,8 @@ function createDiagramNodeView() {
         return shapes.some((s) => s.kind !== "connector");
       },
       fitCanvas: fromRibbon(fitCanvas),
+      captureStyle,
+      applyStyle: fromRibbon(applyStyle),
       get layers() {
         return layers.map((l) => ({
           id: l.id,

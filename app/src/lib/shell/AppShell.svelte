@@ -30,6 +30,8 @@
   import SaveFigureDialog from "./SaveFigureDialog.svelte";
   import ManageFiguresDialog from "./ManageFiguresDialog.svelte";
   import FindFigureDialog from "./FindFigureDialog.svelte";
+  import SaveStyleDialog from "./SaveStyleDialog.svelte";
+  import ManageStylesDialog from "./ManageStylesDialog.svelte";
   import { figureDialogs } from "./figureDialogs.svelte";
   import CrossRefDialog from "./CrossRefDialog.svelte";
   import SpellMenu from "./spellcheck/SpellMenu.svelte";
@@ -403,6 +405,15 @@
 {/if}
 {#if figureDialogs.findTarget}
   <FindFigureDialog target={figureDialogs.findTarget} />
+{/if}
+{#if figureDialogs.styleDraft}
+  <SaveStyleDialog
+    style={figureDialogs.styleDraft.style}
+    initialName={figureDialogs.styleDraft.name}
+  />
+{/if}
+{#if figureDialogs.stylesOpen}
+  <ManageStylesDialog />
 {/if}
 
 {#if crossRefDialog.editor}

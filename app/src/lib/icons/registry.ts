@@ -15,6 +15,11 @@
  */
 import EyeIcon from "phosphor-svelte/lib/EyeIcon";
 import EyeSlashIcon from "phosphor-svelte/lib/EyeSlashIcon";
+import SwatchesIcon from "phosphor-svelte/lib/SwatchesIcon";
+import PaintBrushIcon from "phosphor-svelte/lib/PaintBrushIcon";
+import PaintBrushBroadIcon from "phosphor-svelte/lib/PaintBrushBroadIcon";
+import BookmarksSimpleIcon from "phosphor-svelte/lib/BookmarksSimpleIcon";
+import PaletteIcon from "phosphor-svelte/lib/PaletteIcon";
 import LockSimpleIcon from "phosphor-svelte/lib/LockSimpleIcon";
 import StackSimpleIcon from "phosphor-svelte/lib/StackSimpleIcon";
 import PlusSquareIcon from "phosphor-svelte/lib/PlusSquareIcon";
@@ -182,6 +187,12 @@ export const iconRegistry = {
   // Mis figuras (ADR-0034).
   saveFigure: StackPlusIcon,
   manageFigures: FolderStarIcon,
+  // Estilos de figura (ADR-0037).
+  figureStyles: SwatchesIcon,
+  copyStyle: PaintBrushIcon,
+  pasteStyle: PaintBrushBroadIcon,
+  saveStyle: BookmarksSimpleIcon,
+  manageStyles: PaletteIcon,
   // Capas del lienzo (ADR-0035).
   layers: StackSimpleIcon,
   newLayer: PlusSquareIcon,

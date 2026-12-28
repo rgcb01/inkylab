@@ -1,4 +1,5 @@
 import type { LibraryFigure } from "./diagramLibrary.svelte";
+import type { FigureStyle } from "./figureStyles.svelte";
 import { activeEditorState } from "./activeEditorState.svelte";
 
 /**
@@ -191,6 +192,10 @@ export type DiagramHandle = {
   /** Hay algo dibujado / ajustar el lienzo alrededor del dibujo. */
   readonly canFitCanvas: boolean;
   fitCanvas(): void;
+  /** Estilo de la forma seleccionada (la primera), o `null` (ADR-0037). */
+  captureStyle(): FigureStyle | null;
+  /** Aplica un estilo a lo seleccionado, en un paso de deshacer. */
+  applyStyle(style: FigureStyle): void;
   /** Capas del lienzo (ADR-0035), de abajo hacia arriba. */
   readonly layers: DiagramLayerInfo[];
   /** Capa a la que van las formas nuevas. */

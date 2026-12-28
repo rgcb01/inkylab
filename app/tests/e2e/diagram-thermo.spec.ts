@@ -52,10 +52,15 @@ test("la galería Termodinámica de la cinta ofrece sus equipos y flechas", asyn
     .getByRole("region", { name: "Cinta de opciones" })
     .getByRole("group", { name: "Termodinámica" })
     .first();
+  // Completa en la cinta o, si no cabe (ADR-0037: a 1920 px la galería
+  // Estilos le quitó el ancho), compacta con el resto en "Más".
+  const more = gallery.getByRole("button", { name: "Más: Termodinámica" });
+  const where = (await more.isVisible()) ? page.locator(".gallery-panel") : gallery;
+  if (await more.isVisible()) await more.click();
   for (const name of THERMO) {
-    await expect(gallery.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  await expect(gallery.locator(".symbol-preview svg")).toHaveCount(THERMO.length);
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(THERMO.length);
 });
 
 test("la frontera del sistema es un rectángulo punteado", async ({ page }) => {

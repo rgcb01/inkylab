@@ -6,6 +6,28 @@
 
 ## Milestone actual
 
+**Última porción (2026-12-28): estilos de figura (ADR-0037).**
+
+- Estilos de fábrica y propios (en `localStorage`).
+- Copiar y pegar estilo con Ctrl+Mayús+C/V.
+- Desplegable con panel Estilos en Organizar.
+- Corregido: Ctrl+A tomaba formas de capas bloqueadas.
+
+Costo en la cinta: Organizar ocupa 3 columnas. A 1920 px Termodinámica
+queda compacta y a 1366 Organizar se pliega en un menú.
+
+Verificado:
+- `diagram-styles.spec.ts` (3);
+- suites de diagramas, cinta, atajos de teclado y paleta (250; la prueba
+  de Termodinámica ajustada a la galería compacta);
+- `svelte-check` y ESLint sin errores;
+- capturas a 1024, 1366, 1600 y 1920 px.
+
+**Siguiente sugerido:**
+- figuras flotantes en el documento;
+- exportar los estilos propios;
+- conectores dentro del orden por capas.
+
 **Última porción (2026-12-27): exportar e importar Mis figuras (ADR-0036).**
 
 - Archivo JSON `scientific-ink/figures` v1.
