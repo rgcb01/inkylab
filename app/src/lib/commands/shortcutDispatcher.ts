@@ -45,7 +45,8 @@ function matches(event: KeyboardEvent, shortcut: string): boolean {
  */
 export function dispatchShortcut(event: KeyboardEvent): boolean {
   for (const command of commandRegistry.list()) {
-    if (command.shortcut && matches(event, command.shortcut) && isCommandEnabled(command)) {
+    const keys = [command.shortcut, ...(command.altShortcuts ?? [])];
+    if (keys.some((k) => k && matches(event, k)) && isCommandEnabled(command)) {
       event.preventDefault();
       command.execute();
       return true;

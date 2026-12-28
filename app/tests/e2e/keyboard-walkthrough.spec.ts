@@ -105,3 +105,39 @@ test("cinta: flechas cambian de pestaña; paleta y vista Archivo se abren y cier
   }
   expect(await focusedIn(page, ".editor-slot")).toBe(true);
 });
+
+test("Ctrl+Z, Ctrl+Y y Ctrl+Mayús+Z funcionan también con el foco en la cinta", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await page.getByRole("button", { name: /Documento en blanco/ }).click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await page.keyboard.type("hola");
+  await expect(editor).toContainText("hola");
+
+  // Como al cerrar un menú de la cinta: el foco queda en un botón de ella.
+  await page.getByRole("tab", { name: "Inicio" }).focus();
+  await page.keyboard.press("Control+z");
+  await expect(editor).not.toContainText("hola");
+  await page.getByRole("tab", { name: "Inicio" }).focus();
+  await page.keyboard.press("Control+y");
+  await expect(editor).toContainText("hola");
+  await page.getByRole("tab", { name: "Inicio" }).focus();
+  await page.keyboard.press("Control+z");
+  await expect(editor).not.toContainText("hola");
+  await page.getByRole("tab", { name: "Inicio" }).focus();
+  await page.keyboard.press("Control+Shift+z");
+  await expect(editor).toContainText("hola");
+
+  // Y con el foco en la página, un solo paso por pulsación (no dos).
+  await editor.click();
+  await page.keyboard.type(" mundo");
+  await page.waitForTimeout(600);
+  await page.keyboard.type("!");
+  await page.keyboard.press("Control+z");
+  await expect(editor).toContainText("hola mundo");
+  await expect(editor).not.toContainText("!");
+  await page.keyboard.press("Control+y");
+  await expect(editor).toContainText("hola mundo!");
+});

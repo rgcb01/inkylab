@@ -34,6 +34,9 @@ export type Command = {
       listener global por sí sola — eso es responsabilidad del futuro
       despachador de atajos, no de este tipo. */
   shortcut?: string;
+  /** Otras combinaciones que hacen lo mismo y no se muestran, como
+      Ctrl+Y para rehacer (además de Ctrl+Mayús+Z). */
+  altShortcuts?: readonly string[];
   /** Una frase sobre qué hace, para el tooltip (nombre + descripción +
       atajo). Opcional: solo cuando el nombre no basta. */
   description?: string;

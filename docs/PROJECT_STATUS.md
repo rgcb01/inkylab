@@ -19,7 +19,16 @@ Verificado:
 - suites de diagramas, cinta, atajos, paleta e Inspector (253; la prueba
   de la galería Estática ahora acepta la galería compacta);
 - `svelte-check` y ESLint sin errores;
-- capturas a 1024, 1366, 1600 y 1920 px y del lienzo.
+- capturas a 1024, 1366, 1600 y 1920 px y del lienzo;
+- suite completa: 776 pasan; fallan las 6 de `gallery.spec` (de siempre)
+  y `diagram-layers.spec` «lo nuevo va a la capa marcada».
+
+Esa última no era inestabilidad de la prueba: Ctrl+Y solo rehacía con el
+foco en la página. Cuando el foco se quedaba en la cinta, Ctrl+Z
+deshacía pero Ctrl+Y no hacía nada. Corregido: Rehacer acepta también
+Ctrl+Y a nivel de la aplicación. Prueba nueva en
+`keyboard-walkthrough.spec.ts`. Pasan los 27 archivos que usan
+deshacer o rehacer (347 pruebas).
 
 **Siguiente sugerido:**
 - figuras flotantes con texto alrededor;

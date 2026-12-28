@@ -25,7 +25,7 @@ página, el cursor está donde se dejó.
 | Ctrl+O | Abrir |
 | Ctrl+S / Ctrl+Mayús+S | Guardar / Guardar como |
 | Ctrl+W | Cerrar documento |
-| Ctrl+Z / Ctrl+Mayús+Z | Deshacer / Rehacer |
+| Ctrl+Z / Ctrl+Y o Ctrl+Mayús+Z | Deshacer / Rehacer, también con el foco fuera de la página (en la cinta) |
 | Ctrl+B / Ctrl+I / Ctrl+U | Negrita / Cursiva / Subrayado |
 | Ctrl+Más / Ctrl+Menos | Acercar / Alejar (pasos de zoom) |
 | Ctrl+0 | Zoom al 100 % |

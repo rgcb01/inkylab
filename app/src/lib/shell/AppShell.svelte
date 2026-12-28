@@ -279,7 +279,7 @@
     const editorOwnsKey =
       activeEditorState.editor?.isFocused &&
       (e.ctrlKey || e.metaKey) &&
-      ["b", "i", "u", "z"].includes(e.key.toLowerCase());
+      ["b", "i", "u", "z", "y"].includes(e.key.toLowerCase());
     if (editorOwnsKey) return;
     dispatchShortcut(e);
   }

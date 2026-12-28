@@ -5,6 +5,7 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
 - Polilíneas, curvas libres y arcos (ADR-0038): en Formas, Curva libre, Polilínea y Arco; en Estática, Cota angular. Los vértices se arrastran, se agregan desde el punto del medio de cada tramo y se quitan con doble clic. El Inspector cambia el trazo de cualquier línea: recta, curva, arco, polilínea o curva libre.
+- Corregido: Ctrl+Y no rehacía con el foco fuera de la página (por ejemplo, en la cinta después de usar un menú); solo Ctrl+Mayús+Z. Era la causa de la falla intermitente de `diagram-layers.spec`.
 - Interfaz en español sin voseo: «Selecciona», «Arrastra», «puedes».
 - Estilos de figura (ADR-0037): Diagrama › Organizar › Estilos aplica de una vez trazo, relleno y letra (Normal, Cuerpo, Resaltado, Destacado, Auxiliar, Título y los propios). Copiar y pegar estilo con Ctrl+Mayús+C / Ctrl+Mayús+V. Guardar estilo y Administrar estilos.
 - Corregido: Ctrl+A en un diagrama seleccionaba también las formas de capas ocultas o bloqueadas.

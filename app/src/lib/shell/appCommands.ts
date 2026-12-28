@@ -419,6 +419,9 @@ export function registerAppCommands() {
     label: () => m.cmd.redo,
     icon: "redo",
     shortcut: "Ctrl+Shift+Z",
+    // Ctrl+Y, como en Word, también con el foco fuera de la página (en la
+    // cinta, después de usar un menú).
+    altShortcuts: ["Ctrl+Y"],
     isEnabled: () => activeEditorState.editor?.can().redo() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().redo().run(),
   });
