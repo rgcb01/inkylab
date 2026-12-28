@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Figura con el texto alrededor (ADR-0040, esquema 30): una imagen o un diagrama flota a la izquierda o a la derecha y el texto corre a su lado. Está en Insertar › Imágenes › Texto alrededor y en el Inspector. Si la figura no cabe en la hoja, pasa a la siguiente junto con su texto. Sale igual en el PDF, en Word (tabla flotante con la imagen y su pie) y en LaTeX (`wrapfigure`).
 - Libro a doble cara (ADR-0039, esquema 29), en Disposición › Imprenta:
   - páginas pares e impares, con márgenes espejo y medianil de 5, 10 o 15 mm;
   - el número de página siempre afuera;

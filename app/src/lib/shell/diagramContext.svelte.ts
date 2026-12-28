@@ -1,4 +1,5 @@
 import type { LineTrace } from "./diagramCurves";
+import type { FigureWrap } from "./figureWrap";
 import type { LibraryFigure } from "./diagramLibrary.svelte";
 import type { FigureStyle } from "./figureStyles.svelte";
 import { activeEditorState } from "./activeEditorState.svelte";
@@ -195,6 +196,9 @@ export type DiagramHandle = {
   readonly canvas: { width: number; height: number };
   /** Cambia el tamaño del lienzo (a la grilla, sin recortar lo dibujado). */
   setCanvasSize(width: number, height: number): void;
+  /** Texto alrededor del diagrama (ADR-0040). */
+  readonly wrap: FigureWrap;
+  setWrap(wrap: FigureWrap): void;
   /** Hay algo dibujado / ajustar el lienzo alrededor del dibujo. */
   readonly canFitCanvas: boolean;
   fitCanvas(): void;

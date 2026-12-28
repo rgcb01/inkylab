@@ -6,7 +6,35 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-28): libro a doble cara (ADR-0039, esquema 29).**
+**Última porción (2026-12-28): figura con el texto alrededor (ADR-0040,
+esquema 30).**
+
+Una imagen o un diagrama flota a la izquierda o a la derecha y el texto
+corre a su lado. Está en Insertar › Imágenes › Texto alrededor y en el
+Inspector (imagen y lienzo del diagrama). Si la figura no cabe en la
+hoja, un espaciador antes de ella la pasa a la siguiente junto con su
+texto. Sale igual en el PDF, en Word (tabla flotante con imagen y pie) y
+en LaTeX (`wrapfigure`).
+
+Verificado:
+- `figure-wrap.spec.ts` (6): cinta, Inspector, diagrama, paginación con
+  conteo de páginas del PDF, Word y LaTeX;
+- esquema 30 en `project.spec.ts`, con imagen y diagrama;
+- el `.docx` abierto en LibreOffice: el texto rodea la tabla flotante;
+- el `.tex` compilado con pdfLaTeX y `wrapfig` (instalado solo en el
+  contenedor de prueba);
+- capturas de la cinta, el Inspector y las hojas;
+- `cargo test` (237), `svelte-check` y ESLint sin errores;
+- suite completa: 790 pasan. Fallaron las 6 de `gallery.spec` (de
+  siempre), una intermitente de `comments.spec` (pasa sola) y tres de
+  la pestaña Diagrama: el menú «Texto alrededor» le quitaba ancho. Se
+  quitó de esa pestaña y las tres pasan. `diagram-library.spec` falló
+  una vez por dos avisos a la vez y pasa 10 de 10 sola.
+
+Siguiente sugerido: recorte de imagen; figuras flotantes también en
+circuitos, cuerpos libres y gráficas.
+
+**Porción anterior (2026-12-28): libro a doble cara (ADR-0039, esquema 29).**
 
 Disposición › Configurar página › Imprenta, y en el Inspector:
 - páginas pares e impares: márgenes espejo, medianil de 0, 5, 10 o

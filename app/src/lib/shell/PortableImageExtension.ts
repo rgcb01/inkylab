@@ -3,9 +3,10 @@ import type { DOMOutputSpec } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { isPortableImage, validImageWidth } from "./portableImage";
+import { validWrap } from "./figureWrap";
 import { createPortableImageNodeView } from "./portableImageNodeView";
 
-function readImage(element: HTMLElement, caption = "") {
+function readImage(element: HTMLElement, caption = "", wrap: string | null = null) {
   const src = element.getAttribute("src");
   return isPortableImage(src)
     ? {
@@ -13,6 +14,7 @@ function readImage(element: HTMLElement, caption = "") {
         alt: (element.getAttribute("alt") ?? "").slice(0, 300),
         width: validImageWidth(element.getAttribute("data-ink-width")),
         caption: caption.slice(0, 500),
+        wrap: validWrap(wrap),
       }
     : false;
 }
@@ -31,6 +33,8 @@ export const PortableImage = Node.create({
       alt: { default: "", rendered: false },
       width: { default: "75", rendered: false },
       caption: { default: "", rendered: false },
+      // Texto alrededor (ADR-0040): en `<figure data-ink-wrap>`.
+      wrap: { default: "none", rendered: false },
     };
   },
   parseHTML() {
@@ -40,7 +44,11 @@ export const PortableImage = Node.create({
         getAttrs: (element) => {
           const image = element.querySelector<HTMLElement>("img[data-ink-image]");
           return image
-            ? readImage(image, element.querySelector("figcaption")?.textContent ?? "")
+            ? readImage(
+                image,
+                element.querySelector("figcaption")?.textContent ?? "",
+                element.getAttribute("data-ink-wrap"),
+              )
             : false;
         },
       },
@@ -57,9 +65,10 @@ export const PortableImage = Node.create({
     const width = validImageWidth(node.attrs.width);
     const alt = String(node.attrs.alt ?? "").slice(0, 300);
     const caption = String(node.attrs.caption ?? "").slice(0, 500);
+    const wrap = validWrap(node.attrs.wrap);
     const figure: [string, Record<string, string>, ...DOMOutputSpec[]] = [
       "figure",
-      { "data-ink-figure": "" },
+      { "data-ink-figure": "", ...(wrap === "none" ? {} : { "data-ink-wrap": wrap }) },
       [
         "img",
         {

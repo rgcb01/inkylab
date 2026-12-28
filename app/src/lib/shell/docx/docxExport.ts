@@ -23,6 +23,9 @@ import {
   Paragraph,
   SectionType,
   SimpleField,
+  TableAnchorType,
+  TableBorders,
+  RelativeHorizontalPosition,
   ShadingType,
   TabStopType,
   Table,
@@ -44,6 +47,7 @@ import { base64Bytes, cssVar, domLines, domText, rasterize } from "./exportShare
 import { numberingOf, referenceLabel, type Numbered } from "../numbering";
 import { citationLabels } from "../references";
 import { listComments, type CommentInfo } from "../comments";
+import { validWrap } from "../figureWrap";
 import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
 import { sheetSizeMm, MARGIN_PRESETS } from "../pageFormat";
 import { FONT_FAMILIES, HIGHLIGHT_COLORS, TEXT_COLORS } from "../TextFormatExtension";
@@ -491,6 +495,45 @@ async function block(node: PMNode, pos: number, ctx: Ctx, opts: BlockOpts = {}):
   }
 }
 
+/** Figura con el texto alrededor (ADR-0040): imagen y pie en una tabla
+    flotante de una celda, sin bordes, a la izquierda o a la derecha del
+    margen, con 5 mm de aire hacia el texto. En línea, tal cual. */
+function wrapFigure(node: PMNode, blocks: Block[], widthPx: number): Block[] {
+  const wrap = validWrap(node.attrs.wrap);
+  if (wrap === "none" || !blocks.length) return blocks;
+  const widthTw = Math.round(widthPx * 15);
+  const gap = Math.round(5 * TWIP_PER_MM);
+  const none = { style: BorderStyle.NONE, size: 0, color: "auto" };
+  return [
+    new Table({
+      width: { size: widthTw, type: WidthType.DXA },
+      columnWidths: [widthTw],
+      borders: TableBorders.NONE,
+      float: {
+        horizontalAnchor: TableAnchorType.MARGIN,
+        relativeHorizontalPosition:
+          wrap === "left" ? RelativeHorizontalPosition.LEFT : RelativeHorizontalPosition.RIGHT,
+        verticalAnchor: TableAnchorType.TEXT,
+        absoluteVerticalPosition: 0,
+        ...(wrap === "left" ? { rightFromText: gap } : { leftFromText: gap }),
+        bottomFromText: Math.round(2 * TWIP_PER_MM),
+      },
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: widthTw, type: WidthType.DXA },
+              borders: { top: none, bottom: none, left: none, right: none },
+              margins: { top: 0, bottom: 0, left: 0, right: 0 },
+              children: blocks as (Paragraph | Table)[],
+            }),
+          ],
+        }),
+      ],
+    }),
+  ];
+}
+
 /** Caja de libro como tabla de una celda con fondo y filete, con su
     encabezado («Ejemplo 1.2  Título»). */
 async function boxTable(node: PMNode, pos: number, ctx: Ctx, content: Block[]) {
@@ -574,6 +617,7 @@ async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]
   const src = String(node.attrs.src ?? "");
   const width = (Number(node.attrs.width) || 75) / 100;
   const out: Block[] = [];
+  let shownWidth = ctx.textWidthPx * width;
   try {
     const img = new Image();
     img.src = src;
@@ -592,6 +636,7 @@ async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]
       type = "png";
     }
     const w = ctx.textWidthPx * width;
+    shownWidth = w;
     const h = (w * img.naturalHeight) / Math.max(img.naturalWidth, 1);
     out.push(
       new Paragraph({
@@ -617,13 +662,14 @@ async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]
   }
   const caption = captionParagraph(node, ctx);
   if (caption) out.push(caption);
-  return out;
+  return wrapFigure(node, out, shownWidth);
 }
 
 /** Diagrama, circuito, cuerpo libre o gráfica: el dibujo de la hoja como
     PNG nítido (tres veces su tamaño), con su pie. */
 async function drawingBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]> {
   const out: Block[] = [];
+  let shownWidth = ctx.textWidthPx;
   const dom = ctx.view.nodeDOM(pos) as HTMLElement | null;
   const svg = dom?.querySelector<SVGSVGElement>("svg");
   if (svg) {
@@ -640,6 +686,7 @@ async function drawingBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[
         h *= ctx.textWidthPx / w;
         w = ctx.textWidthPx;
       }
+      shownWidth = w;
       out.push(
         new Paragraph({
           alignment: AlignmentType.CENTER,
@@ -658,7 +705,7 @@ async function drawingBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[
   } else ctx.warnings.add("drawing");
   const caption = captionParagraph(node, ctx);
   if (caption) out.push(caption);
-  return out;
+  return wrapFigure(node, out, shownWidth);
 }
 
 // ─── Texto ────────────────────────────────────────────────────────────────

@@ -440,6 +440,41 @@
   .editor-slot :global(.ink-image-stage) {
     width: 100%;
   }
+  /* Figura con el texto alrededor (ADR-0040): flota a un lado y el texto
+     corre junto a ella. El ancho lo pone la figura (% de la columna). */
+  .editor-slot :global(.tiptap) {
+    display: flow-root;
+  }
+  .editor-slot :global(.tiptap figure[data-ink-figure][data-ink-wrap="left"]),
+  .editor-slot :global(.tiptap .diagram-block[data-ink-wrap="left"]) {
+    float: left;
+    clear: left;
+    margin: 0.25em 5mm 0.5em 0;
+  }
+  .editor-slot :global(.tiptap figure[data-ink-figure][data-ink-wrap="right"]),
+  .editor-slot :global(.tiptap .diagram-block[data-ink-wrap="right"]) {
+    float: right;
+    clear: right;
+    margin: 0.25em 0 0.5em 5mm;
+  }
+  .editor-slot :global(.tiptap figure[data-ink-wrap] .ink-image-frame) {
+    margin: 0;
+  }
+  .editor-slot :global(.tiptap .diagram-block[data-ink-wrap]) {
+    width: min(var(--diagram-width, 100%), 100%);
+    padding-left: 0;
+  }
+  /* Corte de una figura flotante: espaciador en el flujo (pagination.ts). */
+  .editor-slot :global(.tiptap .page-float-spacer) {
+    display: block;
+  }
+  /* Lo que empieza hoja o capítulo nunca queda al lado de una figura. */
+  .editor-slot :global(.tiptap > .chapter-start-marker),
+  .editor-slot :global(.tiptap > .page-start-marker),
+  .editor-slot :global(.tiptap > .page-break),
+  .editor-slot :global(.tiptap > .title-page) {
+    clear: both;
+  }
   /* Numeración (ADR-0017): el número lo calcula una decoración (variables
      --number-label y --number-caption); el pie va debajo de una figura,
      el título arriba de una tabla y el número de una ecuación a la

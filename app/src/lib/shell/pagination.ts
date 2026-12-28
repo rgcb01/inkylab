@@ -1,4 +1,5 @@
 import { documentChapters } from "./ChapterStartExtension";
+import { isFloatingFigure } from "./figureWrap";
 import { footnoteList } from "./footnote";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
@@ -164,6 +165,8 @@ export type PageBreak = {
   /** Antes de esta unidad (un capítulo) queda una hoja en blanco
       (ADR-0039): al imprimir hace falta un salto de papel más. */
   blank?: boolean;
+  /** Figura flotante (ADR-0040): el relleno va en un espaciador antes. */
+  float?: boolean;
   /** Parte interna (desde 1) de un nodo que se parte por dentro, como las
       entradas de un índice (ver `SubBreak`). Ausente: el nodo mismo. */
   sub?: number;
@@ -277,6 +280,9 @@ export type LayoutUnit = {
   keepWithNext?: boolean;
   /** Empieza un capítulo (ADR-0039: con `chaptersOnRight`, en impar). */
   chapter?: boolean;
+  /** Figura flotante (ADR-0040): su corte es un espaciador antes de ella,
+      que baja también el texto de al lado. */
+  float?: boolean;
 };
 
 export type PageLayout = { breaks: PageBreak[]; pageCount: number; sheets: SheetBox[] };
@@ -472,6 +478,7 @@ function layoutOnce(
         pad,
         startsPage,
         ...(blank ? { blank: true } : {}),
+        ...(u.float ? { float: true } : {}),
         line: u.line,
         tableHeaderPos: u.tableHeaderPos,
         sub: u.sub,
@@ -592,6 +599,7 @@ function sameBreaks(a: PageBreak[], b: PageBreak[]): boolean {
         JSON.stringify(x.col) === JSON.stringify(b[i].col) &&
         x.startsPage === b[i].startsPage &&
         !!x.blank === !!b[i].blank &&
+        !!x.float === !!b[i].float &&
         Math.abs(x.pad - b[i].pad) < EPS,
     )
   );
@@ -705,6 +713,28 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
         ),
       );
     }
+    if (b.float) {
+      // Figura con el texto alrededor (ADR-0040): un relleno dentro de la
+      // figura flotante no bajaría el texto de al lado. Un espaciador en
+      // el flujo, justo antes, baja la figura y el texto juntos: los dos
+      // pasan a la hoja siguiente, como cualquier bloque que no cabe.
+      const pad = b.pad;
+      const breaks = b.startsPage;
+      tableHeaderDecos.push(
+        Decoration.widget(
+          b.pos,
+          () => {
+            const el = document.createElement("div");
+            el.className = breaks ? "page-float-spacer page-float-break" : "page-float-spacer";
+            el.style.height = `${pad.toFixed(2)}px`;
+            el.setAttribute("aria-hidden", "true");
+            return el;
+          },
+          { side: -1, key: `page-float-${b.pos}-${pad.toFixed(2)}-${breaks}` },
+        ),
+      );
+      continue;
+    }
     const isTableContinuation = b.startsPage && b.tableHeaderPos !== undefined;
     if (!isTableContinuation) {
       const e = at(b.pos);
@@ -792,6 +822,8 @@ type Structure = {
     keepNext?: boolean;
     /** La marca de un capítulo (ADR-0039). */
     chapter?: boolean;
+    /** Figura con el texto alrededor (ADR-0040). */
+    float?: boolean;
   }[];
   /** Índice del capítulo de cada sección (en orden del documento), o
       `null` antes del primero (ADR-0039). */
@@ -908,6 +940,7 @@ function collectStructure(state: EditorState): Structure {
       columns: node.type.name === "columns" || undefined,
       keepNext: node.type.name === "heading" || undefined,
       chapter: node.type.name === "chapterStart" || undefined,
+      float: isFloatingFigure(node) || undefined,
     });
     // Después de un salto, o de la portada (sola en su hoja, ADR-0024),
     // lo que sigue empieza hoja.
@@ -1328,13 +1361,14 @@ function measureWith(
       pos: u.pos,
       top: (r.top - sc.rect.top) / sc.scale,
       height: height / sc.scale,
-      currentPad: u.tableHeaderPos !== undefined ? 0 : (pads.get(padKey(u.pos)) ?? 0),
+      currentPad: u.tableHeaderPos !== undefined || u.float ? 0 : (pads.get(padKey(u.pos)) ?? 0),
       forced: u.forced,
       sec: u.sec,
       tableHeaderPos: u.tableHeaderPos,
-      widgetPad,
+      widgetPad: u.float ? (pads.get(padKey(u.pos)) ?? 0) : widgetPad,
       keepWithNext: u.keepNext,
       chapter: u.chapter,
+      float: u.float,
     });
   }
   assignNotes(units, marks, (note, sec) => meter.height(note, textWidth(sec)));

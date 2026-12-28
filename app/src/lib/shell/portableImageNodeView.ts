@@ -4,6 +4,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { i18n, m } from "../i18n/index.svelte";
 import { isPortableImage, validImageWidth } from "./portableImage";
+import { validWrap } from "./figureWrap";
 import { requestRelayout } from "./pagination";
 
 const corners = ["nw", "ne", "sw", "se"] as const;
@@ -39,14 +40,24 @@ export function createPortableImageNodeView({
         startWidth: number;
         stageWidth: number;
         direction: number;
+        factor: number;
         original: string;
         next: string;
         moved: boolean;
       }
     | undefined;
 
+  const floating = () => validWrap(node.attrs.wrap) !== "none";
+  // En línea, el marco mide un % de la columna y va centrado. Flotante
+  // (ADR-0040), la figura entera mide ese % y el marco la llena.
   const paint = (width: string) => {
-    frame.style.width = `${width}%`;
+    if (floating()) {
+      dom.style.width = `${width}%`;
+      frame.style.width = "100%";
+    } else {
+      dom.style.width = "";
+      frame.style.width = `${width}%`;
+    }
   };
   const limitHeight = () => {
     // Limita figuras altas sin deformar el raster ni la caja de selección.
@@ -69,6 +80,9 @@ export function createPortableImageNodeView({
     }
     image.alt = String(node.attrs.alt ?? "").slice(0, 300);
     image.setAttribute("data-ink-width", width);
+    const wrap = validWrap(node.attrs.wrap);
+    if (wrap === "none") dom.removeAttribute("data-ink-wrap");
+    else dom.setAttribute("data-ink-wrap", wrap);
     caption.textContent = String(node.attrs.caption ?? "").slice(0, 500);
     caption.hidden = !caption.textContent;
     if (!drag) paint(width);
@@ -113,7 +127,15 @@ export function createPortableImageNodeView({
 
     handle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || drag) return;
-      const stageWidth = stage.getBoundingClientRect().width;
+      // Flotante, el % es de la columna (el padre), no de la figura.
+      const column = floating() ? dom.parentElement : stage;
+      const stageWidth = column
+        ? column.getBoundingClientRect().width -
+          (floating()
+            ? parseFloat(getComputedStyle(column).paddingLeft) +
+              parseFloat(getComputedStyle(column).paddingRight)
+            : 0)
+        : 0;
       if (stageWidth <= 0) return;
       event.preventDefault();
       const original = validImageWidth(node.attrs.width);
@@ -124,6 +146,8 @@ export function createPortableImageNodeView({
         startWidth: frame.getBoundingClientRect().width,
         stageWidth,
         direction: corner.endsWith("e") ? 1 : -1,
+        // Centrada, una esquina mueve los dos lados; flotante, solo uno.
+        factor: floating() ? 1 : 2,
         original,
         next: original,
         moved: false,
@@ -137,7 +161,9 @@ export function createPortableImageNodeView({
       const delta = (event.clientX - active.startX) * active.direction;
       if (!active.moved && Math.abs(delta) < 2) return;
       active.moved = true;
-      active.next = bounded(((active.startWidth + 2 * delta) / active.stageWidth) * 100);
+      active.next = bounded(
+        ((active.startWidth + active.factor * delta) / active.stageWidth) * 100,
+      );
       paint(active.next);
     });
     handle.addEventListener("pointerup", (event) => {

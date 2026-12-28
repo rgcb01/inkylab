@@ -154,6 +154,20 @@ export const es = {
     invalid: "No se pudo abrir la imagen. Usa PNG, JPEG o WebP de hasta 5 MB y 16 megapíxeles.",
   },
 
+  /** Texto alrededor de una figura (ADR-0040). */
+  figureWrap: {
+    menu: "Texto alrededor",
+    label: "Texto alrededor",
+    options: {
+      none: "En línea con el texto",
+      left: "Figura a la izquierda",
+      right: "Figura a la derecha",
+    },
+    description:
+      "La figura (imagen o diagrama) flota a un lado y el texto corre junto a ella, como en un libro",
+    needsFigure: "Selecciona una imagen o un diagrama",
+  },
+
   numbering: {
     section: "Numeración",
     figure: "Figura",

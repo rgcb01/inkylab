@@ -55,6 +55,7 @@
     type HeaderFooterSlot,
   } from "./headerFooter";
   import { commandRegistry } from "../commands/commandRegistry.svelte";
+  import { FIGURE_WRAPS } from "./figureWrap";
   import { inspectorRequest } from "./inspectorRequest.svelte";
   import type { OpenDocument } from "./workspaceState.svelte";
   import { circuitContext } from "./circuitContext.svelte";
@@ -496,6 +497,14 @@
   function toggle(id: string, value: boolean, current: boolean) {
     if (value !== current) commandRegistry.get(id)?.execute();
   }
+  // Texto alrededor (ADR-0040): lo mismo que la cinta (figure.wrap.*).
+  const figureWrap = $derived.by(() => {
+    void activeEditorState.version;
+    return FIGURE_WRAPS.find((w) => commandRegistry.get(`figure.wrap.${w}`)?.checked?.()) ?? "none";
+  });
+  const wrapOptions = $derived(
+    FIGURE_WRAPS.map((w) => ({ value: w, label: m.figureWrap.options[w] })),
+  );
   const gutterOptions = $derived(
     (Object.keys(GUTTERS) as Gutter[]).map((g) => ({ value: g, label: m.page.gutters[g] })),
   );
@@ -642,6 +651,7 @@
               onchange={(e: Event) => setImage("width", (e.target as HTMLSelectElement).value)}
             />
           </PropertyField>
+          {@render wrapField("inspector-image-wrap")}
         {:else if selection.kind === "heading"}
           <PropertyField label={m.inspector.level}>
             <NumericInput
@@ -816,6 +826,7 @@
               />
             </PropertyField>
             <p class="inspector-hint">{m.diagram.canvasHint}</p>
+            {@render wrapField("inspector-diagram-wrap")}
           {/if}
         {:else if diagramSelection.kind === "multiple"}
           <p class="inspector-hint">
@@ -1720,6 +1731,19 @@
     <p class="inspector-empty">{m.inspector.noActive}</p>
   {/if}
 </aside>
+
+{#snippet wrapField(id: string)}
+  <PropertyField label={m.figureWrap.label} for={id}>
+    <Select
+      {id}
+      compact
+      options={wrapOptions}
+      value={figureWrap}
+      onchange={(e: Event) =>
+        commandRegistry.get(`figure.wrap.${(e.target as HTMLSelectElement).value}`)?.execute()}
+    />
+  </PropertyField>
+{/snippet}
 
 <style>
   .inspector {

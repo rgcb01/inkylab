@@ -7,6 +7,7 @@ import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.sv
 import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
 import { activeEditorState } from "./activeEditorState.svelte";
 import { requestRelayout } from "./pagination";
+import { FIGURE_WRAPS, WRAPPABLE_NODES, validWrap, type FigureWrap } from "./figureWrap";
 import {
   changeAt,
   changesView,
@@ -2247,6 +2248,49 @@ function registerRibbonRefinementCommands() {
       }
     },
   });
+  // Texto alrededor (ADR-0040): la imagen seleccionada o el diagrama
+  // activo flotan a un lado.
+  const wrapTarget = (): { wrap: FigureWrap; set: (w: FigureWrap) => void } | undefined => {
+    const editor = activeEditorState.editor;
+    const selection = editor?.state.selection;
+    if (
+      editor &&
+      selection instanceof NodeSelection &&
+      WRAPPABLE_NODES.has(selection.node.type.name)
+    ) {
+      const pos = selection.from;
+      const node = selection.node;
+      return {
+        wrap: validWrap(node.attrs.wrap),
+        set: (wrap) => {
+          const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, wrap });
+          tr.setSelection(NodeSelection.create(tr.doc, pos));
+          editor.view.dispatch(tr);
+        },
+      };
+    }
+    const diagram = diagramContext.active;
+    return diagram ? { wrap: diagram.wrap, set: (w) => diagram.setWrap(w) } : undefined;
+  };
+  for (const wrap of FIGURE_WRAPS) {
+    commandRegistry.register({
+      id: `figure.wrap.${wrap}`,
+      label: () => m.figureWrap.options[wrap],
+      description: () => m.figureWrap.description,
+      icon: wrap === "none" ? "image" : wrap === "left" ? "wrapLeft" : "wrapRight",
+      isEnabled: () => !!wrapTarget(),
+      disabledReason: () => m.figureWrap.needsFigure,
+      checked: () => wrapTarget()?.wrap === wrap,
+      execute: () => {
+        const target = wrapTarget();
+        if (!target || target.wrap === wrap) return;
+        target.set(wrap);
+        const view = activeEditorState.editor?.view;
+        if (view) requestRelayout(view);
+      },
+    });
+  }
+
   for (const width of IMAGE_WIDTHS) {
     const selectedImage = () => {
       const selection = activeEditorState.editor?.state.selection;

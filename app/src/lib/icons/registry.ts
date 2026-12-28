@@ -291,6 +291,9 @@ export const iconRegistry = {
   pageSize: FrameCornersIcon,
   margins: RulerIcon,
   twoSided: FlipHorizontalIcon,
+  // Texto alrededor (ADR-0040): la figura a un lado y el texto al otro.
+  wrapLeft: SidebarSimpleIcon,
+  wrapRight: SidebarSimpleIcon,
   rowAbove: RowsPlusTopIcon,
   rowBelow: RowsPlusBottomIcon,
   columnLeft: ColumnsPlusLeftIcon,
@@ -347,4 +350,7 @@ export type IconName = keyof typeof iconRegistry;
 
 /** Iconos que representan un panel del lado derecho: se reflejan
     horizontalmente para que el dibujo apunte al lado correcto. */
-export const mirroredIcons: ReadonlySet<IconName> = new Set<IconName>(["toggleInspector"]);
+export const mirroredIcons: ReadonlySet<IconName> = new Set<IconName>([
+  "toggleInspector",
+  "wrapRight",
+]);

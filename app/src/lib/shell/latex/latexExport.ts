@@ -4,6 +4,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { m, i18n } from "../../i18n/index.svelte";
 import { numberingOf, type Numbered } from "../numbering";
 import { citationStyleOf } from "../references";
+import { validWrap } from "../figureWrap";
 import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
 import { MARGIN_PRESETS, sheetSizeMm } from "../pageFormat";
 import { TEXT_COLORS } from "../TextFormatExtension";
@@ -32,6 +33,8 @@ type Ctx = {
   hasChapters: boolean;
   usesIndex: boolean;
   usesColor: boolean;
+  /** Alguna figura con el texto alrededor (paquete wrapfig, ADR-0040). */
+  usesWrap: boolean;
   appendixStarted: boolean;
   /** Comentarios del párrafo en curso: van como `%` tras él. */
   pendingComments: Map<string, string>;
@@ -48,6 +51,7 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     hasChapters: false,
     usesIndex: false,
     usesColor: false,
+    usesWrap: false,
     appendixStarted: false,
     pendingComments: new Map(),
     warnings: new Set(),
@@ -117,6 +121,7 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     "\\usepackage[normalem]{ulem}",
     "\\usepackage{multicol}",
     ...(ctx.usesColor ? ["\\usepackage{xcolor}"] : []),
+    ...(ctx.usesWrap ? ["\\usepackage{wrapfig}"] : []),
     ...(ctx.usesIndex ? ["\\usepackage{makeidx}", "\\makeindex"] : []),
     ...(hasHf ? ["\\usepackage{fancyhdr}"] : []),
     ...(usesTotal ? ["\\usepackage{lastpage}"] : []),
@@ -604,6 +609,19 @@ async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string>
   }
   const caption = String(node.attrs.caption ?? "").trim();
   const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+  // Texto alrededor (ADR-0040): `wrapfigure`, del ancho de la figura.
+  const wrap = validWrap(node.attrs.wrap);
+  if (wrap !== "none") {
+    ctx.usesWrap = true;
+    return [
+      `\\begin{wrapfigure}{${wrap === "left" ? "l" : "r"}}{${round(widthFrac * 100) / 100}\\linewidth}`,
+      "\\centering",
+      `\\includegraphics[width=\\linewidth]{${file}}`,
+      ...(caption ? [`\\caption{${escapeText(caption)}}`] : []),
+      ...(n ? [`\\label{${label("fig", node.attrs.id)}}`] : []),
+      "\\end{wrapfigure}",
+    ].join("\n");
+  }
   return [
     "\\begin{figure}[htbp]",
     "\\centering",

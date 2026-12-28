@@ -11,6 +11,7 @@ import { diagramLibrary } from "./diagramLibrary.svelte";
 import { BUILTIN_STYLES, figureStyles } from "./figureStyles.svelte";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { IMAGE_WIDTHS } from "./portableImage";
+import { FIGURE_WRAPS } from "./figureWrap";
 import { PARAGRAPH_OPTIONS, type ParagraphAttribute } from "./ParagraphFormatExtension";
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 
@@ -281,6 +282,12 @@ export function ribbonTabs(): TabSpec[] {
               label: m.image.width,
               icon: "image",
               commands: IMAGE_WIDTHS.map((v) => `format.imageWidth.${v}`),
+            },
+            {
+              menu: "figure.wrap",
+              label: m.figureWrap.menu,
+              icon: "wrapLeft",
+              commands: FIGURE_WRAPS.map((w) => `figure.wrap.${w}`),
             },
           ],
         },
@@ -882,6 +889,7 @@ export function ribbonTabs(): TabSpec[] {
           priority: 8,
           items: [
             { command: "diagram.fitCanvas", size: "large" },
+
             {
               menu: "diagram.menu.export",
               label: m.diagram.exportImage,

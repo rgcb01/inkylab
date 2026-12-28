@@ -56,7 +56,7 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
         },
         unregisterCallback() {},
         async invoke(cmd: string, args: unknown, options?: { headers?: Record<string, string> }) {
-          if (cmd === "file_schema_version") return 29;
+          if (cmd === "file_schema_version") return 30;
           if (cmd === "validate_dataset") {
             if (fixture?.title !== "Linked-v16") return { status: "valid", cells: [] };
             const { rows } = args as { rows: string[][] };
@@ -187,7 +187,7 @@ test("crear un proyecto escribe manifest.json y notebooks/ reales; un cuaderno n
   const notebookPath = dump2.files.find((f) => f.endsWith(".engnb"));
   expect(notebookPath).toBeTruthy();
   const saved = JSON.parse(dump2.contents[notebookPath!]);
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
 
   // Cerrar el cuaderno y reabrirlo desde la lista del proyecto: el mismo
   // archivo real, no uno distinto.
@@ -259,7 +259,7 @@ for (const version of [7, 8]) {
       }, savedPath);
     await expect.poll(async () => (await readSaved()).content).toContain('data-latex="V=3"');
     const saved = await readSaved();
-    expect(saved.schemaVersion).toBe(29);
+    expect(saved.schemaVersion).toBe(30);
     const id = saved.content.match(/data-math-id="([^"]+)"/)?.[1];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     if (version === 8) expect(id).toBe(originalId);
@@ -318,7 +318,7 @@ test("esquema 8 abre sin marcas y guarda/reabre tipografía en el esquema actual
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(29);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(30);
   expect((await readSaved()).content).toContain('data-ink-font="mono"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -357,7 +357,7 @@ test("esquema 9 guarda y reabre formato de párrafo del esquema actual", async (
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(29);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(30);
   expect((await readSaved()).content).toContain('data-ink-align="center"');
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -405,7 +405,7 @@ test("esquema 10 guarda y reabre una figura con ancho libre en esquema 12", asyn
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(29);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(30);
   expect((await readSaved()).content).toContain(src);
   await clickRibbonCommand(page, "Cerrar documento", "Documento");
   await expect(page.locator(".document-tab")).toHaveCount(0);
@@ -448,7 +448,7 @@ test("perfil de documento se guarda y reabre sin modificar el HTML", async ({ pa
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(29);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(30);
   expect((await readSaved()).styleProfile).toBe("technical");
   expect((await readSaved()).styleOverrides).toEqual({ h1: { size: "24" } });
   expect((await readSaved()).content).toContain("<h1>Informe</h1>");
@@ -498,7 +498,7 @@ test("esquema 14 guarda un dataset en el esquema actual y restaura su configurac
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(29);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(30);
   const saved = await readSaved();
   const parsed = await page.evaluate((html) => {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -618,7 +618,7 @@ test("una gráfica vinculada se actualiza al editar su tabla y no conserva muest
   await expect(editor.locator(".plot-error")).toContainText("Coordenada ausente.");
 });
 
-test("esquema 15 conserva los puntos manuales al guardar en 29", async ({ page }) => {
+test("esquema 15 conserva los puntos manuales al guardar en 30", async ({ page }) => {
   const title = "Plot-v15";
   await installProjectMock(page, PROJECT_FOLDER, {
     schemaVersion: 15,
@@ -642,7 +642,7 @@ test("esquema 15 conserva los puntos manuales al guardar en 29", async ({ page }
       ).__fsDump();
       return JSON.parse(dump.contents[path]) as Fixture;
     }, savedPath);
-  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(29);
+  await expect.poll(async () => (await readSaved()).schemaVersion).toBe(30);
   expect((await readSaved()).content).toContain('data-points="1, 3"');
   expect((await readSaved()).content).not.toContain("data-dataset-id");
 });
@@ -692,7 +692,7 @@ test("esquema 17: numeración y referencias cruzadas se conservan al reabrir", a
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain(`data-table-id="${tableId}"`);
   expect(saved.content).toContain('data-caption="Propiedades"');
   expect(saved.content).toContain('data-numbered="true"');
@@ -742,7 +742,7 @@ test("esquema 18: cajas de Ejemplo y Problemas se conservan al reabrir", async (
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain(`data-box-id="${boxId}"`);
   expect(saved.content).toContain('data-textbook-box="example"');
   expect(saved.content).toContain('data-box-title="Gas ideal"');
@@ -787,7 +787,7 @@ test("esquema 19: un índice de contenido se rehace al reabrir", async ({ page }
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain('data-document-index="contents"');
   expect(saved.content).toContain('data-index-id="dddddddd-4444-4444-8444-dddddddddddd"');
   // Lo que muestra no se guarda: se rehace al abrir.
@@ -834,7 +834,7 @@ test("esquema 20: notas al pie, citas y dos columnas se conservan", async ({ pag
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain('data-footnote-id="ffffffff-5555-4555-8555-ffffffffffff"');
   // El texto plano del esquema 20 pasa a ser el contenido de la nota (21).
   expect(saved.content).toContain('<span class="footnote-body">Energía en tránsito.</span>');
@@ -881,7 +881,7 @@ test("esquema 21: una nota al pie con formato se conserva", async ({ page }) => 
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("fin.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain("<strong>Çengel</strong>");
   expect(saved.content).toContain("<sub>H</sub>");
   expect(saved.content).toContain('data-latex="\\dot{Q}"');
@@ -937,7 +937,7 @@ test("esquema 22: notas al final, autor-año y romanos se conservan", async ({ p
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Prólogo!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain('data-notes-id="nnnnnnnn-3333-4333-8333-nnnnnnnnnnnn"');
   expect(saved.content).toContain('data-citation-style="author-year"');
   expect(saved.content).toContain("data-cite-narrative");
@@ -984,7 +984,7 @@ test("esquema 23: índice alfabético, nomenclatura y glosario se conservan", as
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("temperatura.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain('data-index-term="Entalpía"');
   expect(saved.content).toContain('data-term-list="symbols"');
   expect(saved.content).toContain('data-term-list="glossary"');
@@ -1031,7 +1031,7 @@ test("esquema 24: portada, apéndice y respuestas se conservan", async ({ page }
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Tabla A-1.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain("data-title-page");
   expect(saved.content).toContain('data-chapter-appendix="true"');
   expect(saved.content).toContain('data-answer-id="eeeeeeee-2222-4222-8222-eeeeeeeeeeee"');
@@ -1073,7 +1073,7 @@ test("esquema 25: Definición y Teorema se conservan", async ({ page }) => {
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Fin.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain('data-textbook-box="definition"');
   expect(saved.content).toContain('data-box-title="entalpía"');
   expect(saved.content).toContain('data-textbook-box="theorem"');
@@ -1110,7 +1110,7 @@ test("esquema 26: los comentarios se conservan", async ({ page }) => {
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("importa.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain('data-comment-id="c0mment-1"');
   expect(saved.content).toContain('data-comment-text="¿Definir antes?"');
   expect(saved.content).toContain('data-comment-author="Ana"');
@@ -1149,7 +1149,7 @@ test("esquema 27: el control de cambios se conserva", async ({ page }) => {
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("alta.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain('data-change-id="ch-1"');
   expect(saved.content).toContain('data-change-author="Ana"');
   expect(saved.content).toContain('class="change-del"');
@@ -1185,7 +1185,7 @@ test("esquema 28: un cambio de formato se conserva con su formato de antes", asy
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("tres.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.content).toContain('class="change-fmt"');
   expect(saved.content).toContain('data-change-before="[{&quot;type&quot;:&quot;italic&quot;}]"');
 });
@@ -1233,7 +1233,7 @@ test("esquema 29: el libro a doble cara se conserva; un archivo 28 abre a una ca
     }, savedPath);
   await expect.poll(async () => (await readSaved()).content).toContain("Uno.!");
   const saved = await readSaved();
-  expect(saved.schemaVersion).toBe(29);
+  expect(saved.schemaVersion).toBe(30);
   expect(saved.headerFooter).toEqual(headerFooter);
 });
 
@@ -1260,4 +1260,49 @@ test("esquema 28 sin doble cara abre a una sola cara", async ({ page }) => {
   await expect(
     page.getByRole("menuitemcheckbox", { name: "Páginas pares e impares", exact: true }),
   ).toHaveAttribute("aria-checked", "false");
+});
+
+test("esquema 30: la figura con el texto alrededor se conserva; un archivo 29 abre en línea", async ({
+  page,
+}) => {
+  const title = "Figura-v30";
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGM0SNnCQApgIkn1qIYRpAEADFUBYJjaxWAAAAAASUVORK5CYII=";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 30,
+    id: "fixture-id",
+    title,
+    content:
+      `<figure data-ink-figure data-ink-wrap="right"><img data-ink-image data-ink-width="50" src="${png}" alt="Viga"><figcaption>Viga</figcaption></figure>` +
+      `<p>Uno.</p>` +
+      `<figure data-ink-figure><img data-ink-image data-ink-width="25" src="${png}" alt="Nudo"></figure>` +
+      `<div data-diagram data-ink-wrap="left" data-width="200" data-height="120"></div><p>Dos.</p>`,
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await page.locator(".recent-item:visible").filter({ hasText: title }).first().click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await expect(editor.locator("figure[data-ink-wrap=right]")).toHaveCount(1);
+  await expect(editor.locator("figure[data-ink-wrap=right]")).toHaveCSS("float", "right");
+  await expect(editor.locator("figure:not([data-ink-wrap])")).toHaveCSS("float", "none");
+  await expect(editor.locator(".diagram-block")).toHaveCSS("float", "left");
+  // El párrafo corre al lado de la figura: su caja (no su texto) queda debajo.
+  await editor.getByText("Uno.").click({ position: { x: 4, y: 6 } });
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  const savedPath = PROJECT_FOLDER + "\\" + title + ".engnb";
+  const readSaved = () =>
+    page.evaluate((path) => {
+      const dump = (
+        window as unknown as { __fsDump: () => { contents: Record<string, string> } }
+      ).__fsDump();
+      return JSON.parse(dump.contents[path]) as Fixture;
+    }, savedPath);
+  await expect.poll(async () => (await readSaved()).content).toContain("Uno.!");
+  const saved = await readSaved();
+  expect(saved.schemaVersion).toBe(30);
+  expect(saved.content).toContain('data-ink-wrap="right"');
+  expect(saved.content).toMatch(/data-diagram[^>]*data-ink-wrap="left"/);
+  expect(saved.content.match(/data-ink-wrap/g)).toHaveLength(2);
 });

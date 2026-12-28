@@ -188,6 +188,16 @@ Word o Affinity Publisher (`app/src/lib/shell/PageRulers.svelte`).
   - encabezado y pie propios de las páginas pares.
 - Pendiente: inicio de la numeración en otro número y texto con formato.
 
+## Figura con el texto alrededor (ADR-0040)
+
+- Una imagen o un diagrama puede ir en línea (por omisión) o flotar a la
+  izquierda o a la derecha, con 5 mm de aire hacia el texto.
+- Una imagen flotante mide su % de la columna; un diagrama, su lienzo.
+- Capítulo, página nueva, salto de página y portada nunca quedan al lado
+  de una figura.
+- Si no cabe en la hoja, la figura pasa a la siguiente junto con el
+  texto de al lado.
+
 ## Impresión y PDF (M05, implementados — versión básica)
 
 - **Imprimir** (Ctrl+P, vista Archivo, paleta): diálogo de impresión del

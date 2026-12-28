@@ -67,6 +67,12 @@
     height: 1px;
     visibility: hidden;
   }
+  /* Figura flotante que pasa a la hoja siguiente (ADR-0040): su
+     espaciador es el salto de papel y mide solo el margen superior. */
+  .editor-slot.active .tiptap .page-float-spacer.page-float-break {
+    break-before: page;
+    height: var(--page-margin) !important;
+  }
   /* Más específica que la regla de pantalla de DocumentEditor.svelte
      (.editor-slot.svelte-… .tiptap .page-start, también !important), que se
      carga después: con igual especificidad ganaba ella. */

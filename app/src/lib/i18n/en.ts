@@ -147,6 +147,19 @@ export const en: Messages = {
     invalid: "Could not open the image. Use PNG, JPEG or WebP up to 5 MB and 16 megapixels.",
   },
 
+  figureWrap: {
+    menu: "Wrap text",
+    label: "Wrap text",
+    options: {
+      none: "In line with text",
+      left: "Figure on the left",
+      right: "Figure on the right",
+    },
+    description:
+      "The figure (image or diagram) floats to one side and the text runs beside it, as in a book",
+    needsFigure: "Select an image or a diagram",
+  },
+
   numbering: {
     section: "Numbering",
     figure: "Figure",

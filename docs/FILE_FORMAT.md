@@ -26,7 +26,17 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 29, ADR-0039: libro a doble cara)
+### Esquema actual (versión 30, ADR-0040: figura con el texto alrededor)
+
+- `data-ink-wrap="left"` o `"right"` en `<figure data-ink-figure>` (imagen)
+  o en `<div data-diagram>` (diagrama): la figura flota a ese lado y el
+  texto corre junto a ella. Sin el atributo, en línea.
+
+Un archivo del esquema 29 no tiene el atributo y abre con todas sus
+figuras en línea. Una versión anterior perdería el atributo al guardar.
+Probado en `project.spec.ts` («esquema 30»).
+
+### Esquema 29 (ADR-0039: libro a doble cara)
 
 Campos nuevos de `headerFooter`, todos opcionales:
 

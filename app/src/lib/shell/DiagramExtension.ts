@@ -1,4 +1,5 @@
 import { mathElement, splitMath } from "./diagramMath";
+import { validWrap, wrapAttribute, type FigureWrap } from "./figureWrap";
 import {
   avoidingRoute,
   axisToward,
@@ -993,6 +994,14 @@ function createDiagramNodeView() {
       svg.setAttribute("viewBox", `0 0 ${size.width} ${size.height}`);
       svg.style.maxWidth = `${size.width}px`;
       stage.style.maxWidth = `${size.width}px`;
+      // Ancho de la figura flotante (ADR-0040).
+      dom.style.setProperty("--diagram-width", `${size.width}px`);
+    }
+    /** Texto alrededor (ADR-0040): el bloque flota a un lado. */
+    function applyWrap() {
+      const wrap = validWrap(node.attrs.wrap);
+      if (wrap === "none") dom.removeAttribute("data-ink-wrap");
+      else dom.setAttribute("data-ink-wrap", wrap);
     }
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", m.diagram.name);
@@ -1000,6 +1009,7 @@ function createDiagramNodeView() {
     stage.append(svg);
     dom.append(stage);
     applyCanvasSize(canvas);
+    applyWrap();
 
     /** Guarda las formas nuevas en el documento (un paso de deshacer), con
         los pegados asentados: las formas pegadas siguen a sus madres
@@ -3931,6 +3941,15 @@ function createDiagramNodeView() {
       );
     }
 
+    /** Texto alrededor del diagrama (ADR-0040). */
+    function setWrap(wrap: FigureWrap) {
+      const pos = getPos();
+      if (typeof pos !== "number" || validWrap(node.attrs.wrap) === wrap) return;
+      editor.view.dispatch(
+        editor.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, wrap }),
+      );
+    }
+
     /** Tamaño del lienzo pedido (Inspector o manijas), ajustado a la
         grilla y sin recortar nada de lo dibujado. */
     function setCanvasSize(width: number, height: number) {
@@ -4091,6 +4110,10 @@ function createDiagramNodeView() {
         return canvas;
       },
       setCanvasSize,
+      get wrap() {
+        return validWrap(node.attrs.wrap);
+      },
+      setWrap,
       get canFitCanvas() {
         return shapes.some((s) => s.kind !== "connector");
       },
@@ -4298,6 +4321,7 @@ function createDiagramNodeView() {
           canvas = storedCanvas();
           applyCanvasSize(canvas);
         }
+        applyWrap();
         if (pendingConnectFrom && !shapes.some((s) => s.id === pendingConnectFrom)) {
           pendingConnectFrom = null;
         }
@@ -4391,6 +4415,8 @@ export const Diagram = Node.create({
           Number(element.getAttribute("data-height")) || DEFAULT_CANVAS.height,
         renderHTML: (attributes: { height: number }) => ({ "data-height": attributes.height }),
       },
+      // Texto alrededor (ADR-0040); sin el atributo, en línea.
+      wrap: wrapAttribute,
       // Capas del lienzo (ADR-0035); vacío: una sola, como antes.
       layers: {
         default: "",
