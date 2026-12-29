@@ -26,7 +26,7 @@
     sheetSizeMm,
   } from "./pageFormat";
   import type { OpenDocument } from "./workspaceState.svelte";
-  import type { SheetBox } from "./pagination";
+  import type { SheetBox, SheetMarginNote } from "./pagination";
 
   /** Hojas a dibujar: las de la paginación o, antes de la primera medición,
       una con el formato del documento. */
@@ -48,6 +48,25 @@
     ];
   }
   import { effectiveZoom } from "./zoomState.svelte";
+
+  /**
+   * Coloca cada nota al margen a la altura de su ancla y, si la anterior
+   * todavía no termina, justo debajo de ella (ADR-0044): dos anclas en
+   * renglones vecinos no encima sus notas. Se mide en px de maquetación
+   * (`offsetHeight`), sin zoom.
+   */
+  const MARGIN_NOTE_GAP_PX = 2 * PX_PER_MM;
+  function stackMarginNotes(notes: SheetMarginNote[]) {
+    return (box: HTMLElement) => {
+      void notes;
+      let bottom = -Infinity;
+      for (const el of box.querySelectorAll<HTMLElement>(".page-margin-note")) {
+        const top = Math.max(Number(el.dataset.top) || 0, bottom + MARGIN_NOTE_GAP_PX);
+        el.style.top = `${top}px`;
+        bottom = top + el.offsetHeight;
+      }
+    };
+  }
 </script>
 
 <!--
@@ -101,12 +120,14 @@
   <div
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
-    style="width: {widthPx + gutter * PX_PER_MM}px; min-height: calc({last.heightsBefore + last.heightPx}px + {pages -
+    style="width: {widthPx + gutter * PX_PER_MM}px; min-height: calc({last.heightsBefore +
+      last.heightPx}px + {pages -
       1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --page-gutter: {gutter}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
-      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm - gutter}mm; --cover-height: calc({size.heightMm}mm - {2 *
-      margin.mm}mm - 8px); {styleProfileVariables(
-      doc.styleProfile,
-    )} {styleOverrideVariables(doc.styleOverrides)}"
+      baseWidthPx}px + {margin.mm}mm); --print-width: {size.widthMm -
+      gutter}mm; --cover-height: calc({size.heightMm}mm - {2 *
+      margin.mm}mm - 8px); {styleProfileVariables(doc.styleProfile)} {styleOverrideVariables(
+      doc.styleOverrides,
+    )}"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
     data-style-profile={doc.styleProfile}
     data-zoom={effectiveZoom(doc)}
@@ -143,7 +164,9 @@
           data-sheet-height={Math.round(sheet.heightPx / PX_PER_MM)}
           data-page-label={numbering.labels[i] ?? String(i + 1)}
           style="top: calc({sheet.heightsBefore}px + {i} * var(--sheet-gap)); --print-top: {printTop}px; height: {sheet.heightPx}px; width: {sheet.widthPx}px; --sheet-margin: {sheet.marginPx}px; --sheet-extra: {sheet.widthPx -
-            baseWidthPx}px; --sheet-shift: {verso ? gutter : 0}mm; --sheet-margin-left: calc({sheet.marginPx}px + {verso
+            baseWidthPx}px; --sheet-shift: {verso
+            ? gutter
+            : 0}mm; --sheet-margin-left: calc({sheet.marginPx}px + {verso
             ? 0
             : gutter}mm); --sheet-margin-right: calc({sheet.marginPx}px + {verso ? gutter : 0}mm);"
         >
@@ -179,6 +202,24 @@
                      del documento (texto escapado), no HTML del usuario. -->
                 <div class="page-footnote">
                   <sup>{note.number}</sup>
+                  <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                  {@html note.html}
+                </div>
+              {/each}
+            </div>
+          {/if}
+          <!-- Notas al margen (ADR-0044): en el margen exterior, a la altura
+               del renglón de su ancla. Las lee el lector de pantalla en el
+               ancla (aria-label); aquí son solo la versión impresa. -->
+          {#if sheet.marginNotes?.length}
+            <div
+              class="page-margin-notes"
+              class:page-margin-notes-left={verso}
+              {@attach stackMarginNotes(sheet.marginNotes)}
+            >
+              {#each sheet.marginNotes as note (note.id)}
+                <!-- note.html sale de footnoteHtml (serializado del esquema). -->
+                <div class="page-margin-note" data-top={note.top} data-note-id={note.id}>
                   <!-- eslint-disable-next-line svelte/no-at-html-tags -->
                   {@html note.html}
                 </div>
@@ -629,8 +670,10 @@
     font-weight: 600;
     margin-top: 0.35em;
   }
-  .editor-slot :global(.tiptap .document-index[data-document-index="figures"] .document-index-level-0),
-  .editor-slot :global(.tiptap .document-index[data-document-index="tables"] .document-index-level-0) {
+  .editor-slot
+    :global(.tiptap .document-index[data-document-index="figures"] .document-index-level-0),
+  .editor-slot
+    :global(.tiptap .document-index[data-document-index="tables"] .document-index-level-0) {
     font-weight: 400;
     margin-top: 0;
   }
@@ -709,6 +752,54 @@
     background: color-mix(in srgb, var(--document-accent) 14%, transparent);
   }
   .editor-slot :global(.tiptap sup.footnote-ref.ProseMirror-selectednode) {
+    outline: 1px solid var(--document-accent);
+  }
+
+  /* Notas al margen (ADR-0044): columna en el margen exterior, con 3 mm a
+     cada lado; letra de nota, tinta secundaria. `top` lo pone
+     stackMarginNotes. */
+  .editor-slot :global(.page-margin-notes) {
+    position: absolute;
+    inset: 0;
+  }
+  .editor-slot :global(.page-margin-note) {
+    position: absolute;
+    right: 3mm;
+    width: calc(var(--sheet-margin-right, var(--sheet-margin, var(--page-margin))) - 6mm);
+    box-sizing: border-box;
+    padding-left: 2mm;
+    border-left: 0.75pt solid var(--document-accent);
+    font-family: var(--font-family-document);
+    font-size: 8pt;
+    line-height: 1.3;
+    color: var(--document-text-secondary);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .editor-slot :global(.page-margin-notes-left .page-margin-note) {
+    right: auto;
+    left: 3mm;
+    width: calc(var(--sheet-margin-left, var(--sheet-margin, var(--page-margin))) - 6mm);
+    padding-left: 0;
+    padding-right: 2mm;
+    border-left: 0;
+    border-right: 0.75pt solid var(--document-accent);
+    text-align: right;
+  }
+  /* El ancla en el texto: una marca pequeña que no se imprime. */
+  .editor-slot :global(.tiptap .margin-note-ref) {
+    display: inline-block;
+    width: 0.55em;
+    height: 0.8em;
+    margin: 0 0.05em;
+    vertical-align: baseline;
+    border-right: 2px solid var(--document-accent);
+    cursor: pointer;
+  }
+  .editor-slot :global(.tiptap .margin-note-ref.margin-note-empty) {
+    background: color-mix(in srgb, var(--document-accent) 14%, transparent);
+  }
+  .editor-slot :global(.tiptap .margin-note-ref.ProseMirror-selectednode) {
     outline: 1px solid var(--document-accent);
   }
 
@@ -1844,10 +1935,12 @@
   .editor-slot :global(.diagram-stroke-thick) {
     stroke-width: 2.75;
   }
-  .editor-slot :global(.diagram-stroke-thin :is(.diagram-sym-ink, .diagram-sym-solid, .diagram-sym-dash)) {
+  .editor-slot
+    :global(.diagram-stroke-thin :is(.diagram-sym-ink, .diagram-sym-solid, .diagram-sym-dash)) {
     stroke-width: 0.9;
   }
-  .editor-slot :global(.diagram-stroke-thick :is(.diagram-sym-ink, .diagram-sym-solid, .diagram-sym-dash)) {
+  .editor-slot
+    :global(.diagram-stroke-thick :is(.diagram-sym-ink, .diagram-sym-solid, .diagram-sym-dash)) {
     stroke-width: 2.75;
   }
   .editor-slot :global(.diagram-fill-none) {

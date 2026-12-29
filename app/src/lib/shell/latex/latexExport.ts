@@ -121,7 +121,7 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     "\\usepackage[utf8]{inputenc}",
     "\\usepackage{lmodern}",
     es ? "\\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}" : "\\usepackage[english]{babel}",
-    `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,margin=${round(margin)}mm${gutter ? `,bindingoffset=${round(gutter)}mm` : ""}]{geometry}`,
+    `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,margin=${round(margin)}mm${gutter ? `,bindingoffset=${round(gutter)}mm` : ""},marginparsep=3mm,marginparwidth=${round(Math.max(margin - 6, 5))}mm]{geometry}`,
     "\\usepackage{amsmath,amssymb,amsthm}",
     "\\usepackage{graphicx}",
     "\\usepackage[normalem]{ulem}",
@@ -377,6 +377,10 @@ function inline(node: PMNode, pos: number, ctx: Ctx): string {
       return `$${mathLatex(String(node.attrs.latex ?? ""))}$`;
     case "footnote":
       return `\\footnote{${inlines(node, pos + 1, ctx)}}`;
+    // Nota al margen (ADR-0044): a doble cara, LaTeX la pone en el
+    // margen exterior.
+    case "marginNote":
+      return `\\marginpar{\\footnotesize\\raggedright ${inlines(node, pos + 1, ctx)}}`;
     case "crossRef": {
       const target = ctx.numbers.get(String(node.attrs.target ?? ""));
       if (!target) return "??";

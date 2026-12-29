@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 33;
+pub const FILE_SCHEMA_VERSION: u32 = 34;
 
 pub mod circuit;
 pub mod contract;
@@ -108,7 +108,9 @@ mod tests {
         // (`data-textbook-box="note|warning|objectives|summary"`).
         // 32 → 33 (ADR-0043): `headerFooter.pageStart`, primer número de
         // la numeración; ausente, 1.
-        assert_eq!(FILE_SCHEMA_VERSION, 33);
+        // 33 → 34 (ADR-0044): notas al margen
+        // (`span[data-margin-note-id]` con `.margin-note-body`).
+        assert_eq!(FILE_SCHEMA_VERSION, 34);
     }
 
     #[test]

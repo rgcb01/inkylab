@@ -1,6 +1,7 @@
 import { documentChapters } from "./ChapterStartExtension";
 import { isFloatingFigure } from "./figureWrap";
 import { footnoteList } from "./footnote";
+import { marginNoteList } from "./marginNote";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
@@ -141,6 +142,9 @@ export type SheetBox = {
   /** Notas al pie de esta hoja (ADR-0020): las de los números que caen en
       ella, en orden. La hoja las dibuja sobre su margen inferior. */
   footnotes: SheetFootnote[];
+  /** Notas al margen de esta hoja (ADR-0044): `top`, altura del renglón
+      de su ancla desde el borde de arriba de la hoja, en px. */
+  marginNotes?: SheetMarginNote[];
   /** Hoja en blanco antes de un capítulo que empieza en página impar
       (ADR-0039): sin texto, encabezado ni pie. */
   blank?: boolean;
@@ -148,6 +152,39 @@ export type SheetBox = {
       su número o letra y su título; `null` antes del primero. */
   chapter?: { label: string; title: string; appendix: boolean } | null;
 };
+
+/** Una nota al margen tal como la dibuja su hoja. */
+export type SheetMarginNote = { id: string; top: number; html: string };
+
+/**
+ * Pone cada nota al margen en la hoja donde cae su ancla, a la altura del
+ * renglón (ADR-0044). Se mide en el DOM ya paginado, en las mismas
+ * coordenadas que `SheetBox.top` (el editor, sin zoom).
+ */
+function placeMarginNotes(view: EditorView, sheets: SheetBox[]) {
+  for (const s of sheets) s.marginNotes = [];
+  const notes = marginNoteList(view.state.doc);
+  if (!notes.length || !sheets.length) return;
+  const sc = scaleOf(view);
+  if (!sc) return;
+  for (const n of notes) {
+    let y: number;
+    try {
+      y = (view.coordsAtPos(n.pos, 1).top - sc.rect.top) / sc.scale;
+    } catch {
+      continue;
+    }
+    let page = 0;
+    sheets.forEach((s, i) => {
+      if (s.top <= y + EPS) page = i;
+    });
+    sheets[page].marginNotes!.push({
+      id: n.id,
+      top: Math.max(0, Math.round(y - sheets[page].top)),
+      html: n.html,
+    });
+  }
+}
 
 /** Una nota al pie tal como la dibuja su hoja. */
 export type SheetFootnote = { number: number; html: string };
@@ -1451,7 +1488,8 @@ const sameSheets = (a: SheetBox[], b: SheetBox[]) =>
       Math.abs(x.widthPx - b[i].widthPx) < EPS &&
       Math.abs(x.heightPx - b[i].heightPx) < EPS &&
       Math.abs(x.marginPx - b[i].marginPx) < EPS &&
-      JSON.stringify(x.footnotes) === JSON.stringify(b[i].footnotes),
+      JSON.stringify(x.footnotes) === JSON.stringify(b[i].footnotes) &&
+      JSON.stringify(x.marginNotes ?? []) === JSON.stringify(b[i].marginNotes ?? []),
   );
 
 export const Pagination = Extension.create<PaginationOptions>({
@@ -1562,6 +1600,7 @@ export const Pagination = Extension.create<PaginationOptions>({
               s.chapter = c ? { label: c.label, title: c.title, appendix: c.appendix } : null;
             }
             sheets.forEach((s, i) => (s.cover = structure.cover && i === 0));
+            placeMarginNotes(view, sheets);
             // Tope de seguridad: si una medición no se estabiliza (no
             // debería: cada corte solo depende de lo que hay encima), se
             // deja la última y no se entra en un ciclo de cuadros.

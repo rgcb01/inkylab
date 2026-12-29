@@ -98,7 +98,7 @@ español).
 | | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; sigue en la hoja siguiente si no cabe; ADR-0020, ADR-0021) |
 | Referencias (R) | Índices (9) | Índices (menú: Contenido, Índice de figuras, Índice de tablas, Índice alfabético; ADR-0019, ADR-0023) · Marcar entrada (pone lo seleccionado en el índice alfabético; ADR-0023) |
 | | Problemas (8) | Respuesta (en el problema del cursor; se edita en el Inspector), Respuestas (bloque «Respuestas a problemas seleccionados»; uno por documento; ADR-0024) |
-| | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector, con formato y ecuaciones; ADR-0020, ADR-0021) · Notas al final (bloque «Notas» del capítulo; uno por capítulo; ADR-0022) |
+| | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector, con formato y ecuaciones; ADR-0020, ADR-0021) · Nota al margen (ancla en el texto, texto en el Inspector; en el margen exterior de la hoja; ADR-0044) · Notas al final (bloque «Notas» del capítulo; uno por capítulo; ADR-0022) |
 | | Glosario (9) | Nomenclatura, Glosario (listas que se escriben en la hoja; una de cada una; se ordenan desde el Inspector; ADR-0023) |
 | | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020) |
 | | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; ADR-0017) |

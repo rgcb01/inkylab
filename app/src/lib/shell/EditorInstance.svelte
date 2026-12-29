@@ -35,6 +35,7 @@
   import { TextbookBox } from "./textbookBox";
   import { DocumentIndex } from "./documentIndex";
   import { Footnote } from "./footnote";
+  import { MarginNote } from "./marginNote";
   import { ChapterNotes } from "./chapterNotes";
   import { TermEntry, TermList } from "./termList";
   import { IndexTerm } from "./indexTerm";
@@ -111,6 +112,7 @@
         TextbookBox,
         DocumentIndex,
         Footnote,
+        MarginNote,
         ChapterNotes,
         TermList,
         TermEntry,

@@ -126,6 +126,9 @@
   /* Marcas de pantalla que no son contenido: el rótulo del salto de
      página (se conserva su alto, que la paginación midió), selecciones y
      el hueco punteado de una ecuación vacía. */
+  .tiptap .margin-note-ref {
+    visibility: hidden;
+  }
   .page-break,
   .page-start-marker {
     visibility: hidden !important;

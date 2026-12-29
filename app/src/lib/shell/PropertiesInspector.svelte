@@ -76,7 +76,8 @@
   } from "./references";
   import { sortTermList, termListAt, type TermListKind } from "./termList";
   import { indexTermAt, removeIndexTerm, setIndexTerm } from "./indexTerm";
-  import { selectedFootnote, setFootnoteContent } from "./footnote";
+  import { replaceInlineAtomContent, selectedFootnote, setFootnoteContent } from "./footnote";
+  import { selectedMarginNote } from "./marginNote";
   import FootnoteEditor from "./FootnoteEditor.svelte";
   import { commentAt, listComments, removeComment, updateComment } from "./comments";
   import type { JSONContent } from "@tiptap/core";
@@ -203,6 +204,18 @@
           id: String(found.node.attrs.id ?? ""),
           number: found.number,
           end: found.end,
+          content: (found.node.content.toJSON() ?? []) as JSONContent[],
+        }
+      : null;
+  });
+  // Nota al margen seleccionada (ADR-0044).
+  const marginNote = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? selectedMarginNote(editor.state) : null;
+    return found
+      ? {
+          id: String(found.node.attrs.id ?? ""),
           content: (found.node.content.toJSON() ?? []) as JSONContent[],
         }
       : null;
@@ -1147,6 +1160,30 @@
         </div>
         <p class="inspector-hint">{m.footnotes.formatHint}</p>
         <p class="inspector-hint">{f.end ? m.chapterNotes.hint : m.footnotes.hint}</p>
+      </InspectorSection>
+    {/if}
+
+    {#if marginNote}
+      {@const n = marginNote}
+      <InspectorSection title={m.marginNotes.section}>
+        <div class="inspector-stacked">
+          <span class="inspector-stacked-label">{m.marginNotes.text}</span>
+          {#key n.id}
+            <FootnoteEditor
+              id="inspector-margin-note-text"
+              label={m.marginNotes.text}
+              content={n.content}
+              onchange={(content) => {
+                const editor = activeEditorState.editor;
+                const found = editor ? selectedMarginNote(editor.state) : null;
+                if (editor && found)
+                  replaceInlineAtomContent(editor.view, found.pos, found.node, content);
+              }}
+            />
+          {/key}
+        </div>
+        <p class="inspector-hint">{m.footnotes.formatHint}</p>
+        <p class="inspector-hint">{m.marginNotes.hint}</p>
       </InspectorSection>
     {/if}
 

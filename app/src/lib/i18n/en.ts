@@ -218,6 +218,16 @@ export const en: Messages = {
     formatHint: "Shortcuts: Ctrl+B, Ctrl+I, Ctrl+, (subscript), Ctrl+. (superscript).",
   },
 
+  marginNotes: {
+    insert: "Margin note",
+    description: "A short note in the outer margin, level with this line",
+    section: "Margin note",
+    text: "Note text",
+    hint: "It appears in the outer margin of the page, level with the line that holds its mark. Wide margins (Layout › Margins) give it more room.",
+    label: (text: string) => `Margin note: ${text}`,
+    unavailable: "Put the cursor in the text",
+  },
+
   indexTerm: {
     mark: "Mark entry",
     description: "Adds the selection to the alphabetical index at the end of the book",

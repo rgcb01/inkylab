@@ -6,7 +6,28 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-29): empezar la numeración de páginas en
+**Última porción (2026-12-29): notas al margen (ADR-0044, esquema 34).**
+
+Primera de cinco que pidió el usuario: notas al margen, ejercicios de
+fin de capítulo, unidades bien escritas, código con colores y
+separación con guion.
+
+Referencias › «Nota al margen»: un ancla en el texto y el texto en el
+Inspector. La hoja la dibuja en su margen exterior, a la altura del
+renglón; a doble cara, a la izquierda en las pares. Dos notas cercanas
+no se enciman. Word: marco en el margen. LaTeX: `\marginpar`.
+
+Verificado:
+- `margin-notes.spec.ts` (4 pruebas);
+- Word (XML y LibreOffice), LaTeX (pdfLaTeX) y esquema 34;
+- captura;
+- `cargo test`, `svelte-check` y ESLint sin errores;
+- suites relacionadas: 95 pasan.
+
+Pendiente (en el ADR): nota que no cabe al final de la hoja; Word a doble
+cara; importar de Word.
+
+**Porción anterior (2026-12-29): empezar la numeración de páginas en
 otro número (ADR-0043, esquema 33).**
 
 Insertar › Número de página › «Empezar la numeración en…» abre el
@@ -27,8 +48,6 @@ Verificado:
 
 Pendiente (en el ADR): a doble cara con inicio par, y en Word romanos
 más otro inicio a la vez.
-
-Siguiente sugerido: arreglar la falla de Shift+End; notas al margen.
 
 **Porción anterior (2026-12-29): cajas Nota, Advertencia, Objetivos y
 Resumen (ADR-0042, esquema 32).**

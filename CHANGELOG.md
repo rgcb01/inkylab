@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Notas al margen (ADR-0044, esquema 34): Referencias › «Nota al margen». La nota sale en el margen exterior a la altura de su renglón (a doble cara, a la izquierda en las pares) y el texto se escribe en el Inspector. Word: marco en el margen; LaTeX: `\marginpar`.
 - Empezar la numeración de páginas en otro número (ADR-0043, esquema 33): Insertar › Número de página › «Empezar la numeración en…», o «Empezar en» en el Inspector. Con el principio en romanos, el primer capítulo empieza en ese número. `{páginas}` es el número de la última hoja y los índices lo siguen. Sale igual en Word y en LaTeX.
 - Cajas Nota, Advertencia, Objetivos y Resumen (ADR-0042, esquema 32), en Insertar › Caja. No se numeran y cada una tiene título opcional. La Nota es discreta; la Advertencia va en ámbar con ⚠; Objetivos y Resumen traen una lista de viñetas. Salen en Word y en LaTeX.
 - Recorte de imagen (ADR-0041, esquema 31): Insertar › Imágenes › Recortar pone barras en los lados de la imagen; se arrastran (o se mueven con las flechas) sin cambiar la escala. El Inspector da los cuatro lados en %, y Quitar recorte vuelve a la imagen entera. Los datos originales no cambian. A Word y a LaTeX va solo la parte visible.

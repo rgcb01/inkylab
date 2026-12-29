@@ -37,6 +37,7 @@ import ChalkboardTeacherIcon from "phosphor-svelte/lib/ChalkboardTeacherIcon";
 import ExamIcon from "phosphor-svelte/lib/ExamIcon";
 import ListDashesIcon from "phosphor-svelte/lib/ListDashesIcon";
 import AsteriskIcon from "phosphor-svelte/lib/AsteriskIcon";
+import ArticleNyTimesIcon from "phosphor-svelte/lib/ArticleNyTimesIcon";
 import ArticleIcon from "phosphor-svelte/lib/ArticleIcon";
 import TagIcon from "phosphor-svelte/lib/TagIcon";
 import BookIcon from "phosphor-svelte/lib/BookIcon";
@@ -230,6 +231,7 @@ export const iconRegistry = {
   changeNext: ArrowDownIcon,
   documentIndex: ListDashesIcon,
   footnote: AsteriskIcon,
+  marginNote: ArticleNyTimesIcon,
   chapterNotes: ArticleIcon,
   indexTerm: TagIcon,
   nomenclature: SigmaIcon,

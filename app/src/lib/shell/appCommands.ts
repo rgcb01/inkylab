@@ -1916,6 +1916,27 @@ function registerRibbonRefinementCommands() {
       );
     },
   });
+  // Notas al margen (ADR-0044): como la nota al pie, el texto se escribe
+  // en el Inspector.
+  commandRegistry.register({
+    id: "insert.marginNote",
+    label: () => m.marginNotes.insert,
+    icon: "marginNote",
+    description: () => m.marginNotes.description,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertMarginNote();
+    },
+    disabledReason: () => m.marginNotes.unavailable,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      window.getSelection()?.removeAllRanges();
+      if (!editor?.commands.insertMarginNote()) return;
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>("#inspector-margin-note-text")?.focus(),
+      );
+    },
+  });
   // Índice alfabético, nomenclatura y glosario (ADR-0023).
   commandRegistry.register({
     id: "insert.indexTerm",

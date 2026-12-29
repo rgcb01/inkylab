@@ -181,7 +181,7 @@ test("a LaTeX: libro a doble cara con medianil, capítulos en impar y {capítulo
   if (process.env.INK_LATEX_BOOK_OUT)
     writeFileSync(process.env.INK_LATEX_BOOK_OUT, await zip.generateAsync({ type: "nodebuffer" }));
   expect(tex).toContain("\\documentclass[11pt,twoside,openright]{book}");
-  expect(tex).toContain("bindingoffset=10mm]{geometry}");
+  expect(tex).toContain("bindingoffset=10mm,marginparsep=3mm,");
   // Número de capítulo afuera: derecha en impares, izquierda en pares.
   expect(tex).toContain("\\fancyhead[RO]{\\leftmark}");
   expect(tex).toContain("\\fancyhead[LE]{\\leftmark}");
@@ -236,4 +236,23 @@ test("la numeración que empieza en otro número va con \\setcounter{page}", asy
     writeFileSync(process.env.INK_LATEX_START_OUT, await zip.generateAsync({ type: "nodebuffer" }));
   const tex = await zip.file("main.tex")!.async("string");
   expect(tex).toContain("\\begin{document}\n\n\\setcounter{page}{201}");
+});
+
+test("la nota al margen va como \\marginpar", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    '<p>La entalpía<span data-margin-note-id="mn1"><span class="margin-note-body">Recuerda: <em>h</em></span></span> es una función de estado.</p>',
+  );
+  const zip = await exportLatex(page);
+  if (process.env.INK_LATEX_MARGIN_OUT)
+    writeFileSync(
+      process.env.INK_LATEX_MARGIN_OUT,
+      await zip.generateAsync({ type: "nodebuffer" }),
+    );
+  const tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("La entalpía\\marginpar{\\footnotesize\\raggedright Recuerda: \\emph{h}}");
+  expect(tex).toMatch(/marginparwidth=\d+(\.\d+)?mm/);
 });

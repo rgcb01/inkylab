@@ -228,6 +228,16 @@ export const es = {
     formatHint: "Atajos: Ctrl+B, Ctrl+I, Ctrl+, (subíndice), Ctrl+. (superíndice).",
   },
 
+  marginNotes: {
+    insert: "Nota al margen",
+    description: "Una nota corta en el margen exterior, a la altura de este renglón",
+    section: "Nota al margen",
+    text: "Texto de la nota",
+    hint: "Sale en el margen exterior de la hoja, a la altura del renglón donde está su marca. Con márgenes anchos (Disposición › Márgenes) cabe más.",
+    label: (text: string) => `Nota al margen: ${text}`,
+    unavailable: "Pon el cursor en el texto",
+  },
+
   indexTerm: {
     mark: "Marcar entrada",
     description: "Pone lo seleccionado en el índice alfabético del final del libro",

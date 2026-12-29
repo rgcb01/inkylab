@@ -26,7 +26,16 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 33, ADR-0043: empezar la numeración en otro número)
+### Esquema actual (versión 34, ADR-0044: notas al margen)
+
+- Nota al margen: `<span data-margin-note-id="…"><span class="margin-note-body">texto</span></span>`
+  en el renglón. El cuerpo admite texto con formato y ecuaciones en
+  línea, como la nota al pie.
+
+Una versión anterior perdería la nota. Probado en `project.spec.ts`
+(«esquema 34»).
+
+### Esquema 33 (ADR-0043: empezar la numeración en otro número)
 
 - `headerFooter.pageStart`: entero de 1 a 9999, el primer número en
   arábigos (con romanos, el del primer capítulo). Ausente o inválido, 1.

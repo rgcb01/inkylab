@@ -596,3 +596,22 @@ test("a Word: la numeración empieza en el número pedido", async ({ page }) => 
   const xml = await zip.file("word/document.xml")!.async("string");
   expect(xml).toMatch(/<w:pgNumType w:start="201"\/>/);
 });
+
+test("a Word: la nota al margen es un párrafo en un marco antes de su párrafo", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    '<p>Antes.</p><p>La entalpía<span data-margin-note-id="mn1"><span class="margin-note-body">h = u + Pv</span></span> es una función de estado.</p>',
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  const frame = xml.indexOf("<w:framePr");
+  expect(frame).toBeGreaterThan(xml.indexOf("Antes."));
+  expect(frame).toBeLessThan(xml.indexOf("h = u + Pv"));
+  expect(xml.indexOf("h = u + Pv")).toBeLessThan(xml.indexOf("La entalpía"));
+  expect(xml).toMatch(/<w:framePr[^>]*w:hAnchor="page"/);
+  const styles = await zip.file("word/styles.xml")!.async("string");
+  expect(styles).toContain('w:styleId="MarginNote"');
+});

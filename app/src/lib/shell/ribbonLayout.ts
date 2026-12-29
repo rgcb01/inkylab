@@ -488,6 +488,7 @@ export function ribbonTabs(): TabSpec[] {
           priority: 10,
           items: [
             { command: "insert.footnote", size: "large" },
+            { command: "insert.marginNote", size: "large" },
             { command: "insert.chapterNotes", size: "large" },
           ],
         },

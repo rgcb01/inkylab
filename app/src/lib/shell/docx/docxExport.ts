@@ -8,6 +8,8 @@ import {
   ExternalHyperlink,
   Footer,
   FootnoteReferenceRun,
+  FrameAnchorType,
+  FrameWrap,
   Header,
   HeadingLevel,
   ImageRun,
@@ -89,6 +91,13 @@ type Ctx = {
   comments: Map<string, CommentInfo & { wordId: number; started: boolean; ended: boolean }>;
   footnotes: Record<number, { children: Paragraph[] }>;
   nextFootnote: number;
+  /** Notas al margen (ADR-0044) del párrafo en curso: cada una, un
+      párrafo en un marco que va justo antes de él. */
+  marginNotes: Paragraph[];
+  /** Dónde va el marco de una nota al margen, en twips desde el borde
+      izquierdo de la hoja, y su ancho. */
+  marginNoteX: number;
+  marginNoteWidth: number;
   /** Ids de Word de los cambios (ADR-0031), aparte de los comentarios. */
   changeIds: Map<string, number>;
   /** Ancho del texto, en px a 96 ppp (para imágenes). */
@@ -103,6 +112,8 @@ type Ctx = {
 
 /** Estilo de párrafo de los capítulos en Word (ADR-0039). */
 const CHAPTER_STYLE = "Chapter";
+/** Estilo de párrafo de las notas al margen (ADR-0044). */
+const MARGIN_NOTE_STYLE = "MarginNote";
 
 export type DocxResult = { bytes: Uint8Array; warnings: string[] };
 
@@ -123,6 +134,9 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     comments,
     footnotes: {},
     nextFootnote: 1,
+    marginNotes: [],
+    marginNoteX: Math.round((size.widthMm - marginMm + 3) * TWIP_PER_MM),
+    marginNoteWidth: Math.round(Math.max(marginMm - 6, 5) * TWIP_PER_MM),
     changeIds: new Map(),
     textWidthPx: (size.widthMm - 2 * marginMm) * PX_PER_MM,
     listInstance: 0,
@@ -209,6 +223,13 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
           next: "Normal",
           quickFormat: true,
           paragraph: { outlineLevel: 0 },
+        },
+        {
+          id: MARGIN_NOTE_STYLE,
+          name: "Margin Note",
+          basedOn: "Normal",
+          run: { size: 16, color: "555555" },
+          paragraph: { spacing: { before: 0, after: 0 } },
         },
       ],
     },
@@ -350,7 +371,18 @@ type BlockOpts = {
   indentTw?: number;
 };
 
+/** Un bloque con las notas al margen de su texto delante (ADR-0044). */
 async function block(node: PMNode, pos: number, ctx: Ctx, opts: BlockOpts = {}): Promise<Block[]> {
+  const out = await blockBody(node, pos, ctx, opts);
+  return ctx.marginNotes.length ? [...ctx.marginNotes.splice(0), ...out] : out;
+}
+
+async function blockBody(
+  node: PMNode,
+  pos: number,
+  ctx: Ctx,
+  opts: BlockOpts = {},
+): Promise<Block[]> {
   const type = node.type.name;
   const inner = async (o: BlockOpts = {}) => {
     const out: Block[] = [];
@@ -882,6 +914,23 @@ function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
       ctx.footnotes[id] = { children: [new Paragraph({ children: inlines(node, pos + 1, ctx) })] };
       return [new FootnoteReferenceRun(id)];
     }
+    case "marginNote":
+      // Un párrafo en un marco, en el margen derecho, a la altura del
+      // párrafo de su ancla (va justo antes de él, ver `block`).
+      ctx.marginNotes.push(
+        new Paragraph({
+          frame: {
+            type: "absolute",
+            position: { x: ctx.marginNoteX, y: 0 },
+            width: ctx.marginNoteWidth,
+            anchor: { horizontal: FrameAnchorType.PAGE, vertical: FrameAnchorType.TEXT },
+            wrap: FrameWrap.AROUND,
+          },
+          style: MARGIN_NOTE_STYLE,
+          children: inlines(node, pos + 1, ctx),
+        }),
+      );
+      return [];
     case "crossRef": {
       const target = ctx.numbers.get(String(node.attrs.target ?? ""));
       return [new TextRun({ text: target ? referenceLabel(target) : "??", ...style })];
