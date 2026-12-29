@@ -150,7 +150,8 @@
   .math-live-toggle {
     visibility: hidden !important;
   }
-  .ink-image-handle {
+  .ink-image-handle,
+  .ink-image-crop-handle {
     display: none !important;
   }
   .ink-image-frame {

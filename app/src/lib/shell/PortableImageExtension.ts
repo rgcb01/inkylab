@@ -2,7 +2,7 @@ import { Node } from "@tiptap/core";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { isPortableImage, validImageWidth } from "./portableImage";
+import { cropString, isPortableImage, parseCrop, validImageWidth } from "./portableImage";
 import { validWrap } from "./figureWrap";
 import { createPortableImageNodeView } from "./portableImageNodeView";
 
@@ -15,6 +15,7 @@ function readImage(element: HTMLElement, caption = "", wrap: string | null = nul
         width: validImageWidth(element.getAttribute("data-ink-width")),
         caption: caption.slice(0, 500),
         wrap: validWrap(wrap),
+        crop: cropString(parseCrop(element.getAttribute("data-ink-crop"))),
       }
     : false;
 }
@@ -35,6 +36,8 @@ export const PortableImage = Node.create({
       caption: { default: "", rendered: false },
       // Texto alrededor (ADR-0040): en `<figure data-ink-wrap>`.
       wrap: { default: "none", rendered: false },
+      // Recorte (ADR-0041): en `<img data-ink-crop="t r b l">`.
+      crop: { default: "", rendered: false },
     };
   },
   parseHTML() {
@@ -66,6 +69,7 @@ export const PortableImage = Node.create({
     const alt = String(node.attrs.alt ?? "").slice(0, 300);
     const caption = String(node.attrs.caption ?? "").slice(0, 500);
     const wrap = validWrap(node.attrs.wrap);
+    const crop = cropString(parseCrop(node.attrs.crop));
     const figure: [string, Record<string, string>, ...DOMOutputSpec[]] = [
       "figure",
       { "data-ink-figure": "", ...(wrap === "none" ? {} : { "data-ink-wrap": wrap }) },
@@ -74,6 +78,7 @@ export const PortableImage = Node.create({
         {
           "data-ink-image": "",
           "data-ink-width": width,
+          ...(crop ? { "data-ink-crop": crop } : {}),
           alt,
           ...(isPortableImage(node.attrs.src) ? { src: node.attrs.src } : {}),
           style: `width: ${width}%`,

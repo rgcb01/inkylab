@@ -151,6 +151,21 @@ export const es = {
     insert: "Insertar imagen local",
     width: "Ancho de imagen",
     widthOption: (value: string) => `Ancho: ${value} %`,
+    // Recorte (ADR-0041).
+    crop: "Recortar",
+    cropDescription:
+      "Recorta la imagen seleccionada: arrastra las barras de los lados (o usa las flechas). Enter o Esc termina",
+    resetCrop: "Quitar recorte",
+    resetCropDescription: "Vuelve a mostrar la imagen entera, a la misma escala",
+    needsImage: "Selecciona una imagen",
+    noCrop: "La imagen no está recortada",
+    cropHandle: (side: string) =>
+      `Recortar ${side}. Flechas para mover el borde; Enter o Esc termina.`,
+    sides: { n: "arriba", e: "a la derecha", s: "abajo", w: "a la izquierda" },
+    cropSection: "Recorte",
+    cropSides: { top: "Arriba", right: "Derecha", bottom: "Abajo", left: "Izquierda" },
+    cropHint:
+      "Lo que se quita de cada lado, en % de la imagen original. «Recortar» (Insertar › Imágenes) lo hace arrastrando.",
     invalid: "No se pudo abrir la imagen. Usa PNG, JPEG o WebP de hasta 5 MB y 16 megapíxeles.",
   },
 

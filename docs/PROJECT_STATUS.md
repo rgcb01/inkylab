@@ -6,7 +6,33 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-28): figura con el texto alrededor (ADR-0040,
+**Última porción (2026-12-29): recorte de imagen (ADR-0041, esquema 31).**
+
+Insertar › Imágenes › Recortar pone barras en los lados de la imagen:
+se arrastran, o se mueven con las flechas, sin cambiar la escala. Enter
+o Esc termina. El Inspector da los cuatro lados en %, y Quitar recorte
+vuelve a la imagen entera. La imagen original queda en el archivo. A
+Word y a LaTeX va solo la parte visible, como PNG.
+
+Corregido de paso: el portapapeles rehacía el `img` al pegar y habría
+perdido el recorte; ahora lo conserva, validado.
+
+Verificado:
+- `image-crop.spec.ts` (3):
+  - arrastre comprobado por color de la captura y por geometría;
+  - flechas, Inspector, Quitar recorte y deshacer;
+  - comandos apagados sin imagen;
+  - tamaño en píxeles del PNG en Word y en LaTeX;
+- esquema 31 en `project.spec.ts`;
+- capturas del modo Recortar, del menú y del Inspector;
+- `cargo test` (237), `svelte-check` y ESLint sin errores;
+- suite completa: 798 pasan; fallan solo las 6 de `gallery.spec` (de
+  siempre).
+
+Siguiente sugerido: cajas Nota, Advertencia, Objetivos y Resumen;
+numeración de páginas desde otro número; notas al margen.
+
+**Porción anterior (2026-12-28): figura con el texto alrededor (ADR-0040,
 esquema 30).**
 
 Una imagen o un diagrama flota a la izquierda o a la derecha y el texto
@@ -30,9 +56,6 @@ Verificado:
   la pestaña Diagrama: el menú «Texto alrededor» le quitaba ancho. Se
   quitó de esa pestaña y las tres pasan. `diagram-library.spec` falló
   una vez por dos avisos a la vez y pasa 10 de 10 sola.
-
-Siguiente sugerido: recorte de imagen; figuras flotantes también en
-circuitos, cuerpos libres y gráficas.
 
 **Porción anterior (2026-12-28): libro a doble cara (ADR-0039, esquema 29).**
 

@@ -88,7 +88,7 @@ español).
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
 | | Texto (6) | Línea horizontal, Hipervínculo |
-| | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha; vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo) |
+| | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Recortar (modo con barras en los lados, marcado mientras dura) y Quitar recorte (ADR-0041), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha; vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo) |
 | | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Principio en romanos (ADR-0022), Quitar) |

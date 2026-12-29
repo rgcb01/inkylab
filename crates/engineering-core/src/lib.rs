@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 30;
+pub const FILE_SCHEMA_VERSION: u32 = 31;
 
 pub mod circuit;
 pub mod contract;
@@ -102,7 +102,9 @@ mod tests {
         // `even`) y el campo `{capítulo}`; ausentes, una sola cara.
         // 29 → 30 (ADR-0040): figuras con el texto alrededor
         // (`data-ink-wrap` en la imagen y el diagrama); sin él, en línea.
-        assert_eq!(FILE_SCHEMA_VERSION, 30);
+        // 30 → 31 (ADR-0041): recorte de imagen (`data-ink-crop="t r b l"`
+        // en el `img`); sin él, la imagen entera.
+        assert_eq!(FILE_SCHEMA_VERSION, 31);
     }
 
     #[test]

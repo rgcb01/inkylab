@@ -144,6 +144,19 @@ export const en: Messages = {
     insert: "Insert local image",
     width: "Image width",
     widthOption: (value: string) => `Width: ${value}%`,
+    crop: "Crop",
+    cropDescription:
+      "Crop the selected image: drag the bars on its sides (or use the arrow keys). Enter or Esc finishes",
+    resetCrop: "Reset crop",
+    resetCropDescription: "Show the whole image again, at the same scale",
+    needsImage: "Select an image",
+    noCrop: "The image is not cropped",
+    cropHandle: (side: string) => `Crop ${side}. Arrow keys move the edge; Enter or Esc finishes.`,
+    sides: { n: "top", e: "right", s: "bottom", w: "left" },
+    cropSection: "Crop",
+    cropSides: { top: "Top", right: "Right", bottom: "Bottom", left: "Left" },
+    cropHint:
+      "How much is taken off each side, in % of the original image. “Crop” (Insert › Images) does it by dragging.",
     invalid: "Could not open the image. Use PNG, JPEG or WebP up to 5 MB and 16 megapixels.",
   },
 

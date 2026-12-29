@@ -26,7 +26,18 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 30, ADR-0040: figura con el texto alrededor)
+### Esquema actual (versión 31, ADR-0041: recorte de imagen)
+
+- `data-ink-crop="t r b l"` en `<img data-ink-image>`: lo que se quita de
+  arriba, derecha, abajo e izquierda, en % entero (0–90) de la imagen
+  original. `izquierda + derecha` y `arriba + abajo` no pasan de 90. El
+  `src` sigue siendo la imagen entera. Sin el atributo, la imagen entera.
+
+Un archivo del esquema 30 no tiene el atributo y abre con todas sus
+imágenes enteras. Una versión anterior perdería el recorte al guardar y
+mostraría la imagen entera. Probado en `project.spec.ts` («esquema 31»).
+
+### Esquema 30 (ADR-0040: figura con el texto alrededor)
 
 - `data-ink-wrap="left"` o `"right"` en `<figure data-ink-figure>` (imagen)
   o en `<div data-diagram>` (diagrama): la figura flota a ese lado y el

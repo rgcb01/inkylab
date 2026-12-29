@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Recorte de imagen (ADR-0041, esquema 31): Insertar › Imágenes › Recortar pone barras en los lados de la imagen; se arrastran (o se mueven con las flechas) sin cambiar la escala. El Inspector da los cuatro lados en %, y Quitar recorte vuelve a la imagen entera. Los datos originales no cambian. A Word y a LaTeX va solo la parte visible.
 - Figura con el texto alrededor (ADR-0040, esquema 30): una imagen o un diagrama flota a la izquierda o a la derecha y el texto corre a su lado. Está en Insertar › Imágenes › Texto alrededor y en el Inspector. Si la figura no cabe en la hoja, pasa a la siguiente junto con su texto. Sale igual en el PDF, en Word (tabla flotante con la imagen y su pie) y en LaTeX (`wrapfigure`).
 - Libro a doble cara (ADR-0039, esquema 29), en Disposición › Imprenta:
   - páginas pares e impares, con márgenes espejo y medianil de 5, 10 o 15 mm;

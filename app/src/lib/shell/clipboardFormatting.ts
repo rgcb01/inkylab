@@ -1,6 +1,6 @@
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 import { PARAGRAPH_OPTIONS } from "./ParagraphFormatExtension";
-import { isPortableImage, validImageWidth } from "./portableImage";
+import { cropString, isPortableImage, parseCrop, validImageWidth } from "./portableImage";
 import { safeLinkAddress } from "./linkAddress";
 
 function nearest(value: number, choices: readonly string[]): string | undefined {
@@ -98,6 +98,9 @@ export function normalizeClipboardHtml(html: string): string {
           "data-ink-width",
           validImageWidth(element.getAttribute("data-ink-width")),
         );
+        // Recorte (ADR-0041): copiar y pegar lo conserva, ya validado.
+        const crop = cropString(parseCrop(element.getAttribute("data-ink-crop")));
+        if (crop) image.setAttribute("data-ink-crop", crop);
         image.alt = alt.slice(0, 300);
         image.src = src;
         element.replaceWith(image);

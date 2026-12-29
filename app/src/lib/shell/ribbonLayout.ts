@@ -283,6 +283,8 @@ export function ribbonTabs(): TabSpec[] {
               icon: "image",
               commands: IMAGE_WIDTHS.map((v) => `format.imageWidth.${v}`),
             },
+            { command: "format.image.crop" },
+            { command: "format.image.resetCrop" },
             {
               menu: "figure.wrap",
               label: m.figureWrap.menu,

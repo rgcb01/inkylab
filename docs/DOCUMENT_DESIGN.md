@@ -198,6 +198,14 @@ Word o Affinity Publisher (`app/src/lib/shell/PageRulers.svelte`).
 - Si no cabe en la hoja, la figura pasa a la siguiente junto con el
   texto de al lado.
 
+## Recorte de imagen (ADR-0041)
+
+- Recortar (Insertar › Imágenes) pone barras en los lados; se arrastran
+  o se mueven con las flechas. Enter o Esc termina.
+- El recorte no cambia la escala: quitar un lado achica la figura.
+- La imagen original queda en el archivo; Quitar recorte la vuelve a
+  mostrar entera.
+
 ## Impresión y PDF (M05, implementados — versión básica)
 
 - **Imprimir** (Ctrl+P, vista Archivo, paleta): diálogo de impresión del

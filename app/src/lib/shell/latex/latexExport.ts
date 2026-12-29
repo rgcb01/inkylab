@@ -5,6 +5,7 @@ import { m, i18n } from "../../i18n/index.svelte";
 import { numberingOf, type Numbered } from "../numbering";
 import { citationStyleOf } from "../references";
 import { validWrap } from "../figureWrap";
+import { hasCrop, parseCrop } from "../portableImage";
 import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
 import { MARGIN_PRESETS, sheetSizeMm } from "../pageFormat";
 import { TEXT_COLORS } from "../TextFormatExtension";
@@ -574,7 +575,15 @@ async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string>
       const src = String(node.attrs.src ?? "");
       widthFrac = (Number(node.attrs.width) || 75) / 100;
       const n = ++ctx.figures;
-      if (src.startsWith("data:image/jpeg")) {
+      const crop = parseCrop(node.attrs.crop);
+      if (hasCrop(crop)) {
+        // Recorte (ADR-0041): solo la parte visible, como PNG.
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        file = `figuras/figura-${n}.png`;
+        ctx.files[file] = await rasterize(img, crop);
+      } else if (src.startsWith("data:image/jpeg")) {
         file = `figuras/figura-${n}.jpg`;
         ctx.files[file] = base64Bytes(src);
       } else if (src.startsWith("data:image/png")) {

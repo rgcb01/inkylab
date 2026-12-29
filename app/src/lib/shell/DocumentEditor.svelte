@@ -1100,6 +1100,65 @@
     right: -6px;
     cursor: nwse-resize;
   }
+  /* Recorte (ADR-0041): una ventana con la proporción de lo visible; la
+     imagen entera adentro, corrida y más grande. */
+  .editor-slot :global(.ink-image-clip.ink-image-cropped) {
+    position: relative;
+    overflow: hidden;
+  }
+  .editor-slot :global(.ink-image-clip.ink-image-cropped img[data-ink-image]) {
+    position: absolute;
+    max-width: none;
+  }
+  /* Modo «Recortar»: barras negras en el medio de cada lado (como Word);
+     las esquinas de tamaño se esconden. */
+  .editor-slot :global(.ink-image-crop-handle) {
+    display: none;
+    position: absolute;
+    padding: 0;
+    border: 1.5px solid var(--surface-document-page, #fff);
+    border-radius: 1px;
+    background: var(--document-text, #263238);
+  }
+  .editor-slot :global(.ink-image-cropping .ink-image-crop-handle) {
+    display: block;
+  }
+  .editor-slot :global(.ink-image-cropping .ink-image-handle) {
+    display: none;
+  }
+  .editor-slot :global(.ink-image-cropping .ink-image-frame) {
+    outline: 1px dashed var(--document-accent);
+  }
+  .editor-slot :global(.ink-image-crop-handle-n),
+  .editor-slot :global(.ink-image-crop-handle-s) {
+    left: calc(50% - 12px);
+    width: 24px;
+    height: 7px;
+    cursor: ns-resize;
+  }
+  .editor-slot :global(.ink-image-crop-handle-n) {
+    top: -4px;
+  }
+  .editor-slot :global(.ink-image-crop-handle-s) {
+    bottom: -4px;
+  }
+  .editor-slot :global(.ink-image-crop-handle-e),
+  .editor-slot :global(.ink-image-crop-handle-w) {
+    top: calc(50% - 12px);
+    width: 7px;
+    height: 24px;
+    cursor: ew-resize;
+  }
+  .editor-slot :global(.ink-image-crop-handle-e) {
+    right: -4px;
+  }
+  .editor-slot :global(.ink-image-crop-handle-w) {
+    left: -4px;
+  }
+  .editor-slot :global(.ink-image-crop-handle:focus-visible) {
+    outline: 2px solid var(--document-accent);
+    outline-offset: 1px;
+  }
   .editor-slot :global(.tiptap a[href]) {
     color: var(--document-accent);
     text-decoration: underline;

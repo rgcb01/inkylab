@@ -7,6 +7,7 @@ import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.sv
 import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
 import { activeEditorState } from "./activeEditorState.svelte";
 import { requestRelayout } from "./pagination";
+import { IMAGE_CROP_EVENT, imageCrop, setImageCrop } from "./imageCrop.svelte";
 import { FIGURE_WRAPS, WRAPPABLE_NODES, validWrap, type FigureWrap } from "./figureWrap";
 import {
   changeAt,
@@ -57,7 +58,14 @@ import { insertPortableImage } from "./PortableImageExtension";
 import { crossRefDialog } from "./crossRefDialogState.svelte";
 import { citationDialog } from "./citationDialogState.svelte";
 import { linkDialog } from "./linkDialogState.svelte";
-import { chooseLocalImage, IMAGE_WIDTHS, readPortableImage } from "./portableImage";
+import {
+  chooseLocalImage,
+  hasCrop,
+  IMAGE_WIDTHS,
+  NO_CROP,
+  parseCrop,
+  readPortableImage,
+} from "./portableImage";
 import {
   MARGIN_PRESETS,
   ORIENTATIONS,
@@ -2290,6 +2298,47 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+
+  // Recorte (ADR-0041).
+  const selectedPortableImage = () => {
+    const selection = activeEditorState.editor?.state.selection;
+    return selection instanceof NodeSelection && selection.node.type.name === "portableImage"
+      ? selection
+      : undefined;
+  };
+  commandRegistry.register({
+    id: "format.image.crop",
+    label: () => m.image.crop,
+    description: () => m.image.cropDescription,
+    icon: "crop",
+    isEnabled: () => !!selectedPortableImage(),
+    disabledReason: () => m.image.needsImage,
+    checked: () => imageCrop.active,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      const selection = selectedPortableImage();
+      if (!editor || !selection) return;
+      editor.view.nodeDOM(selection.from)?.dispatchEvent(new CustomEvent(IMAGE_CROP_EVENT));
+    },
+  });
+  commandRegistry.register({
+    id: "format.image.resetCrop",
+    label: () => m.image.resetCrop,
+    description: () => m.image.resetCropDescription,
+    icon: "cropReset",
+    isEnabled: () => {
+      const selection = selectedPortableImage();
+      return !!selection && hasCrop(parseCrop(selection.node.attrs.crop));
+    },
+    disabledReason: () => (selectedPortableImage() ? m.image.noCrop : m.image.needsImage),
+    execute: () => {
+      const editor = activeEditorState.editor;
+      const selection = selectedPortableImage();
+      if (!editor || !selection) return;
+      setImageCrop(editor.view, selection.from, NO_CROP);
+      editor.view.focus();
+    },
+  });
 
   for (const width of IMAGE_WIDTHS) {
     const selectedImage = () => {

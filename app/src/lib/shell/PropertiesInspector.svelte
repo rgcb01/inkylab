@@ -1,7 +1,8 @@
 <script lang="ts">
   import { m } from "$lib/i18n/index.svelte";
   import { NodeSelection } from "@tiptap/pm/state";
-  import { IMAGE_WIDTHS, validImageWidth } from "./portableImage";
+  import { IMAGE_WIDTHS, parseCrop, validImageWidth } from "./portableImage";
+  import { setImageCrop } from "./imageCrop.svelte";
   import { STYLE_PROFILES, isStyleProfile } from "./documentStyles";
   import DocumentStyleEditor from "./DocumentStyleEditor.svelte";
   import DatasetPreview from "./DatasetPreview.svelte";
@@ -407,6 +408,19 @@
       .sort((a, b) => Number(a) - Number(b))
       .map((value) => ({ value, label: `${value}%` }));
   });
+  // Recorte (ADR-0041): un lado a la vez, con el ancho ajustado.
+  const CROP_SIDES = ["top", "right", "bottom", "left"] as const;
+  function setCropSide(side: (typeof CROP_SIDES)[number], value: number) {
+    const editor = activeEditorState.editor;
+    const current = selection;
+    if (!editor || current?.kind !== "portableImage") return;
+    const node = editor.state.doc.nodeAt(current.pos);
+    if (node?.type.name !== "portableImage") return;
+    setImageCrop(editor.view, current.pos, {
+      ...parseCrop(node.attrs.crop),
+      [side]: Number(value) || 0,
+    });
+  }
   function setImage(key: "alt" | "caption" | "width", value: string) {
     const editor = activeEditorState.editor;
     const current = selection;
@@ -652,6 +666,22 @@
             />
           </PropertyField>
           {@render wrapField("inspector-image-wrap")}
+          <p class="inspector-subhead">{m.image.cropSection}</p>
+          {@const crop = parseCrop(selection.crop)}
+          {#each CROP_SIDES as side (side)}
+            <PropertyField label={m.image.cropSides[side]} for={`inspector-image-crop-${side}`}>
+              <NumericInput
+                id={`inspector-image-crop-${side}`}
+                compact
+                min={0}
+                max={90}
+                unit="%"
+                ariaLabel={`${m.image.cropSection}: ${m.image.cropSides[side]}`}
+                bind:value={() => crop[side], (v) => setCropSide(side, v)}
+              />
+            </PropertyField>
+          {/each}
+          <p class="inspector-hint">{m.image.cropHint}</p>
         {:else if selection.kind === "heading"}
           <PropertyField label={m.inspector.level}>
             <NumericInput

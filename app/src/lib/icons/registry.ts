@@ -152,6 +152,8 @@ import TextTSlashIcon from "phosphor-svelte/lib/TextTSlashIcon";
 import SelectionAllIcon from "phosphor-svelte/lib/SelectionAllIcon";
 import MinusIcon from "phosphor-svelte/lib/MinusIcon";
 import FrameCornersIcon from "phosphor-svelte/lib/FrameCornersIcon";
+import CropIcon from "phosphor-svelte/lib/CropIcon";
+import CornersOutIcon from "phosphor-svelte/lib/CornersOutIcon";
 import RulerIcon from "phosphor-svelte/lib/RulerIcon";
 import LayoutIcon from "phosphor-svelte/lib/LayoutIcon";
 import HashIcon from "phosphor-svelte/lib/HashIcon";
@@ -294,6 +296,9 @@ export const iconRegistry = {
   // Texto alrededor (ADR-0040): la figura a un lado y el texto al otro.
   wrapLeft: SidebarSimpleIcon,
   wrapRight: SidebarSimpleIcon,
+  // Recorte de imagen (ADR-0041).
+  crop: CropIcon,
+  cropReset: CornersOutIcon,
   rowAbove: RowsPlusTopIcon,
   rowBelow: RowsPlusBottomIcon,
   columnLeft: ColumnsPlusLeftIcon,

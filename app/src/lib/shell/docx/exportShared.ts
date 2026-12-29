@@ -1,3 +1,4 @@
+import { NO_CROP, type ImageCrop } from "../portableImage";
 /**
  * Lo que comparten los exportadores (Word, ADR-0028; LaTeX, ADR-0030):
  * el texto de lo que la hoja arma al dibujar (con los rótulos que pone
@@ -63,13 +64,19 @@ export function base64Bytes(dataUrl: string): Uint8Array {
   return out;
 }
 
-export async function rasterize(img: HTMLImageElement): Promise<Uint8Array> {
+/** PNG de la imagen; con `crop` (ADR-0041), solo la parte visible. */
+export async function rasterize(img: HTMLImageElement, crop?: ImageCrop): Promise<Uint8Array> {
   const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
+  const c0 = crop ?? NO_CROP;
+  const sx = Math.round((img.naturalWidth * c0.left) / 100);
+  const sy = Math.round((img.naturalHeight * c0.top) / 100);
+  const sw = Math.max(1, Math.round((img.naturalWidth * (100 - c0.left - c0.right)) / 100));
+  const sh = Math.max(1, Math.round((img.naturalHeight * (100 - c0.top - c0.bottom)) / 100));
+  canvas.width = sw;
+  canvas.height = sh;
   const c = canvas.getContext("2d");
   if (!c) throw new Error("sin lienzo");
-  c.drawImage(img, 0, 0);
+  c.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
   if (!blob) throw new Error("sin PNG");
   return new Uint8Array(await blob.arrayBuffer());

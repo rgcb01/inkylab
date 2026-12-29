@@ -48,6 +48,7 @@ import { numberingOf, referenceLabel, type Numbered } from "../numbering";
 import { citationLabels } from "../references";
 import { listComments, type CommentInfo } from "../comments";
 import { validWrap } from "../figureWrap";
+import { cropVisible, hasCrop, parseCrop } from "../portableImage";
 import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
 import { sheetSizeMm, MARGIN_PRESETS } from "../pageFormat";
 import { FONT_FAMILIES, HIGHLIGHT_COLORS, TEXT_COLORS } from "../TextFormatExtension";
@@ -624,7 +625,13 @@ async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]
     await img.decode();
     let data: Uint8Array;
     let type: "png" | "jpg";
-    if (src.startsWith("data:image/jpeg")) {
+    // Recorte (ADR-0041): solo la parte visible, como PNG.
+    const crop = parseCrop(node.attrs.crop);
+    const visible = cropVisible(crop);
+    if (hasCrop(crop)) {
+      data = await rasterize(img, crop);
+      type = "png";
+    } else if (src.startsWith("data:image/jpeg")) {
       data = base64Bytes(src);
       type = "jpg";
     } else if (src.startsWith("data:image/png")) {
@@ -637,7 +644,7 @@ async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]
     }
     const w = ctx.textWidthPx * width;
     shownWidth = w;
-    const h = (w * img.naturalHeight) / Math.max(img.naturalWidth, 1);
+    const h = (w * img.naturalHeight * visible.y) / Math.max(img.naturalWidth * visible.x, 1);
     out.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
