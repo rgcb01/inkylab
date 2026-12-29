@@ -41,7 +41,9 @@ Verificado:
 - renders en LibreOffice;
 - esquema 38;
 - capturas de la app;
-- `cargo test` (265), `svelte-check` y ESLint sin errores.
+- `cargo test` (265), `svelte-check` y ESLint sin errores;
+- suite completa: 872 pasan; fallan solo las 6 capturas de
+  `gallery.spec`, ya conocidas (no hay imágenes de referencia de Linux).
 
 Pendiente:
 - un número por renglón en ecuaciones alineadas (`align`);
