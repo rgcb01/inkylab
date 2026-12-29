@@ -72,6 +72,7 @@ export async function saveUserTemplate(
       styleProfile: doc.styleProfile,
       styleOverrides: normalizeStyleOverrides(doc.styleOverrides),
       hyphenation: doc.hyphenation,
+      sectionNumbers: doc.sectionNumbers,
       watermark: doc.watermark,
       lineNumbers: doc.lineNumbers,
     },
@@ -100,6 +101,7 @@ export function createFromUserTemplate(template: UserTemplate): OpenDocument {
     styleProfile: fields.styleProfile,
     styleOverrides: fields.styleOverrides,
     hyphenation: fields.hyphenation,
+    sectionNumbers: fields.sectionNumbers,
     watermark: fields.watermark,
     lineNumbers: fields.lineNumbers,
   });

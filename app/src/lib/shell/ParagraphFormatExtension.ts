@@ -7,6 +7,9 @@ export const PARAGRAPH_OPTIONS = {
   inkLineHeight: ["1", "1.15", "1.5", "2"],
   inkIndent: ["0", "6", "12", "18"],
   inkFirstLine: ["0", "5", "10", "15"],
+  // Espacio antes y después del párrafo, en pt (ADR-0057).
+  inkSpaceBefore: ["0", "6", "12", "18", "24"],
+  inkSpaceAfter: ["0", "6", "12", "18", "24"],
 } as const;
 
 export type ParagraphAttribute = keyof typeof PARAGRAPH_OPTIONS;
@@ -17,6 +20,8 @@ const htmlNames: Record<ParagraphAttribute, string> = {
   inkLineHeight: "data-ink-line-height",
   inkIndent: "data-ink-indent",
   inkFirstLine: "data-ink-first-line",
+  inkSpaceBefore: "data-ink-space-before",
+  inkSpaceAfter: "data-ink-space-after",
 };
 
 function valid(key: ParagraphAttribute, value: unknown): value is string {
@@ -33,6 +38,10 @@ function css(key: ParagraphAttribute, value: string): string {
       return `padding-inline-start: ${value}mm`;
     case "inkFirstLine":
       return `text-indent: ${value}mm`;
+    case "inkSpaceBefore":
+      return `margin-top: ${value}pt`;
+    case "inkSpaceAfter":
+      return `margin-bottom: ${value}pt`;
   }
 }
 
@@ -60,6 +69,19 @@ export const ParagraphFormat = Extension.create({
             },
           ]),
         ),
+      },
+      {
+        // Conservar con el siguiente (ADR-0057): la paginación no deja este
+        // párrafo al pie de una hoja separado del que lo sigue.
+        types: targets,
+        attributes: {
+          inkKeepNext: {
+            default: false,
+            parseHTML: (element: HTMLElement) => element.hasAttribute("data-ink-keep-next"),
+            renderHTML: (attrs: Record<string, unknown>) =>
+              attrs.inkKeepNext === true ? { "data-ink-keep-next": "" } : {},
+          },
+        },
       },
     ];
   },
@@ -113,4 +135,6 @@ export const DEFAULT_PARAGRAPH_FORMAT = {
   inkLineHeight: null,
   inkIndent: null,
   inkFirstLine: null,
+  inkSpaceBefore: null,
+  inkSpaceAfter: null,
 } as const;

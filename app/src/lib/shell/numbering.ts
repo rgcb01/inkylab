@@ -19,7 +19,11 @@ import { idAttribute, uniqueIdPlugin } from "./uniqueIds";
  * cruzada, el id del bloque al que apunta.
  */
 
-export type NumberKind = "figure" | "table" | "equation" | "example" | "definition" | "theorem";
+export type NumberKind =
+  "figure" | "table" | "equation" | "example" | "definition" | "theorem" | "section";
+
+/** Títulos que se numeran (ADR-0054): Título 1 a 3, fuera de cajas y portada. */
+const SECTION_PARENTS = new Set(["doc", "columns"]);
 
 /** Cajas que se numeran y se citan (ADR-0018, ADR-0026); la de Problemas no. */
 const NUMBERED_BOXES = ["example", "definition", "theorem"] as const;
@@ -37,8 +41,13 @@ export type Numbered = {
   caption: string;
 };
 
-/** Número de cada bloque numerado, por id, en orden del documento. */
-export function computeNumbering(doc: PMNode): Map<string, Numbered> {
+/** Número de cada bloque numerado, por id, en orden del documento. Con
+    `sections`, también los títulos (ADR-0054): «3.1», «3.1.2»; sin
+    capítulos, «1», «1.1». */
+export function computeNumbering(
+  doc: PMNode,
+  opts: { sections?: boolean } = {},
+): Map<string, Numbered> {
   const out = new Map<string, Numbered>();
   // Número de cada capítulo: "3", o "A" en un apéndice (ADR-0024).
   const labels = documentChapters(doc).map((c) => c.label);
@@ -50,16 +59,42 @@ export function computeNumbering(doc: PMNode): Map<string, Numbered> {
     example: 0,
     definition: 0,
     theorem: 0,
+    section: 0,
   };
+  // Título 1, 2 y 3 en curso (ADR-0054).
+  const levels = [0, 0, 0];
   const next = (kind: NumberKind) => {
     counters[kind] += 1;
     return chapter > 0 ? `${labels[chapter - 1]}.${counters[kind]}` : String(counters[kind]);
   };
-  doc.descendants((node, pos) => {
+  doc.descendants((node, pos, parent) => {
     const type = node.type.name;
     if (type === "chapterStart") {
       chapter += 1;
       for (const k of Object.keys(counters) as NumberKind[]) counters[k] = 0;
+      levels.fill(0);
+      return false;
+    }
+    if (type === "heading") {
+      const level = Number(node.attrs.level ?? 1);
+      const id = node.attrs.id as string | null | undefined;
+      if (
+        opts.sections &&
+        id &&
+        level >= 1 &&
+        level <= 3 &&
+        SECTION_PARENTS.has(parent?.type.name ?? "")
+      ) {
+        levels[level - 1] += 1;
+        levels.fill(0, level);
+        const own = levels.slice(0, level).join(".");
+        out.set(id, {
+          kind: "section",
+          number: chapter > 0 ? `${labels[chapter - 1]}.${own}` : own,
+          pos,
+          caption: node.textContent.trim(),
+        });
+      }
       return false;
     }
     const id = node.attrs.id as string | null | undefined;
@@ -111,6 +146,7 @@ export function referenceLabel(n: Pick<Numbered, "kind" | "number">): string {
     example: m.numbering.example,
     definition: m.numbering.definition,
     theorem: m.numbering.theorem,
+    section: m.numbering.sectionWord,
   }[n.kind];
   return `${word} ${n.number}`;
 }
@@ -132,6 +168,17 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
   for (const n of numbers.values()) {
     const node = state.doc.nodeAt(n.pos);
     if (!node || isNumberedBox(n.kind)) continue;
+    if (n.kind === "section") {
+      // «3.1» delante del título (ADR-0054), como en LaTeX.
+      decos.push(
+        Decoration.node(n.pos, n.pos + node.nodeSize, {
+          class: "numbered-heading",
+          style: `--heading-number: ${cssString(n.number)}`,
+          "data-section-number": n.number,
+        }),
+      );
+      continue;
+    }
     const label = referenceLabel(n);
     decos.push(
       Decoration.node(n.pos, n.pos + node.nodeSize, {
@@ -200,8 +247,13 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
 }
 
 /** Atributos de numeración en los bloques que ya existen. */
-export const Numbering = Extension.create({
+export const Numbering = Extension.create<{ sectionNumbers: () => boolean }>({
   name: "numbering",
+  addOptions() {
+    // Títulos numerados (ADR-0054): un campo del documento, fuera del
+    // árbol; al cambiarlo, el editor despacha `numberingKey` "refresh".
+    return { sectionNumbers: () => false };
+  },
   addGlobalAttributes() {
     return [
       {
@@ -218,6 +270,8 @@ export const Numbering = Extension.create({
       },
       { types: ["table"], attributes: { id: idAttribute("table-id") } },
       { types: ["portableImage"], attributes: { id: idAttribute("image-id") } },
+      // Títulos con id, para citarlos (ADR-0054).
+      { types: ["heading"], attributes: { id: idAttribute("heading-id") } },
       {
         types: ["mathBlock"],
         attributes: {
@@ -235,11 +289,16 @@ export const Numbering = Extension.create({
     return [
       uniqueIdPlugin("table"),
       uniqueIdPlugin("portableImage"),
+      uniqueIdPlugin("heading"),
       new Plugin<Map<string, Numbered>>({
         key: numberingKey,
         state: {
-          init: (_config, state) => computeNumbering(state.doc),
-          apply: (tr, value, _old, state) => (tr.docChanged ? computeNumbering(state.doc) : value),
+          init: (_config, state) =>
+            computeNumbering(state.doc, { sections: this.options.sectionNumbers() }),
+          apply: (tr, value, _old, state) =>
+            tr.docChanged || tr.getMeta(numberingKey) === "refresh"
+              ? computeNumbering(state.doc, { sections: this.options.sectionNumbers() })
+              : value,
         },
         props: {
           decorations: (state) => decorations(state, numberingOf(state)),

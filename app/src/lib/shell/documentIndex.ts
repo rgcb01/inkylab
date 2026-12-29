@@ -44,6 +44,7 @@ export function indexEntries(state: EditorState, kind: IndexKind): IndexEntry[] 
   if (kind === "contents") {
     const chapters = documentChapters(state.doc);
     let chapter = 0;
+    const numbers = numberingOf(state);
     state.doc.descendants((node: PMNode, pos: number) => {
       if (node.type.name === "chapterStart") {
         const c = chapters[chapter++];
@@ -59,7 +60,10 @@ export function indexEntries(state: EditorState, kind: IndexKind): IndexEntry[] 
       if (node.type.name === "heading") {
         const text = node.textContent.trim();
         const level = Number(node.attrs.level ?? 1);
-        if (text && level <= 3) out.push({ pos, level, label: "", text });
+        // Con títulos numerados (ADR-0054), su número: «3.1».
+        const n = numbers.get(String(node.attrs.id ?? ""));
+        const label = n?.kind === "section" ? n.number : "";
+        if (text && level <= 3) out.push({ pos, level, label, text });
         return false;
       }
       return node.type.name === "textbookBox" || node.type.name === "titlePage" ? false : true;

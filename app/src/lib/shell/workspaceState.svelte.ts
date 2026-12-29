@@ -64,6 +64,8 @@ export type OpenDocument = {
   /** Separación de palabras con guion al final del renglón (ADR-0048,
       esquema 35). */
   hyphenation: boolean;
+  /** Títulos numerados: 3.1, 3.1.2 (ADR-0054, esquema 38). */
+  sectionNumbers: boolean;
   /** Marca de agua en cada hoja (ADR-0050, esquema 37). "" → ninguna. */
   watermark: string;
   /** Números de renglón en el margen (ADR-0051, esquema 37). */
@@ -125,6 +127,7 @@ function createWorkspaceState() {
       styleProfile?: StyleProfile;
       styleOverrides?: DocumentStyleOverrides;
       hyphenation?: boolean;
+      sectionNumbers?: boolean;
       watermark?: string;
       lineNumbers?: LineNumbering;
       pageSize?: PageSize;
@@ -144,6 +147,7 @@ function createWorkspaceState() {
       styleProfile: options.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(options.styleOverrides),
       hyphenation: options.hyphenation === true,
+      sectionNumbers: options.sectionNumbers === true,
       watermark: validWatermark(options.watermark),
       lineNumbers: validLineNumbering(options.lineNumbers),
       revision: 0,
@@ -165,6 +169,7 @@ function createWorkspaceState() {
     styleProfile?: StyleProfile;
     styleOverrides?: DocumentStyleOverrides;
     hyphenation?: boolean;
+    sectionNumbers?: boolean;
     watermark?: string;
     lineNumbers?: LineNumbering;
   }): OpenDocument {
@@ -186,6 +191,7 @@ function createWorkspaceState() {
       styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(data.styleOverrides),
       hyphenation: data.hyphenation === true,
+      sectionNumbers: data.sectionNumbers === true,
       watermark: validWatermark(data.watermark),
       lineNumbers: validLineNumbering(data.lineNumbers),
       revision: 0,
@@ -217,6 +223,7 @@ function createWorkspaceState() {
     styleProfile?: StyleProfile;
     styleOverrides?: DocumentStyleOverrides;
     hyphenation?: boolean;
+    sectionNumbers?: boolean;
     watermark?: string;
     lineNumbers?: LineNumbering;
   }): OpenDocument {
@@ -232,6 +239,7 @@ function createWorkspaceState() {
       styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(data.styleOverrides),
       hyphenation: data.hyphenation === true,
+      sectionNumbers: data.sectionNumbers === true,
       watermark: validWatermark(data.watermark),
       lineNumbers: validLineNumbering(data.lineNumbers),
       revision: 0,

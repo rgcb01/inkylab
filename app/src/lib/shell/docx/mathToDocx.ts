@@ -8,6 +8,8 @@ import {
   MathSum,
   MathIntegral,
   MathSuperScript,
+  XmlComponent,
+  createMathBase,
   type MathComponent,
 } from "docx";
 import { MathAccent, type MathAccentName } from "docx/math";
@@ -24,11 +26,27 @@ import { MathAccent, type MathAccentName } from "docx/math";
  */
 export function mathMlToDocx(mathml: string): MathComponent[] {
   const doc = new DOMParser().parseFromString(
-    `<math xmlns="http://www.w3.org/1998/Math/MathML">${mathml}</math>`,
+    `<math xmlns="http://www.w3.org/1998/Math/MathML">${namedEntitiesToChars(mathml)}</math>`,
     "application/xml",
   );
   if (doc.querySelector("parsererror")) return [new MathRun(textOf(doc.documentElement))];
   return convertChildren(doc.documentElement);
+}
+
+/**
+ * MathLive escribe entidades de HTML con nombre (`&nbsp;` para `\ `) que
+ * el analizador de XML no conoce: la ecuación entera fallaba y llegaba a
+ * Word como texto del error. Se pasan a su carácter (las cinco de XML se
+ * quedan como están).
+ */
+function namedEntitiesToChars(mathml: string): string {
+  const decoder = document.createElement("textarea");
+  return mathml.replace(/&([A-Za-z][A-Za-z0-9]*);/g, (whole, name: string) => {
+    if (["amp", "lt", "gt", "quot", "apos"].includes(name)) return whole;
+    decoder.innerHTML = whole;
+    const ch = decoder.value;
+    return ch === whole ? "" : `&#${ch.codePointAt(0)};`;
+  });
 }
 
 /** Texto de un elemento, sin los caracteres invisibles de MathML
@@ -178,6 +196,20 @@ function convert(el: Element | undefined): MathComponent[] {
     case "semantics":
       return convert(kids[0]);
     case "mtable": {
+      // Ecuación alineada (ADR-0056, `aligned`: columnas derecha/izquierda):
+      // arreglo de ecuaciones de Word, cada renglón con «&» como punto de
+      // alineación, igual que en LaTeX.
+      if (/^right left\b/.test(el.getAttribute("columnalign") ?? ""))
+        return [
+          new MathEquationArray(
+            kids.map((row) =>
+              Array.from(row.children).flatMap((cell, j) => [
+                ...(j > 0 ? [new MathRun("&")] : []),
+                ...convertChildren(cell),
+              ]),
+            ),
+          ),
+        ];
       // Sin matriz en la librería: renglones separados por «;», como la
       // forma lineal de Word.
       const rows = kids.map((row) =>
@@ -189,5 +221,13 @@ function convert(el: Element | undefined): MathComponent[] {
     }
     default:
       return convertChildren(el);
+  }
+}
+
+/** `m:eqArr` de OMML: un `m:e` por renglón (la librería no trae la clase). */
+class MathEquationArray extends XmlComponent {
+  constructor(rows: MathComponent[][]) {
+    super("m:eqArr");
+    for (const children of rows) this.root.push(createMathBase({ children }));
   }
 }

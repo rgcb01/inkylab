@@ -1523,6 +1523,12 @@
     margin-top: var(--ink-style-h3-before, 1.2em);
     margin-bottom: var(--ink-style-h3-after, 0.5em);
   }
+  /* Títulos numerados (ADR-0054): «3.1  Primera ley», como en LaTeX. */
+  .editor-slot :global(.tiptap .numbered-heading::before) {
+    content: var(--heading-number);
+    margin-right: 0.8em;
+    font-variant-numeric: tabular-nums;
+  }
   .editor-slot :global(.tiptap blockquote) {
     margin: 0 0 1em 0;
     padding-left: var(--space-4);
@@ -1557,15 +1563,18 @@
   .editor-slot :global(.tiptap td) {
     border: none;
     border-bottom: 1px solid var(--document-rule);
-    border-left: 1px solid transparent;
     padding: var(--space-1) var(--space-3);
     text-align: left;
     vertical-align: top;
     position: relative;
   }
-  .editor-slot :global(.tiptap table:hover td),
-  .editor-slot :global(.tiptap table:hover th) {
-    border-left-color: var(--document-rule);
+  /* Guía de columnas al pasar el ratón: sombra, no borde (un borde,
+     aun transparente, cortaba las reglas en cada unión). */
+  .editor-slot :global(.tiptap table:hover td + td),
+  .editor-slot :global(.tiptap table:hover th + th),
+  .editor-slot :global(.tiptap table:hover td + th),
+  .editor-slot :global(.tiptap table:hover th + td) {
+    box-shadow: inset 1px 0 0 var(--document-rule);
   }
   .editor-slot :global(.tiptap th) {
     font-weight: 600;
@@ -1574,6 +1583,44 @@
   .editor-slot :global(.tiptap th p),
   .editor-slot :global(.tiptap td p) {
     margin: 0;
+  }
+  /* Estilos de tabla (ADR-0055). Cuadrícula: todas las líneas. */
+  .editor-slot :global(.tiptap table[data-table-style="grid"]) {
+    border: 1px solid var(--document-text);
+  }
+  .editor-slot :global(.tiptap table[data-table-style="grid"] td),
+  .editor-slot :global(.tiptap table[data-table-style="grid"] th) {
+    border: 1px solid var(--document-text);
+  }
+  /* De libro (booktabs): arriba, bajo los títulos y abajo; nada más. */
+  .editor-slot :global(.tiptap table[data-table-style="book"]) {
+    border-top: 1.5px solid var(--document-text);
+    border-bottom: 1.5px solid var(--document-text);
+  }
+  .editor-slot :global(.tiptap table[data-table-style="book"] td) {
+    border-bottom: none;
+  }
+  .editor-slot :global(.tiptap table[data-table-style="book"] th) {
+    border-bottom: 0.75px solid var(--document-text);
+  }
+  /* La de libro no lleva guía de columnas ni al pasar el ratón. */
+  .editor-slot :global(.tiptap table[data-table-style="book"]:hover td),
+  .editor-slot :global(.tiptap table[data-table-style="book"]:hover th) {
+    box-shadow: none;
+  }
+  /* Sombreado de celda: tonos fijos de papel, también en tema oscuro (la
+     hoja es blanca en los dos). */
+  .editor-slot :global(.tiptap [data-cell-bg="gray"]) {
+    background: #ecebe7;
+  }
+  .editor-slot :global(.tiptap [data-cell-bg="blue"]) {
+    background: #e3edf2;
+  }
+  .editor-slot :global(.tiptap [data-cell-bg="amber"]) {
+    background: #f7ebd9;
+  }
+  .editor-slot :global(.tiptap [data-cell-bg="green"]) {
+    background: #e4efe3;
   }
   /* Token de documento, no `--state-selected-bg`: en tema oscuro ese es
      gris petróleo oscuro y se pintaba sobre la página blanca. */

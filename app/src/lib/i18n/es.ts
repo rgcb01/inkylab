@@ -183,7 +183,42 @@ export const es = {
     needsFigure: "Selecciona una imagen o un diagrama",
   },
 
+  alignedMath: {
+    insert: "Ecuación alineada",
+    insertHint:
+      "Ecuación en bloque de varios renglones alineados en el «=». Ctrl+; dentro de la ecuación agrega un renglón; & marca dónde se alinea.",
+    addRow: "Renglón nuevo",
+    addRowHint:
+      "Agrega un renglón a la ecuación en bloque, alineado en el «=» (Ctrl+; dentro de la ecuación).",
+    flatten: "Un solo renglón",
+    flattenHint: "Junta los renglones de la ecuación alineada en uno.",
+    needsBlock: "Pon el cursor en una ecuación en bloque.",
+    notAligned: "La ecuación no tiene varios renglones.",
+    group: "Renglones",
+  },
+  tableStyle: {
+    rows: "Con renglones",
+    grid: "Cuadrícula",
+    book: "De libro (sin líneas verticales)",
+    hint: "Con renglones (el de siempre), cuadrícula, o la tabla de un libro técnico: una línea arriba, otra bajo los títulos y otra abajo.",
+    unavailable: "Pon el cursor en una tabla.",
+    group: "Estilo",
+    menu: "Estilo de tabla",
+    fillMenu: "Sombreado",
+    fillHint: "Fondo claro de las celdas seleccionadas.",
+    fills: {
+      none: "Sin sombreado",
+      gray: "Gris",
+      blue: "Azul",
+      amber: "Ámbar",
+      green: "Verde",
+    },
+  },
   numbering: {
+    sectionWord: "Sección",
+    sectionNumbers: "Títulos numerados",
+    sectionNumbersHint:
+      "Numera Título 1, 2 y 3 (3.1, 3.1.2; sin capítulos, 1, 1.1), como en LaTeX. Se pueden citar con una referencia cruzada.",
     section: "Numeración",
     figure: "Figura",
     table: "Tabla",
@@ -566,6 +601,10 @@ export const es = {
     inkLineHeight: "Interlineado",
     inkIndent: "Sangría izquierda",
     inkFirstLine: "Sangría de primera línea",
+    inkSpaceBefore: "Espacio antes",
+    inkSpaceAfter: "Espacio después",
+    keepNext: "Conservar con el siguiente",
+    keepNextHint: "No deja este párrafo al pie de una hoja separado del que lo sigue (como los títulos).",
     option: (name: string, value: string) => `${name}: ${value}`,
     alignments: { left: "Izquierda", center: "Centro", right: "Derecha", justify: "Justificar" },
   },

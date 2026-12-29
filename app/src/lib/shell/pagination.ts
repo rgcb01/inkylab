@@ -1019,7 +1019,8 @@ function collectStructure(state: EditorState): Structure {
           forced: false,
           sec,
           paragraph: child.type.name === "paragraph",
-          keepNext: child.type.name === "heading" || undefined,
+          // Títulos, y párrafos con «Conservar con el siguiente» (ADR-0057).
+          keepNext: child.type.name === "heading" || child.attrs.inkKeepNext === true || undefined,
         });
       });
       return;
@@ -1052,7 +1053,7 @@ function collectStructure(state: EditorState): Structure {
       paragraph: node.type.name === "paragraph",
       inner: INNER_UNIT_NODES.has(node.type.name) || undefined,
       columns: node.type.name === "columns" || undefined,
-      keepNext: node.type.name === "heading" || undefined,
+      keepNext: node.type.name === "heading" || node.attrs.inkKeepNext === true || undefined,
       chapter: node.type.name === "chapterStart" || undefined,
       float: isFloatingFigure(node) || undefined,
     });

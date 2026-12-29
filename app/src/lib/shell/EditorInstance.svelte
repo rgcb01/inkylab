@@ -4,6 +4,7 @@
   import { StarterKit } from "@tiptap/starter-kit";
   import { safeLinkAddress } from "./linkAddress";
   import { TableKit } from "@tiptap/extension-table";
+  import { TableStyleExtension } from "./tableStyle";
   import { DatasetTableStorage } from "./datasetTableStorage";
   import { prepareDatasetPaste } from "./datasetPaste";
   import { MathInline } from "./MathInlineExtension";
@@ -31,7 +32,7 @@
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
   import { PageStart } from "./PageStartExtension";
   import { ChapterStart } from "./ChapterStartExtension";
-  import { CrossRef, Numbering } from "./numbering";
+  import { CrossRef, Numbering, numberingKey } from "./numbering";
   import { TextbookBox } from "./textbookBox";
   import { DocumentIndex } from "./documentIndex";
   import { Footnote } from "./footnote";
@@ -101,6 +102,7 @@
         Superscript,
         Subscript,
         TableKit.configure({ table: { resizable: true } }),
+        TableStyleExtension,
         DatasetTableStorage,
         MathInline,
         MathBlock,
@@ -115,7 +117,7 @@
         PageBreakKeymap,
         PageStart,
         ChapterStart,
-        Numbering,
+        Numbering.configure({ sectionNumbers: () => doc.sectionNumbers }),
         CrossRef,
         TextbookBox,
         DocumentIndex,
@@ -226,6 +228,20 @@
     void doc.headerFooter.twoSided;
     void doc.headerFooter.gutter;
     if (editor) requestRelayout(editor.view);
+  });
+
+  // Títulos numerados (ADR-0054): rehacer la numeración.
+  // Solo depende del campo: despachar dentro de `untrack` (la transacción
+  // vuelve a tocar el estado del editor y si no, el efecto se repetiría).
+  let lastSectionNumbers: boolean | null = null;
+  $effect(() => {
+    const on = doc.sectionNumbers;
+    untrack(() => {
+      const view = editor?.view;
+      if (!view || view.isDestroyed || on === lastSectionNumbers) return;
+      lastSectionNumbers = on;
+      view.dispatch(view.state.tr.setMeta(numberingKey, "refresh"));
+    });
   });
 
   $effect(() => {

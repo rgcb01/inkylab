@@ -96,11 +96,12 @@ test("exportar a LaTeX: capítulo, secciones, ecuaciones, referencias, notas, ta
   // Comentario como nota del .tex (no se imprime).
   expect(tex).toContain("% Comentario: Ana: ¿Unidades?");
   expect(tex).toContain("\\begin{itemize}\n\\item Uno\n\\item Dos\n\\end{itemize}");
-  // Tabla con título y etiqueta.
+  // Tabla con título y etiqueta; la de siempre (con renglones, ADR-0055)
+  // sale con las reglas de booktabs, como en la hoja.
   expect(tex).toMatch(
-    /\\caption\{Propiedades\}\n\\label\{tab:[\w-]+\}\n\\begin\{tabular\}\{\|l\|l\|\}/,
+    /\\caption\{Propiedades\}\n\\label\{tab:[\w-]+\}\n\\begin\{tabular\}\{ll\}\n\\toprule/,
   );
-  expect(tex).toContain("\\textbf{T} & \\textbf{p} \\\\ \\hline");
+  expect(tex).toContain("\\textbf{T} & \\textbf{p} \\\\ \\midrule");
   // Cajas como entornos de teorema, numeradas por capítulo.
   expect(tex).toContain("\\newtheorem{teorema}{Teorema}[chapter]");
   expect(tex).toMatch(/\\begin\{teorema\}\[de Carnot\]\\label\{teo:[\w-]+\}\nNinguna máquina/);
@@ -390,4 +391,79 @@ test("una hoja horizontal cambia el papel con geometry, y el capítulo lo regres
   ]);
   expect(tex.indexOf("Tabla ancha")).toBeGreaterThan(switches[0].index!);
   expect(tex.indexOf("\\chapter{Dos}")).toBeGreaterThan(switches[1].index!);
+});
+
+test("los títulos numerados: secnumdepth 3, etiqueta y \\ref; sin ellos, 0", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    '<p>Intro.</p><h1 data-heading-id="h-a">Energía</h1><p>Ver <span data-xref="h-a"></span>.</p>',
+  );
+  let tex = await (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(tex).toContain("\\setcounter{secnumdepth}{0}");
+  await page.getByRole("tab", { name: "Referencias", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Títulos numerados", exact: true })
+    .click();
+  tex = await (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(tex).toContain("\\setcounter{secnumdepth}{3}");
+  expect(tex).toMatch(/\\section\{Energía\}\\label\{sec:[^}]+\}/);
+  expect(tex).toMatch(/Sección~\\ref\{sec:/);
+});
+
+test("tabla de libro: booktabs, anchos p{} y \\cellcolor", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    '<p>Intro.</p><table data-table-style="book"><tbody>' +
+      '<tr><th colwidth="200"><p>Material</p></th><th colwidth="100"><p>k</p></th></tr>' +
+      '<tr><td colwidth="200" data-cell-bg="amber"><p>Cobre</p></td><td colwidth="100"><p>401</p></td></tr>' +
+      '<tr><td colwidth="200"><p>Hierro</p></td><td colwidth="100"><p>80</p></td></tr>' +
+      "</tbody></table>",
+  );
+  const tex = await (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(tex).toContain("\\usepackage{booktabs}");
+  expect(tex).toContain("\\usepackage{colortbl}");
+  expect(tex).toContain("\\definecolor{inkamber}{HTML}{F7EBD9}");
+  expect(tex).toMatch(
+    /\\begin\{tabular\}\{p\{0\.\d+\\linewidth\}p\{0\.\d+\\linewidth\}\}\n\\toprule/,
+  );
+  expect(tex).toContain("\\textbf{Material} & \\textbf{k} \\\\ \\midrule");
+  expect(tex).toContain("\\cellcolor{inkamber}Cobre & 401 \\\\\n");
+  expect(tex).toContain("Hierro & 80 \\\\ \\bottomrule");
+});
+
+test("la ecuación alineada va tal cual dentro de equation, con una etiqueta", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    "<p>Intro.</p>" +
+      '<div data-math-block data-numbered="true" data-math-id="e1" data-latex="\\begin{aligned}Q &= mc \\\\ &= 2\\end{aligned}"></div>',
+  );
+  const tex = await (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(tex).toMatch(
+    /\\begin\{equation\}\n\\begin\{aligned\}Q &= mc \\\\ &= 2\\end\{aligned\}\n\\label\{eq:e1\}\n\\end\{equation\}/,
+  );
+});
+
+test("espacio de párrafo y conservar con el siguiente: \\vspace y \\nopagebreak", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    "<p>Intro.</p>" +
+      '<p data-ink-space-before="18" data-ink-space-after="6" data-ink-keep-next>Rótulo</p><p>Sigue.</p>',
+  );
+  const tex = await (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(tex).toContain("\\vspace{18pt}\nRótulo\n\\par\\vspace{6pt}\n\\par\\nopagebreak\n\nSigue.");
 });

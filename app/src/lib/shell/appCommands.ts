@@ -1,4 +1,7 @@
 import { tick } from "svelte";
+import { ALIGNED_TEMPLATE, flattenAligned, isAligned, withNewRow } from "./alignedMath";
+import { closeHistory } from "@tiptap/pm/history";
+import { CELL_FILLS, TABLE_STYLES, tableAt, validTableStyle } from "./tableStyle";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import { refreshDocumentIndexes } from "./documentIndex";
@@ -148,6 +151,7 @@ function insertAndFocusMath(
 
 /** Lo que se usa de `MathfieldElement` (MathLive 0.111, ver sus tipos). */
 type MathField = HTMLElement & {
+  executeCommand(command: string | [string, ...unknown[]]): boolean;
   insert(
     s: string,
     options?: {
@@ -523,6 +527,25 @@ export function registerAppCommands() {
     execute: () => insertAndFocusMath((chain) => chain.insertMathBlock()),
   });
 
+  // Ecuaciones alineadas (ADR-0056).
+  commandRegistry.register({
+    id: "insert.equationAligned",
+    label: () => m.alignedMath.insert,
+    description: () => m.alignedMath.insertHint,
+    icon: "equationAligned",
+    isEnabled: () => !!activeEditorState.editor,
+    execute: () =>
+      insertAndFocusMath(
+        (chain) => chain.insertMathBlock(ALIGNED_TEMPLATE),
+        // Al primer hueco: desde el final, «siguiente hueco» no hay y
+        // MathLive sacaría el foco de la ecuación.
+        (mf) => {
+          mf.executeCommand("moveToMathfieldStart");
+          mf.executeCommand("moveToNextPlaceholder");
+        },
+      ),
+  });
+
   commandRegistry.register({
     id: "insert.table",
     label: () => m.cmd.table,
@@ -543,6 +566,53 @@ export function registerAppCommands() {
     isEnabled: () => activeEditorState.editor?.can().mergeCells() ?? false,
     execute: () => activeEditorState.editor?.chain().focus().mergeCells().run(),
   });
+
+  // Tablas de libro (ADR-0055): estilo y sombreado.
+  const inTable = () => activeEditorState.editor?.isActive("table") ?? false;
+  for (const style of TABLE_STYLES) {
+    commandRegistry.register({
+      id: `table.style.${style}`,
+      label: () => m.tableStyle[style],
+      description: () => m.tableStyle.hint,
+      icon: "tableStyle",
+      isEnabled: inTable,
+      disabledReason: () => m.tableStyle.unavailable,
+      checked: () => {
+        const editor = activeEditorState.editor;
+        const t = editor ? tableAt(editor.state) : null;
+        return !!t && validTableStyle(t.node.attrs.tableStyle) === style;
+      },
+      execute: () => {
+        const editor = activeEditorState.editor;
+        const t = editor ? tableAt(editor.state) : null;
+        if (!editor || !t) return;
+        // Un paso de Deshacer propio (no se junta con lo anterior).
+        editor.view.dispatch(
+          closeHistory(editor.state.tr).setNodeMarkup(t.pos, undefined, {
+            ...t.node.attrs,
+            tableStyle: style,
+          }),
+        );
+        editor.commands.focus();
+      },
+    });
+  }
+  for (const fill of ["none", ...CELL_FILLS] as const) {
+    commandRegistry.register({
+      id: `table.shading.${fill}`,
+      label: () => m.tableStyle.fills[fill],
+      description: () => m.tableStyle.fillHint,
+      icon: "cellShading",
+      isEnabled: inTable,
+      disabledReason: () => m.tableStyle.unavailable,
+      execute: () =>
+        activeEditorState.editor
+          ?.chain()
+          .focus()
+          .setCellAttribute("background", fill === "none" ? null : fill)
+          .run(),
+    });
+  }
 
   commandRegistry.register({
     id: "table.splitCell",
@@ -1719,7 +1789,9 @@ function registerRibbonRefinementCommands() {
                 ? m.paragraphFormat.alignments[value as keyof typeof m.paragraphFormat.alignments]
                 : key === "inkLineHeight"
                   ? value
-                  : `${value} mm`;
+                  : key === "inkSpaceBefore" || key === "inkSpaceAfter"
+                    ? `${value} pt`
+                    : `${value} mm`;
           return m.paragraphFormat.option(m.paragraphFormat[key], label);
         },
         icon: "paragraph",
@@ -1743,6 +1815,39 @@ function registerRibbonRefinementCommands() {
       });
     }
   }
+
+  // Conservar con el siguiente (ADR-0057).
+  commandRegistry.register({
+    id: "format.keepNext",
+    label: () => m.paragraphFormat.keepNext,
+    description: () => m.paragraphFormat.keepNextHint,
+    icon: "keepNext",
+    isEnabled: () => {
+      const editor = activeEditorState.editor;
+      return !!editor && selectedParagraphs(editor.state.doc, editor.state.selection).size > 0;
+    },
+    checked: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return false;
+      const blocks = [...selectedParagraphs(editor.state.doc, editor.state.selection).values()];
+      return blocks.length > 0 && blocks.every((node) => node.attrs.inkKeepNext === true);
+    },
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      const blocks = selectedParagraphs(editor.state.doc, editor.state.selection);
+      const on = ![...blocks.values()].every((node) => node.attrs.inkKeepNext === true);
+      editor
+        .chain()
+        .focus()
+        .command(({ tr }) => {
+          for (const [pos, node] of blocks)
+            tr.setNodeMarkup(pos, undefined, { ...node.attrs, inkKeepNext: on }, node.marks);
+          return blocks.size > 0;
+        })
+        .run();
+    },
+  });
 
   // ── Edición ───────────────────────────────────────────────────────────
   commandRegistry.register({
@@ -2606,6 +2711,22 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+  // Títulos numerados (ADR-0054).
+  commandRegistry.register({
+    id: "references.sectionNumbers",
+    label: () => m.numbering.sectionNumbers,
+    description: () => m.numbering.sectionNumbersHint,
+    icon: "sectionNumbers",
+    isEnabled: () => !!workspace.active,
+    disabledReason: () => m.common.noDocument,
+    checked: () => !!workspace.active?.sectionNumbers,
+    execute: () => {
+      const doc = workspace.active;
+      if (!doc) return;
+      doc.sectionNumbers = !doc.sectionNumbers;
+      workspace.markChanged(doc);
+    },
+  });
   // Separación con guion (ADR-0048).
   for (const on of [false, true]) {
     commandRegistry.register({
@@ -2757,6 +2878,55 @@ function registerRibbonRefinementCommands() {
     disabledReason: noEquation,
     checked: () => mathContext.isBlock,
     execute: () => convertCurrentMath(true),
+  });
+
+  // Ecuación alineada (ADR-0056): renglón nuevo y volver a un renglón,
+  // sobre la ecuación en bloque actual.
+  const currentLatex = () => {
+    const mf = mathContext.field as (MathField & { value: string }) | null;
+    return mf && mathContext.isBlock ? mf : null;
+  };
+  const setLatex = (mf: MathField & { value: string }, latex: string) => {
+    mf.value = latex;
+    mf.focus();
+    mf.executeCommand("moveToMathfieldEnd");
+    mf.executeCommand("moveToPreviousPlaceholder");
+    mf.dispatchEvent(new Event("input"));
+  };
+  commandRegistry.register({
+    id: "math.aligned.addRow",
+    label: () => m.alignedMath.addRow,
+    description: () => m.alignedMath.addRowHint,
+    icon: "equationAligned",
+    // Sin atajo en el registro: dentro de la ecuación, Ctrl+; ya es de
+    // MathLive (addRowAfter) y se ejecutaría dos veces.
+    isEnabled: () => !!activeEditorState.editor && !!currentLatex(),
+    disabledReason: () => m.alignedMath.needsBlock,
+    execute: () => {
+      const mf = currentLatex();
+      if (!mf) return;
+      // Ya alineada: MathLive agrega el renglón bajo el del cursor.
+      if (isAligned(mf.value)) {
+        mf.focus();
+        mf.executeCommand("addRowAfter");
+        mf.dispatchEvent(new Event("input"));
+      } else setLatex(mf, withNewRow(mf.value));
+    },
+  });
+  commandRegistry.register({
+    id: "math.aligned.flatten",
+    label: () => m.alignedMath.flatten,
+    description: () => m.alignedMath.flattenHint,
+    icon: "equationBlock",
+    isEnabled: () => {
+      const mf = currentLatex();
+      return !!mf && isAligned(mf.value);
+    },
+    disabledReason: () => m.alignedMath.notAligned,
+    execute: () => {
+      const mf = currentLatex();
+      if (mf && isAligned(mf.value)) setLatex(mf, flattenAligned(mf.value));
+    },
   });
 
   // ── Presentación de la cinta (preferencia de la app, no del documento)

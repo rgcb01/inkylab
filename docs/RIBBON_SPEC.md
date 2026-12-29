@@ -82,7 +82,7 @@ español).
 | Inicio (I) | Portapapeles (9) | Copiar, Cortar, Pegar, Copiar formato (brocha: un clic la usa una vez, doble clic la deja puesta hasta Esc; Ctrl+Mayús+C; marcado mientras está puesta; ADR-0049) |
 | | Deshacer (9) | Deshacer, Rehacer |
 | | Fuente (10) | Negrita, Cursiva, Subrayado, Tachado, Borrar formato |
-| | Párrafo (8) | Lista con viñetas, Lista numerada |
+| | Párrafo (8) | Lista con viñetas, Lista numerada, Conservar con el siguiente (alterna en los párrafos seleccionados; ADR-0057). Formato de párrafo (menús, se pliega primero): Alineación, Interlineado, Sangrías, Espacio antes, Espacio después (0–24 pt o Predeterminado; ADR-0057) |
 | | Estilos (7) | Galería: Párrafo, Título 1–3, Cita, cada uno escrito con su estilo |
 | | Edición (5) | Seleccionar todo |
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
@@ -101,8 +101,8 @@ español).
 | | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector, con formato y ecuaciones; ADR-0020, ADR-0021) · Nota al margen (ancla en el texto, texto en el Inspector; en el margen exterior de la hoja; ADR-0044) · Notas al final (bloque «Notas» del capítulo; uno por capítulo; ADR-0022) |
 | | Glosario (9) | Nomenclatura, Glosario (listas que se escriben en la hoja; una de cada una; se ordenan desde el Inspector; ADR-0023) |
 | | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020) |
-| | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; ADR-0017) |
-| Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque, Cantidad con unidad (convierte lo seleccionado, como «9.81 m/s^2», o inserta una vacía; valor y unidad en el Inspector, ADR-0046) |
+| | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; también títulos con «Títulos numerados»; ADR-0017), Títulos numerados (alterna 1.1, 1.1.1 por capítulo; ADR-0054) |
+| Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque, Ecuación alineada (varios renglones alineados en «=»; ADR-0056), Cantidad con unidad (convierte lo seleccionado, como «9.81 m/s^2», o inserta una vacía; valor y unidad en el Inspector, ADR-0046) |
 | | Estructuras (9) | Fracción, Superíndice, Subíndice, Raíz, Raíz n-ésima, Paréntesis, Valor absoluto, Casos |
 | | Cálculo infinitesimal (8) | Derivada, Derivada parcial, Integral, Integral definida, doble, de contorno, Límite, Sumatoria, Productoria |
 | | Álgebra lineal (7) | Vector, Matriz 2 × 2, Determinante 2 × 2, Vector columna |
@@ -116,8 +116,10 @@ español).
 | | Apariencia (5) | Tema claro/oscuro |
 | **Tabla** (T, contextual) | Filas y columnas (10) | Insertar fila arriba/debajo, columna izquierda/derecha |
 | | Combinar (9) | Combinar celdas, Dividir celda |
+| | Estilo (7) | Estilo de tabla (Con renglones, Cuadrícula, De libro), Sombreado (Sin sombreado, Gris, Azul, Ámbar, Verde) (ADR-0055) |
 | | Eliminar (8) | Desplegable: fila, columna, tabla |
 | **Ecuación** (E, contextual) | Presentación (10) | En línea, En bloque (alternan; convierten la ecuación actual) |
+| | Renglones (9) | Renglón nuevo (vuelve alineada la ecuación en bloque o le agrega un renglón; Ctrl+; dentro de la ecuación), Un solo renglón (ADR-0056) |
 | | Estructuras, Cálculo infinitesimal, Álgebra lineal, Símbolos | Las mismas galerías que Matemáticas, sobre la ecuación actual |
 | **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC, tierra |
 | | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |

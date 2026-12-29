@@ -1,4 +1,5 @@
 import { LINE_NUMBERING, WATERMARK_PRESETS } from "./watermark";
+import { CELL_FILLS, TABLE_STYLES } from "./tableStyle";
 import { DROP_CAP_LINES } from "./dropCap";
 import type { Command } from "../commands/commandTypes";
 import type { IconName } from "../icons";
@@ -200,7 +201,12 @@ export function ribbonTabs(): TabSpec[] {
           id: "paragraph",
           label: m.ribbon.groups.paragraph,
           priority: 8,
-          items: [{ command: "format.bulletList" }, { command: "format.orderedList" }],
+          items: [
+            { command: "format.bulletList" },
+            { command: "format.orderedList" },
+            // Conservar con el siguiente (ADR-0057).
+            { command: "format.keepNext" },
+          ],
         },
         {
           id: "paragraph-format",
@@ -545,7 +551,11 @@ export function ribbonTabs(): TabSpec[] {
           id: "crossrefs",
           label: m.references.crossRefs,
           priority: 8,
-          items: [{ command: "insert.crossRef", size: "large" }],
+          items: [
+            { command: "insert.crossRef", size: "large" },
+            // Títulos numerados (ADR-0054): junto a lo que los cita.
+            { command: "references.sectionNumbers", size: "large" },
+          ],
         },
       ],
     },
@@ -561,6 +571,7 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "insert.equation", size: "large" },
             { command: "insert.equationBlock", size: "large" },
+            { command: "insert.equationAligned", size: "large" },
             { command: "insert.quantity", size: "large" },
           ],
         },
@@ -686,6 +697,28 @@ export function ribbonTabs(): TabSpec[] {
           ],
         },
         {
+          // Tablas de libro (ADR-0055).
+          id: "table-style",
+          label: m.tableStyle.group,
+          priority: 7,
+          items: [
+            {
+              menu: "table.style",
+              label: m.tableStyle.menu,
+              icon: "tableStyle",
+              size: "large",
+              commands: TABLE_STYLES.map((s) => `table.style.${s}`),
+            },
+            {
+              menu: "table.shading",
+              label: m.tableStyle.fillMenu,
+              icon: "cellShading",
+              size: "large",
+              commands: ["none", ...CELL_FILLS].map((f) => `table.shading.${f}`),
+            },
+          ],
+        },
+        {
           id: "table-delete",
           label: m.ribbon.groups.delete,
           priority: 8,
@@ -714,6 +747,16 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "math.display.inline", size: "large" },
             { command: "math.display.block", size: "large" },
+          ],
+        },
+        {
+          // Ecuación alineada (ADR-0056).
+          id: "aligned",
+          label: m.alignedMath.group,
+          priority: 9,
+          items: [
+            { command: "math.aligned.addRow", size: "large" },
+            { command: "math.aligned.flatten", size: "large" },
           ],
         },
         ...notationGroups(),

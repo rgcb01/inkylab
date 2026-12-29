@@ -193,6 +193,7 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
     styleProfile: fields.styleProfile,
     styleOverrides: fields.styleOverrides,
     hyphenation: fields.hyphenation,
+    sectionNumbers: fields.sectionNumbers,
     watermark: fields.watermark,
     lineNumbers: fields.lineNumbers,
   });

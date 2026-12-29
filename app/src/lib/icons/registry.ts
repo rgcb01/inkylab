@@ -118,6 +118,10 @@ import FoldersIcon from "phosphor-svelte/lib/FoldersIcon";
 import FunctionIcon from "phosphor-svelte/lib/FunctionIcon";
 import ListBulletsIcon from "phosphor-svelte/lib/ListBulletsIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
+import TreeViewIcon from "phosphor-svelte/lib/TreeViewIcon";
+import RowsIcon from "phosphor-svelte/lib/RowsIcon";
+import EqualsIcon from "phosphor-svelte/lib/EqualsIcon";
+import LinkSimpleIcon from "phosphor-svelte/lib/LinkSimpleIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import ParagraphIcon from "phosphor-svelte/lib/ParagraphIcon";
 import ScissorsIcon from "phosphor-svelte/lib/ScissorsIcon";
@@ -204,6 +208,11 @@ export const iconRegistry = {
   watermark: StampIcon,
   dropCap: TextAaIcon,
   lineNumbers: ListNumbersIcon,
+  sectionNumbers: TreeViewIcon,
+  tableStyle: RowsIcon,
+  equationAligned: EqualsIcon,
+  keepNext: LinkSimpleIcon,
+  cellShading: PaintBucketIcon,
   pasteStyle: PaintBrushBroadIcon,
   saveStyle: BookmarksSimpleIcon,
   manageStyles: PaletteIcon,

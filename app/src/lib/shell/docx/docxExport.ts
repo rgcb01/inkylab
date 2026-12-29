@@ -3,6 +3,7 @@ import { validWatermark } from "../workspaceState.svelte";
 import { codeStyle, highlightSpans } from "../codeBlock";
 import { quantityPieces } from "../quantity";
 import { dropCapLetter, validDropCap } from "../dropCap";
+import { FILL_HEX, columnWidths, validCellFill, validTableStyle } from "../tableStyle";
 import { problemInfos, stars, type ProblemInfo } from "../problems";
 import {
   AlignmentType,
@@ -36,6 +37,7 @@ import {
   SimpleField,
   TableAnchorType,
   TableBorders,
+  TableLayoutType,
   RelativeHorizontalPosition,
   ShadingType,
   TabStopType,
@@ -459,8 +461,21 @@ function paragraphFormat(node: PMNode): Partial<IParagraphOptions> {
   const alignment = ALIGN[a.inkAlign as keyof typeof ALIGN];
   const indentMm = Number(a.inkIndent) || 0;
   const firstMm = Number(a.inkFirstLine) || 0;
+  // Espacio antes/después (pt → veinteavos de punto) y conservar con el
+  // siguiente (ADR-0057).
+  const before = a.inkSpaceBefore == null ? null : Number(a.inkSpaceBefore);
+  const after = a.inkSpaceAfter == null ? null : Number(a.inkSpaceAfter);
   return {
     ...(alignment ? { alignment } : {}),
+    ...(before !== null || after !== null
+      ? {
+          spacing: {
+            ...(before !== null ? { before: before * 20 } : {}),
+            ...(after !== null ? { after: after * 20 } : {}),
+          },
+        }
+      : {}),
+    ...(a.inkKeepNext === true ? { keepNext: true } : {}),
     ...(indentMm || firstMm
       ? {
           indent: {
@@ -561,13 +576,19 @@ async function blockBody(
     }
     case "heading": {
       const level = Math.min(Math.max(Number(node.attrs.level) || 1, 1), 3);
+      const numbered = ctx.numbers.get(String(node.attrs.id ?? ""));
+      const section = numbered?.kind === "section" ? numbered : null;
       return [
         new Paragraph({
           ...paragraphFormat(node),
           heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][
             level - 1
           ],
-          children: inlines(node, pos + 1, ctx),
+          // Título numerado (ADR-0054): «3.1» y un tabulador, como Word.
+          children: [
+            ...(section ? [new TextRun({ text: `${section.number}\t` })] : []),
+            ...inlines(node, pos + 1, ctx),
+          ],
         }),
       ];
     }
@@ -796,7 +817,33 @@ async function boxTable(node: PMNode, pos: number, ctx: Ctx, content: Block[]) {
   });
 }
 
+/** Líneas de Word para cada estilo de tabla (ADR-0055). */
+function tableBorders(style: ReturnType<typeof validTableStyle>) {
+  const none = { style: BorderStyle.NONE, size: 0, color: "auto" };
+  const thick = { style: BorderStyle.SINGLE, size: 12, color: "000000" };
+  const thin = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
+  const rule = { style: BorderStyle.SINGLE, size: 4, color: "B4B2AA" };
+  if (style === "grid")
+    return {
+      top: thin,
+      bottom: thin,
+      left: thin,
+      right: thin,
+      insideHorizontal: thin,
+      insideVertical: thin,
+    };
+  return {
+    top: thick,
+    bottom: thick,
+    left: none,
+    right: none,
+    insideHorizontal: style === "book" ? none : rule,
+    insideVertical: none,
+  };
+}
+
 async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]> {
+  const style = validTableStyle(node.attrs.tableStyle);
   const rows: TableRow[] = [];
   const rowNodes: { node: PMNode; pos: number }[] = [];
   node.forEach((row, offset) => rowNodes.push({ node: row, pos: pos + 1 + offset }));
@@ -810,11 +857,23 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]>
       c.node.forEach((child, offset) => kids.push({ node: child, pos: c.pos + 1 + offset }));
       for (const k of kids) content.push(...(await block(k.node, k.pos, ctx)));
       const header = c.node.type.name === "tableHeader";
+      // Sombreado propio (ADR-0055); si no, el título en gris claro solo en
+      // la cuadrícula (la tabla de libro no sombrea).
+      const fill = validCellFill(c.node.attrs.background);
+      const shade = fill ? FILL_HEX[fill] : header && style === "grid" ? "F3F2EE" : null;
       cells.push(
         new TableCell({
           columnSpan: Number(c.node.attrs.colspan) > 1 ? Number(c.node.attrs.colspan) : undefined,
           rowSpan: Number(c.node.attrs.rowspan) > 1 ? Number(c.node.attrs.rowspan) : undefined,
-          shading: header ? { type: ShadingType.CLEAR, color: "auto", fill: "F3F2EE" } : undefined,
+          shading: shade ? { type: ShadingType.CLEAR, color: "auto", fill: shade } : undefined,
+          // Bajo los títulos, una línea fina (también en la de libro).
+          ...(header && style !== "grid"
+            ? {
+                borders: {
+                  bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000" },
+                },
+              }
+            : {}),
           children: content.length ? content : [new Paragraph("")],
         }),
       );
@@ -824,7 +883,25 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]>
   const out: Block[] = [];
   const caption = captionParagraph(node, ctx);
   if (caption) out.push(caption);
-  out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows }));
+  // Ancho de columna (ADR-0055): el de la hoja, en px a 96 ppp (1 px =
+  // 15 twips); si no cabe en el ancho del texto, se reduce en proporción.
+  const px = columnWidths(node);
+  const textTw = Math.round(ctx.textWidthPx * 15);
+  const fit = px ? Math.min(1, textTw / (px.reduce((a, b) => a + b, 0) * 15)) : 1;
+  const widths = px?.map((w) => Math.round(w * 15 * fit));
+  out.push(
+    new Table({
+      rows,
+      borders: tableBorders(style),
+      ...(widths
+        ? {
+            columnWidths: widths,
+            layout: TableLayoutType.FIXED,
+            width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA },
+          }
+        : { width: { size: 100, type: WidthType.PERCENTAGE } }),
+    }),
+  );
   return out;
 }
 

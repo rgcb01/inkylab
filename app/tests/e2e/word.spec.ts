@@ -745,3 +745,89 @@ test("a Word: una hoja horizontal es su propia sección, y el capítulo vuelve a
   expect(at("Tabla ancha")).toBeLessThan(at(sections[2]));
   expect(at("Otra vez vertical")).toBeGreaterThan(at(sections[1]));
 });
+
+test("a Word: los títulos numerados llevan su número y la referencia lo cita", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    '<p>Intro.</p><h1 data-heading-id="h-a">Energía</h1><h2>Trabajo</h2>' +
+      '<p>Ver <span data-xref="h-a"></span>.</p>',
+  );
+  await page.getByRole("tab", { name: "Referencias", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Títulos numerados", exact: true })
+    .click();
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).toMatch(/<w:t xml:space="preserve">1\t<\/w:t>.*Energía/);
+  expect(xml).toMatch(/<w:t xml:space="preserve">1\.1\t<\/w:t>.*Trabajo/);
+  expect(xml).toContain("Sección 1");
+});
+
+test("a Word: tabla de libro con anchos de columna y celda sombreada", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    '<p>Intro.</p><table data-table-style="book"><tbody>' +
+      '<tr><th colwidth="200"><p>Material</p></th><th colwidth="100"><p>k</p></th></tr>' +
+      '<tr><td colwidth="200" data-cell-bg="amber"><p>Cobre</p></td><td colwidth="100"><p>401</p></td></tr>' +
+      "</tbody></table>",
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  // 200 px y 100 px a 96 ppp: 3000 y 1500 twips, tabla fija.
+  expect(xml).toContain('<w:gridCol w:w="3000"/><w:gridCol w:w="1500"/>');
+  expect(xml).toContain('<w:tblLayout w:type="fixed"/>');
+  // Reglas de libro: arriba y abajo gruesas, sin verticales ni internas.
+  expect(xml).toMatch(/<w:tblBorders><w:top w:val="single" w:color="000000" w:sz="12"\/>/);
+  expect(xml).toMatch(/<w:insideV w:val="none"/);
+  expect(xml).toMatch(/<w:insideH w:val="none"/);
+  expect(xml).toContain('w:fill="F7EBD9"');
+});
+
+test("a Word: la ecuación alineada es un arreglo de ecuaciones alineado en «=»", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    "<p>Intro.</p>" +
+      '<div data-math-block data-latex="\\begin{aligned}Q &= mc\\Delta T \\\\ &= 2\\end{aligned}"></div>',
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  const arr = /<m:eqArr>(.*?)<\/m:eqArr>/.exec(xml)?.[1] ?? "";
+  expect(arr.match(/<m:e>/g)).toHaveLength(2);
+  expect(arr.match(/<m:t[^>]*>&amp;<\/m:t>/g)).toHaveLength(2);
+  expect(arr).toContain(">Q<");
+});
+
+test("a Word: espacio antes/después del párrafo y conservar con el siguiente", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    "<p>Intro.</p>" +
+      '<p data-ink-space-before="18" data-ink-space-after="6" data-ink-keep-next>Rótulo</p><p>Sigue.</p>',
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  const p = /<w:p>(?:(?!<w:p>).)*?Rótulo/.exec(xml)?.[0] ?? "";
+  expect(p).toContain("<w:keepNext/>");
+  expect(p).toContain('<w:spacing w:after="120" w:before="360"/>');
+});
+
+test("a Word: una ecuación con «\\ » (espacio de MathLive, &nbsp;) sigue siendo ecuación", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    '<p>Intro.</p><div data-math-block data-latex="Q = 501.6\\ \\mathrm{kJ}"></div>',
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).not.toContain("error");
+  expect(xml).toContain("<m:oMath>");
+  expect(xml).toMatch(/>501\.6</);
+});

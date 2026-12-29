@@ -26,7 +26,25 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 37, ADR-0050, ADR-0051 y ADR-0052)
+### Esquema actual (versión 38, ADR-0054 a ADR-0057)
+
+- `sectionNumbers` (booleano, en la raíz): títulos numerados (3.1,
+  3.1.2). Ausente: sin números. Cada título lleva `data-heading-id`
+  estable, para las referencias cruzadas.
+- Tabla: `<table data-table-style="grid|book">` (ausente: con renglones)
+  y celdas con `data-cell-bg="gray|blue|amber|green"`. El ancho de
+  columna es el `colwidth` de siempre (px).
+- Ecuación alineada: un `mathBlock` cuyo `data-latex` es
+  `\begin{aligned}…\end{aligned}`. No es un nodo nuevo.
+- Párrafo y título: `data-ink-space-before` y `data-ink-space-after`
+  (0, 6, 12, 18 o 24 pt) y `data-ink-keep-next`.
+
+Una versión anterior perdería los títulos numerados, el estilo y el
+sombreado de las tablas, el espacio y «conservar con el siguiente». La
+ecuación alineada se conserva (es LaTeX). Probado en `project.spec.ts`
+(«esquema 38») y en las pruebas de cada función.
+
+### Esquema 37 (ADR-0050, ADR-0051 y ADR-0052)
 
 - `watermark` (texto de hasta 40 caracteres, en la raíz del archivo):
   marca de agua de cada hoja. Ausente o vacío: sin marca.

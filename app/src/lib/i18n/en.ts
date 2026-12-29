@@ -173,7 +173,42 @@ export const en: Messages = {
     needsFigure: "Select an image or a diagram",
   },
 
+  alignedMath: {
+    insert: "Aligned equation",
+    insertHint:
+      "Display equation with several lines aligned at the “=”. Ctrl+; inside the equation adds a line; & marks the alignment point.",
+    addRow: "New line",
+    addRowHint:
+      "Adds a line to the display equation, aligned at the “=” (Ctrl+; inside the equation).",
+    flatten: "Single line",
+    flattenHint: "Joins the lines of the aligned equation into one.",
+    needsBlock: "Put the cursor in a display equation.",
+    notAligned: "The equation has only one line.",
+    group: "Lines",
+  },
+  tableStyle: {
+    rows: "Rows",
+    grid: "Grid",
+    book: "Book (no vertical rules)",
+    hint: "Rows (the usual one), grid, or a technical-book table: one rule on top, one under the headings and one at the bottom.",
+    unavailable: "Put the cursor in a table.",
+    group: "Style",
+    menu: "Table style",
+    fillMenu: "Shading",
+    fillHint: "Light background for the selected cells.",
+    fills: {
+      none: "No shading",
+      gray: "Gray",
+      blue: "Blue",
+      amber: "Amber",
+      green: "Green",
+    },
+  },
   numbering: {
+    sectionWord: "Section",
+    sectionNumbers: "Numbered headings",
+    sectionNumbersHint:
+      "Numbers Heading 1, 2 and 3 (3.1, 3.1.2; without chapters, 1, 1.1), as in LaTeX. They can be cited with a cross-reference.",
     section: "Numbering",
     figure: "Figure",
     table: "Table",
@@ -555,6 +590,10 @@ export const en: Messages = {
     inkLineHeight: "Line spacing",
     inkIndent: "Left indent",
     inkFirstLine: "First-line indent",
+    inkSpaceBefore: "Space before",
+    inkSpaceAfter: "Space after",
+    keepNext: "Keep with next",
+    keepNextHint: "Keeps this paragraph on the same page as the next one (as headings do).",
     option: (name: string, value: string) => `${name}: ${value}`,
     alignments: { left: "Left", center: "Center", right: "Right", justify: "Justify" },
   },

@@ -12,6 +12,7 @@ import { citationStyleOf } from "../references";
 import { validWrap } from "../figureWrap";
 import { hasCrop, parseCrop } from "../portableImage";
 import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
+import { CELL_FILLS, FILL_HEX, columnWidths, validCellFill, validTableStyle } from "../tableStyle";
 import { MARGIN_PRESETS, resolveFormat, sheetSizeMm, type PageFormat } from "../pageFormat";
 import { TEXT_COLORS } from "../TextFormatExtension";
 import { diagramSvg, svgToPng } from "../diagramExport";
@@ -47,6 +48,12 @@ type Ctx = {
   usesPageFormat: boolean;
   /** Alguna figura con el texto alrededor (paquete wrapfig, ADR-0040). */
   usesWrap: boolean;
+  /** Tablas con reglas de libro (ADR-0055): booktabs. */
+  usesBooktabs: boolean;
+  /** Celdas sombreadas (ADR-0055): colortbl y sus colores. */
+  usesCellColor: boolean;
+  /** Ancho del texto del documento, en px a 96 ppp (anchos de columna). */
+  textWidthPx: number;
   appendixStarted: boolean;
   /** Problemas de fin de capítulo por posición de su renglón (ADR-0045). */
   problems: Map<number, ProblemInfo>;
@@ -69,6 +76,11 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     usesDropCap: false,
     usesPageFormat: false,
     usesWrap: false,
+    usesBooktabs: false,
+    usesCellColor: false,
+    textWidthPx:
+      (sheetSizeMm(doc.pageSize, doc.orientation).widthMm - 2 * MARGIN_PRESETS[doc.margins].mm) *
+      (96 / 25.4),
     appendixStarted: false,
     problems: new Map(problemInfos(state.doc).map((p) => [p.pos, p])),
     pendingComments: new Map(),
@@ -191,13 +203,18 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
         ]
       : []),
     "\\usepackage{amsmath,amssymb,amsthm}",
+    // Títulos numerados como en la hoja (ADR-0054): 3 niveles o ninguno
+    // (con capítulos, el capítulo sigue numerado).
+    `\\setcounter{secnumdepth}{${doc.sectionNumbers ? 3 : 0}}`,
     // LaTeX parte palabras por omisión (babel). Sin guiones en el
     // documento (ADR-0048), igual que en pantalla, se le prohíbe.
     ...(doc.hyphenation ? [] : ["\\hyphenpenalty=10000", "\\exhyphenpenalty=10000"]),
     "\\usepackage{graphicx}",
     "\\usepackage[normalem]{ulem}",
     "\\usepackage{multicol}",
-    ...(ctx.usesColor || ctx.usesCode || watermark ? ["\\usepackage{xcolor}"] : []),
+    ...(ctx.usesColor || ctx.usesCode || ctx.usesCellColor || watermark
+      ? ["\\usepackage{xcolor}"]
+      : []),
     // Números de renglón (ADR-0051).
     ...(doc.lineNumbers === "page"
       ? ["\\usepackage[pagewise]{lineno}", "\\linenumbers"]
@@ -214,6 +231,14 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
         ]
       : []),
     ...(ctx.usesWrap ? ["\\usepackage{wrapfig}"] : []),
+    // Tablas de libro y sombreado de celdas (ADR-0055).
+    ...(ctx.usesBooktabs ? ["\\usepackage{booktabs}"] : []),
+    ...(ctx.usesCellColor
+      ? [
+          "\\usepackage{colortbl}",
+          ...CELL_FILLS.map((f) => `\\definecolor{ink${f}}{HTML}{${FILL_HEX[f]}}`),
+        ]
+      : []),
     ...(ctx.usesDropCap ? ["\\usepackage{lettrine}"] : []),
     ...(ctx.usesIndex ? ["\\usepackage{makeidx}", "\\makeindex"] : []),
     ...(hasHf ? ["\\usepackage{fancyhdr}"] : []),
@@ -444,6 +469,7 @@ const PREFIX: Record<Numbered["kind"], string> = {
   example: "ej",
   definition: "def",
   theorem: "teo",
+  section: "sec",
 };
 
 function wrapMarks(text: string, marks: readonly PMMark[], ctx: Ctx): string {
@@ -552,6 +578,7 @@ function inline(node: PMNode, pos: number, ctx: Ctx): string {
         example: m.numbering.example,
         definition: m.numbering.definition,
         theorem: m.numbering.theorem,
+        section: m.numbering.sectionWord,
       }[target.kind];
       return `${word}~\\ref{${ref}}`;
     }
@@ -603,12 +630,26 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
           : align === "right"
             ? `\\begin{flushright}\n${text}\n\\end{flushright}`
             : text;
-      return withComments(body, ctx);
+      // Espacio antes/después y conservar con el siguiente (ADR-0057).
+      const before = node.attrs.inkSpaceBefore;
+      const after = node.attrs.inkSpaceAfter;
+      const spaced = [
+        before ? `\\vspace{${before}pt}` : "",
+        body,
+        after ? `\\par\\vspace{${after}pt}` : "",
+        node.attrs.inkKeepNext === true ? "\\par\\nopagebreak" : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      return withComments(spaced, ctx);
     }
     case "heading": {
       const level = Math.min(Math.max(Number(node.attrs.level) || 1, 1), 3);
       const cmd = ["\\section", "\\subsection", "\\subsubsection"][level - 1];
-      return withComments(`${cmd}{${inlines(node, pos + 1, ctx)}}`, ctx);
+      // Título numerado (ADR-0054): su etiqueta, para `\ref`.
+      const numbered = ctx.numbers.get(String(node.attrs.id ?? ""))?.kind === "section";
+      const tag = numbered ? `\\label{${label("sec", node.attrs.id)}}` : "";
+      return withComments(`${cmd}{${inlines(node, pos + 1, ctx)}}${tag}`, ctx);
     }
     case "chapterStart": {
       const title = escapeText(String(node.attrs.title ?? "").trim());
@@ -720,34 +761,70 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
 }
 
 async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
+  // Estilo de tabla y sombreado (ADR-0055): cuadrícula con barras; con
+  // renglones o de libro, reglas de booktabs sin barras.
+  const style = validTableStyle(node.attrs.tableStyle);
+  const grid = style === "grid";
+  if (!grid) ctx.usesBooktabs = true;
   let cols = 0;
   node.firstChild?.forEach((cell) => (cols += Number(cell.attrs.colspan) || 1));
-  const rows: string[] = [];
   const rowNodes: { node: PMNode; pos: number }[] = [];
   node.forEach((row, offset) => rowNodes.push({ node: row, pos: pos + 1 + offset }));
-  for (const r of rowNodes) {
+  const isHeaderRow = (row: PMNode) => {
+    let all = row.childCount > 0;
+    row.forEach((c) => (all &&= c.type.name === "tableHeader"));
+    return all;
+  };
+  const rows: string[] = [];
+  for (const [k, r] of rowNodes.entries()) {
     const cells: string[] = [];
     const cellNodes: { node: PMNode; pos: number }[] = [];
     r.node.forEach((cell, offset) => cellNodes.push({ node: cell, pos: r.pos + 1 + offset }));
     for (const c of cellNodes) {
       let text = (await children(c.node, c.pos, ctx, " \\newline ")).trim();
       if (c.node.type.name === "tableHeader" && text) text = `\\textbf{${text}}`;
+      const fill = validCellFill(c.node.attrs.background);
+      if (fill) {
+        ctx.usesCellColor = true;
+        text = `\\cellcolor{ink${fill}}${text}`;
+      }
       const span = Number(c.node.attrs.colspan) || 1;
       if (Number(c.node.attrs.rowspan) > 1) ctx.warnings.add("rowspan");
-      cells.push(span > 1 ? `\\multicolumn{${span}}{|l|}{${text}}` : text);
+      cells.push(span > 1 ? `\\multicolumn{${span}}{${grid ? "|l|" : "l"}}{${text}}` : text);
     }
-    rows.push(`${cells.join(" & ")} \\\\ \\hline`);
+    const last = k === rowNodes.length - 1;
+    const rule = grid
+      ? "\\hline"
+      : last
+        ? "\\bottomrule"
+        : isHeaderRow(r.node)
+          ? "\\midrule"
+          : style === "rows"
+            ? "\\midrule"
+            : "";
+    rows.push(`${cells.join(" & ")} \\\\${rule ? ` ${rule}` : ""}`);
   }
   const caption = String(node.attrs.caption ?? "").trim();
   const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
-  const width = cols ? `|${Array.from({ length: cols }, () => "l").join("|")}|` : "|l|";
+  // Ancho de columna (ADR-0055): proporcional al de la hoja; si la tabla
+  // es más ancha que el texto, se reduce para caber.
+  const px = columnWidths(node);
+  let specs: string[];
+  if (px && px.length === cols) {
+    const total = px.reduce((a, b) => a + b, 0);
+    // Fracción del ancho del texto (lo que falta, para el relleno de celda).
+    specs = px.map(
+      (w) => `p{${((w / Math.max(total, ctx.textWidthPx)) * 0.94).toFixed(3)}\\linewidth}`,
+    );
+  } else specs = Array.from({ length: Math.max(cols, 1) }, () => "l");
+  const width = grid ? `|${specs.join("|")}|` : specs.join("");
   return [
     "\\begin{table}[htbp]",
     "\\centering",
     ...(caption ? [`\\caption{${escapeText(caption)}}`] : []),
     ...(n ? [`\\label{${label("tab", node.attrs.id)}}`] : []),
     `\\begin{tabular}{${width}}`,
-    "\\hline",
+    grid ? "\\hline" : "\\toprule",
     ...rows,
     "\\end{tabular}",
     "\\end{table}",

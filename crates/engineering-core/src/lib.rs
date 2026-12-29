@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 37;
+pub const FILE_SCHEMA_VERSION: u32 = 38;
 
 pub mod circuit;
 pub mod contract;
@@ -116,7 +116,10 @@ mod tests {
         // y el nodo de cantidad con unidad (`data-quantity-value`).
         // 36 → 37 (ADR-0050, ADR-0051): `watermark` y `lineNumbers` en la
         // raíz del archivo; ausentes, sin marca y sin números.
-        assert_eq!(FILE_SCHEMA_VERSION, 37);
+        // 37 → 38 (ADR-0054 a ADR-0057): `sectionNumbers` en la raíz,
+        // ancho de columna y estilo de tabla, ecuaciones alineadas y
+        // espacio de párrafo; ausentes, como antes.
+        assert_eq!(FILE_SCHEMA_VERSION, 38);
     }
 
     #[test]

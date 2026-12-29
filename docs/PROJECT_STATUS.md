@@ -6,7 +6,50 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-29): copiar formato, marca de agua, números de
+**Última porción (2026-12-29): títulos numerados, tablas de libro,
+ecuaciones alineadas y espacio de párrafo (ADR-0054 a ADR-0057; esquema
+38).**
+
+Las cuatro que el usuario aceptó de la lista «qué le falta de Word y de
+libro de ingeniería».
+
+- **Títulos numerados** (ADR-0054): campo `sectionNumbers`.
+  - `numbering.ts` cuenta los títulos 1 a 3 por capítulo.
+  - En pantalla, `::before`; las referencias cruzadas dicen «Sección 3.2»;
+    el índice general muestra el número.
+  - Word: número y tabulador. LaTeX: `secnumdepth` y `\label{sec:…}`.
+- **Tablas de libro** (ADR-0055): `tableStyle.ts`.
+  - Estilo con renglones, cuadrícula o de libro; sombreado de celda.
+  - El ancho de columna llega a Word (twips) y a LaTeX (`p{}`); LaTeX con
+    `booktabs` y `colortbl`.
+  - Corregido: las reglas de la tabla tenían huecos en las uniones.
+- **Ecuaciones alineadas** (ADR-0056): `alignedMath.ts`.
+  - Entorno `aligned` en el mismo `mathBlock`, un número por bloque.
+  - Word: `m:eqArr` propio (XmlComponent).
+  - Corregido: `&nbsp;` de MathLive rompía la ecuación en Word.
+- **Espacio de párrafo y conservar con el siguiente** (ADR-0057):
+  - en `ParagraphFormatExtension`, más la regla `keepNext` de la
+    paginación;
+  - Word: `w:spacing` y `w:keepNext`; LaTeX: `\vspace` y `\nopagebreak`.
+
+Verificado:
+- `section-numbers.spec.ts` (2, también 4 de 4 repetidas),
+  `table-style.spec.ts` (3), `aligned-equation.spec.ts` (2) y
+  `paragraph-spacing.spec.ts` (2);
+- Word y LaTeX: pruebas nuevas, y el `.tex` compilado con pdfLaTeX sin
+  errores;
+- renders en LibreOffice;
+- esquema 38;
+- capturas de la app;
+- `cargo test` (265), `svelte-check` y ESLint sin errores.
+
+Pendiente:
+- un número por renglón en ecuaciones alineadas (`align`);
+- la numeración de títulos de Word como lista multinivel;
+- LibreOffice muestra el «&» del arreglo de ecuaciones como símbolo
+  (Word no; no se probó en Word real).
+
+**Porción anterior (2026-12-29): copiar formato, marca de agua, números de
 renglón, letra capitular, hojas con formato propio al exportar y el error
 de Mayús+Fin (ADR-0049 a ADR-0053; esquema 37).**
 
