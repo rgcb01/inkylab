@@ -269,3 +269,67 @@ test("sin guiones en el documento, LaTeX tampoco parte palabras", async ({ page 
   await page.getByRole("menuitemcheckbox", { name: "Guiones automáticos", exact: true }).click();
   expect(await tex()).not.toContain("\\hyphenpenalty");
 });
+
+test("el código va en Verbatim con colores; barras y llaves escapadas", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    `<pre><code class="language-python">def f(x):\n    return {"a": "\\\\n"}  # doble</code></pre>`,
+  );
+  const zip = await exportLatex(page);
+  if (process.env.INK_LATEX_CODE_OUT)
+    writeFileSync(process.env.INK_LATEX_CODE_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  const tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\usepackage{fancyvrb}");
+  expect(tex).toContain("\\begin{Verbatim}[commandchars=\\\\\\{\\}");
+  expect(tex).toContain("\\textcolor[HTML]{1F4E8C}{\\textbf{def}}");
+  expect(tex).toContain("\\Clb{}");
+  expect(tex).toContain("\\Cbs{}n");
+  expect(tex).toContain("\\textcolor[HTML]{6B6B6B}{\\textit{# doble}}");
+});
+
+test("las cantidades van en modo matemático con unidad en redonda", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    '<p>g = <span data-quantity-value="9.81" data-quantity-unit="m/s^2">x</span>, ' +
+      'c = <span data-quantity-value="-1.2e-3" data-quantity-unit="kJ/(kg*K)">x</span>, ' +
+      'T = <span data-quantity-value="25" data-quantity-unit="°C">x</span>, ' +
+      'θ = <span data-quantity-value="30" data-quantity-unit="°">x</span>, ' +
+      'R = <span data-quantity-value="4.7" data-quantity-unit="kΩ">x</span>, ' +
+      'd = <span data-quantity-value="12" data-quantity-unit="µm">x</span>, ' +
+      'η = <span data-quantity-value="85" data-quantity-unit="%">x</span>, ' +
+      'M = <span data-quantity-value="3" data-quantity-unit="kN m">x</span>.</p>',
+  );
+  const zip = await exportLatex(page);
+  if (process.env.INK_LATEX_QTY_OUT)
+    writeFileSync(process.env.INK_LATEX_QTY_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  const tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\ensuremath{9.81\\,\\mathrm{m/s}^{2}}");
+  expect(tex).toContain("\\ensuremath{-1.2\\,\\times \\,10^{-3}\\,\\mathrm{kJ/(kg\\cdot K)}}");
+  expect(tex).toContain("\\ensuremath{30\\mathrm{^{\\circ}}}");
+  expect(tex).toContain("\\mathrm{k\\Omega }");
+  expect(tex).toContain("\\mathrm{kN\\,m}");
+});
+
+test("los problemas van con su número del capítulo y sus estrellas", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    '<div data-chapter-start data-chapter-id="c1" data-chapter-title="Estática"></div>' +
+      '<div data-textbook-box="problems" data-box-id="b1"><ol><li><p>Uno</p></li></ol>' +
+      '<p>Sección</p><ol><li data-difficulty="2"><p>Dos</p></li></ol></div>',
+  );
+  const zip = await exportLatex(page);
+  if (process.env.INK_LATEX_PROB_OUT)
+    writeFileSync(process.env.INK_LATEX_PROB_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  const tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\item[\\textbf{1.1}] Uno");
+  expect(tex).toContain("\\item[\\textbf{1.2}\\,$^{\\star\\star}$] Dos");
+});

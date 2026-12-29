@@ -101,6 +101,7 @@ import {
   removePageNumbers,
   validPageStart,
 } from "./headerFooter";
+import { DEFAULT_CODE_LANGUAGE } from "./codeBlock";
 import { inspectorRequest } from "./inspectorRequest.svelte";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -2411,6 +2412,54 @@ function registerRibbonRefinementCommands() {
     isEnabled: () => activeEditorState.editor?.can().setHorizontalRule() ?? false,
     disabledReason: () => (activeEditorState.editor ? m.reason.notHere : m.common.noDocument),
     execute: () => activeEditorState.editor?.chain().focus().setHorizontalRule().run(),
+  });
+
+  // Cantidad con unidad (ADR-0046): valor y unidad en el Inspector.
+  commandRegistry.register({
+    id: "insert.quantity",
+    label: () => m.quantity.insert,
+    icon: "quantity",
+    description: () => m.quantity.description,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return activeEditorState.editor?.can().insertQuantity() ?? false;
+    },
+    disabledReason: () => (activeEditorState.editor ? m.quantity.unavailable : m.common.noDocument),
+    execute: () => {
+      const editor = activeEditorState.editor;
+      window.getSelection()?.removeAllRanges();
+      if (!editor?.commands.insertQuantity()) return;
+      const empty = !String(
+        (editor.state.selection as { node?: { attrs: { value: string } } }).node?.attrs.value ?? "",
+      );
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>(
+            empty ? "#inspector-quantity-value" : "#inspector-quantity-unit",
+          )
+          ?.focus(),
+      );
+    },
+  });
+  // Código con colores (ADR-0047): el lenguaje se elige en el Inspector.
+  commandRegistry.register({
+    id: "insert.codeBlock",
+    label: () => m.cmd.codeBlock,
+    icon: "codeBlock",
+    description: () => m.desc.codeBlock,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return (
+        activeEditorState.editor?.can().setCodeBlock({ language: DEFAULT_CODE_LANGUAGE }) ?? false
+      );
+    },
+    disabledReason: () => (activeEditorState.editor ? m.reason.notHere : m.common.noDocument),
+    execute: () =>
+      activeEditorState.editor
+        ?.chain()
+        .focus()
+        .setCodeBlock({ language: DEFAULT_CODE_LANGUAGE })
+        .run(),
   });
 
   // ── Disposición: tamaño de página y márgenes (los mismos valores que el

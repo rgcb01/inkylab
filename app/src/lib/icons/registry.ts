@@ -49,6 +49,7 @@ import TextAaIcon from "phosphor-svelte/lib/TextAaIcon";
 import ChatCircleTextIcon from "phosphor-svelte/lib/ChatCircleTextIcon";
 import FileDocIcon from "phosphor-svelte/lib/FileDocIcon";
 import FileCodeIcon from "phosphor-svelte/lib/FileCodeIcon";
+import CodeBlockIcon from "phosphor-svelte/lib/CodeBlockIcon";
 import FileArrowUpIcon from "phosphor-svelte/lib/FileArrowUpIcon";
 import ChatCircleSlashIcon from "phosphor-svelte/lib/ChatCircleSlashIcon";
 import ArrowUpIcon from "phosphor-svelte/lib/ArrowUpIcon";
@@ -179,6 +180,8 @@ export const iconRegistry = {
   exportPdf: FilePdfIcon,
   exportDocx: FileDocIcon,
   exportLatex: FileCodeIcon,
+  codeBlock: CodeBlockIcon,
+  quantity: RulerIcon,
   importDocx: FileArrowUpIcon,
   close: XIcon,
   delete: TrashIcon,

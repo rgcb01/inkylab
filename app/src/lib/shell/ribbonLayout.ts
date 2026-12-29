@@ -268,6 +268,7 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "insert.horizontalRule", size: "large" },
             { command: "insert.link", size: "large" },
+            { command: "insert.codeBlock", size: "large" },
           ],
         },
         {
@@ -529,6 +530,7 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "insert.equation", size: "large" },
             { command: "insert.equationBlock", size: "large" },
+            { command: "insert.quantity", size: "large" },
           ],
         },
         ...notationGroups(),

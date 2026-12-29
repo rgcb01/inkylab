@@ -218,6 +218,35 @@ export const en: Messages = {
     formatHint: "Shortcuts: Ctrl+B, Ctrl+I, Ctrl+, (subscript), Ctrl+. (superscript).",
   },
 
+  problems: {
+    section: (n: string) => `Problem ${n}`,
+    difficulty: "Difficulty",
+    difficultyNone: "Not marked",
+    difficulty1: "Basic",
+    difficulty2: "Intermediate",
+    difficulty3: "Advanced",
+    hint: "Problems keep numbering through the whole chapter, even across several boxes or lists. Add its answer with References › Problems › Answer.",
+  },
+
+  quantity: {
+    insert: "Quantity with unit",
+    description:
+      "A number and unit set properly (9.81 m/s²) that never split at the end of a line. Select «9.81 m/s^2» to convert it.",
+    unavailable: "Put the cursor in the text or select something like «9.81 m/s^2»",
+    section: "Quantity",
+    value: "Value",
+    unit: "Unit",
+    hint: "Kept exactly as typed; never converted or rounded. In the unit, ^2 is an exponent and * or a dot between letters is «·» (kJ/(kg*K)). «1.2e-3» is set as 1.2 × 10⁻³.",
+    empty: "quantity",
+  },
+
+  codeBlock: {
+    section: "Code",
+    language: "Language",
+    plain: "No colours",
+    hint: "Tab indents the line. To leave the block, press Enter three times at the end.",
+  },
+
   marginNotes: {
     insert: "Margin note",
     description: "A short note in the outer margin, level with this line",
@@ -563,6 +592,7 @@ export const en: Messages = {
     freeBody: "Free body",
     pageBreak: "Page break",
     horizontalRule: "Horizontal line",
+    codeBlock: "Code",
     mergeCells: "Merge cells",
     splitCell: "Split cell",
     addRowBefore: "Insert row above",
@@ -615,6 +645,8 @@ export const en: Messages = {
     cut: "Cuts the current selection to the clipboard (Ctrl+X on the page).",
     paste: "Pastes supported formatting when available; otherwise pastes plain text.",
     horizontalRule: "Horizontal separator between blocks.",
+    codeBlock:
+      "Code block coloured by language (Python, MATLAB, C…). Choose the language in the Inspector.",
     newPage:
       "Starts a page on a new sheet that can have its own size, margins and orientation (Inspector › This page).",
     newChapter:

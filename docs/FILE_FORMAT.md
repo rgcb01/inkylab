@@ -26,7 +26,22 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 35, ADR-0048: separación con guion)
+### Esquema actual (versión 36, ADR-0045 y ADR-0046: problemas y cantidades)
+
+- Problema con dificultad: `<li data-difficulty="1|2|3">` en la lista de
+  una caja de Problemas. Si falta, no lleva marca.
+- Cantidad con unidad:
+  `<span data-quantity-value="9.81" data-quantity-unit="m/s^2">9.81 m/s²</span>`.
+  Valor y unidad se guardan tal como se escribieron (60 caracteres como
+  máximo cada uno). El texto de dentro solo sirve para leer el archivo
+  sin la app.
+
+Una versión anterior perdería la dificultad y las cantidades. Probado en
+`project.spec.ts` («esquema 36»). El código con colores (ADR-0047) no
+cambia el esquema: el lenguaje ya se guardaba en
+`<pre><code class="language-…">`.
+
+### Esquema 35 (ADR-0048: separación con guion)
 
 - `hyphenation` (booleano, en la raíz del archivo): separación con guion
   al final del renglón. Ausente, no.

@@ -1,3 +1,6 @@
+import { codeStyle, highlightSpans } from "../codeBlock";
+import { quantityPieces } from "../quantity";
+import { problemInfos, stars, type ProblemInfo } from "../problems";
 import {
   AlignmentType,
   BorderStyle,
@@ -104,6 +107,8 @@ type Ctx = {
   textWidthPx: number;
   /** Lista numerada en curso: cada lista empieza en 1 (`instance`). */
   listInstance: number;
+  /** Problemas de fin de capítulo por posición de su renglón (ADR-0045). */
+  problems: Map<number, ProblemInfo>;
   warnings: Set<string>;
   /** Cada capítulo en su sección «página impar» (ADR-0039): sin salto
       de página propio, que lo pone la sección. */
@@ -140,6 +145,7 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     changeIds: new Map(),
     textWidthPx: (size.widthMm - 2 * marginMm) * PX_PER_MM,
     listInstance: 0,
+    problems: new Map(problemInfos(state.doc).map((p) => [p.pos, p])),
     warnings: new Set(),
     chaptersOnRight: doc.headerFooter.chaptersOnRight,
   };
@@ -371,7 +377,13 @@ type BlockOpts = {
   list?: { reference: string; level: number; instance?: number };
   /** Sangría extra (cita, o lo que sigue al primer párrafo de un punto). */
   indentTw?: number;
+  /** Problema (ADR-0045): su número y estrellas, en negrita, con sangría
+      francesa, en lugar de la numeración de lista de Word. */
+  problem?: { number: string; stars: string };
 };
+
+/** Sangría de los problemas: el número cabe a la izquierda del enunciado. */
+const PROBLEM_INDENT_TW = 964;
 
 /** Un bloque con las notas al margen de su texto delante (ADR-0044). */
 async function block(node: PMNode, pos: number, ctx: Ctx, opts: BlockOpts = {}): Promise<Block[]> {
@@ -402,8 +414,25 @@ async function blockBody(
           ...(opts.indentTw && !opts.list
             ? { indent: { ...format.indent, left: opts.indentTw } }
             : {}),
-          ...(opts.list ? { numbering: opts.list } : {}),
-          children: inlines(node, pos + 1, ctx),
+          ...(opts.list && !opts.problem ? { numbering: opts.list } : {}),
+          ...(opts.problem
+            ? {
+                indent: { left: PROBLEM_INDENT_TW, hanging: PROBLEM_INDENT_TW },
+                tabStops: [{ type: TabStopType.LEFT, position: PROBLEM_INDENT_TW }],
+              }
+            : {}),
+          children: [
+            ...(opts.problem
+              ? [
+                  new TextRun({ text: opts.problem.number, bold: true, color: "1C2427" }),
+                  ...(opts.problem.stars
+                    ? [new TextRun({ text: ` ${opts.problem.stars}`, size: 16 })]
+                    : []),
+                  new TextRun({ text: "\t" }),
+                ]
+              : []),
+            ...inlines(node, pos + 1, ctx),
+          ],
         }),
       ];
     }
@@ -440,28 +469,63 @@ async function blockBody(
       let first = true;
       const kids: { node: PMNode; pos: number }[] = [];
       node.forEach((child, offset) => kids.push({ node: child, pos: pos + 1 + offset }));
+      const problem = ctx.problems.get(pos);
       for (const k of kids) {
         if (first && k.node.type.name === "paragraph") {
-          out.push(...(await block(k.node, k.pos, ctx, opts)));
+          out.push(
+            ...(await block(k.node, k.pos, ctx, {
+              ...opts,
+              ...(problem
+                ? { problem: { number: problem.number, stars: stars(problem.difficulty) } }
+                : {}),
+            })),
+          );
           first = false;
         } else if (k.node.type.name === "bulletList" || k.node.type.name === "orderedList") {
           out.push(...(await block(k.node, k.pos, ctx, opts)));
         } else {
           const level = opts.list?.level ?? 0;
-          out.push(...(await block(k.node, k.pos, ctx, { indentTw: 360 * (level + 1) })));
+          out.push(
+            ...(await block(k.node, k.pos, ctx, {
+              indentTw: problem ? PROBLEM_INDENT_TW : 360 * (level + 1),
+            })),
+          );
         }
       }
       return out;
     }
     case "blockquote":
       return inner({ indentTw: (opts.indentTw ?? 0) + 567 });
-    case "codeBlock":
-      return node.textContent.split("\n").map(
-        (line) =>
+    case "codeBlock": {
+      // Con colores (ADR-0047): un párrafo por línea y un tramo por color.
+      const lines: TextRun[][] = [[]];
+      for (const { text, kind } of highlightSpans(
+        node.textContent,
+        node.attrs.language as string | null,
+      )) {
+        const style = codeStyle(kind);
+        text.split("\n").forEach((piece, i) => {
+          if (i > 0) lines.push([]);
+          if (piece)
+            lines[lines.length - 1].push(
+              new TextRun({
+                text: piece,
+                font: WORD_FONTS.mono,
+                size: 18,
+                ...(style ? { color: style.color, bold: style.bold, italics: style.italic } : {}),
+              }),
+            );
+        });
+      }
+      return lines.map(
+        (children) =>
           new Paragraph({
-            children: [new TextRun({ text: line, font: WORD_FONTS.mono, size: 20 })],
+            children,
+            spacing: { before: 0, after: 0 },
+            shading: { type: ShadingType.CLEAR, color: "auto", fill: "F6F5F1" },
           }),
       );
+    }
     case "horizontalRule":
       return [
         new Paragraph({
@@ -916,6 +980,12 @@ function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
       ctx.footnotes[id] = { children: [new Paragraph({ children: inlines(node, pos + 1, ctx) })] };
       return [new FootnoteReferenceRun(id)];
     }
+    case "quantity":
+      // Cantidad con unidad (ADR-0046): exponentes volados; el espacio
+      // fino que no se parte va dentro del texto.
+      return quantityPieces(String(node.attrs.value), String(node.attrs.unit)).map(
+        (p) => new TextRun({ text: p.text, ...style, ...(p.sup ? { superScript: true } : {}) }),
+      );
     case "marginNote":
       // Un párrafo en un marco, en el margen derecho, a la altura del
       // párrafo de su ancla (va justo antes de él, ver `block`).

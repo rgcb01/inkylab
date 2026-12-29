@@ -1,3 +1,6 @@
+import { codeStyle, highlightSpans } from "../codeBlock";
+import { unitPieces, valuePieces } from "../quantity";
+import { problemInfos, type ProblemInfo } from "../problems";
 import { strToU8, zipSync } from "fflate";
 import type { Mark as PMMark, Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
@@ -34,9 +37,13 @@ type Ctx = {
   hasChapters: boolean;
   usesIndex: boolean;
   usesColor: boolean;
+  /** Hay código con colores (ADR-0047): fancyvrb y xcolor. */
+  usesCode: boolean;
   /** Alguna figura con el texto alrededor (paquete wrapfig, ADR-0040). */
   usesWrap: boolean;
   appendixStarted: boolean;
+  /** Problemas de fin de capítulo por posición de su renglón (ADR-0045). */
+  problems: Map<number, ProblemInfo>;
   /** Comentarios del párrafo en curso: van como `%` tras él. */
   pendingComments: Map<string, string>;
   warnings: Set<string>;
@@ -52,8 +59,10 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     hasChapters: false,
     usesIndex: false,
     usesColor: false,
+    usesCode: false,
     usesWrap: false,
     appendixStarted: false,
+    problems: new Map(problemInfos(state.doc).map((p) => [p.pos, p])),
     pendingComments: new Map(),
     warnings: new Set(),
   };
@@ -129,7 +138,16 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     "\\usepackage{graphicx}",
     "\\usepackage[normalem]{ulem}",
     "\\usepackage{multicol}",
-    ...(ctx.usesColor ? ["\\usepackage{xcolor}"] : []),
+    ...(ctx.usesColor || ctx.usesCode ? ["\\usepackage{xcolor}"] : []),
+    ...(ctx.usesCode
+      ? [
+          "\\usepackage{fancyvrb}",
+          // Barra y llaves literales dentro del código (commandchars).
+          "\\newcommand{\\Cbs}{\\char92}",
+          "\\newcommand{\\Clb}{\\char123}",
+          "\\newcommand{\\Crb}{\\char125}",
+        ]
+      : []),
     ...(ctx.usesWrap ? ["\\usepackage{wrapfig}"] : []),
     ...(ctx.usesIndex ? ["\\usepackage{makeidx}", "\\makeindex"] : []),
     ...(hasHf ? ["\\usepackage{fancyhdr}"] : []),
@@ -216,6 +234,70 @@ function fieldTex(text: string, title: string, chapters = false): string {
     last = match.index! + match[0].length;
   }
   return out + escapeText(text.slice(last));
+}
+
+/**
+ * Bloque de código con colores (ADR-0047): `Verbatim` de fancyvrb con
+ * `\textcolor` en cada tramo, los mismos colores que en pantalla. Dentro,
+ * solo `\`, `{` y `}` son especiales: van como \Cbs, \Clb y \Crb. Un
+ * comando no puede cruzar renglones, así que cada tramo se corta en cada
+ * salto de línea.
+ */
+function codeTex(code: string, language: string | null): string {
+  const esc = (t: string) =>
+    t.replace(/[\\{}]/g, (c) => (c === "\\" ? "\\Cbs{}" : c === "{" ? "\\Clb{}" : "\\Crb{}"));
+  const body = highlightSpans(code, language)
+    .map(({ text, kind }) => {
+      const style = codeStyle(kind);
+      return text
+        .split("\n")
+        .map((piece) => {
+          if (!piece || !style) return esc(piece);
+          let out = esc(piece);
+          if (style.bold) out = `\\textbf{${out}}`;
+          if (style.italic) out = `\\textit{${out}}`;
+          return `\\textcolor[HTML]{${style.color}}{${out}}`;
+        })
+        .join("\n");
+    })
+    // Con la barra escapada, ninguna línea puede cerrar el entorno.
+    .join("");
+  return `\\begin{Verbatim}[commandchars=\\\\\\{\\},fontsize=\\small,frame=leftline]\n${body}\n\\end{Verbatim}`;
+}
+
+/**
+ * Cantidad con unidad (ADR-0046) en modo matemático, sin paquetes:
+ * `\ensuremath{9.81\,\mathrm{m/s^{2}}}`. El espacio fino no se parte y la
+ * unidad va en redonda; los mismos tramos que en pantalla.
+ */
+function quantityTex(value: string, unit: string): string {
+  const SYMBOLS: Record<string, string> = {
+    "\u202f": "\\,",
+    "×": "\\times ",
+    "·": "\\cdot ",
+    "°": "^{\\circ}",
+    µ: "\\mu ",
+    μ: "\\mu ",
+    Ω: "\\Omega ",
+    "\u2212": "-",
+    "%": "\\%",
+    // En \mathrm un espacio no se ve: «kg m» sería «kgm».
+    " ": "\\,",
+  };
+  const tex = (t: string) =>
+    [...t]
+      .map((c) => SYMBOLS[c] ?? (/[A-Za-z0-9.,/()+\-[\]']/.test(c) ? c : escapeText(c)))
+      .join("");
+  const valueTex = valuePieces(value)
+    .map((p) => (p.sup ? `^{${tex(p.text)}}` : tex(p.text)))
+    .join("");
+  const u = unit.trim();
+  if (!u) return `\\ensuremath{${valueTex}}`;
+  const unitTex = unitPieces(u)
+    .map((p) => (p.sup ? `^{${tex(p.text)}}` : `\\mathrm{${tex(p.text)}}`))
+    .join("");
+  const glued = /^(°|′|″|')$/.test(u);
+  return `\\ensuremath{${valueTex}${glued ? "" : "\\,"}${unitTex}}`;
 }
 
 // ─── Texto ────────────────────────────────────────────────────────────────
@@ -380,6 +462,8 @@ function inline(node: PMNode, pos: number, ctx: Ctx): string {
       return `$${mathLatex(String(node.attrs.latex ?? ""))}$`;
     case "footnote":
       return `\\footnote{${inlines(node, pos + 1, ctx)}}`;
+    case "quantity":
+      return quantityTex(String(node.attrs.value), String(node.attrs.unit));
     // Nota al margen (ADR-0044): a doble cara, LaTeX la pone en el
     // margen exterior.
     case "marginNote":
@@ -460,12 +544,19 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
       const set = start > 1 ? `\\setcounter{enumi}{${start - 1}}\n` : "";
       return `\\begin{enumerate}\n${set}${await children(node, pos, ctx, "\n")}\n\\end{enumerate}`;
     }
-    case "listItem":
-      return `\\item ${await children(node, pos, ctx)}`;
+    case "listItem": {
+      // Problema (ADR-0045): su número del capítulo y sus estrellas.
+      const problem = ctx.problems.get(pos);
+      const mark = problem
+        ? `[\\textbf{${problem.number}}${problem.difficulty ? `\\,$^{${"\\star".repeat(problem.difficulty)}}$` : ""}]`
+        : "";
+      return `\\item${mark} ${await children(node, pos, ctx)}`;
+    }
     case "blockquote":
       return `\\begin{quote}\n${await children(node, pos, ctx)}\n\\end{quote}`;
     case "codeBlock":
-      return `\\begin{verbatim}\n${node.textContent.replace(/\\end\{verbatim\}/g, "")}\n\\end{verbatim}`;
+      ctx.usesCode = true;
+      return codeTex(node.textContent, node.attrs.language as string | null);
     case "horizontalRule":
       return "\\noindent\\rule{\\linewidth}{0.4pt}";
     case "pageBreak":

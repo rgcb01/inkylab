@@ -36,6 +36,9 @@
   import { DocumentIndex } from "./documentIndex";
   import { Footnote } from "./footnote";
   import { MarginNote } from "./marginNote";
+  import { CodeBlock } from "./codeBlock";
+  import { Quantity } from "./quantity";
+  import { ProblemDifficulty } from "./problems";
   import { ChapterNotes } from "./chapterNotes";
   import { TermEntry, TermList } from "./termList";
   import { IndexTerm } from "./indexTerm";
@@ -77,6 +80,8 @@
       element,
       extensions: [
         StarterKit.configure({
+          // El de codeBlock.ts, con colores (ADR-0047).
+          codeBlock: false,
           link: {
             openOnClick: false,
             autolink: false,
@@ -84,6 +89,7 @@
             isAllowedUri: (url) => !!safeLinkAddress(url),
           },
         }),
+        CodeBlock,
         ParagraphFormat,
         PortableImage,
         TextFamily,
@@ -113,6 +119,8 @@
         DocumentIndex,
         Footnote,
         MarginNote,
+        Quantity,
+        ProblemDifficulty,
         ChapterNotes,
         TermList,
         TermEntry,

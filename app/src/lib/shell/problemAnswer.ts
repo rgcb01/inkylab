@@ -9,9 +9,10 @@ import {
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { m } from "$lib/i18n/index.svelte";
-import { chapterCaption, documentChapters, type ChapterInfo } from "./ChapterStartExtension";
+import { chapterCaption, type ChapterInfo } from "./ChapterStartExtension";
 import { footnoteHtml, footnotePlainText, replaceInlineAtomContent } from "./footnote";
 import { insertBlockAtom } from "./insertBlockAtom";
+import { problemInfos } from "./problems";
 import { applySubBreaks, requestRelayout, subBreaksOf, type SubBreak } from "./pagination";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 
@@ -79,39 +80,22 @@ function problemAt(state: EditorState): { depth: number } | null {
 /** Todas las respuestas, en orden del documento, con el número de su
     problema. */
 export function answerInfos(doc: PMNode): AnswerInfo[] {
+  // El número del problema es el de la hoja (ADR-0045: sigue por todo el
+  // capítulo), de `problemInfos`.
   const out: AnswerInfo[] = [];
-  const chapters = documentChapters(doc);
-  let chapter = -1;
-  doc.descendants((box, boxPos) => {
-    if (box.type.name === "chapterStart") {
-      chapter += 1;
-      return false;
-    }
-    if (box.type.name !== "textbookBox") return true;
-    if (box.attrs.kind !== "problems") return false;
-    const current = chapter >= 0 ? chapters[chapter] : null;
-    const prefix = current ? `${current.label}.` : "";
-    box.forEach((list, listOffset) => {
-      if (list.type.name !== "orderedList") return;
-      let index = 0;
-      list.forEach((item, itemOffset) => {
-        index += 1;
-        const itemPos = boxPos + 1 + listOffset + 1 + itemOffset;
-        item.descendants((node, rel) => {
-          if (node.type.name !== "problemAnswer") return true;
-          out.push({
-            pos: itemPos + 1 + rel,
-            id: String(node.attrs.id ?? ""),
-            number: `${prefix}${index}`,
-            chapter: current,
-            node,
-          });
-          return false;
-        });
+  for (const problem of problemInfos(doc)) {
+    problem.node.descendants((node, rel) => {
+      if (node.type.name !== "problemAnswer") return true;
+      out.push({
+        pos: problem.pos + 1 + rel,
+        id: String(node.attrs.id ?? ""),
+        number: problem.number,
+        chapter: problem.chapter,
+        node,
       });
+      return false;
     });
-    return false;
-  });
+  }
   return out;
 }
 

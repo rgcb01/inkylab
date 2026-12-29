@@ -613,22 +613,35 @@
     margin: 0.2em 0;
     padding-left: 1.4em;
   }
-  /* Problemas: 3.1, 3.2… (el prefijo es el capítulo, por decoración). */
+  /* Problemas: 3.1, 3.2… por todo el capítulo, con su dificultad en
+     estrellas (ADR-0045). El número lo pone una decoración (numbering.ts). */
   .editor-slot :global(.tiptap .textbook-box-problems > ol) {
     list-style: none;
-    counter-reset: problem;
     padding-left: 2.6em;
   }
   .editor-slot :global(.tiptap .textbook-box-problems > ol > li) {
-    counter-increment: problem;
     position: relative;
   }
   .editor-slot :global(.tiptap .textbook-box-problems > ol > li::before) {
-    content: var(--chapter-prefix) counter(problem);
+    content: var(--problem-number, "");
     position: absolute;
     left: -2.6em;
     font-weight: 700;
     color: var(--document-accent);
+  }
+  /* Las estrellas, debajo del número: no le quitan ancho al enunciado. */
+  .editor-slot :global(.tiptap .textbook-box-problems > ol > li::after) {
+    content: var(--problem-stars, "");
+    position: absolute;
+    /* -2.6em del texto, medido con la letra de las estrellas (0.55). */
+    left: calc(-2.6em / 0.55);
+    /* En ems de las estrellas: ~1.2em del texto, bajo el número. */
+    top: 2.2em;
+    font-size: 0.55em;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    color: var(--document-accent);
+    white-space: nowrap;
   }
   /* Índices automáticos (ADR-0019): título, entradas con puntos guía
      hasta el número de hoja, como en un libro. Cada entrada es un botón
@@ -754,6 +767,89 @@
   }
   .editor-slot :global(.tiptap sup.footnote-ref.ProseMirror-selectednode) {
     outline: 1px solid var(--document-accent);
+  }
+
+  /* Cantidad con unidad (ADR-0046): nunca se parte al final del renglón. */
+  .editor-slot :global(.tiptap .quantity) {
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .editor-slot :global(.tiptap .quantity sup) {
+    font-size: 0.7em;
+    line-height: 0;
+  }
+  .editor-slot :global(.tiptap .quantity.quantity-empty) {
+    color: var(--document-text-secondary);
+    font-style: italic;
+    background: color-mix(in srgb, var(--document-accent) 14%, transparent);
+  }
+  .editor-slot :global(.tiptap .quantity.ProseMirror-selectednode) {
+    outline: 1px solid var(--document-accent);
+  }
+
+  /* Bloques de código con colores (ADR-0047). Las clases las pone
+     lowlight (decoraciones); los colores son los de CODE_COLORS en
+     codeBlock.ts, que usan también Word y LaTeX. */
+  .editor-slot :global(.tiptap pre) {
+    margin: 0.8em 0;
+    padding: 2.5mm 3mm;
+    background: var(--document-code-bg, #f6f5f1);
+    border-left: 2px solid var(--document-page-border);
+    font-family: var(--font-family-mono);
+    font-size: 9pt;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    hyphens: manual;
+    tab-size: 4;
+  }
+  .editor-slot :global(.tiptap pre code) {
+    font: inherit;
+    background: none;
+  }
+  .editor-slot :global(.tiptap pre .hljs-keyword) {
+    color: #1f4e8c;
+    font-weight: 600;
+  }
+  .editor-slot :global(.tiptap pre .hljs-built_in) {
+    color: #1f4e8c;
+  }
+  .editor-slot :global(.tiptap pre .hljs-type) {
+    color: #1f4e8c;
+  }
+  .editor-slot :global(.tiptap pre .hljs-literal) {
+    color: #8a4510;
+  }
+  .editor-slot :global(.tiptap pre .hljs-number) {
+    color: #8a4510;
+  }
+  .editor-slot :global(.tiptap pre .hljs-string) {
+    color: #2e6b30;
+  }
+  .editor-slot :global(.tiptap pre .hljs-regexp) {
+    color: #2e6b30;
+  }
+  .editor-slot :global(.tiptap pre .hljs-comment) {
+    color: #6b6b6b;
+    font-style: italic;
+  }
+  .editor-slot :global(.tiptap pre .hljs-meta) {
+    color: #6b6b6b;
+  }
+  .editor-slot :global(.tiptap pre .hljs-title) {
+    color: #6a2c82;
+  }
+  .editor-slot :global(.tiptap pre .hljs-params) {
+    color: #333333;
+  }
+  .editor-slot :global(.tiptap pre .hljs-attr) {
+    color: #1f4e8c;
+  }
+  .editor-slot :global(.tiptap pre .hljs-variable) {
+    color: #333333;
+  }
+  .editor-slot :global(.tiptap pre .hljs-symbol) {
+    color: #8a4510;
   }
 
   /* Separación con guion (ADR-0048), en el idioma de la página (`lang`

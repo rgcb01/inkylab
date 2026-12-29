@@ -78,6 +78,9 @@
   import { indexTermAt, removeIndexTerm, setIndexTerm } from "./indexTerm";
   import { replaceInlineAtomContent, selectedFootnote, setFootnoteContent } from "./footnote";
   import { selectedMarginNote } from "./marginNote";
+  import { CODE_LANGUAGES, codeBlockAt } from "./codeBlock";
+  import { selectedQuantity, setQuantityAttr } from "./quantity";
+  import { problemAt, validDifficulty } from "./problems";
   import FootnoteEditor from "./FootnoteEditor.svelte";
   import { commentAt, listComments, removeComment, updateComment } from "./comments";
   import type { JSONContent } from "@tiptap/core";
@@ -173,6 +176,67 @@
     { value: "public", label: m.inspector.public },
     { value: "global", label: m.inspector.global },
   ]);
+
+  // Cantidad con unidad seleccionada (ADR-0046).
+  const quantity = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? selectedQuantity(editor.state) : null;
+    return found
+      ? { value: String(found.node.attrs.value), unit: String(found.node.attrs.unit) }
+      : null;
+  });
+  function setQuantity(key: "value" | "unit", value: string) {
+    const editor = activeEditorState.editor;
+    if (editor) setQuantityAttr(editor.view, key, value);
+  }
+
+  // Bloque de código con el cursor (ADR-0047) y su lenguaje.
+  const codeBlock = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? codeBlockAt(editor.state) : null;
+    return found ? { pos: found.pos, language: String(found.node.attrs.language ?? "") } : null;
+  });
+  const codeLanguageOptions = $derived.by(() => {
+    const known: { value: string; label: string }[] = [
+      { value: "", label: m.codeBlock.plain },
+      ...CODE_LANGUAGES.map((l) => ({ value: l.id, label: l.label })),
+    ];
+    // Un lenguaje que no está en la lista (de otro archivo) se conserva.
+    const current = codeBlock?.language;
+    return current && !known.some((o) => o.value === current)
+      ? [...known, { value: current, label: current }]
+      : known;
+  });
+  // Problema de fin de capítulo con el cursor (ADR-0045).
+  const problem = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? problemAt(editor.state) : null;
+    return found ? { pos: found.pos, number: found.number, difficulty: found.difficulty } : null;
+  });
+  const difficultyOptions = $derived([
+    { value: "0", label: m.problems.difficultyNone },
+    { value: "1", label: `★ ${m.problems.difficulty1}` },
+    { value: "2", label: `★★ ${m.problems.difficulty2}` },
+    { value: "3", label: `★★★ ${m.problems.difficulty3}` },
+  ]);
+  function setDifficulty(value: string) {
+    const editor = activeEditorState.editor;
+    const found = editor ? problemAt(editor.state) : null;
+    if (!editor || !found) return;
+    const next = validDifficulty(value);
+    if (next === found.difficulty) return;
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(found.pos, "difficulty", next));
+  }
+
+  function setCodeLanguage(language: string) {
+    const editor = activeEditorState.editor;
+    const found = editor ? codeBlockAt(editor.state) : null;
+    if (!editor || !found) return;
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(found.pos, "language", language || null));
+  }
 
   // Contexto real de la selección del editor activo (D03). `version` sube
   // en cada transacción, incluidos cambios de selección.
@@ -1160,6 +1224,56 @@
         </div>
         <p class="inspector-hint">{m.footnotes.formatHint}</p>
         <p class="inspector-hint">{f.end ? m.chapterNotes.hint : m.footnotes.hint}</p>
+      </InspectorSection>
+    {/if}
+
+    {#if quantity}
+      <InspectorSection title={m.quantity.section}>
+        <PropertyField label={m.quantity.value} for="inspector-quantity-value">
+          <TextInput
+            id="inspector-quantity-value"
+            compact
+            bind:value={() => quantity?.value ?? "", (v) => setQuantity("value", v)}
+          />
+        </PropertyField>
+        <PropertyField label={m.quantity.unit} for="inspector-quantity-unit">
+          <TextInput
+            id="inspector-quantity-unit"
+            compact
+            bind:value={() => quantity?.unit ?? "", (v) => setQuantity("unit", v)}
+          />
+        </PropertyField>
+        <p class="inspector-hint">{m.quantity.hint}</p>
+      </InspectorSection>
+    {/if}
+
+    {#if problem}
+      <InspectorSection title={m.problems.section(problem.number)}>
+        <PropertyField label={m.problems.difficulty} for="inspector-problem-difficulty">
+          <Select
+            id="inspector-problem-difficulty"
+            compact
+            options={difficultyOptions}
+            value={String(problem.difficulty)}
+            onchange={(e: Event) => setDifficulty((e.target as HTMLSelectElement).value)}
+          />
+        </PropertyField>
+        <p class="inspector-hint">{m.problems.hint}</p>
+      </InspectorSection>
+    {/if}
+
+    {#if codeBlock}
+      <InspectorSection title={m.codeBlock.section}>
+        <PropertyField label={m.codeBlock.language} for="inspector-code-language">
+          <Select
+            id="inspector-code-language"
+            compact
+            options={codeLanguageOptions}
+            value={codeBlock.language}
+            onchange={(e: Event) => setCodeLanguage((e.target as HTMLSelectElement).value)}
+          />
+        </PropertyField>
+        <p class="inspector-hint">{m.codeBlock.hint}</p>
       </InspectorSection>
     {/if}
 

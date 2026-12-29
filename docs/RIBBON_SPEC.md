@@ -87,7 +87,7 @@ español).
 | | Edición (5) | Seleccionar todo |
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
-| | Texto (6) | Línea horizontal, Hipervínculo |
+| | Texto (6) | Línea horizontal, Hipervínculo, Código (bloque de código en Python; el lenguaje y «Sin colores» van en el Inspector, ADR-0047) |
 | | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Recortar (modo con barras en los lados, marcado mientras dura) y Quitar recorte (ADR-0041), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha; vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo) |
 | | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema, Nota, Advertencia, Objetivos, Resumen (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026, ADR-0042) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
@@ -102,7 +102,7 @@ español).
 | | Glosario (9) | Nomenclatura, Glosario (listas que se escriben en la hoja; una de cada una; se ordenan desde el Inspector; ADR-0023) |
 | | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020) |
 | | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; ADR-0017) |
-| Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque |
+| Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque, Cantidad con unidad (convierte lo seleccionado, como «9.81 m/s^2», o inserta una vacía; valor y unidad en el Inspector, ADR-0046) |
 | | Estructuras (9) | Fracción, Superíndice, Subíndice, Raíz, Raíz n-ésima, Paréntesis, Valor absoluto, Casos |
 | | Cálculo infinitesimal (8) | Derivada, Derivada parcial, Integral, Integral definida, doble, de contorno, Límite, Sumatoria, Productoria |
 | | Álgebra lineal (7) | Vector, Matriz 2 × 2, Determinante 2 × 2, Vector columna |

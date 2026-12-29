@@ -6,7 +6,52 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-29): separación con guion (ADR-0048,
+**Última porción (2026-12-29): ejercicios de fin de capítulo, cantidades
+con unidad y código con colores (ADR-0045, ADR-0046, ADR-0047; esquema
+36).**
+
+Con esto quedan las cinco que pidió el usuario (las otras dos: notas al
+margen y separación con guion).
+
+- **Problemas** (ADR-0045): `problems.ts` es la única fuente del número.
+  Sigue por todo el capítulo, entre listas y cajas. Cada problema tiene
+  dificultad de 0 a 3, que se dibuja con estrellas bajo el número y se
+  cambia en el Inspector. Respuestas, Word y LaTeX usan el mismo número.
+- **Cantidades** (ADR-0046): `quantity.ts`, un átomo con valor y unidad
+  tal como se escribieron.
+  - Espacio fino que no se parte; exponentes volados, «·» y 1.2 × 10⁻³.
+  - Se crea en Matemáticas › «Cantidad con unidad» y se edita en el
+    Inspector.
+  - No calcula nada: las unidades de cálculo siguen en el núcleo de Rust.
+  - Word: superíndices. LaTeX: `\ensuremath`; siunitx no está instalado
+    en el equipo de prueba.
+- **Código** (ADR-0047): CodeBlockLowlight con once lenguajes y sin
+  adivinar el lenguaje. Insertar › Texto › «Código», con el lenguaje en
+  el Inspector. Word: colores por tramo. LaTeX: `Verbatim` de fancyvrb.
+
+Verificado:
+- `problems.spec.ts` (4), `quantities.spec.ts` (4) y `code-blocks.spec.ts`
+  (3);
+- Word: XML y LibreOffice;
+- LaTeX: los tres compilados con pdfLaTeX;
+- esquema 36;
+- capturas de la app;
+- suites relacionadas: 85 pasan;
+- `cargo test` (237), `svelte-check` y ESLint sin errores;
+- suite completa con el código con colores: 824 pasan; fallan solo las 6
+  capturas de `gallery.spec`, ya conocidas.
+
+Siguiente: lo de Word que quedó en la lista:
+- secciones con distinta orientación;
+- copiar formato;
+- marca de agua;
+- numeración de líneas;
+- letra capitular.
+
+Además, el error de Mayús+Fin, que pierde la selección cuando llega una
+transacción de fondo.
+
+**Porción anterior (2026-12-29): separación con guion (ADR-0048,
 esquema 35).**
 
 Segunda de las cinco. Disposición › Guiones › «Guiones automáticos»:

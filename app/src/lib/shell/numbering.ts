@@ -1,3 +1,4 @@
+import { problemInfos, stars } from "./problems";
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import type { BoxKind } from "./textbookBox";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -170,6 +171,18 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
     );
     return true;
   });
+  // Problemas (ADR-0045): el número sigue por todo el capítulo y la
+  // dificultad va en estrellas.
+  for (const p of problemInfos(state.doc)) {
+    const s = stars(p.difficulty);
+    decos.push(
+      Decoration.node(p.pos, p.pos + p.node.nodeSize, {
+        class: "problem-item",
+        style: `--problem-number: ${cssString(p.number)}; --problem-stars: ${cssString(s)}`,
+        "data-problem-number": p.number,
+      }),
+    );
+  }
   // Referencias cruzadas: el número vigente de su destino.
   state.doc.descendants((node, pos) => {
     if (node.type.name !== "crossRef") return true;

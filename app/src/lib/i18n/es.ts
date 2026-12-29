@@ -228,6 +228,35 @@ export const es = {
     formatHint: "Atajos: Ctrl+B, Ctrl+I, Ctrl+, (subíndice), Ctrl+. (superíndice).",
   },
 
+  problems: {
+    section: (n: string) => `Problema ${n}`,
+    difficulty: "Dificultad",
+    difficultyNone: "Sin marcar",
+    difficulty1: "Básico",
+    difficulty2: "Intermedio",
+    difficulty3: "Avanzado",
+    hint: "Los problemas siguen numerándose por todo el capítulo, aunque estén en varias cajas o listas. La respuesta se agrega en Referencias › Problemas › Respuesta.",
+  },
+
+  quantity: {
+    insert: "Cantidad con unidad",
+    description:
+      "Número y unidad bien escritos (9.81 m/s²) que nunca se separan al final del renglón. Si seleccionas «9.81 m/s^2», la convierte.",
+    unavailable: "Pon el cursor en el texto o selecciona algo como «9.81 m/s^2»",
+    section: "Cantidad",
+    value: "Valor",
+    unit: "Unidad",
+    hint: "Se guarda tal como la escribes; no se convierte ni se redondea. En la unidad, ^2 es un exponente y * o un punto entre letras es «·» (kJ/(kg*K)). «1.2e-3» se escribe 1.2 × 10⁻³.",
+    empty: "cantidad",
+  },
+
+  codeBlock: {
+    section: "Código",
+    language: "Lenguaje",
+    plain: "Sin colores",
+    hint: "Tab sangra la línea. Para salir del bloque, Enter tres veces al final.",
+  },
+
   marginNotes: {
     insert: "Nota al margen",
     description: "Una nota corta en el margen exterior, a la altura de este renglón",
@@ -574,6 +603,7 @@ export const es = {
     freeBody: "Cuerpo libre",
     pageBreak: "Salto de página",
     horizontalRule: "Línea horizontal",
+    codeBlock: "Código",
     mergeCells: "Combinar celdas",
     splitCell: "Dividir celda",
     addRowBefore: "Insertar fila arriba",
@@ -626,6 +656,8 @@ export const es = {
     cut: "Corta la selección actual al portapapeles (Ctrl+X en la página).",
     paste: "Pega con formato compatible si está disponible; si no, pega texto plano.",
     horizontalRule: "Separador horizontal entre bloques.",
+    codeBlock:
+      "Bloque de código con colores según el lenguaje (Python, MATLAB, C…). El lenguaje se elige en el Inspector.",
     newPage:
       "Empieza una página en hoja nueva que puede tener su propio tamaño, márgenes y orientación (Inspector › Esta página).",
     newChapter:

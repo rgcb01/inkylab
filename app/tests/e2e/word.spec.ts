@@ -629,3 +629,46 @@ test("a Word: con Guiones automáticos, autoHyphenation en la configuración", a
   await page.getByRole("menuitemcheckbox", { name: "Guiones automáticos", exact: true }).click();
   expect(await settings()).toContain("<w:autoHyphenation/>");
 });
+
+test("a Word: el código va en monoespaciada con los colores de pantalla", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    `<pre><code class="language-python">def f(x):\n    return 2  # doble</code></pre>`,
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).toMatch(
+    /<w:b\/>[\s\S]{0,200}<w:color w:val="1F4E8C"\/>[\s\S]{0,300}<w:t[^>]*>def<\/w:t>/,
+  );
+  expect(xml).toMatch(/<w:color w:val="6B6B6B"\/>[\s\S]{0,300}<w:t[^>]*># doble<\/w:t>/);
+  expect(xml).toContain('w:fill="F6F5F1"');
+});
+
+test("a Word: la cantidad lleva espacio fino y exponente volado", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    '<p>g = <span data-quantity-value="9.81" data-quantity-unit="m/s^2">9.81 m/s²</span>.</p>',
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).toContain("9.81\u202fm/s");
+  expect(xml).toMatch(/<w:vertAlign w:val="superscript"\/>[\s\S]{0,200}<w:t[^>]*>2<\/w:t>/);
+});
+
+test("a Word: los problemas llevan el número seguido del capítulo y sus estrellas", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    '<div data-chapter-start data-chapter-id="c1" data-chapter-title="Estática"></div>' +
+      '<div data-textbook-box="problems" data-box-id="b1"><ol><li><p>Uno</p></li></ol>' +
+      '<p>Sección</p><ol><li data-difficulty="3"><p>Dos</p></li></ol></div>',
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).toMatch(/<w:t[^>]*>1\.1<\/w:t>[\s\S]*?<w:t[^>]*>Uno<\/w:t>/);
+  expect(xml).toMatch(/<w:t[^>]*>1\.2<\/w:t>[\s\S]*?★★★[\s\S]*?<w:t[^>]*>Dos<\/w:t>/);
+});

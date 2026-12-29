@@ -89,16 +89,9 @@ test("Problemas numera cada problema con su capítulo", async ({ page }) => {
   const items = boxes(page).locator(":scope > ol > li");
   await expect(items).toHaveCount(2);
   expect(await pseudo(page, ".textbook-box", "::before")).toBe('"Problemas"');
-  expect(await pseudo(page, ".textbook-box > ol > li", "::before", 0)).toBe(
-    '"2." counter(problem)',
-  );
-  expect(
-    await items.nth(1).evaluate((el) => {
-      // El número que se ve: el contador real, no el texto de la regla.
-      const ol = el.parentElement!;
-      return [...ol.children].indexOf(el) + 1;
-    }),
-  ).toBe(2);
+  // El número lo pone problems.ts (ADR-0045): capítulo y lugar.
+  expect(await pseudo(page, ".textbook-box > ol > li", "::before", 0)).toBe('"2.1"');
+  expect(await pseudo(page, ".textbook-box > ol > li", "::before", 1)).toBe('"2.2"');
 });
 
 test("una caja no va dentro de otra; Quitar la caja deja lo escrito", async ({ page }) => {

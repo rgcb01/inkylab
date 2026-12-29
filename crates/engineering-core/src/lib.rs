@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 35;
+pub const FILE_SCHEMA_VERSION: u32 = 36;
 
 pub mod circuit;
 pub mod contract;
@@ -112,7 +112,9 @@ mod tests {
         // (`span[data-margin-note-id]` con `.margin-note-body`).
         // 34 → 35 (ADR-0048): `hyphenation`, separación con guion;
         // ausente, no.
-        assert_eq!(FILE_SCHEMA_VERSION, 35);
+        // 35 → 36 (ADR-0045, ADR-0046): `data-difficulty` en los problemas
+        // y el nodo de cantidad con unidad (`data-quantity-value`).
+        assert_eq!(FILE_SCHEMA_VERSION, 36);
     }
 
     #[test]
