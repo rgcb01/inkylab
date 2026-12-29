@@ -1289,7 +1289,11 @@
             />
           </PropertyField>
           <p class="inspector-hint">
-            {b.kind === "example" ? m.boxes.titleHint : m.boxes.namedTitleHint}
+            {b.kind === "example"
+              ? m.boxes.titleHint
+              : b.kind === "definition" || b.kind === "theorem"
+                ? m.boxes.namedTitleHint
+                : m.boxes.plainTitleHint}
           </p>
         {:else}
           <p class="inspector-hint">{m.boxes.problemsHint}</p>

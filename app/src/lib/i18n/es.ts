@@ -448,13 +448,23 @@ export const es = {
     problems: "Problemas",
     definition: "Definición",
     theorem: "Teorema",
+    // ADR-0042: sin número.
+    note: "Nota",
+    warning: "Advertencia",
+    objectives: "Objetivos",
+    summary: "Resumen",
     menu: "Caja",
-    menuDescription: "Ejemplo, Problemas, Definición o Teorema, numerados por capítulo",
+    menuDescription:
+      "Ejemplo, Problemas, Definición o Teorema, numerados por capítulo; Nota, Advertencia, Objetivos o Resumen",
     descriptions: {
       example: "Enunciado y solución, numerado por capítulo (Ejemplo 3.1)",
       problems: "Lista de problemas numerados con su capítulo (3.1, 3.2…)",
       definition: "Definición numerada por capítulo (Definición 3.1), citable",
       theorem: "Teorema numerado por capítulo (Teorema 3.1), en cursiva, citable",
+      note: "Un comentario aparte del texto, sin número",
+      warning: "Un cuidado o un error común, destacado, sin número",
+      objectives: "Lo que se aprende en el capítulo, en una lista",
+      summary: "Las ideas y ecuaciones clave, en una lista",
     },
     solution: "Solución",
     section: "Caja",
@@ -462,6 +472,7 @@ export const es = {
     titleHint: "El encabezado y el número (Ejemplo 3.1) los pone la caja; se puede citar.",
     namedTitleHint:
       "El número lo pone la caja; el título va entre paréntesis: Teorema 3.1 (de Bernoulli). Se puede citar.",
+    plainTitleHint: "El encabezado (Nota, Advertencia…) lo pone la caja; el título va a su lado.",
     problemsHint: "Cada problema de la lista se numera con su capítulo: 3.1, 3.2…",
     remove: "Quitar la caja",
     removeHint: "Lo escrito adentro queda en el documento.",

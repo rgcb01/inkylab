@@ -167,9 +167,13 @@ test("a LaTeX: libro a doble cara con medianil, capítulos en impar y {capítulo
     await page.getByRole("tabpanel").getByRole("button", { name: "Imprenta", exact: true }).click();
   };
   await menu();
-  await page.getByRole("menuitemcheckbox", { name: "Páginas pares e impares", exact: true }).click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Páginas pares e impares", exact: true })
+    .click();
   await menu();
-  await page.getByRole("menuitemcheckbox", { name: "Capítulos en página impar", exact: true }).click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Capítulos en página impar", exact: true })
+    .click();
   await menu();
   await page.getByRole("menuitem", { name: "Encabezado con el capítulo", exact: true }).click();
   const zip = await exportLatex(page);
@@ -183,4 +187,27 @@ test("a LaTeX: libro a doble cara con medianil, capítulos en impar y {capítulo
   expect(tex).toContain("\\fancyhead[LE]{\\leftmark}");
   expect(tex).toContain("\\renewcommand{\\chaptermark}");
   expect(tex).toContain("\\renewcommand{\\cleardoublepage}");
+});
+
+test("Nota, Advertencia, Objetivos y Resumen salen sin número, en quote", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    `<div data-textbook-box="note" data-box-title="Calor y trabajo"><p>El calor no es propiedad.</p></div>` +
+      `<div data-textbook-box="warning"><p>Cuidado con los signos.</p></div>` +
+      `<div data-textbook-box="objectives"><ul><li><p>Aplicar la primera ley.</p></li></ul></div>` +
+      `<div data-textbook-box="summary"><ul><li><p>Q − W = ΔE.</p></li></ul></div>`,
+  );
+  const zip = await exportLatex(page);
+  const tex = await zip.file("main.tex")!.async("string");
+  if (process.env.INK_LATEX_BOXES_OUT)
+    writeFileSync(process.env.INK_LATEX_BOXES_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  expect(tex).toContain("\\begin{quote}\n\\textbf{Nota: Calor y trabajo}\\par");
+  expect(tex).toContain("\\textbf{Advertencia}\\par");
+  expect(tex).toContain("\\textbf{Objetivos}\\par");
+  expect(tex).toContain("\\textbf{Resumen}\\par");
+  expect(tex.match(/\\begin\{quote\}/g)).toHaveLength(4);
+  expect(tex).not.toContain("\\begin{ejemplo}");
 });

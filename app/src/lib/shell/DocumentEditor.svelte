@@ -546,6 +546,27 @@
   .editor-slot :global(.tiptap .textbook-box-theorem em) {
     font-style: normal;
   }
+  /* Nota, Advertencia, Objetivos y Resumen (ADR-0042), sin número.
+     Nota: más discreta (raya fina, encabezado gris). Advertencia: ámbar,
+     con el signo delante. Objetivos y Resumen: como las demás, con la
+     lista ceñida. */
+  .editor-slot :global(.tiptap .textbook-box-note::before) {
+    border-top-width: 1px;
+    color: var(--document-text-secondary);
+  }
+  .editor-slot :global(.tiptap .textbook-box-warning::before) {
+    content: "⚠ " var(--box-label) var(--box-title);
+    border-top-color: var(--document-caution);
+    color: var(--document-caution);
+  }
+  .editor-slot :global(.tiptap .textbook-box-warning::after) {
+    border-bottom-color: var(--document-caution);
+  }
+  .editor-slot :global(.tiptap .textbook-box-objectives > ul),
+  .editor-slot :global(.tiptap .textbook-box-summary > ul) {
+    margin: 0.2em 0;
+    padding-left: 1.4em;
+  }
   /* Problemas: 3.1, 3.2… (el prefijo es el capítulo, por decoración). */
   .editor-slot :global(.tiptap .textbook-box-problems > ol) {
     list-style: none;

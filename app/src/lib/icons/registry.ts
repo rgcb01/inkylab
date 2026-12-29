@@ -138,6 +138,8 @@ import ClockCounterClockwiseIcon from "phosphor-svelte/lib/ClockCounterClockwise
 import LifebuoyIcon from "phosphor-svelte/lib/LifebuoyIcon";
 import GearSixIcon from "phosphor-svelte/lib/GearSixIcon";
 import InfoIcon from "phosphor-svelte/lib/InfoIcon";
+import WarningIcon from "phosphor-svelte/lib/WarningIcon";
+import TargetIcon from "phosphor-svelte/lib/TargetIcon";
 import HouseIcon from "phosphor-svelte/lib/HouseIcon";
 import PushPinIcon from "phosphor-svelte/lib/PushPinIcon";
 import PushPinSlashIcon from "phosphor-svelte/lib/PushPinSlashIcon";
@@ -208,6 +210,11 @@ export const iconRegistry = {
   problemsBox: ExamIcon,
   definitionBox: TextAaIcon,
   theoremBox: SealCheckIcon,
+  // ADR-0042.
+  noteBox: InfoIcon,
+  warningBox: WarningIcon,
+  objectivesBox: TargetIcon,
+  summaryBox: ListChecksIcon,
   boxMenu: StackIcon,
   commentAdd: ChatCircleTextIcon,
   commentRemove: ChatCircleSlashIcon,

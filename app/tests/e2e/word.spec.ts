@@ -564,3 +564,19 @@ test("a Word: libro a doble cara con medianil, pares propias y capítulos en imp
   expect(headerXml.match(/STYLEREF &quot;Chapter&quot;|STYLEREF "Chapter"/g)?.length).toBe(2);
   expect(xml).toContain('w:type="even"');
 });
+
+test("a Word: la Advertencia va en ámbar y la Nota con su título", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    `<div data-textbook-box="note" data-box-title="Calor y trabajo"><p>El calor no es propiedad.</p></div>` +
+      `<div data-textbook-box="warning"><p>Cuidado con los signos.</p></div>`,
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).toContain("Nota  Calor y trabajo");
+  expect(xml).toContain("Advertencia");
+  expect(xml).toMatch(/w:fill="FBF3E8"/);
+  expect(xml).toMatch(/w:color="8A4510"/);
+  expect(xml.match(/w:fill="F3F2EE"/g)).toHaveLength(1);
+});

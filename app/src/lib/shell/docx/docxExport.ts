@@ -542,15 +542,21 @@ async function boxTable(node: PMNode, pos: number, ctx: Ctx, content: Block[]) {
   const label = dom ? cssVar(dom, "--box-label") : "";
   const title = dom ? cssVar(dom, "--box-title").trim() : "";
   const heading = [label, title].filter(Boolean).join("  ");
+  // Advertencia (ADR-0042): ámbar, como en la hoja.
+  const warning = node.attrs.kind === "warning";
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
         children: [
           new TableCell({
-            shading: { type: ShadingType.CLEAR, color: "auto", fill: "F3F2EE" },
+            shading: {
+              type: ShadingType.CLEAR,
+              color: "auto",
+              fill: warning ? "FBF3E8" : "F3F2EE",
+            },
             borders: {
-              left: { style: BorderStyle.SINGLE, size: 18, color: "315D70" },
+              left: { style: BorderStyle.SINGLE, size: 18, color: warning ? "8A4510" : "315D70" },
               top: { style: BorderStyle.NONE, size: 0, color: "auto" },
               bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
               right: { style: BorderStyle.NONE, size: 0, color: "auto" },

@@ -6,7 +6,41 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-29): recorte de imagen (ADR-0041, esquema 31).**
+**Última porción (2026-12-29): cajas Nota, Advertencia, Objetivos y
+Resumen (ADR-0042, esquema 32).**
+
+En Insertar › Caja, después de las numeradas. No se numeran (un Ejemplo
+después sigue siendo el 1.1) y cada una tiene título opcional:
+- Nota: discreta, raya fina y encabezado gris;
+- Advertencia: ámbar, con ⚠;
+- Objetivos y Resumen: traen una lista de viñetas.
+
+En Word van como las demás cajas (la Advertencia, en ámbar). En LaTeX
+van en `quote` con el encabezado en negrita.
+
+Verificado:
+- `textbook-boxes.spec.ts`: encabezados, título, color ámbar, listas,
+  sin número y no dentro de otra caja;
+- una prueba en `word.spec.ts` y otra en `latex.spec.ts`; el `.tex`
+  compilado con pdfLaTeX;
+- captura de las cinco cajas y del menú;
+- `cargo test` (237), `svelte-check` y ESLint sin errores;
+- suite completa: 800 pasan. Fallan las 6 de `gallery.spec` (de
+  siempre) y una de `comments.spec`.
+
+Falla intermitente que ya existía. `comments.spec` «con selección
+comenta lo seleccionado; Ctrl+Alt+M…» falla 2 de cada 8 veces también
+con el código del ADR-0039. Shift+End selecciona solo «Primera». Falta
+ver si es la prueba o un fallo real de Shift+End.
+
+Corregido: la prueba del esquema 31 fallaba de vez en cuando. El clic
+podía caer en la imagen mientras cambiaba de alto. Ahora repite el clic
+hasta que el cursor queda en el texto.
+
+Siguiente sugerido: numeración de páginas desde otro número; notas al
+margen; revisar la falla de Shift+End.
+
+**Porción anterior (2026-12-29): recorte de imagen (ADR-0041, esquema 31).**
 
 Insertar › Imágenes › Recortar pone barras en los lados de la imagen:
 se arrastran, o se mueven con las flechas, sin cambiar la escala. Enter
@@ -28,9 +62,6 @@ Verificado:
 - `cargo test` (237), `svelte-check` y ESLint sin errores;
 - suite completa: 798 pasan; fallan solo las 6 de `gallery.spec` (de
   siempre).
-
-Siguiente sugerido: cajas Nota, Advertencia, Objetivos y Resumen;
-numeración de páginas desde otro número; notas al margen.
 
 **Porción anterior (2026-12-28): figura con el texto alrededor (ADR-0040,
 esquema 30).**

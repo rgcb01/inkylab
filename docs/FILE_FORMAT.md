@@ -26,7 +26,15 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 31, ADR-0041: recorte de imagen)
+### Esquema actual (versión 32, ADR-0042: Nota, Advertencia, Objetivos, Resumen)
+
+- `data-textbook-box` acepta además `note`, `warning`, `objectives` y
+  `summary`: cajas sin número, con `data-box-title` opcional.
+
+Un archivo del esquema 31 no tiene estas cajas y abre igual. Una versión
+anterior las leería como Ejemplo y las numeraría.
+
+### Esquema 31 (ADR-0041: recorte de imagen)
 
 - `data-ink-crop="t r b l"` en `<img data-ink-image>`: lo que se quita de
   arriba, derecha, abajo e izquierda, en % entero (0–90) de la imagen

@@ -179,6 +179,10 @@
      valor que --warning-text del tema claro (≥ 4.5:1 sobre blanco, como
      el resto de --document-*, fijos sin importar el tema de la UI). */
   --document-outdated-text: #6f4c12;
+  /* Caja Advertencia (ADR-0042): ámbar oscuro, ≥ 4.5:1 sobre blanco y
+     sobre su fondo. */
+  --document-caution: #8a4510;
+  --document-caution-bg: #fbf3e8;
   /* Texto comentado (ADR-0027): resaltado amarillo suave, más fuerte
      donde está el cursor. El texto del documento sobre ambos ≥ 11:1. */
   --comment-mark-bg: #f8edc4;

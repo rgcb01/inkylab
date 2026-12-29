@@ -1,4 +1,5 @@
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
+import type { BoxKind } from "./textbookBox";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -154,7 +155,7 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
       ? n
         ? referenceLabel(n)
         : m.numbering[kind]
-      : m.boxes.problems;
+      : (m.boxes[kind as Exclude<BoxKind, (typeof NUMBERED_BOXES)[number]>] ?? m.boxes.problems);
     const raw = String(node.attrs.title ?? "").trim();
     // Definición y Teorema llevan el título entre paréntesis, como en un
     // libro: «Teorema 3.1 (de Bernoulli)».

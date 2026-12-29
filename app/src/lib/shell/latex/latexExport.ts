@@ -480,6 +480,12 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
         // Lo que la hoja pone al número de cada problema (p. ej. «3.»).
         return `\\subsection*{${m.boxes.problems}}\n${inner}`;
       }
+      if (kind === "note" || kind === "warning" || kind === "objectives" || kind === "summary") {
+        // Sin número (ADR-0042): encabezado en negrita y el texto con
+        // sangría a los dos lados, sin paquetes nuevos.
+        const head = `${m.boxes[kind]}${title ? `: ${title}` : ""}`;
+        return `\\begin{quote}\n\\textbf{${head}}\\par\n${inner}\n\\end{quote}`;
+      }
       const env =
         { example: "ejemplo", definition: "definicion", theorem: "teorema" }[kind] ?? "ejemplo";
       const prefix = { example: "ej", definition: "def", theorem: "teo" }[kind] ?? "ej";

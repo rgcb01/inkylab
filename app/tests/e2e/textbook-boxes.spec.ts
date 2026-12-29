@@ -19,7 +19,16 @@ const pseudo = (page: Page, selector: string, which: "::before" | "::after", n =
     .nth(n)
     .evaluate((el, p) => getComputedStyle(el, p).content, which);
 
-const BOXES = ["Ejemplo", "Problemas", "Definición", "Teorema"];
+const BOXES = [
+  "Ejemplo",
+  "Problemas",
+  "Definición",
+  "Teorema",
+  "Nota",
+  "Advertencia",
+  "Objetivos",
+  "Resumen",
+];
 
 async function insert(page: Page, name: string) {
   // Referencias cruzadas e índices viven en Referencias (ADR-0020).
@@ -240,4 +249,63 @@ test("Definición y Teorema: numerados por capítulo, cada uno con su contador, 
   await target.selectOption({ index: 1 });
   await dialog.getByRole("button", { name: "Insertar", exact: true }).click();
   await expect.poll(() => pseudo(page, "span.xref", "::before")).toBe('"Teorema 1"');
+});
+
+test("Nota, Advertencia, Objetivos y Resumen: sin número, con su encabezado y su título", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  // Con un capítulo, para comprobar que ninguna toma número.
+  await insert(page, "Capítulo nuevo");
+  await toEnd(page);
+  await insert(page, "Objetivos");
+  await expect(boxes(page)).toHaveAttribute("data-textbook-box", "objectives");
+  // Trae una lista de viñetas con el cursor en su primer renglón.
+  await page.keyboard.type("Aplicar la primera ley.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Calcular el trabajo de frontera.");
+  await expect(boxes(page).locator("ul > li")).toHaveCount(2);
+  expect(await pseudo(page, ".textbook-box", "::before")).toBe('"Objetivos"');
+
+  await toEnd(page);
+  await insert(page, "Nota");
+  await page.keyboard.type("El calor no es una propiedad.");
+  await expect(boxes(page).nth(1).locator(":scope > p")).toHaveText(
+    "El calor no es una propiedad.",
+  );
+  await inspector(page).locator("#inspector-box-title").fill("Calor y trabajo");
+  expect(await pseudo(page, ".textbook-box", "::before", 1)).toBe('"Nota  Calor y trabajo"');
+  await expect(inspector(page).getByText("Caja: Nota")).toBeVisible();
+  await expect(
+    inspector(page).getByText("El encabezado (Nota, Advertencia…) lo pone la caja"),
+  ).toBeVisible();
+
+  await toEnd(page);
+  await insert(page, "Advertencia");
+  expect(await pseudo(page, ".textbook-box", "::before", 2)).toBe('"⚠ Advertencia"');
+  // Ámbar: encabezado y rayas, distinto del azul de las demás cajas.
+  const color = await editor(page)
+    .locator(".textbook-box-warning")
+    .evaluate((el) => getComputedStyle(el, "::before").color);
+  expect(color).toBe("rgb(138, 69, 16)");
+
+  await toEnd(page);
+  await insert(page, "Resumen");
+  await expect(boxes(page).nth(3)).toHaveAttribute("data-textbook-box", "summary");
+  await expect(boxes(page).nth(3).locator("ul > li")).toHaveCount(1);
+  expect(await pseudo(page, ".textbook-box", "::before", 3)).toBe('"Resumen"');
+
+  // Un Ejemplo después sigue siendo el 1.1: estas cajas no cuentan.
+  await toEnd(page);
+  await insert(page, "Ejemplo");
+  await page.waitForTimeout(300);
+  expect(await pseudo(page, ".textbook-box", "::before", 4)).toBe('"Ejemplo 1.1"');
+  // Una no va dentro de otra.
+  await boxes(page).nth(1).locator("p").first().click();
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await expect(
+    page.getByRole("tabpanel").getByRole("button", { name: "Caja", exact: true }),
+  ).toBeDisabled();
 });

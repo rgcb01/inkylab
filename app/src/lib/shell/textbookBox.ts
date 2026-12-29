@@ -15,8 +15,22 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
  * una decoración (numbering.ts), como los números de figura.
  */
 
-export type BoxKind = "example" | "problems" | "definition" | "theorem";
-export const BOX_KINDS: BoxKind[] = ["example", "problems", "definition", "theorem"];
+export type BoxKind =
+  "example" | "problems" | "definition" | "theorem" | "note" | "warning" | "objectives" | "summary";
+/**
+ * Nota, Advertencia, Objetivos y Resumen (ADR-0042) no se numeran: llevan
+ * su nombre de encabezado y, si se quiere, un título al lado.
+ */
+export const BOX_KINDS: BoxKind[] = [
+  "example",
+  "problems",
+  "definition",
+  "theorem",
+  "note",
+  "warning",
+  "objectives",
+  "summary",
+];
 const KINDS = BOX_KINDS;
 
 declare module "@tiptap/core" {
@@ -95,8 +109,11 @@ function initialContent(state: EditorState, kind: BoxKind): PMNode[] {
       text ? schema.text(text, [schema.marks.bold.create()]) : null,
     );
   if (kind === "example") return [p(), p(m.boxes.solution), p()];
-  if (kind === "definition" || kind === "theorem") return [p()];
-  return [schema.nodes.orderedList.create(null, schema.nodes.listItem.create(null, p()))];
+  if (kind === "objectives" || kind === "summary")
+    return [schema.nodes.bulletList.create(null, schema.nodes.listItem.create(null, p()))];
+  if (kind === "problems")
+    return [schema.nodes.orderedList.create(null, schema.nodes.listItem.create(null, p()))];
+  return [p()];
 }
 
 function insertBox(state: EditorState, kind: BoxKind): Transaction | null {
