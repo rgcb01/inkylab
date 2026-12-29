@@ -218,6 +218,41 @@ export const en: Messages = {
     formatHint: "Shortcuts: Ctrl+B, Ctrl+I, Ctrl+, (subscript), Ctrl+. (superscript).",
   },
 
+  dropCap: {
+    options: { 0: "None", 2: "Over 2 lines", 3: "Over 3 lines" },
+    hint: "Enlarges the paragraph's first letter so it spans two or three lines, as at the start of a chapter.",
+    unavailable: "Put the cursor in a text paragraph (not a heading)",
+  },
+
+  watermark: {
+    field: "Watermark",
+    hint: "Large light text diagonally behind each page's text; it prints and goes to Word and LaTeX.",
+    fieldHint: "Empty: no watermark. Up to 40 characters.",
+    presets: {
+      none: "No watermark",
+      draft: "DRAFT",
+      confidential: "CONFIDENTIAL",
+      sample: "SAMPLE",
+      custom: "Custom…",
+    },
+    texts: { draft: "DRAFT", confidential: "CONFIDENTIAL", sample: "SAMPLE" },
+  },
+
+  lineNumbers: {
+    none: "None",
+    page: "Restart each page",
+    continuous: "Continuous",
+    hint: "Line numbers in the left margin, to cite a line in a review. Table captions, notes and headers are not counted.",
+  },
+
+  formatPainter: {
+    label: "Format Painter",
+    description:
+      "Takes the formatting of the selection and puts it on the next thing you select with the mouse (or the word you click). Double-click: stays on until Esc.",
+    inDiagram: "In a diagram, use Copy style (Diagram tab).",
+    armedNotice: "Select with the mouse the text that will get this formatting. Esc to cancel.",
+  },
+
   problems: {
     section: (n: string) => `Problem ${n}`,
     difficulty: "Difficulty",
@@ -700,7 +735,6 @@ export const en: Messages = {
       `“${title}” exported to LaTeX (main.tex and figures, for pdfLaTeX or Overleaf).${notes}`,
     latexFailed: (title: string, e: string) => `Could not export “${title}” to LaTeX: ${e}`,
     latexNotes: {
-      pageFormat: "sheets with their own format become page breaks",
       textStyle: "text size and highlight are not kept",
       rowspan: "cells spanning several rows take one",
       endnotes: "chapter notes become footnotes",
@@ -724,7 +758,6 @@ export const en: Messages = {
     docxImportFailed: (name: string, e: string) =>
       `Could not import “${name}”: ${e}. Is it a Word .docx?`,
     docxNotes: {
-      pageFormat: "sheets with their own format become page breaks",
       columns: "columns become a single one",
       listStart: "lists that do not start at 1 start at 1",
       image: "an image could not be included",
@@ -835,6 +868,9 @@ export const en: Messages = {
       margins: "Margins",
       printing: "Printing",
       hyphenation: "Hyphenation",
+      watermark: "Watermark",
+      dropCap: "Drop Cap",
+      lineNumbers: "Line numbers",
       orientation: "Orientation",
       delete: "Delete",
       greek: "Greek letters",

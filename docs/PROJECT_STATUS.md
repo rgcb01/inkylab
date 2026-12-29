@@ -6,7 +6,69 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-29): ejercicios de fin de capítulo, cantidades
+**Última porción (2026-12-29): copiar formato, marca de agua, números de
+renglón, letra capitular, hojas con formato propio al exportar y el error
+de Mayús+Fin (ADR-0049 a ADR-0053; esquema 37).**
+
+Lo que pidió el usuario de Word.
+
+- **Copiar formato** (`formatPainter.svelte.ts`): la brocha de Word.
+  - Copia el formato de texto (sin vínculos, comentarios ni cambios) y el
+    de párrafo.
+  - Se pone al soltar el ratón, o en la palabra del clic.
+  - Doble clic la deja fija hasta Esc. Ctrl+Mayús+C la toma.
+- **Marca de agua**: campo `watermark` del documento.
+  - En pantalla, en la diagonal de cada hoja, detrás del texto.
+  - Word: `TextWatermark` de `docx/watermarks`.
+  - LaTeX: gancho `shipout/background`.
+- **Números de renglón**: campo `lineNumbers`.
+  - La paginación mide los renglones reales con los rectángulos del
+    texto (`placeLineNumbers`).
+  - Word: `w:lnNumType`. LaTeX: `lineno`.
+- **Letra capitular**: `data-drop-cap` en el párrafo.
+  - En pantalla, CSS `initial-letter`.
+  - Word: marco con `w:dropCap`; LibreOffice la dibuja en 3 renglones.
+  - LaTeX: `lettrine`.
+
+Verificado:
+- `format-painter.spec.ts` (3), `watermark.spec.ts` (3) y
+  `drop-cap.spec.ts` (2);
+- Word: XML y LibreOffice;
+- LaTeX: los dos compilados;
+- esquema 37;
+- captura de la app;
+- `cargo test`, `svelte-check` y ESLint sin errores.
+
+Además, `diagram-library.spec` fallaba porque buscaba el aviso sin
+`exact`; ya busca el texto exacto.
+
+- **Hojas con formato propio** (ADR-0053):
+  - Word: una sección por hoja con formato propio;
+  - LaTeX: `\inkpageformat` (papel + `\newgeometry`).
+  - Verificado: LibreOffice y `pdfinfo` dan vertical, horizontal y
+    vertical, sin hojas en blanco.
+  - Corregido de paso: el tamaño de un documento horizontal en Word.
+- **Mayús+Fin**: la selección del teclado se perdía.
+  - Causa: la paginación mide con un clon del párrafo dentro del editor.
+    ProseMirror tomaba su alta y baja por un cambio del documento,
+    redibujaba y tiraba la selección nueva.
+  - Arreglo: el observador de ProseMirror se pausa mientras se mide, y las
+    transacciones de fondo leen antes la selección pendiente
+    (`quietDispatch.ts`).
+  - `selection-race.spec.ts` fallaba 3 de 3 antes del arreglo; después
+    pasa 5 de 5. `comments.spec` «Ctrl+Alt+M», que fallaba a veces por
+    esto, pasa 6 de 6.
+- **Cinta**:
+  - Portapapeles se compacta antes que Estilos;
+  - Letra capitular va en Libro (para que Ecuación conserve la «E»);
+  - con más de 36 elementos, solo los últimos llevan teclas de dos
+    letras.
+
+Siguiente:
+- encabezado y pie propios para una hoja horizontal;
+- lo que falte para Word y para libro de ingeniería.
+
+**Porción anterior (2026-12-29): ejercicios de fin de capítulo, cantidades
 con unidad y código con colores (ADR-0045, ADR-0046, ADR-0047; esquema
 36).**
 

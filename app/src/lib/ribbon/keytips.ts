@@ -44,8 +44,8 @@ export const groupKeytipId = (groupId: string) => `group:${groupId}`;
 
 /**
  * Asigna una tecla a cada comando y grupo de una pestaña. Con hasta 36
- * elementos, todas son de un carácter; con más, todas son de dos (así
- * ninguna es prefijo de otra).
+ * elementos, todas son de un carácter; con más, las últimas son de dos,
+ * con un prefijo libre (así ninguna es prefijo de otra).
  */
 export function assignKeytips(groups: RibbonGroupDef[]): Map<string, string> {
   const items: { id: string; label: string; shortcutKey?: string }[] = [
@@ -69,31 +69,35 @@ export function assignKeytips(groups: RibbonGroupDef[]): Map<string, string> {
   ];
   const result = new Map<string, string>();
   const used = new Set<string>();
+  // Con más de 36, como en Office: los primeros conservan su letra (los
+  // comandos van antes que los grupos) y los que sobran llevan dos, con
+  // un prefijo que ninguna letra sola usa (así ninguna es prefijo de otra).
+  const prefixes =
+    items.length <= POOL.length ? 0 : Math.ceil((items.length - POOL.length) / (POOL.length - 1));
+  const singles = items.slice(0, POOL.length - prefixes);
+  const rest = items.slice(singles.length);
 
-  if (items.length <= POOL.length) {
-    // Primero, la letra del propio atajo (Negrita, Ctrl+B → B): es la que
-    // el usuario ya conoce, y no debe quitársela un comando anterior.
-    for (const item of items) {
-      if (item.shortcutKey && !used.has(item.shortcutKey)) {
-        used.add(item.shortcutKey);
-        result.set(item.id, item.shortcutKey);
-      }
+  // Primero, la letra del propio atajo (Negrita, Ctrl+B → B): es la que
+  // el usuario ya conoce, y no debe quitársela un comando anterior.
+  for (const item of singles) {
+    if (item.shortcutKey && !used.has(item.shortcutKey)) {
+      used.add(item.shortcutKey);
+      result.set(item.id, item.shortcutKey);
     }
-    for (const item of items) {
-      if (result.has(item.id)) continue;
-      const key =
-        candidates(item.label).find((c) => !used.has(c)) ?? POOL.find((c) => !used.has(c))!;
-      used.add(key);
-      result.set(item.id, key);
-    }
-    return result;
+  }
+  for (const item of singles) {
+    if (result.has(item.id)) continue;
+    const key = candidates(item.label).find((c) => !used.has(c)) ?? POOL.find((c) => !used.has(c))!;
+    used.add(key);
+    result.set(item.id, key);
   }
 
-  for (const item of items) {
-    const first = candidates(item.label)[0] ?? "Z";
+  const free = POOL.filter((c) => !used.has(c));
+  for (const item of rest) {
+    const label = candidates(item.label);
     const key =
-      POOL.map((second) => first + second).find((k) => !used.has(k)) ??
-      POOL.flatMap((a) => POOL.map((b) => a + b)).find((k) => !used.has(k))!;
+      free.flatMap((a) => label.map((b) => a + b)).find((k) => !used.has(k)) ??
+      free.flatMap((a) => POOL.map((b) => a + b)).find((k) => !used.has(k))!;
     used.add(key);
     result.set(item.id, key);
   }

@@ -125,6 +125,8 @@ export async function recoverUnsavedDocuments(): Promise<number> {
         styleProfile: fields.styleProfile,
         styleOverrides: fields.styleOverrides,
         hyphenation: fields.hyphenation,
+        watermark: fields.watermark,
+        lineNumbers: fields.lineNumbers,
       });
       if (fields.newerSchema) notices.reportError(newerSchemaMessage(fields.title));
       recovered++;

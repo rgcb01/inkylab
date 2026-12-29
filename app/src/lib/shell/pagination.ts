@@ -1,4 +1,5 @@
 import { documentChapters } from "./ChapterStartExtension";
+import { dispatchQuietly } from "./quietDispatch";
 import { isFloatingFigure } from "./figureWrap";
 import { footnoteList } from "./footnote";
 import { marginNoteList } from "./marginNote";
@@ -145,6 +146,9 @@ export type SheetBox = {
   /** Notas al margen de esta hoja (ADR-0044): `top`, altura del renglón
       de su ancla desde el borde de arriba de la hoja, en px. */
   marginNotes?: SheetMarginNote[];
+  /** Números de renglón de esta hoja (ADR-0051): `top` y `height` del
+      renglón desde el borde de arriba de la hoja, en px. */
+  lineNumbers?: SheetLineNumber[];
   /** Hoja en blanco antes de un capítulo que empieza en página impar
       (ADR-0039): sin texto, encabezado ni pie. */
   blank?: boolean;
@@ -155,6 +159,79 @@ export type SheetBox = {
 
 /** Una nota al margen tal como la dibuja su hoja. */
 export type SheetMarginNote = { id: string; top: number; html: string };
+export type SheetLineNumber = { top: number; height: number; n: number };
+export type LineNumberMode = "none" | "page" | "continuous";
+
+/** Bloques de texto cuyos renglones se numeran (ADR-0051): párrafos,
+    títulos y código, en cualquier contenedor menos tablas, portada y
+    pies de figura. */
+const NUMBERED_BLOCKS = new Set(["paragraph", "heading", "codeBlock"]);
+const UNNUMBERED_CONTAINERS = new Set(["table", "titlePage"]);
+
+/**
+ * Números de renglón (ADR-0051). Mide los renglones reales del texto: los
+ * rectángulos de cada nodo de texto agrupados por altura (dos rectángulos
+ * que se enciman en vertical son el mismo renglón). Un párrafo vacío cuenta
+ * como un renglón, como en Word. Solo se miden nodos de texto: los
+ * espaciadores de la paginación no cuentan.
+ */
+function placeLineNumbers(view: EditorView, sheets: SheetBox[], mode: LineNumberMode) {
+  for (const s of sheets) s.lineNumbers = [];
+  if (mode === "none" || !sheets.length) return;
+  const sc = scaleOf(view);
+  if (!sc) return;
+  const lines: { top: number; bottom: number }[] = [];
+  const range = document.createRange();
+  view.state.doc.descendants((node, pos) => {
+    if (UNNUMBERED_CONTAINERS.has(node.type.name)) return false;
+    if (!node.isTextblock) return true;
+    if (!NUMBERED_BLOCKS.has(node.type.name)) return false;
+    const dom = view.nodeDOM(pos);
+    if (!(dom instanceof HTMLElement)) return false;
+    const own: { top: number; bottom: number }[] = [];
+    const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!t.textContent) continue;
+      range.selectNodeContents(t);
+      for (const r of range.getClientRects()) {
+        if (r.height <= 0) continue;
+        const top = (r.top - sc.rect.top) / sc.scale;
+        const bottom = (r.bottom - sc.rect.top) / sc.scale;
+        const same = own.find((l) => top < l.bottom - 1 && bottom > l.top + 1);
+        if (same) {
+          same.top = Math.min(same.top, top);
+          same.bottom = Math.max(same.bottom, bottom);
+        } else own.push({ top, bottom });
+      }
+    }
+    if (!own.length) {
+      // Vacío: un renglón con el alto de la línea del párrafo.
+      const r = dom.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(dom).lineHeight) || r.height;
+      const top = (r.top - sc.rect.top) / sc.scale;
+      own.push({ top, bottom: top + Math.min(lh, r.height / sc.scale || lh) });
+    }
+    own.sort((a, b) => a.top - b.top);
+    lines.push(...own);
+    return false;
+  });
+  let n = 0;
+  let lastPage = -1;
+  for (const line of lines) {
+    let page = 0;
+    sheets.forEach((s, i) => {
+      if (s.top <= line.top + EPS) page = i;
+    });
+    if (mode === "page" && page !== lastPage) n = 0;
+    lastPage = page;
+    n += 1;
+    sheets[page].lineNumbers!.push({
+      top: Math.round(line.top - sheets[page].top),
+      height: Math.round(line.bottom - line.top),
+      n,
+    });
+  }
+}
 
 /**
  * Pone cada nota al margen en la hoja donde cae su ancla, a la altura del
@@ -1083,6 +1160,14 @@ function measureParagraphLines(
     "position:fixed;visibility:hidden;pointer-events:none;" +
     `left:-99999px;top:0;margin:0;padding:0;border:0;width:${rect.width / scale}px;`;
   clone.textContent = fullText;
+  // El clon va junto al párrafo (hereda su CSS), dentro del DOM del
+  // editor. Sin pausar el observador de ProseMirror, su alta y baja
+  // quedarían como mutaciones pendientes; al leerlas junto con un cambio
+  // de selección del teclado (Mayús+Fin), ProseMirror redibuja y tira esa
+  // selección. Se pausa como hace él con sus propios cambios.
+  const observer = (view as unknown as { domObserver?: { stop(): void; start(): void } })
+    .domObserver;
+  observer?.stop();
   el.parentElement?.appendChild(clone);
   try {
     const wholeClone = document.createRange();
@@ -1146,6 +1231,7 @@ function measureParagraphLines(
     return out;
   } finally {
     clone.remove();
+    observer?.start();
   }
 }
 
@@ -1451,6 +1537,8 @@ export type PaginationOptions = {
   onLayout: (info: LayoutInfo) => void;
   /** Libro a doble cara (ADR-0039): capítulos en impar y medianil (px). */
   book?: () => BookLayout;
+  /** Números de renglón (ADR-0051). */
+  lineNumbers?: () => LineNumberMode;
 };
 
 const relayoutHooks = new WeakMap<EditorView, () => void>();
@@ -1489,7 +1577,8 @@ const sameSheets = (a: SheetBox[], b: SheetBox[]) =>
       Math.abs(x.heightPx - b[i].heightPx) < EPS &&
       Math.abs(x.marginPx - b[i].marginPx) < EPS &&
       JSON.stringify(x.footnotes) === JSON.stringify(b[i].footnotes) &&
-      JSON.stringify(x.marginNotes ?? []) === JSON.stringify(b[i].marginNotes ?? []),
+      JSON.stringify(x.marginNotes ?? []) === JSON.stringify(b[i].marginNotes ?? []) &&
+      JSON.stringify(x.lineNumbers ?? []) === JSON.stringify(b[i].lineNumbers ?? []),
   );
 
 export const Pagination = Extension.create<PaginationOptions>({
@@ -1576,8 +1665,8 @@ export const Pagination = Extension.create<PaginationOptions>({
             // lo que se mide); luego los cortes.
             const insets = computeInsets(structure, geos);
             if (!sameInsets(insets, current.insets)) {
-              view.dispatch(
-                view.state.tr.setMeta(paginationKey, { breaks: current.breaks, insets }),
+              dispatchQuietly(view, (state) =>
+                state.tr.setMeta(paginationKey, { breaks: current.breaks, insets }),
               );
               return;
             }
@@ -1601,14 +1690,15 @@ export const Pagination = Extension.create<PaginationOptions>({
             }
             sheets.forEach((s, i) => (s.cover = structure.cover && i === 0));
             placeMarginNotes(view, sheets);
+            placeLineNumbers(view, sheets, options.lineNumbers?.() ?? "none");
             // Tope de seguridad: si una medición no se estabiliza (no
             // debería: cada corte solo depende de lo que hay encima), se
             // deja la última y no se entra en un ciclo de cuadros.
             if (!sameBreaks(layout.breaks, current.breaks) && unstablePasses < 6) {
               unstablePasses += 1;
               // El cambio de estado vuelve a programar una medición de control.
-              view.dispatch(
-                view.state.tr.setMeta(paginationKey, { breaks: layout.breaks, insets }),
+              dispatchQuietly(view, (state) =>
+                state.tr.setMeta(paginationKey, { breaks: layout.breaks, insets }),
               );
               return;
             }

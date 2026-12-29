@@ -1,5 +1,8 @@
+import { TextWatermark } from "docx/watermarks";
+import { validWatermark } from "../workspaceState.svelte";
 import { codeStyle, highlightSpans } from "../codeBlock";
 import { quantityPieces } from "../quantity";
+import { dropCapLetter, validDropCap } from "../dropCap";
 import { problemInfos, stars, type ProblemInfo } from "../problems";
 import {
   AlignmentType,
@@ -13,6 +16,9 @@ import {
   FootnoteReferenceRun,
   FrameAnchorType,
   FrameWrap,
+  DropCapType,
+  VerticalPositionAlign,
+  HorizontalPositionAlign,
   Header,
   HeadingLevel,
   ImageRun,
@@ -33,6 +39,7 @@ import {
   RelativeHorizontalPosition,
   ShadingType,
   TabStopType,
+  LineNumberRestartFormat,
   Table,
   TableCell,
   TableRow,
@@ -55,7 +62,7 @@ import { listComments, type CommentInfo } from "../comments";
 import { validWrap } from "../figureWrap";
 import { cropVisible, hasCrop, parseCrop } from "../portableImage";
 import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
-import { sheetSizeMm, MARGIN_PRESETS } from "../pageFormat";
+import { sheetSizeMm, MARGIN_PRESETS, resolveFormat, type PageFormat } from "../pageFormat";
 import { FONT_FAMILIES, HIGHLIGHT_COLORS, TEXT_COLORS } from "../TextFormatExtension";
 import { diagramSvg, svgToPng } from "../diagramExport";
 import type { OpenDocument } from "../workspaceState.svelte";
@@ -113,6 +120,9 @@ type Ctx = {
   /** Cada capítulo en su sección «página impar» (ADR-0039): sin salto
       de página propio, que lo pone la sección. */
   chaptersOnRight: boolean;
+  /** El bloque en curso abre su propia sección de Word (ADR-0053): el
+      salto lo pone la sección, no el párrafo. */
+  startsSection: boolean;
 };
 
 /** Estilo de párrafo de los capítulos en Word (ADR-0039). */
@@ -148,19 +158,85 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     problems: new Map(problemInfos(state.doc).map((p) => [p.pos, p])),
     warnings: new Set(),
     chaptersOnRight: doc.headerFooter.chaptersOnRight,
+    startsSection: false,
   };
+
+  // Marca de agua (ADR-0050): la de Word (Diseño › Marca de agua), en el
+  // encabezado de cada clase de página, para que Word la reconozca.
+  const watermark = validWatermark(doc.watermark);
+  const watermarkParagraph = (): Paragraph[] =>
+    watermark
+      ? [
+          new Paragraph({
+            // Sin número de renglón (ADR-0051): es del encabezado.
+            suppressLineNumbers: true,
+            children: [
+              new TextWatermark({
+                text: watermark,
+                font: WORD_FONTS.sans,
+                color: "C0C0C0",
+                opacity: 0.5,
+              }),
+            ],
+          }),
+        ]
+      : [];
 
   // Con capítulos en impar (ADR-0039), cada capítulo abre una sección de
   // Word que empieza en página impar; si no, todo va en una.
-  const parts: Block[][] = [[]];
+  // Secciones de Word (ADR-0053): una hoja con formato propio abre una
+  // sección con su tamaño, orientación y márgenes, que dura hasta la
+  // siguiente marca; un capítulo vuelve al formato del documento.
+  const docFormat: PageFormat = {
+    pageSize: doc.pageSize,
+    margins: doc.margins,
+    orientation: doc.orientation,
+  };
+  const sameFormat = (a: PageFormat, b: PageFormat) =>
+    a.pageSize === b.pageSize && a.margins === b.margins && a.orientation === b.orientation;
+  type Part = {
+    children: Block[];
+    format: PageFormat;
+    type?: (typeof SectionType)[keyof typeof SectionType];
+  };
+  const parts: Part[] = [{ children: [], format: docFormat }];
   const children: { node: PMNode; pos: number }[] = [];
   state.doc.forEach((node, offset) => children.push({ node, pos: offset }));
   for (const { node, pos } of children) {
-    if (ctx.chaptersOnRight && node.type.name === "chapterStart" && parts.at(-1)!.length)
-      parts.push([]);
-    parts.at(-1)!.push(...(await block(node, pos, ctx)));
+    const current = parts.at(-1)!;
+    let next: Part | null = null;
+    if (node.type.name === "pageStart") {
+      next = {
+        children: [],
+        format: resolveFormat(docFormat, {
+          pageSize: node.attrs.pageSize ?? null,
+          margins: node.attrs.margins ?? null,
+          orientation: node.attrs.orientation ?? null,
+        }),
+        type: SectionType.NEXT_PAGE,
+      };
+    } else if (node.type.name === "chapterStart") {
+      if (ctx.chaptersOnRight)
+        next = { children: [], format: docFormat, type: SectionType.ODD_PAGE };
+      else if (!sameFormat(current.format, docFormat))
+        next = { children: [], format: docFormat, type: SectionType.NEXT_PAGE };
+    }
+    if (next && !current.children.length && parts.length === 1) {
+      // Al principio del documento: la primera sección toma el formato.
+      current.format = next.format;
+      ctx.startsSection = true;
+    } else if (next && !current.children.length) {
+      // Dos marcas seguidas: la segunda manda (no queda hoja en blanco).
+      current.format = next.format;
+      ctx.startsSection = true;
+    } else if (next) {
+      parts.push(next);
+      ctx.startsSection = true;
+    }
+    parts.at(-1)!.children.push(...(await block(node, pos, ctx)));
+    ctx.startsSection = false;
   }
-  if (!parts[0].length) parts[0].push(new Paragraph(""));
+  if (!parts[0].children.length) parts[0].children.push(new Paragraph(""));
 
   const commentList: ICommentOptions[] = [...comments.values()].map((c) => ({
     id: c.wordId,
@@ -272,51 +348,74 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     ...(doc.hyphenation ? { hyphenation: { autoHyphenation: true } } : {}),
     // Márgenes simétricos (ADR-0039): el izquierdo es el interior.
     ...(hf.twoSided ? { multiplePages: { type: MultiplePagesType.MIRROR_MARGINS } } : {}),
-    sections: parts.map((children, k) => ({
-      properties: {
-        // Las secciones siguientes heredan encabezado y pie de la
-        // primera; la primera página distinta es solo la del libro.
-        titlePage: k === 0 && hf.differentFirstPage,
-        ...(k > 0 ? { type: SectionType.ODD_PAGE } : {}),
-        page: {
-          // Primer número (ADR-0043). Word no numera el principio en
-          // romanos aparte: el número cuenta desde la primera hoja.
-          ...(k === 0 && hf.pageStart !== 1 ? { pageNumbers: { start: hf.pageStart } } : {}),
-          size: {
-            width: Math.round(size.widthMm * TWIP_PER_MM),
-            height: Math.round(size.heightMm * TWIP_PER_MM),
-            orientation:
-              doc.orientation === "landscape"
-                ? PageOrientation.LANDSCAPE
-                : PageOrientation.PORTRAIT,
-          },
-          margin: {
-            top: Math.round(marginMm * TWIP_PER_MM),
-            bottom: Math.round(marginMm * TWIP_PER_MM),
-            left: Math.round(marginMm * TWIP_PER_MM),
-            right: Math.round(marginMm * TWIP_PER_MM),
-            gutter: Math.round(gutter * TWIP_PER_MM),
+    sections: parts.map(({ children, format, type }, k) => {
+      const portrait = sheetSizeMm(format.pageSize);
+      const marginMm = MARGIN_PRESETS[format.margins].mm;
+      return {
+        properties: {
+          // Las secciones siguientes heredan encabezado y pie de la
+          // primera; la primera página distinta es solo la del libro.
+          titlePage: k === 0 && hf.differentFirstPage,
+          // Números de renglón (ADR-0051), a 4 mm del texto.
+          ...(doc.lineNumbers !== "none"
+            ? {
+                lineNumbers: {
+                  countBy: 1,
+                  restart:
+                    doc.lineNumbers === "page"
+                      ? LineNumberRestartFormat.NEW_PAGE
+                      : LineNumberRestartFormat.CONTINUOUS,
+                  distance: Math.round(4 * TWIP_PER_MM),
+                },
+              }
+            : {}),
+          ...(k > 0 && type ? { type } : {}),
+          page: {
+            // Primer número (ADR-0043). Word no numera el principio en
+            // romanos aparte: el número cuenta desde la primera hoja.
+            ...(k === 0 && hf.pageStart !== 1 ? { pageNumbers: { start: hf.pageStart } } : {}),
+            size: {
+              // `docx` pide las medidas en vertical y las voltea él mismo
+              // con la orientación horizontal.
+              width: Math.round(portrait.widthMm * TWIP_PER_MM),
+              height: Math.round(portrait.heightMm * TWIP_PER_MM),
+              orientation:
+                format.orientation === "landscape"
+                  ? PageOrientation.LANDSCAPE
+                  : PageOrientation.PORTRAIT,
+            },
+            margin: {
+              top: Math.round(marginMm * TWIP_PER_MM),
+              bottom: Math.round(marginMm * TWIP_PER_MM),
+              left: Math.round(marginMm * TWIP_PER_MM),
+              right: Math.round(marginMm * TWIP_PER_MM),
+              gutter: Math.round(gutter * TWIP_PER_MM),
+            },
           },
         },
-      },
-      headers:
-        k === 0 && (header || evenHeader)
-          ? {
-              default: new Header({ children: header ?? [] }),
-              ...(evenHeader ? { even: new Header({ children: evenHeader }) } : {}),
-              ...(hf.differentFirstPage ? { first: new Header({ children: [] }) } : {}),
-            }
-          : undefined,
-      footers:
-        k === 0 && (footer || evenFooter)
-          ? {
-              default: new Footer({ children: footer ?? [] }),
-              ...(evenFooter ? { even: new Footer({ children: evenFooter }) } : {}),
-              ...(hf.differentFirstPage ? { first: new Footer({ children: [] }) } : {}),
-            }
-          : undefined,
-      children,
-    })),
+        headers:
+          k === 0 && (header || evenHeader || watermark)
+            ? {
+                default: new Header({ children: [...(header ?? []), ...watermarkParagraph()] }),
+                ...(evenHeader
+                  ? { even: new Header({ children: [...evenHeader, ...watermarkParagraph()] }) }
+                  : {}),
+                ...(hf.differentFirstPage
+                  ? { first: new Header({ children: watermarkParagraph() }) }
+                  : {}),
+              }
+            : undefined,
+        footers:
+          k === 0 && (footer || evenFooter)
+            ? {
+                default: new Footer({ children: footer ?? [] }),
+                ...(evenFooter ? { even: new Footer({ children: evenFooter }) } : {}),
+                ...(hf.differentFirstPage ? { first: new Footer({ children: [] }) } : {}),
+              }
+            : undefined,
+        children,
+      };
+    }),
   });
   const blob = await Packer.toBlob(file);
   return { bytes: new Uint8Array(await blob.arrayBuffer()), warnings: [...ctx.warnings] };
@@ -408,6 +507,30 @@ async function blockBody(
   switch (type) {
     case "paragraph": {
       const format = paragraphFormat(node);
+      // Letra capitular (ADR-0052): la de Word, un marco con la letra
+      // (w:framePr w:dropCap) antes del párrafo con el resto del texto.
+      const lines = validDropCap(node.attrs.dropCap);
+      const letter = lines && !opts.list && !opts.problem ? dropCapLetter(node) : "";
+      if (letter) {
+        return [
+          new Paragraph({
+            frame: {
+              type: "alignment",
+              alignment: { x: HorizontalPositionAlign.LEFT, y: VerticalPositionAlign.TOP },
+              anchor: { horizontal: FrameAnchorType.TEXT, vertical: FrameAnchorType.TEXT },
+              dropCap: DropCapType.DROP,
+              lines,
+              wrap: FrameWrap.AROUND,
+            },
+            spacing: { after: 0, line: 276 * lines, lineRule: LineRuleType.EXACT },
+            children: [new TextRun({ text: letter, size: Math.round(22 * lines * 1.38) })],
+          }),
+          new Paragraph({
+            ...format,
+            children: inlines(node.cut(letter.length), pos + 1 + letter.length, ctx),
+          }),
+        ];
+      }
       return [
         new Paragraph({
           ...format,
@@ -536,10 +659,8 @@ async function blockBody(
     case "pageBreak":
       return [new Paragraph({ children: [new PageBreak()] })];
     case "pageStart":
-      // Una hoja con su propio formato: en Word, salto de página (el formato
-      // propio de esa hoja no se lleva).
-      ctx.warnings.add("pageFormat");
-      return [new Paragraph({ children: [new PageBreak()] })];
+      // Una hoja con su propio formato (ADR-0053): la abre su sección.
+      return [];
     case "chapterStart": {
       // «Capítulo 3» (o «Apéndice A») como se ve en la hoja, y el título.
       const title = String(node.attrs.title ?? "").trim();
@@ -547,7 +668,7 @@ async function blockBody(
       const lines = [label, title].filter(Boolean);
       return [
         new Paragraph({
-          pageBreakBefore: !ctx.chaptersOnRight,
+          pageBreakBefore: !ctx.chaptersOnRight && !ctx.startsSection,
           // Estilo propio basado en Título 1 (ADR-0039): el campo del
           // encabezado {capítulo} lo busca a él y no a cualquier título.
           style: CHAPTER_STYLE,

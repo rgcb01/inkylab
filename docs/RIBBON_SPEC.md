@@ -79,7 +79,7 @@ español).
 
 | Pestaña (tecla) | Grupo (prioridad) | Contenido |
 |---|---|---|
-| Inicio (I) | Portapapeles (9) | Copiar, Cortar, Pegar |
+| Inicio (I) | Portapapeles (9) | Copiar, Cortar, Pegar, Copiar formato (brocha: un clic la usa una vez, doble clic la deja puesta hasta Esc; Ctrl+Mayús+C; marcado mientras está puesta; ADR-0049) |
 | | Deshacer (9) | Deshacer, Rehacer |
 | | Fuente (10) | Negrita, Cursiva, Subrayado, Tachado, Borrar formato |
 | | Párrafo (8) | Lista con viñetas, Lista numerada |
@@ -89,10 +89,10 @@ español).
 | | Tablas (9) | Tabla |
 | | Texto (6) | Línea horizontal, Hipervínculo, Código (bloque de código en Python; el lenguaje y «Sin colores» van en el Inspector, ADR-0047) |
 | | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Recortar (modo con barras en los lados, marcado mientras dura) y Quitar recorte (ADR-0041), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha; vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo) |
-| | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema, Nota, Advertencia, Objetivos, Resumen (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026, ADR-0042) |
+| | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema, Nota, Advertencia, Objetivos, Resumen (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026, ADR-0042). Letra capitular (menú: Ninguna, En 2 renglones, En 3 renglones; solo en un párrafo; va aquí y no en Texto para que Ecuación conserve su «E», ADR-0052) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Principio en romanos (ADR-0022), Empezar la numeración en… (ADR-0043: abre y enfoca «Empezar en» en el inspector), Quitar) |
-| Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado. Imprenta (ADR-0039): Páginas pares e impares, medianil (Sin, 5, 10, 15 mm), Capítulos en página impar, Pares e impares diferentes, Encabezado con el capítulo. Guiones (ADR-0048): Sin guiones, Guiones automáticos |
+| Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado. Imprenta (ADR-0039): Páginas pares e impares, medianil (Sin, 5, 10, 15 mm), Capítulos en página impar, Pares e impares diferentes, Encabezado con el capítulo. Guiones (ADR-0048): Sin guiones, Guiones automáticos. Marca de agua (ADR-0050): Sin marca de agua, BORRADOR, CONFIDENCIAL, MUESTRA, Personalizada… (lleva al campo del Inspector). Números de renglón (ADR-0051): Ninguno, Reiniciar en cada página, Continuos |
 | | Saltos (8) | Salto de página, Página nueva, Capítulo nuevo, Apéndice nuevo (con letra: A, B, C…; ADR-0024) |
 | | Libro (7) | Portada (al principio, sola en su hoja y sin encabezado ni pie; una por documento; ADR-0024) |
 | | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; sigue en la hoja siguiente si no cabe; ADR-0020, ADR-0021) |
@@ -223,7 +223,10 @@ chica (UX_ARCHITECTURE.md §Adaptación).
   muestra las de sus comandos (cada muestra de galería tiene la suya); la
   de un comando hace su mismo clic. Alt+letra va directo; Escape retrocede;
   otra tecla, un clic o Alt las ocultan. Letras asignadas por datos
-  (`keytips.ts`), prefiriendo la del atajo (Negrita B). No se activan con
+  (`keytips.ts`), prefiriendo la del atajo (Negrita B). Con más de 36
+  elementos en una pestaña, los primeros conservan una letra y los últimos
+  (los grupos, que solo se ven plegados) llevan dos, con un prefijo que
+  ninguna letra sola usa. No se activan con
   AltGr, con un diálogo abierto ni con Alt+letra dentro de una ecuación.
   Verificado con pulsaciones reales de Windows.
 

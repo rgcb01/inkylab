@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
-import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
+import { chooseRibbonOption, clickRibbonCommand, newDocument } from "./ribbonTestUtils";
 
 /**
  * Exportar a LaTeX (ADR-0030): Archivo › Exportar a LaTeX da un `.zip`
@@ -332,4 +332,62 @@ test("los problemas van con su número del capítulo y sus estrellas", async ({ 
   const tex = await zip.file("main.tex")!.async("string");
   expect(tex).toContain("\\item[\\textbf{1.1}] Uno");
   expect(tex).toContain("\\item[\\textbf{1.2}\\,$^{\\star\\star}$] Dos");
+});
+
+test("marca de agua con el gancho del núcleo y números de renglón con lineno", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(page, "<p>Uno.</p>");
+  await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+  await chooseRibbonOption(page, "Configurar página", "Marca de agua", "CONFIDENCIAL");
+  await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+  await chooseRibbonOption(page, "Configurar página", "Números de renglón", "Continuos");
+  const zip = await exportLatex(page);
+  if (process.env.INK_LATEX_WM_OUT)
+    writeFileSync(process.env.INK_LATEX_WM_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  const tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\AddToHook{shipout/background}");
+  expect(tex).toContain("{CONFIDENCIAL}");
+  expect(tex).toContain("\\usepackage{lineno}\n\\linenumbers");
+});
+
+test("la letra capitular va con lettrine", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(page, '<p>Intro.</p><p data-drop-cap="2">Érase una vez un sistema cerrado.</p>');
+  const zip = await exportLatex(page);
+  if (process.env.INK_LATEX_DC_OUT)
+    writeFileSync(process.env.INK_LATEX_DC_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  const tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\usepackage{lettrine}");
+  expect(tex).toContain("\\lettrine[lines=2]{É}{}rase una vez");
+});
+
+test("una hoja horizontal cambia el papel con geometry, y el capítulo lo regresa", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    "<p>Intro.</p><p>Vertical.</p>" +
+      '<div data-page-start="" data-page-orientation="landscape" data-page-margins="narrow"></div>' +
+      "<p>Tabla ancha.</p>" +
+      '<div data-chapter-start="" data-chapter-title="Dos"></div><p>Otra vez vertical.</p>',
+  );
+  const zip = await exportLatex(page);
+  if (process.env.INK_LATEX_PF_OUT)
+    writeFileSync(process.env.INK_LATEX_PF_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  const tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\newcommand{\\inkpageformat}[3]");
+  const switches = [...tex.matchAll(/\\inkpageformat\{(\d+)mm\}\{(\d+)mm\}\{margin=([\d.]+)mm/g)];
+  expect(switches.map((m) => m.slice(1, 4))).toEqual([
+    ["297", "210", "12.7"],
+    ["210", "297", "25.4"],
+  ]);
+  expect(tex.indexOf("Tabla ancha")).toBeGreaterThan(switches[0].index!);
+  expect(tex.indexOf("\\chapter{Dos}")).toBeGreaterThan(switches[1].index!);
 });

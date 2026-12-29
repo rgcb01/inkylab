@@ -38,6 +38,8 @@
   import { MarginNote } from "./marginNote";
   import { CodeBlock } from "./codeBlock";
   import { Quantity } from "./quantity";
+  import { FormatPainterExtension } from "./formatPainter.svelte";
+  import { DropCap } from "./dropCap";
   import { ProblemDifficulty } from "./problems";
   import { ChapterNotes } from "./chapterNotes";
   import { TermEntry, TermList } from "./termList";
@@ -120,6 +122,8 @@
         Footnote,
         MarginNote,
         Quantity,
+        FormatPainterExtension,
+        DropCap,
         ProblemDifficulty,
         ChapterNotes,
         TermList,
@@ -147,6 +151,7 @@
             orientation: doc.orientation,
           }),
           gapPx: PAGE_GAP_PX,
+          lineNumbers: () => doc.lineNumbers,
           book: () => ({
             chaptersOnRight: doc.headerFooter.chaptersOnRight,
             gutterPx: gutterMm(doc.headerFooter) * PX_PER_MM,
@@ -216,6 +221,7 @@
     void doc.styleProfile;
     void doc.styleOverrides;
     void doc.hyphenation;
+    void doc.lineNumbers;
     void doc.headerFooter.chaptersOnRight;
     void doc.headerFooter.twoSided;
     void doc.headerFooter.gutter;

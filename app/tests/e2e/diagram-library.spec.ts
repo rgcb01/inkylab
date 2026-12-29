@@ -241,7 +241,8 @@ test("exportar e importar Mis figuras: sin repetir, con nombre libre y sin las d
   await expect(manage.getByText(/Todavía no hay figuras/)).toBeVisible();
   await expect(manage.getByRole("button", { name: "Exportar…" })).toBeDisabled();
   await importText(text);
-  await expect(page.getByText("Se agregó 1 figura.")).toBeVisible();
+  // Exacto: el aviso anterior («… 1 estaba dañada.») puede seguir a la vista.
+  await expect(page.getByText("Se agregó 1 figura.", { exact: true })).toBeVisible();
   expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations).toEqual([]);
   await manage.getByRole("button", { name: "Cerrar", exact: true }).last().click();
   const before = await blocks(page).locator("[data-shape-id]").count();

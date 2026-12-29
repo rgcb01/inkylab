@@ -193,6 +193,8 @@ async function openDocumentFromPath(path: string): Promise<OpenDocument | undefi
     styleProfile: fields.styleProfile,
     styleOverrides: fields.styleOverrides,
     hyphenation: fields.hyphenation,
+    watermark: fields.watermark,
+    lineNumbers: fields.lineNumbers,
   });
   if (fields.newerSchema) notices.reportError(newerSchemaMessage(path));
   recordRecentFile(path, doc.title);

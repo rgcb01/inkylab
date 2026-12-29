@@ -26,7 +26,20 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 36, ADR-0045 y ADR-0046: problemas y cantidades)
+### Esquema actual (versión 37, ADR-0050, ADR-0051 y ADR-0052)
+
+- `watermark` (texto de hasta 40 caracteres, en la raíz del archivo):
+  marca de agua de cada hoja. Ausente o vacío: sin marca.
+- `lineNumbers` (`"page"` o `"continuous"`, en la raíz): números de
+  renglón. Ausente: sin números.
+- Letra capitular: `<p data-drop-cap="2|3">`. Ausente: sin letra
+  capitular.
+
+Una versión anterior perdería las tres. Probado en `project.spec.ts`
+(«esquema 37»; la letra capitular, en `drop-cap.spec.ts` y las
+exportaciones).
+
+### Esquema 36 (ADR-0045 y ADR-0046: problemas y cantidades)
 
 - Problema con dificultad: `<li data-difficulty="1|2|3">` en la lista de
   una caja de Problemas. Si falta, no lleva marca.

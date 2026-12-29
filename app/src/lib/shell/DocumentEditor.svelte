@@ -48,6 +48,9 @@
     ];
   }
   import { effectiveZoom } from "./zoomState.svelte";
+  import { formatPainter } from "./formatPainter.svelte";
+  import { watermarkGeometry } from "./watermark";
+  import { validWatermark } from "./workspaceState.svelte";
 
   /**
    * Coloca cada nota al margen a la altura de su ancla y, si la anterior
@@ -109,6 +112,7 @@
        corrida `gutter` a la derecha, así su margen grande queda adentro.
        Al imprimir lo hacen las reglas @page :left / :right. -->
   {@const gutter = gutterMm(doc.headerFooter)}
+  {@const watermarkText = validWatermark(doc.watermark)}
   <!-- Ancho del lienzo: la hoja más ancha (las hojas se alinean a la
        izquierda). El relleno derecho del texto es el del formato del
        documento; las secciones con otro ancho lo ajustan por nodo
@@ -121,6 +125,7 @@
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
     class:hyphenate={doc.hyphenation}
+    class:format-painter={formatPainter.armed}
     style="width: {widthPx + gutter * PX_PER_MM}px; min-height: calc({last.heightsBefore +
       last.heightPx}px + {pages -
       1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --page-gutter: {gutter}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
@@ -192,6 +197,24 @@
                 </div>
               {/if}
             {/each}
+          {/if}
+          <!-- Marca de agua (ADR-0050): detrás del texto, en la diagonal. -->
+          {#if watermarkText && !sheet.blank}
+            {@const g = watermarkGeometry(sheet.widthPx, sheet.heightPx, watermarkText)}
+            <div
+              class="page-watermark"
+              style="font-size: {g.fontPx}px; transform: translate(-50%, -50%) rotate({g.angleDeg}deg);"
+            >
+              {watermarkText}
+            </div>
+          {/if}
+          <!-- Números de renglón (ADR-0051), en el margen izquierdo. -->
+          {#if sheet.lineNumbers?.length}
+            <div class="page-line-numbers">
+              {#each sheet.lineNumbers as line (line.top)}
+                <span style="top: {line.top}px; height: {line.height}px;">{line.n}</span>
+              {/each}
+            </div>
           {/if}
           <!-- Notas al pie de esta hoja (ADR-0020): sobre el margen
                inferior, en el alto que la paginación les reservó. El
@@ -767,6 +790,57 @@
   }
   .editor-slot :global(.tiptap sup.footnote-ref.ProseMirror-selectednode) {
     outline: 1px solid var(--document-accent);
+  }
+
+  /* Marca de agua (ADR-0050): clara, detrás del texto, sale al imprimir. */
+  .page-watermark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    white-space: nowrap;
+    font-family: var(--font-family-ui);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    color: color-mix(in srgb, var(--document-text) 11%, transparent);
+    pointer-events: none;
+    user-select: none;
+  }
+  /* Números de renglón (ADR-0051): a 4 mm del texto, en el margen. */
+  .page-line-numbers {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .page-line-numbers span {
+    position: absolute;
+    right: calc(100% - var(--sheet-margin-left, var(--sheet-margin)) + 4mm);
+    display: flex;
+    align-items: center;
+    font-family: var(--font-family-document);
+    font-size: 7.5pt;
+    color: var(--document-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Letra capitular (ADR-0052). */
+  .editor-slot :global(.tiptap p[data-drop-cap="2"]::first-letter) {
+    -webkit-initial-letter: 2;
+    initial-letter: 2;
+    margin-right: 0.08em;
+  }
+  .editor-slot :global(.tiptap p[data-drop-cap="3"]::first-letter) {
+    -webkit-initial-letter: 3;
+    initial-letter: 3;
+    margin-right: 0.1em;
+  }
+
+  /* Copiar formato (ADR-0049): la brocha puesta. */
+  .editor-slot.format-painter :global(.tiptap) {
+    cursor:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M3 1v12' stroke='%23000' stroke-width='3'/%3E%3Cpath d='M3 1v12' stroke='%23fff' stroke-width='1'/%3E%3Crect x='7' y='2' width='11' height='6' rx='1' fill='%23fff' stroke='%23000'/%3E%3Cpath d='M12 8v3h-2v7h3v-7' fill='%23fff' stroke='%23000'/%3E%3C/svg%3E")
+        3 1,
+      text;
   }
 
   /* Cantidad con unidad (ADR-0046): nunca se parte al final del renglón. */

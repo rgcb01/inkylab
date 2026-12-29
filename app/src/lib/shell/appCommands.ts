@@ -80,6 +80,9 @@ import { mathContext, setCurrentMathField } from "./mathContext.svelte";
 import { circuitContext, type CircuitComponentKind } from "./circuitContext.svelte";
 import { freeBodyContext, type FreeBodyItemKind } from "./freeBodyContext.svelte";
 import { diagramContext, DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
+import { formatPainter } from "./formatPainter.svelte";
+import { DROP_CAP_LINES, dropCapParagraph, setDropCap, validDropCap } from "./dropCap";
+import { LINE_NUMBERING, WATERMARK_PRESETS, watermarkPresetOf } from "./watermark";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { diagramLibrary } from "./diagramLibrary.svelte";
@@ -1845,6 +1848,51 @@ function registerRibbonRefinementCommands() {
     disabledReason: () => (editorOpen() ? m.common.desktopOnly : m.common.noDocument),
     execute: () => paste(false),
   });
+  // Letra capitular (ADR-0052).
+  for (const lines of DROP_CAP_LINES) {
+    commandRegistry.register({
+      id: `format.dropCap.${lines}`,
+      label: () => m.dropCap.options[lines],
+      description: () => m.dropCap.hint,
+      icon: "dropCap",
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && !!dropCapParagraph(editor.state);
+      },
+      disabledReason: () => (editorOpen() ? m.dropCap.unavailable : m.common.noDocument),
+      checked: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        const found = editor ? dropCapParagraph(editor.state) : null;
+        return !!found && validDropCap(found.node.attrs.dropCap) === lines;
+      },
+      execute: () => {
+        const editor = activeEditorState.editor;
+        const tr = editor ? setDropCap(editor.state, lines) : null;
+        if (editor && tr) editor.view.dispatch(tr);
+        editor?.view.focus();
+      },
+    });
+  }
+  // Copiar formato (ADR-0049): la brocha. Ctrl+Mayús+C la toma (en un
+  // diagrama, Ctrl+Mayús+C copia el estilo de la figura).
+  commandRegistry.register({
+    id: "edit.formatPainter",
+    label: () => m.formatPainter.label,
+    icon: "formatPainter",
+    shortcut: "Ctrl+Shift+C",
+    description: () => m.formatPainter.description,
+    isEnabled: () => editorOpen() && !diagramContext.active,
+    disabledReason: () => (editorOpen() ? m.formatPainter.inDiagram : m.common.noDocument),
+    checked: () => formatPainter.armed,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      formatPainter.toggle(editor?.state);
+      if (formatPainter.armed) notices.reportInfo(m.formatPainter.armedNotice);
+      editor?.view.focus();
+    },
+  });
   // También disponible en la paleta; Ctrl+Shift+V sigue siendo nativo.
   commandRegistry.register({
     id: "edit.pastePlain",
@@ -2510,6 +2558,54 @@ function registerRibbonRefinementCommands() {
     const view = activeEditorState.editor?.view;
     if (relayout && view) requestRelayout(view);
   };
+  // Marca de agua (ADR-0050): las de siempre, o la propia en el Inspector.
+  for (const preset of WATERMARK_PRESETS) {
+    commandRegistry.register({
+      id: `layout.watermark.${preset}`,
+      label: () => m.watermark.presets[preset],
+      description: () => m.watermark.hint,
+      icon: "watermark",
+      isEnabled: () => !!workspace.active,
+      disabledReason: () => m.common.noDocument,
+      checked: () => {
+        const doc = workspace.active;
+        if (!doc) return false;
+        if (preset === "custom")
+          return !!doc.watermark && !watermarkPresetOf(doc.watermark, m.watermark.texts);
+        return watermarkPresetOf(doc.watermark, m.watermark.texts) === preset;
+      },
+      execute: () => {
+        const doc = workspace.active;
+        if (!doc) return;
+        if (preset === "custom") {
+          inspectorRequest.focus("inspector-watermark");
+          return;
+        }
+        const text = preset === "none" ? "" : m.watermark.texts[preset];
+        if (doc.watermark === text) return;
+        doc.watermark = text;
+        workspace.markChanged(doc);
+      },
+    });
+  }
+  // Números de renglón (ADR-0051).
+  for (const mode of LINE_NUMBERING) {
+    commandRegistry.register({
+      id: `layout.lineNumbers.${mode}`,
+      label: () => m.lineNumbers[mode],
+      description: () => m.lineNumbers.hint,
+      icon: "lineNumbers",
+      isEnabled: () => !!workspace.active,
+      disabledReason: () => m.common.noDocument,
+      checked: () => workspace.active?.lineNumbers === mode,
+      execute: () => {
+        const doc = workspace.active;
+        if (!doc || doc.lineNumbers === mode) return;
+        doc.lineNumbers = mode;
+        workspace.markChanged(doc);
+      },
+    });
+  }
   // Separación con guion (ADR-0048).
   for (const on of [false, true]) {
     commandRegistry.register({

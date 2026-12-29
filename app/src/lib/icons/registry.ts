@@ -17,6 +17,7 @@ import EyeIcon from "phosphor-svelte/lib/EyeIcon";
 import EyeSlashIcon from "phosphor-svelte/lib/EyeSlashIcon";
 import SwatchesIcon from "phosphor-svelte/lib/SwatchesIcon";
 import PaintBrushIcon from "phosphor-svelte/lib/PaintBrushIcon";
+import StampIcon from "phosphor-svelte/lib/StampIcon";
 import PaintBrushBroadIcon from "phosphor-svelte/lib/PaintBrushBroadIcon";
 import BookmarksSimpleIcon from "phosphor-svelte/lib/BookmarksSimpleIcon";
 import PaletteIcon from "phosphor-svelte/lib/PaletteIcon";
@@ -199,6 +200,10 @@ export const iconRegistry = {
   // Estilos de figura (ADR-0037).
   figureStyles: SwatchesIcon,
   copyStyle: PaintBrushIcon,
+  formatPainter: PaintBrushIcon,
+  watermark: StampIcon,
+  dropCap: TextAaIcon,
+  lineNumbers: ListNumbersIcon,
   pasteStyle: PaintBrushBroadIcon,
   saveStyle: BookmarksSimpleIcon,
   manageStyles: PaletteIcon,

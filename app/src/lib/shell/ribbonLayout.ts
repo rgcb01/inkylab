@@ -1,3 +1,5 @@
+import { LINE_NUMBERING, WATERMARK_PRESETS } from "./watermark";
+import { DROP_CAP_LINES } from "./dropCap";
 import type { Command } from "../commands/commandTypes";
 import type { IconName } from "../icons";
 import type { RibbonGroupDef, RibbonGalleryCommand } from "../ribbon/ribbonTypes";
@@ -126,11 +128,15 @@ export function ribbonTabs(): TabSpec[] {
         {
           id: "clipboard",
           label: m.ribbon.groups.clipboard,
-          priority: 9,
+          // Con Copiar formato (ADR-0049) el grupo es ancho: se compacta en
+          // botones chicos (como Cortar/Copiar/Copiar formato en Word)
+          // antes de plegar la galería de Estilos.
+          priority: 6,
           items: [
             { command: "edit.copy", size: "large" },
             { command: "edit.cut", size: "large" },
             { command: "edit.paste", size: "large" },
+            { command: "edit.formatPainter", size: "large" },
           ],
         },
         {
@@ -334,6 +340,15 @@ export function ribbonTabs(): TabSpec[] {
                 "insert.summaryBox",
               ],
             },
+            {
+              // Letra capitular (ADR-0052): va en Libro, después de Ciencia, para
+              // que no le quite la «E» de su tecla de acceso a Ecuación.
+              menu: "format.dropCap",
+              label: m.ribbon.menus.dropCap,
+              icon: "dropCap",
+              size: "large",
+              commands: DROP_CAP_LINES.map((n) => `format.dropCap.${n}`),
+            },
           ],
         },
         {
@@ -411,6 +426,22 @@ export function ribbonTabs(): TabSpec[] {
               icon: "hyphenation",
               size: "large",
               commands: ["layout.hyphenation.none", "layout.hyphenation.auto"],
+            },
+            {
+              // Marca de agua (ADR-0050).
+              menu: "layout.watermark",
+              label: m.ribbon.menus.watermark,
+              icon: "watermark",
+              size: "large",
+              commands: WATERMARK_PRESETS.map((p) => `layout.watermark.${p}`),
+            },
+            {
+              // Números de renglón (ADR-0051).
+              menu: "layout.lineNumbers",
+              label: m.ribbon.menus.lineNumbers,
+              icon: "lineNumbers",
+              size: "large",
+              commands: LINE_NUMBERING.map((n) => `layout.lineNumbers.${n}`),
             },
           ],
         },

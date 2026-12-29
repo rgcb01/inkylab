@@ -26,6 +26,19 @@ import {
 import type { SheetBox } from "./pagination";
 import { m } from "../i18n/index.svelte";
 
+/** Números de renglón (ADR-0051): ninguno, desde 1 en cada hoja o
+    seguidos en todo el documento. */
+export type LineNumbering = "none" | "page" | "continuous";
+export const MAX_WATERMARK_LENGTH = 40;
+export function validWatermark(value: unknown): string {
+  return typeof value === "string"
+    ? value.replace(/\s+/g, " ").trim().slice(0, MAX_WATERMARK_LENGTH)
+    : "";
+}
+export function validLineNumbering(value: unknown): LineNumbering {
+  return value === "page" || value === "continuous" ? value : "none";
+}
+
 export type OpenDocument = {
   id: string;
   title: string;
@@ -51,6 +64,10 @@ export type OpenDocument = {
   /** Separación de palabras con guion al final del renglón (ADR-0048,
       esquema 35). */
   hyphenation: boolean;
+  /** Marca de agua en cada hoja (ADR-0050, esquema 37). "" → ninguna. */
+  watermark: string;
+  /** Números de renglón en el margen (ADR-0051, esquema 37). */
+  lineNumbers: LineNumbering;
   /** Contador monótono de cambios reales (ver `markChanged`). Un guardado
       captura la revisión al empezar y solo marca el documento como limpio
       si sigue siendo la misma al terminar — si el usuario editó mientras
@@ -108,6 +125,8 @@ function createWorkspaceState() {
       styleProfile?: StyleProfile;
       styleOverrides?: DocumentStyleOverrides;
       hyphenation?: boolean;
+      watermark?: string;
+      lineNumbers?: LineNumbering;
       pageSize?: PageSize;
       margins?: MarginsPreset;
       orientation?: Orientation;
@@ -125,6 +144,8 @@ function createWorkspaceState() {
       styleProfile: options.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(options.styleOverrides),
       hyphenation: options.hyphenation === true,
+      watermark: validWatermark(options.watermark),
+      lineNumbers: validLineNumbering(options.lineNumbers),
       revision: 0,
     };
     documents.push(doc);
@@ -144,6 +165,8 @@ function createWorkspaceState() {
     styleProfile?: StyleProfile;
     styleOverrides?: DocumentStyleOverrides;
     hyphenation?: boolean;
+    watermark?: string;
+    lineNumbers?: LineNumbering;
   }): OpenDocument {
     const existing = documents.find((d) => d.filePath === data.filePath);
     if (existing) {
@@ -163,6 +186,8 @@ function createWorkspaceState() {
       styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(data.styleOverrides),
       hyphenation: data.hyphenation === true,
+      watermark: validWatermark(data.watermark),
+      lineNumbers: validLineNumbering(data.lineNumbers),
       revision: 0,
     };
     documents.push(doc);
@@ -192,6 +217,8 @@ function createWorkspaceState() {
     styleProfile?: StyleProfile;
     styleOverrides?: DocumentStyleOverrides;
     hyphenation?: boolean;
+    watermark?: string;
+    lineNumbers?: LineNumbering;
   }): OpenDocument {
     const doc: OpenDocument = {
       id: data.id,
@@ -205,6 +232,8 @@ function createWorkspaceState() {
       styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(data.styleOverrides),
       hyphenation: data.hyphenation === true,
+      watermark: validWatermark(data.watermark),
+      lineNumbers: validLineNumbering(data.lineNumbers),
       revision: 0,
       recovered: true,
     };

@@ -24,7 +24,12 @@
   import NumericInput from "$lib/ui/NumericInput.svelte";
   import InspectorSection from "$lib/ui/InspectorSection.svelte";
   import DiagramLayersPanel from "./DiagramLayersPanel.svelte";
-  import { workspace } from "./workspaceState.svelte";
+  import {
+    MAX_WATERMARK_LENGTH,
+    validLineNumbering,
+    workspace,
+  } from "./workspaceState.svelte";
+  import { LINE_NUMBERING } from "./watermark";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { describeSelection, wordCount, type SelectionContext } from "./documentInsights";
   import {
@@ -562,6 +567,25 @@
     { slot: "center", label: m.inspector.center },
     { slot: "right", label: m.inspector.right },
   ]);
+  // Marca de agua (ADR-0050) y números de renglón (ADR-0051).
+  function setWatermark(doc: OpenDocument, value: string) {
+    // Al escribir solo se limita el largo: los espacios se quitan al
+    // dibujar y al abrir el archivo.
+    const v = value.slice(0, MAX_WATERMARK_LENGTH);
+    if (doc.watermark === v) return;
+    doc.watermark = v;
+    workspace.markChanged(doc);
+  }
+  function setLineNumbers(doc: OpenDocument, value: string) {
+    const v = validLineNumbering(value);
+    if (doc.lineNumbers === v) return;
+    doc.lineNumbers = v;
+    workspace.markChanged(doc);
+  }
+  const lineNumberOptions = $derived(
+    LINE_NUMBERING.map((value) => ({ value, label: m.lineNumbers[value] })),
+  );
+
   function setCell(
     doc: OpenDocument,
     band: HeaderFooterBand,
@@ -1807,6 +1831,23 @@
           readonly
           compact
           ariaLabel={m.inspector.textWidth}
+        />
+      </PropertyField>
+      <PropertyField label={m.watermark.field} for="inspector-watermark">
+        <TextInput
+          id="inspector-watermark"
+          compact
+          bind:value={() => doc.watermark, (v) => setWatermark(doc, v)}
+        />
+      </PropertyField>
+      <p class="inspector-hint">{m.watermark.fieldHint}</p>
+      <PropertyField label={m.ribbon.menus.lineNumbers} for="inspector-line-numbers">
+        <Select
+          id="inspector-line-numbers"
+          compact
+          options={lineNumberOptions}
+          value={doc.lineNumbers}
+          onchange={(e: Event) => setLineNumbers(doc, (e.target as HTMLSelectElement).value)}
         />
       </PropertyField>
     </InspectorSection>

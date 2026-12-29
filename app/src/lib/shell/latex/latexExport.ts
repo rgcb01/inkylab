@@ -1,3 +1,5 @@
+import { validWatermark } from "../workspaceState.svelte";
+import { dropCapLetter, validDropCap } from "../dropCap";
 import { codeStyle, highlightSpans } from "../codeBlock";
 import { unitPieces, valuePieces } from "../quantity";
 import { problemInfos, type ProblemInfo } from "../problems";
@@ -10,7 +12,7 @@ import { citationStyleOf } from "../references";
 import { validWrap } from "../figureWrap";
 import { hasCrop, parseCrop } from "../portableImage";
 import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
-import { MARGIN_PRESETS, sheetSizeMm } from "../pageFormat";
+import { MARGIN_PRESETS, resolveFormat, sheetSizeMm, type PageFormat } from "../pageFormat";
 import { TEXT_COLORS } from "../TextFormatExtension";
 import { diagramSvg, svgToPng } from "../diagramExport";
 import { base64Bytes, domLines, domText, rasterize } from "../docx/exportShared";
@@ -39,6 +41,10 @@ type Ctx = {
   usesColor: boolean;
   /** Hay código con colores (ADR-0047): fancyvrb y xcolor. */
   usesCode: boolean;
+  /** Algún párrafo con letra capitular (ADR-0052): lettrine. */
+  usesDropCap: boolean;
+  /** Alguna hoja con formato propio (ADR-0053): macro `\inkpageformat`. */
+  usesPageFormat: boolean;
   /** Alguna figura con el texto alrededor (paquete wrapfig, ADR-0040). */
   usesWrap: boolean;
   appendixStarted: boolean;
@@ -60,6 +66,8 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     usesIndex: false,
     usesColor: false,
     usesCode: false,
+    usesDropCap: false,
+    usesPageFormat: false,
     usesWrap: false,
     appendixStarted: false,
     problems: new Map(problemInfos(state.doc).map((p) => [p.pos, p])),
@@ -80,7 +88,31 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
   if (roman) body.push("\\frontmatter");
   else if (setStart) body.push(setStart);
   let firstChapter = true;
+  // Hojas con formato propio (ADR-0053): desde la marca hasta la siguiente;
+  // un capítulo vuelve al formato del documento.
+  const docFormat: PageFormat = {
+    pageSize: doc.pageSize,
+    margins: doc.margins,
+    orientation: doc.orientation,
+  };
+  let format = docFormat;
+  const switchTo = (next: PageFormat) => {
+    format = next;
+    ctx.usesPageFormat = true;
+    body.push(pageFormatTex(next, gutterMm(doc.headerFooter)));
+  };
   for (const k of kids) {
+    if (k.node.type.name === "pageStart") {
+      const next = resolveFormat(docFormat, {
+        pageSize: k.node.attrs.pageSize ?? null,
+        margins: k.node.attrs.margins ?? null,
+        orientation: k.node.attrs.orientation ?? null,
+      });
+      if (sameFormat(next, format)) body.push("\\clearpage");
+      else switchTo(next);
+      continue;
+    }
+    if (k.node.type.name === "chapterStart" && !sameFormat(format, docFormat)) switchTo(docFormat);
     if (roman && firstChapter && k.node.type.name === "chapterStart") {
       body.push("\\mainmatter");
       if (setStart) body.push(setStart);
@@ -102,9 +134,24 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
 
 // ─── Preámbulo ────────────────────────────────────────────────────────────
 
+function sameFormat(a: PageFormat, b: PageFormat): boolean {
+  return a.pageSize === b.pageSize && a.margins === b.margins && a.orientation === b.orientation;
+}
+
+/** Opciones de geometry de un formato de hoja (márgenes y notas al margen). */
+function geometryOptions(format: PageFormat, gutter: number): string {
+  const margin = MARGIN_PRESETS[format.margins].mm;
+  return `margin=${round(margin)}mm${gutter ? `,bindingoffset=${round(gutter)}mm` : ""},marginparsep=3mm,marginparwidth=${round(Math.max(margin - 6, 5))}mm`;
+}
+
+/** Hoja nueva con otro papel y otros márgenes (ADR-0053). */
+function pageFormatTex(format: PageFormat, gutter: number): string {
+  const size = sheetSizeMm(format.pageSize, format.orientation);
+  return `\\inkpageformat{${round(size.widthMm)}mm}{${round(size.heightMm)}mm}{${geometryOptions(format, gutter)}}`;
+}
+
 function preamble(doc: OpenDocument, ctx: Ctx): string {
   const size = sheetSizeMm(doc.pageSize, doc.orientation);
-  const margin = MARGIN_PRESETS[doc.margins].mm;
   const es = i18n.locale === "es";
   const within = ctx.hasChapters ? "[chapter]" : "";
   const hf = doc.headerFooter;
@@ -121,6 +168,7 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
   const usesTotal = bands.some((c) =>
     [c.left, c.center, c.right].some((t) => /\{\s*(p[aá]ginas|pages)\s*\}/i.test(t)),
   );
+  const watermark = validWatermark(doc.watermark);
   const lines = [
     "% Exportado desde Engineering Notebook. Compila con pdfLaTeX (o súbelo a Overleaf).",
     ctx.hasChapters
@@ -130,7 +178,18 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     "\\usepackage[utf8]{inputenc}",
     "\\usepackage{lmodern}",
     es ? "\\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}" : "\\usepackage[english]{babel}",
-    `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,margin=${round(margin)}mm${gutter ? `,bindingoffset=${round(gutter)}mm` : ""},marginparsep=3mm,marginparwidth=${round(Math.max(margin - 6, 5))}mm]{geometry}`,
+    `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,${geometryOptions(doc, gutter)}]{geometry}`,
+    // Hoja nueva con otro papel y otros márgenes (ADR-0053): el papel de
+    // pdfTeX, XeTeX o LuaTeX, y geometry para el área de texto.
+    ...(ctx.usesPageFormat
+      ? [
+          "\\newcommand{\\inkpageformat}[3]{\\clearpage",
+          "  \\setlength{\\paperwidth}{#1}\\setlength{\\paperheight}{#2}%",
+          "  \\ifdefined\\pdfpagewidth\\setlength{\\pdfpagewidth}{#1}\\setlength{\\pdfpageheight}{#2}\\fi",
+          "  \\ifdefined\\pagewidth\\setlength{\\pagewidth}{#1}\\setlength{\\pageheight}{#2}\\fi",
+          "  \\newgeometry{#3}\\ifdefined\\fancyhfoffset\\fancyhfoffset{0pt}\\fi}",
+        ]
+      : []),
     "\\usepackage{amsmath,amssymb,amsthm}",
     // LaTeX parte palabras por omisión (babel). Sin guiones en el
     // documento (ADR-0048), igual que en pantalla, se le prohíbe.
@@ -138,7 +197,13 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     "\\usepackage{graphicx}",
     "\\usepackage[normalem]{ulem}",
     "\\usepackage{multicol}",
-    ...(ctx.usesColor || ctx.usesCode ? ["\\usepackage{xcolor}"] : []),
+    ...(ctx.usesColor || ctx.usesCode || watermark ? ["\\usepackage{xcolor}"] : []),
+    // Números de renglón (ADR-0051).
+    ...(doc.lineNumbers === "page"
+      ? ["\\usepackage[pagewise]{lineno}", "\\linenumbers"]
+      : doc.lineNumbers === "continuous"
+        ? ["\\usepackage{lineno}", "\\linenumbers"]
+        : []),
     ...(ctx.usesCode
       ? [
           "\\usepackage{fancyvrb}",
@@ -149,10 +214,18 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
         ]
       : []),
     ...(ctx.usesWrap ? ["\\usepackage{wrapfig}"] : []),
+    ...(ctx.usesDropCap ? ["\\usepackage{lettrine}"] : []),
     ...(ctx.usesIndex ? ["\\usepackage{makeidx}", "\\makeindex"] : []),
     ...(hasHf ? ["\\usepackage{fancyhdr}"] : []),
     ...(usesTotal ? ["\\usepackage{lastpage}"] : []),
     "\\usepackage[hidelinks]{hyperref}",
+    // Marca de agua (ADR-0050): con el gancho del núcleo de LaTeX (2020 o
+    // posterior), sin paquetes; en la diagonal de cada hoja.
+    ...(watermark
+      ? [
+          `\\AddToHook{shipout/background}{\\put(0.5\\paperwidth,-0.5\\paperheight){\\makebox(0,0){\\rotatebox{${round((Math.atan2(size.heightMm, size.widthMm) * 180) / Math.PI)}}{\\resizebox{${round(Math.hypot(size.widthMm, size.heightMm) * 0.7)}mm}{!}{\\sffamily\\bfseries\\textcolor[gray]{0.86}{${escapeText(watermark)}}}}}}}`,
+        ]
+      : []),
     "",
     "% Cajas de libro (Ejemplo, Definición, Teorema).",
     "\\theoremstyle{definition}",
@@ -515,7 +588,13 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
   const type = node.type.name;
   switch (type) {
     case "paragraph": {
-      const text = inlines(node, pos + 1, ctx).trim();
+      // Letra capitular (ADR-0052): lettrine.
+      const lines = validDropCap(node.attrs.dropCap);
+      const letter = lines ? dropCapLetter(node) : "";
+      if (letter) ctx.usesDropCap = true;
+      const text = letter
+        ? `\\lettrine[lines=${lines}]{${escapeText(letter)}}{}${inlines(node.cut(letter.length), pos + 1 + letter.length, ctx)}`.trim()
+        : inlines(node, pos + 1, ctx).trim();
       if (!text) return "";
       const align = node.attrs.inkAlign;
       const body =
@@ -562,8 +641,8 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
     case "pageBreak":
       return "\\newpage";
     case "pageStart":
-      ctx.warnings.add("pageFormat");
-      return "\\newpage";
+      // La pone `documentToLatex` con su formato (ADR-0053).
+      return "\\clearpage";
     case "columns":
       return `\\begin{multicols}{2}\n${await children(node, pos, ctx)}\n\\end{multicols}`;
     case "titlePage":

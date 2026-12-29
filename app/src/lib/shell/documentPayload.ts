@@ -10,7 +10,12 @@ import {
   type MarginsPreset,
   type Orientation,
 } from "./pageFormat";
-import type { OpenDocument } from "./workspaceState.svelte";
+import {
+  validLineNumbering,
+  validWatermark,
+  type LineNumbering,
+  type OpenDocument,
+} from "./workspaceState.svelte";
 import { normalizeHeaderFooter, type HeaderFooter } from "./headerFooter";
 import {
   normalizeStyleOverrides,
@@ -48,6 +53,10 @@ export type DocumentFilePayload = {
   styleOverrides?: unknown;
   /** Esquema 35 (ADR-0048): separación con guion. Ausente → no. */
   hyphenation?: boolean;
+  /** Esquema 37 (ADR-0050): marca de agua. Ausente → ninguna. */
+  watermark?: string;
+  /** Esquema 37 (ADR-0051): números de renglón. Ausente → ninguno. */
+  lineNumbers?: LineNumbering;
 };
 
 export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentFilePayload> {
@@ -63,6 +72,8 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
     styleProfile: doc.styleProfile,
     styleOverrides: normalizeStyleOverrides(doc.styleOverrides),
     hyphenation: doc.hyphenation,
+    ...(validWatermark(doc.watermark) ? { watermark: validWatermark(doc.watermark) } : {}),
+    ...(doc.lineNumbers !== "none" ? { lineNumbers: doc.lineNumbers } : {}),
   };
 }
 
@@ -76,7 +87,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
  * Debe coincidir con `FILE_SCHEMA_VERSION` del core de Rust (lo comprueba
  * `persistence.spec.ts` en la app nativa vía `file_schema_version`).
  */
-export const KNOWN_SCHEMA_VERSION = 36;
+export const KNOWN_SCHEMA_VERSION = 37;
 
 export function migratePayloadFields(parsed: DocumentFilePayload): {
   title: string;
@@ -88,6 +99,8 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
   styleProfile: StyleProfile;
   styleOverrides: DocumentStyleOverrides;
   hyphenation: boolean;
+  watermark: string;
+  lineNumbers: LineNumbering;
   /** El archivo es de un esquema más nuevo que el de esta app: puede
       traer datos que esta versión no conoce y perdería al guardar. */
   newerSchema: boolean;
@@ -116,6 +129,8 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
     styleProfile: normalizeStyleProfile(parsed.styleProfile),
     styleOverrides: normalizeStyleOverrides(parsed.styleOverrides),
     hyphenation: parsed.hyphenation === true,
+    watermark: validWatermark(parsed.watermark),
+    lineNumbers: validLineNumbering(parsed.lineNumbers),
     orientation:
       parsed.orientation && isOrientation(parsed.orientation)
         ? parsed.orientation

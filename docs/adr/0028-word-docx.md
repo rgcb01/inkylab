@@ -42,8 +42,8 @@ editor.
      abre el archivo, así que van las que trae Office: Cambria, Calibri y
      Consolas.
    - **Avisos.** Lo que Word no tiene igual se dice en el aviso al
-     exportar, no se calla. Ejemplos: una hoja con formato propio pasa a
-     ser un salto de página; las columnas quedan en una sola; una lista
+     exportar, no se calla. Ejemplos: una hoja con formato propio pasaba a
+     ser un salto de página (ya no: es su sección, ADR-0053); las columnas quedan en una sola; una lista
      que empezaba en otro número empieza en 1.
 2. **Importar (Archivo › Importar de Word).** Abre un documento nuevo. No
    cambia el que está abierto. Funciona en Inicio y en Archivo.

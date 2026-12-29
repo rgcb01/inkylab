@@ -26,7 +26,7 @@ import {
   TextRun,
 } from "docx";
 import { MathParagraph } from "docx/math";
-import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
+import { chooseRibbonOption, clickRibbonCommand, newDocument } from "./ribbonTestUtils";
 
 /**
  * Word (ADR-0028): Archivo › Exportar a Word e Importar de Word. El
@@ -671,4 +671,77 @@ test("a Word: los problemas llevan el número seguido del capítulo y sus estrel
   const xml = await zip.file("word/document.xml")!.async("string");
   expect(xml).toMatch(/<w:t[^>]*>1\.1<\/w:t>[\s\S]*?<w:t[^>]*>Uno<\/w:t>/);
   expect(xml).toMatch(/<w:t[^>]*>1\.2<\/w:t>[\s\S]*?★★★[\s\S]*?<w:t[^>]*>Dos<\/w:t>/);
+});
+
+test("a Word: marca de agua de Word en el encabezado y números de renglón", async ({ page }) => {
+  await newDoc(page);
+  await paste(page, "<p>Uno.</p>");
+  await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+  await chooseRibbonOption(page, "Configurar página", "Marca de agua", "BORRADOR");
+  await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+  await chooseRibbonOption(
+    page,
+    "Configurar página",
+    "Números de renglón",
+    "Reiniciar en cada página",
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).toMatch(/<w:lnNumType[^>]*w:restart="newPage"/);
+  const headers = await Promise.all(
+    Object.keys(zip.files)
+      .filter((f) => /^word\/header\d+\.xml$/.test(f))
+      .map((f) => zip.file(f)!.async("string")),
+  );
+  expect(headers.some((h) => /<v:textpath[^>]*string="BORRADOR"/.test(h))).toBe(true);
+});
+
+test("a Word: la letra capitular es la de Word (marco con dropCap)", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    '<p>Intro.</p><p data-drop-cap="3">Érase una vez un sistema cerrado. ' +
+      "El calor que entra se reparte entre el cambio de energía interna y el trabajo que hace sobre sus alrededores. ".repeat(
+        4,
+      ) +
+      "</p>",
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).toMatch(/<w:framePr[^>]*w:dropCap="drop"[^>]*w:lines="3"/);
+  expect(xml).toMatch(/<w:t[^>]*>É<\/w:t>/);
+  expect(xml).toContain("rase una vez");
+});
+
+test("a Word: una hoja horizontal es su propia sección, y el capítulo vuelve al formato", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    // Va un párrafo antes: el primero pegado se une al vacío del documento.
+    "<p>Intro.</p><p>Vertical.</p>" +
+      '<div data-page-start="" data-page-orientation="landscape" data-page-margins="narrow"></div>' +
+      "<p>Tabla ancha.</p>" +
+      '<div data-chapter-start="" data-chapter-title="Dos"></div><p>Otra vez vertical.</p>',
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  const sections = [...xml.matchAll(/<w:sectPr>.*?<\/w:sectPr>/g)].map((m) => m[0]);
+  expect(sections).toHaveLength(3);
+  // 1: A4 vertical; 2: horizontal, márgenes estrechos (12,7 mm), página nueva;
+  // 3: otra vez vertical.
+  expect(sections[0]).toContain('w:w="11906" w:h="16838" w:orient="portrait"');
+  expect(sections[1]).toContain('w:w="16838" w:h="11906" w:orient="landscape"');
+  expect(sections[1]).toContain('w:top="720"');
+  expect(sections[1]).toContain('<w:type w:val="nextPage"/>');
+  expect(sections[2]).toContain('w:orient="portrait"');
+  // El capítulo no pone un salto de más: lo pone su sección.
+  expect(xml).not.toMatch(/<w:pageBreakBefore\/>[^]*?Dos/);
+  // Cada sección termina donde debe: Word guarda sus propiedades en el
+  // último párrafo de la sección.
+  const at = (text: string) => xml.indexOf(text);
+  expect(at("Tabla ancha")).toBeGreaterThan(at(sections[0]));
+  expect(at("Tabla ancha")).toBeLessThan(at(sections[2]));
+  expect(at("Otra vez vertical")).toBeGreaterThan(at(sections[1]));
 });

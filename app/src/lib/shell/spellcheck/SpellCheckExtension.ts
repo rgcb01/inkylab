@@ -1,4 +1,5 @@
 import { Extension } from "@tiptap/core";
+import { dispatchQuietly } from "../quietDispatch";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -226,7 +227,7 @@ export const SpellCheck = Extension.create({
             if (frame) return;
             frame = requestAnimationFrame(() => {
               frame = 0;
-              if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(spellCheckKey, "refresh"));
+              dispatchQuietly(view, (state) => state.tr.setMeta(spellCheckKey, "refresh"));
             });
           });
           return {

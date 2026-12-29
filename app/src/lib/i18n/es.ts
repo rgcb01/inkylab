@@ -228,6 +228,41 @@ export const es = {
     formatHint: "Atajos: Ctrl+B, Ctrl+I, Ctrl+, (subíndice), Ctrl+. (superíndice).",
   },
 
+  dropCap: {
+    options: { 0: "Ninguna", 2: "En 2 renglones", 3: "En 3 renglones" },
+    hint: "Agranda la primera letra del párrafo para que ocupe dos o tres renglones, como al empezar un capítulo.",
+    unavailable: "Pon el cursor en un párrafo de texto (no en un título)",
+  },
+
+  watermark: {
+    field: "Marca de agua",
+    hint: "Un texto grande y claro en diagonal detrás del texto de cada hoja; sale al imprimir y en Word y LaTeX.",
+    fieldHint: "Vacío: sin marca. Hasta 40 caracteres.",
+    presets: {
+      none: "Sin marca de agua",
+      draft: "BORRADOR",
+      confidential: "CONFIDENCIAL",
+      sample: "MUESTRA",
+      custom: "Personalizada…",
+    },
+    texts: { draft: "BORRADOR", confidential: "CONFIDENCIAL", sample: "MUESTRA" },
+  },
+
+  lineNumbers: {
+    none: "Ninguno",
+    page: "Reiniciar en cada página",
+    continuous: "Continuos",
+    hint: "Números de renglón en el margen izquierdo, para citar un renglón al revisar. No cuentan títulos de tabla, notas ni encabezados.",
+  },
+
+  formatPainter: {
+    label: "Copiar formato",
+    description:
+      "Toma el formato de lo seleccionado y lo pone en lo siguiente que selecciones con el ratón (o en la palabra donde hagas clic). Doble clic: se queda puesta hasta Esc.",
+    inDiagram: "En un diagrama, usa Copiar estilo (pestaña Diagrama).",
+    armedNotice: "Selecciona con el ratón el texto que llevará este formato. Esc para cancelar.",
+  },
+
   problems: {
     section: (n: string) => `Problema ${n}`,
     difficulty: "Dificultad",
@@ -712,7 +747,6 @@ export const es = {
       `«${title}» exportado a LaTeX (main.tex y figuras, para pdfLaTeX u Overleaf).${notes}`,
     latexFailed: (title: string, e: string) => `No se pudo exportar «${title}» a LaTeX: ${e}`,
     latexNotes: {
-      pageFormat: "las hojas con formato propio van como salto de página",
       textStyle: "el tamaño y el resaltado del texto no van",
       rowspan: "las celdas que ocupan varias filas van en una",
       endnotes: "las notas del capítulo van como notas al pie",
@@ -736,7 +770,6 @@ export const es = {
     docxImportFailed: (name: string, e: string) =>
       `No se pudo importar «${name}»: ${e}. ¿Es un .docx de Word?`,
     docxNotes: {
-      pageFormat: "las hojas con formato propio van como salto de página",
       columns: "las columnas van en una sola",
       listStart: "las listas que no empiezan en 1 empiezan en 1",
       image: "alguna imagen no se pudo incluir",
@@ -849,6 +882,9 @@ export const es = {
       margins: "Márgenes",
       printing: "Imprenta",
       hyphenation: "Guiones",
+      watermark: "Marca de agua",
+      dropCap: "Letra capitular",
+      lineNumbers: "Números de renglón",
       orientation: "Orientación",
       delete: "Eliminar",
       greek: "Letras griegas",
