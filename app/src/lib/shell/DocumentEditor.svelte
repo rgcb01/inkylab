@@ -120,6 +120,7 @@
   <div
     class="editor-slot"
     class:active={doc.id === workspace.activeId}
+    class:hyphenate={doc.hyphenation}
     style="width: {widthPx + gutter * PX_PER_MM}px; min-height: calc({last.heightsBefore +
       last.heightPx}px + {pages -
       1} * var(--sheet-gap)); --page-margin: {margin.mm}mm; --page-gutter: {gutter}mm; --sheet-gap: {PAGE_GAP_PX}px; --page-inset-right: calc({widthPx -
@@ -753,6 +754,16 @@
   }
   .editor-slot :global(.tiptap sup.footnote-ref.ProseMirror-selectednode) {
     outline: 1px solid var(--document-accent);
+  }
+
+  /* Separación con guion (ADR-0048), en el idioma de la página (`lang`
+     del documento HTML). Se hereda: el clon con que la paginación mide los
+     renglones corta igual. Los títulos no se parten. */
+  .editor-slot.hyphenate :global(.tiptap) {
+    hyphens: auto;
+  }
+  .editor-slot.hyphenate :global(.tiptap :is(h1, h2, h3, figcaption, th)) {
+    hyphens: manual;
   }
 
   /* Notas al margen (ADR-0044): columna en el margen exterior, con 3 mm a

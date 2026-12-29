@@ -65,6 +65,7 @@ import FolderStarIcon from "phosphor-svelte/lib/FolderStarIcon";
 import PaintBucketIcon from "phosphor-svelte/lib/PaintBucketIcon";
 import ArrowsLeftRightIcon from "phosphor-svelte/lib/ArrowsLeftRightIcon";
 import FlipHorizontalIcon from "phosphor-svelte/lib/FlipHorizontalIcon";
+import TextAlignJustifyIcon from "phosphor-svelte/lib/TextAlignJustifyIcon";
 import ArrowCounterClockwiseIcon from "phosphor-svelte/lib/ArrowCounterClockwiseIcon";
 import CalculatorIcon from "phosphor-svelte/lib/CalculatorIcon";
 import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
@@ -302,6 +303,7 @@ export const iconRegistry = {
   pageSize: FrameCornersIcon,
   margins: RulerIcon,
   twoSided: FlipHorizontalIcon,
+  hyphenation: TextAlignJustifyIcon,
   // Texto alrededor (ADR-0040): la figura a un lado y el texto al otro.
   wrapLeft: SidebarSimpleIcon,
   wrapRight: SidebarSimpleIcon,

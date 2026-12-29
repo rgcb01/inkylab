@@ -26,7 +26,15 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 34, ADR-0044: notas al margen)
+### Esquema actual (versión 35, ADR-0048: separación con guion)
+
+- `hyphenation` (booleano, en la raíz del archivo): separación con guion
+  al final del renglón. Ausente, no.
+
+Una versión anterior perdería la opción. Probado en `project.spec.ts`
+(«esquema 35»).
+
+### Esquema 34 (ADR-0044: notas al margen)
 
 - Nota al margen: `<span data-margin-note-id="…"><span class="margin-note-body">texto</span></span>`
   en el renglón. El cuerpo admite texto con formato y ecuaciones en

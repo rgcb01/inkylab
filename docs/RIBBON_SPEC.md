@@ -92,7 +92,7 @@ español).
 | | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema, Nota, Advertencia, Objetivos, Resumen (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026, ADR-0042) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Principio en romanos (ADR-0022), Empezar la numeración en… (ADR-0043: abre y enfoca «Empezar en» en el inspector), Quitar) |
-| Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado. Imprenta (ADR-0039): Páginas pares e impares, medianil (Sin, 5, 10, 15 mm), Capítulos en página impar, Pares e impares diferentes, Encabezado con el capítulo |
+| Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado. Imprenta (ADR-0039): Páginas pares e impares, medianil (Sin, 5, 10, 15 mm), Capítulos en página impar, Pares e impares diferentes, Encabezado con el capítulo. Guiones (ADR-0048): Sin guiones, Guiones automáticos |
 | | Saltos (8) | Salto de página, Página nueva, Capítulo nuevo, Apéndice nuevo (con letra: A, B, C…; ADR-0024) |
 | | Libro (7) | Portada (al principio, sola en su hoja y sin encabezado ni pie; una por documento; ADR-0024) |
 | | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; sigue en la hoja siguiente si no cabe; ADR-0020, ADR-0021) |

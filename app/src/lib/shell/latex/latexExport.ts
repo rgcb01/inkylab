@@ -123,6 +123,9 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     es ? "\\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}" : "\\usepackage[english]{babel}",
     `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,margin=${round(margin)}mm${gutter ? `,bindingoffset=${round(gutter)}mm` : ""},marginparsep=3mm,marginparwidth=${round(Math.max(margin - 6, 5))}mm]{geometry}`,
     "\\usepackage{amsmath,amssymb,amsthm}",
+    // LaTeX parte palabras por omisión (babel). Sin guiones en el
+    // documento (ADR-0048), igual que en pantalla, se le prohíbe.
+    ...(doc.hyphenation ? [] : ["\\hyphenpenalty=10000", "\\exhyphenpenalty=10000"]),
     "\\usepackage{graphicx}",
     "\\usepackage[normalem]{ulem}",
     "\\usepackage{multicol}",

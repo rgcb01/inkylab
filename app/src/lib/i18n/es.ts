@@ -816,6 +816,7 @@ export const es = {
       size: "Tamaño",
       margins: "Márgenes",
       printing: "Imprenta",
+      hyphenation: "Guiones",
       orientation: "Orientación",
       delete: "Eliminar",
       greek: "Letras griegas",
@@ -1437,6 +1438,10 @@ export const es = {
     pageStartCommand: "Empezar la numeración en…",
     pageStartHint:
       "El número de la primera página (con romanos, el del primer capítulo). Por ejemplo, 201 para un segundo tomo.",
+    hyphenationNone: "Sin guiones",
+    hyphenationAuto: "Guiones automáticos",
+    hyphenationHint:
+      "Parte las palabras largas con guion al final del renglón, en el idioma de la aplicación. Evita huecos en el texto justificado y en columnas angostas.",
     twoSided: "Páginas pares e impares",
     twoSidedHint:
       "Libro impreso a doble cara: márgenes espejo con el medianil del lado de la encuadernación y el número de página siempre afuera",

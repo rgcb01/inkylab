@@ -403,6 +403,14 @@ export function ribbonTabs(): TabSpec[] {
                 "insert.header.chapter",
               ],
             },
+            {
+              // Separación con guion (ADR-0048).
+              menu: "layout.hyphenation",
+              label: m.ribbon.menus.hyphenation,
+              icon: "hyphenation",
+              size: "large",
+              commands: ["layout.hyphenation.none", "layout.hyphenation.auto"],
+            },
           ],
         },
         {

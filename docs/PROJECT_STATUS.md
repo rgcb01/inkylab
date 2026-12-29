@@ -6,7 +6,22 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-29): notas al margen (ADR-0044, esquema 34).**
+**Última porción (2026-12-29): separación con guion (ADR-0048,
+esquema 35).**
+
+Segunda de las cinco. Disposición › Guiones › «Guiones automáticos»:
+`hyphens: auto` en el idioma de la aplicación; los títulos no se parten.
+La paginación mide igual porque su copia oculta hereda la opción. Word:
+`autoHyphenation`; LaTeX: sin guiones, `\hyphenpenalty=10000`.
+
+Verificado: `hyphenation.spec.ts` (3), Word, LaTeX (compilado), esquema
+35; suites de archivos, plantillas, recuperación y exportación: 94
+pasan.
+
+Pendiente (en el ADR): idioma propio del documento; comprobar en
+WebView2 y WebKitGTK.
+
+**Porción anterior (2026-12-29): notas al margen (ADR-0044, esquema 34).**
 
 Primera de cinco que pidió el usuario: notas al margen, ejercicios de
 fin de capítulo, unidades bien escritas, código con colores y

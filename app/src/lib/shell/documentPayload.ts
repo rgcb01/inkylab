@@ -46,6 +46,8 @@ export type DocumentFilePayload = {
   styleProfile?: string;
   /** Esquema 14: ajustes de los cuatro estilos semánticos. */
   styleOverrides?: unknown;
+  /** Esquema 35 (ADR-0048): separación con guion. Ausente → no. */
+  hyphenation?: boolean;
 };
 
 export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentFilePayload> {
@@ -60,6 +62,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
     orientation: doc.orientation,
     styleProfile: doc.styleProfile,
     styleOverrides: normalizeStyleOverrides(doc.styleOverrides),
+    hyphenation: doc.hyphenation,
   };
 }
 
@@ -73,7 +76,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
  * Debe coincidir con `FILE_SCHEMA_VERSION` del core de Rust (lo comprueba
  * `persistence.spec.ts` en la app nativa vía `file_schema_version`).
  */
-export const KNOWN_SCHEMA_VERSION = 34;
+export const KNOWN_SCHEMA_VERSION = 35;
 
 export function migratePayloadFields(parsed: DocumentFilePayload): {
   title: string;
@@ -84,6 +87,7 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
   orientation: Orientation;
   styleProfile: StyleProfile;
   styleOverrides: DocumentStyleOverrides;
+  hyphenation: boolean;
   /** El archivo es de un esquema más nuevo que el de esta app: puede
       traer datos que esta versión no conoce y perdería al guardar. */
   newerSchema: boolean;
@@ -111,6 +115,7 @@ export function migratePayloadFields(parsed: DocumentFilePayload): {
     headerFooter: normalizeHeaderFooter(parsed.headerFooter),
     styleProfile: normalizeStyleProfile(parsed.styleProfile),
     styleOverrides: normalizeStyleOverrides(parsed.styleOverrides),
+    hyphenation: parsed.hyphenation === true,
     orientation:
       parsed.orientation && isOrientation(parsed.orientation)
         ? parsed.orientation

@@ -262,6 +262,8 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     footnotes: ctx.footnotes,
     comments: { children: commentList },
     evenAndOddHeaderAndFooters: evenPages,
+    // Separación con guion (ADR-0048): la de Word, en el idioma del texto.
+    ...(doc.hyphenation ? { hyphenation: { autoHyphenation: true } } : {}),
     // Márgenes simétricos (ADR-0039): el izquierdo es el interior.
     ...(hf.twoSided ? { multiplePages: { type: MultiplePagesType.MIRROR_MARGINS } } : {}),
     sections: parts.map((children, k) => ({

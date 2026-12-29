@@ -802,6 +802,7 @@ export const en: Messages = {
       size: "Size",
       margins: "Margins",
       printing: "Printing",
+      hyphenation: "Hyphenation",
       orientation: "Orientation",
       delete: "Delete",
       greek: "Greek letters",
@@ -1417,6 +1418,10 @@ export const en: Messages = {
     pageStartHint:
       "The number of the first page (with roman numerals, of the first chapter). For example, 201 for a second volume.",
     twoSided: "Odd and even pages",
+    hyphenationNone: "No hyphenation",
+    hyphenationAuto: "Automatic hyphenation",
+    hyphenationHint:
+      "Breaks long words with a hyphen at the end of a line, in the app's language. Avoids gaps in justified text and narrow columns.",
     twoSidedHint:
       "Double-sided book: mirror margins with the gutter on the binding side and the page number always outside",
     gutter: "Gutter",

@@ -256,3 +256,16 @@ test("la nota al margen va como \\marginpar", async ({ page }) => {
   expect(tex).toContain("La entalpía\\marginpar{\\footnotesize\\raggedright Recuerda: \\emph{h}}");
   expect(tex).toMatch(/marginparwidth=\d+(\.\d+)?mm/);
 });
+
+test("sin guiones en el documento, LaTeX tampoco parte palabras", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(page, "<p>Uno.</p>");
+  const tex = async () => (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(await tex()).toContain("\\hyphenpenalty=10000");
+  await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Guiones", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Guiones automáticos", exact: true }).click();
+  expect(await tex()).not.toContain("\\hyphenpenalty");
+});

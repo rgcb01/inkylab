@@ -48,6 +48,9 @@ export type OpenDocument = {
   headerFooter: HeaderFooter;
   styleProfile: StyleProfile;
   styleOverrides: DocumentStyleOverrides;
+  /** Separación de palabras con guion al final del renglón (ADR-0048,
+      esquema 35). */
+  hyphenation: boolean;
   /** Contador monótono de cambios reales (ver `markChanged`). Un guardado
       captura la revisión al empezar y solo marca el documento como limpio
       si sigue siendo la misma al terminar — si el usuario editó mientras
@@ -104,6 +107,7 @@ function createWorkspaceState() {
       headerFooter?: HeaderFooter;
       styleProfile?: StyleProfile;
       styleOverrides?: DocumentStyleOverrides;
+      hyphenation?: boolean;
       pageSize?: PageSize;
       margins?: MarginsPreset;
       orientation?: Orientation;
@@ -120,6 +124,7 @@ function createWorkspaceState() {
       headerFooter: options.headerFooter ?? emptyHeaderFooter(),
       styleProfile: options.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(options.styleOverrides),
+      hyphenation: options.hyphenation === true,
       revision: 0,
     };
     documents.push(doc);
@@ -138,6 +143,7 @@ function createWorkspaceState() {
     headerFooter: HeaderFooter;
     styleProfile?: StyleProfile;
     styleOverrides?: DocumentStyleOverrides;
+    hyphenation?: boolean;
   }): OpenDocument {
     const existing = documents.find((d) => d.filePath === data.filePath);
     if (existing) {
@@ -156,6 +162,7 @@ function createWorkspaceState() {
       headerFooter: data.headerFooter,
       styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(data.styleOverrides),
+      hyphenation: data.hyphenation === true,
       revision: 0,
     };
     documents.push(doc);
@@ -184,6 +191,7 @@ function createWorkspaceState() {
     headerFooter: HeaderFooter;
     styleProfile?: StyleProfile;
     styleOverrides?: DocumentStyleOverrides;
+    hyphenation?: boolean;
   }): OpenDocument {
     const doc: OpenDocument = {
       id: data.id,
@@ -196,6 +204,7 @@ function createWorkspaceState() {
       headerFooter: data.headerFooter,
       styleProfile: data.styleProfile ?? DEFAULT_STYLE_PROFILE,
       styleOverrides: normalizeStyleOverrides(data.styleOverrides),
+      hyphenation: data.hyphenation === true,
       revision: 0,
       recovered: true,
     };

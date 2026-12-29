@@ -71,6 +71,7 @@ export async function saveUserTemplate(
       headerFooter: normalizeHeaderFooter(doc.headerFooter),
       styleProfile: doc.styleProfile,
       styleOverrides: normalizeStyleOverrides(doc.styleOverrides),
+      hyphenation: doc.hyphenation,
     },
   };
   await access("readwrite", (store) => store.add(template));
@@ -96,5 +97,6 @@ export function createFromUserTemplate(template: UserTemplate): OpenDocument {
     headerFooter: fields.headerFooter,
     styleProfile: fields.styleProfile,
     styleOverrides: fields.styleOverrides,
+    hyphenation: fields.hyphenation,
   });
 }

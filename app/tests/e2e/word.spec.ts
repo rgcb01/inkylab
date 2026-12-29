@@ -615,3 +615,17 @@ test("a Word: la nota al margen es un párrafo en un marco antes de su párrafo"
   const styles = await zip.file("word/styles.xml")!.async("string");
   expect(styles).toContain('w:styleId="MarginNote"');
 });
+
+test("a Word: con Guiones automáticos, autoHyphenation en la configuración", async ({ page }) => {
+  await newDoc(page);
+  await paste(page, "<p>Uno.</p>");
+  const settings = async () =>
+    (await JSZip.loadAsync(readFileSync(await exportWord(page))))
+      .file("word/settings.xml")!
+      .async("string");
+  expect(await settings()).not.toContain("autoHyphenation");
+  await page.getByRole("tab", { name: "Disposición", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Guiones", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Guiones automáticos", exact: true }).click();
+  expect(await settings()).toContain("<w:autoHyphenation/>");
+});

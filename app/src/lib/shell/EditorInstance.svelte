@@ -207,6 +207,7 @@
     void doc.orientation;
     void doc.styleProfile;
     void doc.styleOverrides;
+    void doc.hyphenation;
     void doc.headerFooter.chaptersOnRight;
     void doc.headerFooter.twoSided;
     void doc.headerFooter.gutter;

@@ -2461,6 +2461,24 @@ function registerRibbonRefinementCommands() {
     const view = activeEditorState.editor?.view;
     if (relayout && view) requestRelayout(view);
   };
+  // Separación con guion (ADR-0048).
+  for (const on of [false, true]) {
+    commandRegistry.register({
+      id: `layout.hyphenation.${on ? "auto" : "none"}`,
+      label: () => (on ? m.page.hyphenationAuto : m.page.hyphenationNone),
+      description: () => m.page.hyphenationHint,
+      icon: "hyphenation",
+      isEnabled: () => !!workspace.active,
+      disabledReason: () => m.common.noDocument,
+      checked: () => !!workspace.active && workspace.active.hyphenation === on,
+      execute: () => {
+        const doc = workspace.active;
+        if (!doc || doc.hyphenation === on) return;
+        doc.hyphenation = on;
+        workspace.markChanged(doc);
+      },
+    });
+  }
   commandRegistry.register({
     id: "layout.twoSided",
     label: () => m.page.twoSided,
