@@ -1402,6 +1402,10 @@ export const en: Messages = {
     frontMatterRomanHint:
       "Pages before the first chapter are numbered i, ii, iii… and chapter 1 starts at 1",
     frontMatterNeedsChapters: "Needs at least one chapter (Layout › New chapter)",
+    pageStart: "Start at",
+    pageStartCommand: "Start numbering at…",
+    pageStartHint:
+      "The number of the first page (with roman numerals, of the first chapter). For example, 201 for a second volume.",
     twoSided: "Odd and even pages",
     twoSidedHint:
       "Double-sided book: mirror margins with the gutter on the binding side and the page number always outside",

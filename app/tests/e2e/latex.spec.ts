@@ -211,3 +211,29 @@ test("Nota, Advertencia, Objetivos y Resumen salen sin número, en quote", async
   expect(tex.match(/\\begin\{quote\}/g)).toHaveLength(4);
   expect(tex).not.toContain("\\begin{ejemplo}");
 });
+
+test("la numeración que empieza en otro número va con \\setcounter{page}", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(page, "<p>Uno.</p>");
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Número de página", exact: true })
+    .click();
+  await page.getByRole("menuitemcheckbox", { name: /Abajo, centrado$/ }).click();
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Número de página", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Empezar la numeración en…", exact: true }).click();
+  await page.locator("#inspector-page-start").fill("201");
+  await page.locator("#inspector-page-start").press("Enter");
+  const zip = await exportLatex(page);
+  if (process.env.INK_LATEX_START_OUT)
+    writeFileSync(process.env.INK_LATEX_START_OUT, await zip.generateAsync({ type: "nodebuffer" }));
+  const tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\begin{document}\n\n\\setcounter{page}{201}");
+});

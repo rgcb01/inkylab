@@ -166,3 +166,59 @@ test("sin violaciones de axe con encabezado, pie e inspector abiertos", async ({
     expect(r.violations, `${theme}: ${JSON.stringify(r.violations, null, 2)}`).toEqual([]);
   }
 });
+
+/** Abre Insertar › Número de página › Empezar la numeración en… y escribe
+    el número en el campo del Inspector (ADR-0043). */
+async function startAt(page: Page, n: number) {
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await panel(page).getByRole("button", { name: "Número de página", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Empezar la numeración en…", exact: true }).click();
+  const field = page.locator("#inspector-page-start");
+  await expect(field).toBeFocused();
+  await field.fill(String(n));
+  await field.press("Enter");
+}
+
+test("empezar la numeración en 201: cada hoja sigue desde ahí y {páginas} es la última", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await threePages(page);
+  const pages = Number(await slot(page).getAttribute("data-pages"));
+  await pageNumber(page, /Página X de N/);
+  await startAt(page, 201);
+  const last = 201 + pages - 1;
+  for (let i = 0; i < pages; i++)
+    await expect(footers(page).nth(i).locator(".center")).toHaveText(
+      `Página ${201 + i} de ${last}`,
+    );
+  await expect(page.getByText("Cambios sin guardar").first()).toBeVisible();
+  // Fuera de rango vuelve a un número válido; 1 deja todo como antes.
+  await startAt(page, 1);
+  await expect(footers(page).first().locator(".center")).toHaveText(`Página 1 de ${pages}`);
+});
+
+test("con el principio en romanos, el primer capítulo empieza en el número pedido", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await slot(page)
+    .locator(".tiptap")
+    .evaluate((el, h) => {
+      const dt = new DataTransfer();
+      dt.setData("text/html", h);
+      el.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+      );
+    }, `<div data-document-index="contents"></div><p>Prólogo.</p><div data-page-break></div><div data-chapter-start data-chapter-title="Energía"></div><p>Uno.</p>`);
+  await expect(slot(page)).toHaveAttribute("data-pages", "2");
+  await pageNumber(page, /Abajo, centrado$/);
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await panel(page).getByRole("button", { name: "Número de página", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Principio en romanos (i, ii, iii)" }).click();
+  await startAt(page, 57);
+  await expect(footers(page).nth(0).locator(".center")).toHaveText("i");
+  await expect(footers(page).nth(1).locator(".center")).toHaveText("57");
+  // El índice usa el número que muestra cada hoja.
+  await expect(slot(page).locator(".document-index")).toContainText("57");
+});

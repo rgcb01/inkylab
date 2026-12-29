@@ -250,6 +250,9 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
         titlePage: k === 0 && hf.differentFirstPage,
         ...(k > 0 ? { type: SectionType.ODD_PAGE } : {}),
         page: {
+          // Primer número (ADR-0043). Word no numera el principio en
+          // romanos aparte: el número cuenta desde la primera hoja.
+          ...(k === 0 && hf.pageStart !== 1 ? { pageNumbers: { start: hf.pageStart } } : {}),
           size: {
             width: Math.round(size.widthMm * TWIP_PER_MM),
             height: Math.round(size.heightMm * TWIP_PER_MM),

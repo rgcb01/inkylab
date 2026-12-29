@@ -50,6 +50,7 @@
   import {
     GUTTERS,
     MAX_CELL_LENGTH,
+    MAX_PAGE_START,
     gutterMm,
     type Gutter,
     type HeaderFooterBand,
@@ -62,7 +63,7 @@
   import { circuitContext } from "./circuitContext.svelte";
   import { numberTargetOf, numberingOf, referenceLabel, setNumberAttrs } from "./numbering";
   import { boxAt, setBoxTitle, unwrapBox, type BoxKind } from "./textbookBox";
-  import { documentHasChapters, setFrontMatterRoman } from "./appCommands";
+  import { documentHasChapters, setFrontMatterRoman, setPageStart } from "./appCommands";
   import {
     bibliographyAt,
     citationLabels,
@@ -1695,6 +1696,18 @@
       {#if !hasChapters}
         <p class="inspector-hint">{m.page.frontMatterNeedsChapters}</p>
       {/if}
+      <!-- Primer número (ADR-0043). -->
+      <PropertyField label={m.page.pageStart} for="inspector-page-start">
+        <NumericInput
+          id="inspector-page-start"
+          compact
+          min={1}
+          max={MAX_PAGE_START}
+          ariaLabel={m.page.pageStart}
+          bind:value={() => doc.headerFooter.pageStart, (v) => setPageStart(doc, v)}
+        />
+      </PropertyField>
+      <p class="inspector-hint">{m.page.pageStartHint}</p>
       <!-- Libro impreso a doble cara (ADR-0039). -->
       <p class="inspector-subhead">{m.inspector.printing}</p>
       {@const hf = doc.headerFooter}

@@ -19,6 +19,11 @@ import { m } from "../i18n/index.svelte";
  * antes del capítulo 1). `{páginas}` cuenta entonces solo las de números
  * arábigos. Sin capítulos no cambia nada.
  *
+ * Primer número (ADR-0043, `pageStart`): la numeración en arábigos empieza
+ * en ese número (un segundo tomo que sigue en la 201). Con
+ * `frontMatterRoman`, el principio sigue en i, ii… y el primer capítulo
+ * empieza en `pageStart`. `{páginas}` es el número de la última hoja.
+ *
  * Libro impreso a doble cara (ADR-0039):
  * - `twoSided`: páginas pares e impares. La impar (derecha) lleva el
  *   medianil (`gutter`) a la izquierda y la par, a la derecha: márgenes
@@ -41,6 +46,8 @@ export type HeaderFooter = {
   footer: HeaderFooterCells;
   differentFirstPage: boolean;
   frontMatterRoman: boolean;
+  /** Primer número en arábigos (ADR-0043), 1–9999. */
+  pageStart: number;
   twoSided: boolean;
   gutter: Gutter;
   chaptersOnRight: boolean;
@@ -69,6 +76,7 @@ export function emptyHeaderFooter(): HeaderFooter {
     footer: emptyCells(),
     differentFirstPage: false,
     frontMatterRoman: false,
+    pageStart: 1,
     twoSided: false,
     gutter: "medium",
     chaptersOnRight: false,
@@ -121,6 +129,8 @@ export function normalizeHeaderFooter(raw: unknown): HeaderFooter {
   readCells(r.footer, hf.footer);
   hf.differentFirstPage = r.differentFirstPage === true;
   hf.frontMatterRoman = r.frontMatterRoman === true;
+  // Primer número (ADR-0043, esquema 33): ausente o inválido → 1.
+  hf.pageStart = validPageStart(r.pageStart);
   // Libro a doble cara (ADR-0039, esquema 29): ausente → una cara.
   hf.twoSided = r.twoSided === true;
   if (typeof r.gutter === "string" && r.gutter in GUTTERS) hf.gutter = r.gutter as Gutter;
@@ -161,21 +171,39 @@ export function toRoman(n: number): string {
   return out;
 }
 
+export const MAX_PAGE_START = 9999;
+
+/** Primer número válido: entero de 1 a 9999; si no, 1. */
+export function validPageStart(value: unknown): number {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_PAGE_START
+    ? value
+    : 1;
+}
+
 /**
- * Número que muestra cada hoja y el total de `{páginas}`. Con
- * `frontMatterRoman`, las hojas del principio (`front`) van en romanos y
- * las demás empiezan en 1; si no, todas en orden desde 1.
+ * Número que muestra cada hoja y el total de `{páginas}` (el número de la
+ * última hoja). Con `frontMatterRoman`, las hojas del principio (`front`)
+ * van en romanos y las demás empiezan en `start`; si no, todas en orden
+ * desde `start` (ADR-0043).
  */
 export function pageLabels(
   sheets: readonly { front: boolean }[],
   frontMatterRoman: boolean,
+  start = 1,
 ): { labels: string[]; total: number } {
+  const first = validPageStart(start);
   if (!frontMatterRoman || !sheets.some((s) => s.front))
-    return { labels: sheets.map((_, i) => String(i + 1)), total: sheets.length };
+    return {
+      labels: sheets.map((_, i) => String(first + i)),
+      total: sheets.length ? first + sheets.length - 1 : 0,
+    };
   let front = 0;
   let body = 0;
-  const labels = sheets.map((s) => (s.front ? toRoman(++front) : String(++body)));
-  return { labels, total: body };
+  const labels = sheets.map((s) => (s.front ? toRoman(++front) : String(first + body++)));
+  return { labels, total: body ? first + body - 1 : 0 };
 }
 
 /** Campos en español (con o sin tilde) y en inglés: un documento creado en

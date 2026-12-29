@@ -6,7 +6,31 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-29): cajas Nota, Advertencia, Objetivos y
+**Última porción (2026-12-29): empezar la numeración de páginas en
+otro número (ADR-0043, esquema 33).**
+
+Insertar › Número de página › «Empezar la numeración en…» abre el
+Inspector en «Empezar en» (1–9999). Con el principio en romanos, el
+primer capítulo empieza en ese número. `{páginas}` es el número de la
+última hoja y los índices siguen el nuevo número. Word:
+`w:pgNumType w:start`; LaTeX: `\setcounter{page}`.
+
+Verificado:
+- `header-footer.spec.ts`: 201 con «Página X de N» y vuelta a 1;
+  romanos y capítulo en 57 con el índice;
+- Word y LaTeX: una prueba cada uno; el `.tex` compilado dice 201;
+- esquema 33 en `project.spec.ts`;
+- captura del campo en el Inspector;
+- `cargo test` (237), `svelte-check` y ESLint sin errores;
+- suite completa: 805 pasan; fallan las 6 de `gallery.spec` y la de
+  Shift+End de `comments.spec` (ya existía).
+
+Pendiente (en el ADR): a doble cara con inicio par, y en Word romanos
+más otro inicio a la vez.
+
+Siguiente sugerido: arreglar la falla de Shift+End; notas al margen.
+
+**Porción anterior (2026-12-29): cajas Nota, Advertencia, Objetivos y
 Resumen (ADR-0042, esquema 32).**
 
 En Insertar › Caja, después de las numeradas. No se numeran (un Ejemplo
@@ -36,9 +60,6 @@ ver si es la prueba o un fallo real de Shift+End.
 Corregido: la prueba del esquema 31 fallaba de vez en cuando. El clic
 podía caer en la imagen mientras cambiaba de alto. Ahora repite el clic
 hasta que el cursor queda en el texto.
-
-Siguiente sugerido: numeración de páginas desde otro número; notas al
-margen; revisar la falla de Shift+End.
 
 **Porción anterior (2026-12-29): recorte de imagen (ADR-0041, esquema 31).**
 

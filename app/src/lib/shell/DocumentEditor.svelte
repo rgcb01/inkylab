@@ -78,7 +78,11 @@
   {@const margin = MARGIN_PRESETS[doc.margins]}
   {@const sheets = sheetsOf(doc)}
   {@const pages = sheets.length}
-  {@const numbering = pageLabels(sheets, doc.headerFooter.frontMatterRoman)}
+  {@const numbering = pageLabels(
+    sheets,
+    doc.headerFooter.frontMatterRoman,
+    doc.headerFooter.pageStart,
+  )}
   {@const last = sheets[pages - 1]}
   {@const baseWidthPx = size.widthMm * PX_PER_MM}
   <!-- Medianil (ADR-0039): a doble cara, el texto queda corrido `gutter`

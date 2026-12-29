@@ -65,11 +65,16 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
   const kids: { node: PMNode; pos: number }[] = [];
   state.doc.forEach((node, offset) => kids.push({ node, pos: offset }));
   const roman = doc.headerFooter.frontMatterRoman && ctx.hasChapters;
+  // Primer número (ADR-0043): con romanos, al empezar el primer capítulo.
+  const start = doc.headerFooter.pageStart;
+  const setStart = start !== 1 ? `\\setcounter{page}{${start}}` : "";
   if (roman) body.push("\\frontmatter");
+  else if (setStart) body.push(setStart);
   let firstChapter = true;
   for (const k of kids) {
     if (roman && firstChapter && k.node.type.name === "chapterStart") {
       body.push("\\mainmatter");
+      if (setStart) body.push(setStart);
       firstChapter = false;
     }
     body.push(await block(k.node, k.pos, ctx));

@@ -99,6 +99,7 @@ import {
   hasPageNumbers,
   isPresetActive,
   removePageNumbers,
+  validPageStart,
 } from "./headerFooter";
 import { inspectorRequest } from "./inspectorRequest.svelte";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -1563,6 +1564,19 @@ function registerHeaderFooterCommands() {
       if (doc) setFrontMatterRoman(doc, !doc.headerFooter.frontMatterRoman);
     },
   });
+  // Primer número (ADR-0043): se escribe en el Inspector.
+  commandRegistry.register({
+    id: "insert.pageNumber.start",
+    label: () => m.page.pageStartCommand,
+    icon: "pageNumber",
+    description: () => m.page.pageStartHint,
+    isEnabled: () => !!workspace.active,
+    disabledReason: noDoc,
+    execute: () => {
+      shellLayout.inspectorCollapsed = false;
+      inspectorRequest.focus("inspector-page-start");
+    },
+  });
   commandRegistry.register({
     id: "insert.pageNumber.remove",
     label: () => m.cmd.removePageNumbers,
@@ -2655,6 +2669,16 @@ export function documentHasChapters(): boolean {
     if (n.type.name === "chapterStart") found = true;
   });
   return found;
+}
+
+/** Primer número de la numeración (ADR-0043). Los índices se rehacen. */
+export function setPageStart(doc: OpenDocument, value: number): void {
+  const next = validPageStart(Math.round(value));
+  if (doc.headerFooter.pageStart === next) return;
+  doc.headerFooter.pageStart = next;
+  workspace.markChanged(doc);
+  const view = activeEditorState.editor?.view;
+  if (view && workspace.active === doc) refreshDocumentIndexes(view);
 }
 
 /** Numera (o no) el principio del libro en romanos (ADR-0022). Los

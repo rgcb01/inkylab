@@ -186,7 +186,10 @@ Word o Affinity Publisher (`app/src/lib/shell/PageRulers.svelte`).
   - el número de página afuera;
   - capítulos en página impar, con hoja en blanco antes si hace falta;
   - encabezado y pie propios de las páginas pares.
-- Pendiente: inicio de la numeración en otro número y texto con formato.
+- **Empezar en** (ADR-0043): la numeración en arábigos empieza en otro
+  número (un segundo tomo en la 201). Con romanos, el primer capítulo
+  empieza en ese número. `{páginas}` es el número de la última hoja.
+- Pendiente: texto con formato en encabezados y pies.
 
 ## Figura con el texto alrededor (ADR-0040)
 

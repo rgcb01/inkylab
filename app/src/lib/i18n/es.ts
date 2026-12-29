@@ -1422,6 +1422,11 @@ export const es = {
     frontMatterRomanHint:
       "Las hojas antes del primer capítulo se numeran i, ii, iii… y el capítulo 1 empieza en 1",
     frontMatterNeedsChapters: "Hace falta al menos un capítulo (Disposición › Capítulo nuevo)",
+    // ADR-0043.
+    pageStart: "Empezar en",
+    pageStartCommand: "Empezar la numeración en…",
+    pageStartHint:
+      "El número de la primera página (con romanos, el del primer capítulo). Por ejemplo, 201 para un segundo tomo.",
     twoSided: "Páginas pares e impares",
     twoSidedHint:
       "Libro impreso a doble cara: márgenes espejo con el medianil del lado de la encuadernación y el número de página siempre afuera",

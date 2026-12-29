@@ -350,6 +350,7 @@ export function ribbonTabs(): TabSpec[] {
               commands: [
                 ...PAGE_NUMBER_PRESETS.map((p) => `insert.pageNumber.${p.id}`),
                 "insert.pageNumber.roman",
+                "insert.pageNumber.start",
                 "insert.pageNumber.remove",
               ],
             },

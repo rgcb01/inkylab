@@ -580,3 +580,19 @@ test("a Word: la Advertencia va en ámbar y la Nota con su título", async ({ pa
   expect(xml).toMatch(/w:color="8A4510"/);
   expect(xml.match(/w:fill="F3F2EE"/g)).toHaveLength(1);
 });
+
+test("a Word: la numeración empieza en el número pedido", async ({ page }) => {
+  await newDoc(page);
+  await paste(page, "<p>Uno.</p>");
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Número de página", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Empezar la numeración en…", exact: true }).click();
+  await page.locator("#inspector-page-start").fill("201");
+  await page.locator("#inspector-page-start").press("Enter");
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml).toMatch(/<w:pgNumType w:start="201"\/>/);
+});

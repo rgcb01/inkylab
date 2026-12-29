@@ -26,7 +26,16 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 32, ADR-0042: Nota, Advertencia, Objetivos, Resumen)
+### Esquema actual (versión 33, ADR-0043: empezar la numeración en otro número)
+
+- `headerFooter.pageStart`: entero de 1 a 9999, el primer número en
+  arábigos (con romanos, el del primer capítulo). Ausente o inválido, 1.
+
+Un archivo del esquema 32 no tiene el campo y numera desde 1. Una
+versión anterior perdería el campo al guardar. Probado en
+`project.spec.ts` («esquema 33»).
+
+### Esquema 32 (ADR-0042: Nota, Advertencia, Objetivos, Resumen)
 
 - `data-textbook-box` acepta además `note`, `warning`, `objectives` y
   `summary`: cajas sin número, con `data-box-title` opcional.
