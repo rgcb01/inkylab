@@ -384,6 +384,9 @@ test("una hoja horizontal cambia el papel con geometry, y el capítulo lo regres
     writeFileSync(process.env.INK_LATEX_PF_OUT, await zip.generateAsync({ type: "nodebuffer" }));
   const tex = await zip.file("main.tex")!.async("string");
   expect(tex).toContain("\\newcommand{\\inkpageformat}[3]");
+  // El área de texto se mide sobre el papel de la hoja, no el del
+  // preámbulo (ADR-0061): si no, la horizontal tenía el texto vertical.
+  expect(tex).toContain("\\newgeometry{layoutwidth=#1,layoutheight=#2,#3}");
   const switches = [...tex.matchAll(/\\inkpageformat\{(\d+)mm\}\{(\d+)mm\}\{margin=([\d.]+)mm/g)];
   expect(switches.map((m) => m.slice(1, 4))).toEqual([
     ["297", "210", "12.7"],
@@ -466,4 +469,21 @@ test("espacio de párrafo y conservar con el siguiente: \\vspace y \\nopagebreak
   );
   const tex = await (await exportLatex(page)).file("main.tex")!.async("string");
   expect(tex).toContain("\\vspace{18pt}\nRótulo\n\\par\\vspace{6pt}\n\\par\\nopagebreak\n\nSigue.");
+});
+
+test("ecuación con un número por renglón: align con una etiqueta por renglón", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await paste(
+    page,
+    "<p>Intro.</p>" +
+      '<div data-math-block data-numbered="true" data-number-rows data-math-id="e1" data-latex="\\begin{aligned}Q &= mc \\\\ &= 2\\end{aligned}"></div>' +
+      '<p>Ver <span data-xref="e1#2"></span> y <span data-xref="e1"></span>.</p>',
+  );
+  const tex = await (await exportLatex(page)).file("main.tex")!.async("string");
+  expect(tex).toContain(
+    "\\begin{align}\nQ &= mc \\label{eq:e1-r1} \\\\\n&= 2 \\label{eq:e1-r2}\n\\end{align}",
+  );
+  expect(tex).toContain("Ver \\eqref{eq:e1-r2} y \\eqref{eq:e1-r1}.");
 });

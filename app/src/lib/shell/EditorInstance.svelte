@@ -49,6 +49,7 @@
   import { AnswerList, ProblemAnswer } from "./problemAnswer";
   import { BibEntry, Bibliography, Citation } from "./references";
   import { Columns } from "./columns";
+  import { FigureGroup } from "./figureGroup";
   import { SpellCheck } from "./spellcheck/SpellCheckExtension";
   import { Comment } from "./comments";
   import { Deletion, FormatChange, Insertion, TrackChanges } from "./trackChanges";
@@ -138,6 +139,7 @@
         BibEntry,
         Citation,
         Columns,
+        FigureGroup,
         SpellCheck,
         Comment,
         Insertion,

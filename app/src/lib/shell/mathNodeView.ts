@@ -141,6 +141,49 @@ export function createMathNodeView(cssClass: string, ariaLabel: () => string, bl
       wrapper.append(footer);
       toggle.addEventListener("click", toggleLive);
     }
+    // Un número por renglón (ADR-0058): la numeración deja la lista en
+    // `data-row-numbers` (decoración) y aquí cada número se pone a la
+    // altura de su renglón, medido en el dibujo de MathLive.
+    const rowNumbers = document.createElement("span");
+    rowNumbers.className = "math-row-numbers";
+    let frame = 0;
+    const placeRowNumbers = () => {
+      frame = 0;
+      const labels = wrapper.dataset.rowNumbers?.split("|").filter(Boolean) ?? [];
+      if (!labels.length) {
+        if (rowNumbers.isConnected) rowNumbers.replaceChildren();
+        rowNumbers.remove();
+        return;
+      }
+      if (!rowNumbers.isConnected) wrapper.append(rowNumbers);
+      const columns = mf.shadowRoot?.querySelectorAll(".ML__mtable > [class^='col-align']");
+      const last = columns?.[columns.length - 1];
+      const cells = [...(last?.querySelector(".ML__vlist-r > .ML__vlist")?.children ?? [])];
+      const box = wrapper.getBoundingClientRect();
+      // Escala del zoom de la hoja: px de pantalla por px de CSS.
+      const scale = wrapper.offsetHeight ? box.height / wrapper.offsetHeight : 1;
+      rowNumbers.replaceChildren(
+        ...labels.map((label, k) => {
+          const span = document.createElement("span");
+          span.textContent = label;
+          const content = cells[k]?.lastElementChild?.getBoundingClientRect();
+          if (content) span.style.top = `${(content.top + content.height / 2 - box.top) / scale}px`;
+          else span.hidden = true;
+          return span;
+        }),
+      );
+    };
+    const schedulePlace = () => {
+      if (!block || frame) return;
+      frame = requestAnimationFrame(placeRowNumbers);
+    };
+    const attributeWatch = new MutationObserver(schedulePlace);
+    const sizeWatch = new ResizeObserver(schedulePlace);
+    if (block) {
+      attributeWatch.observe(wrapper, { attributes: true, attributeFilter: ["data-row-numbers"] });
+      sizeWatch.observe(mf);
+    }
+
     const unsubscribe = block ? calculationResults.subscribe(editor, render) : () => {};
     const offLocale = block ? i18n.onChange(render) : () => {};
     render();
@@ -161,6 +204,7 @@ export function createMathNodeView(cssClass: string, ariaLabel: () => string, bl
       );
     };
     mf.addEventListener("input", syncFromField);
+    mf.addEventListener("input", schedulePlace);
     const accessibleName = keepAccessibleName(mf, ariaLabel);
 
     return {
@@ -172,10 +216,15 @@ export function createMathNodeView(cssClass: string, ariaLabel: () => string, bl
         markEmpty();
         accessibleName.apply();
         render();
+        schedulePlace();
         return true;
       },
       destroy() {
         mf.removeEventListener("input", syncFromField);
+        mf.removeEventListener("input", schedulePlace);
+        attributeWatch.disconnect();
+        sizeWatch.disconnect();
+        if (frame) cancelAnimationFrame(frame);
         accessibleName.disconnect();
         toggle.removeEventListener("click", toggleLive);
         unsubscribe();

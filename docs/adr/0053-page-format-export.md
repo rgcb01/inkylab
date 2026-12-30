@@ -53,3 +53,4 @@ Quien lo abría en Word perdía la hoja horizontal.
   - LaTeX: el papel cambia de página a página en el PDF compilado
     (`pdfinfo`).
 - Pendiente: un encabezado y un pie propios para la sección horizontal.
+  Hecho en ADR-0061, que corrige también el área de texto en LaTeX.

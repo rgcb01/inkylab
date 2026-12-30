@@ -183,7 +183,22 @@ export const es = {
     needsFigure: "Selecciona una imagen o un diagrama",
   },
 
+  figureGroup: {
+    menu: "Subfiguras",
+    group: "Agrupar en subfiguras",
+    groupHint:
+      "Pone lado a lado las figuras seleccionadas (o esta y las que la siguen) bajo un solo número: (a), (b), (c).",
+    groupUnavailable: "Selecciona dos a cuatro figuras seguidas, o una figura seguida de otras.",
+    ungroup: "Separar subfiguras",
+    ungroupHint: "Vuelve a dejar cada figura con su propio número.",
+    ungroupUnavailable: "Selecciona una subfigura o un grupo.",
+    groupCaption: "Pie del conjunto",
+    subCaptionHint:
+      "Pie de esta subfigura: sale como «(a) …». Su número es el del conjunto con su letra.",
+  },
   alignedMath: {
+    numberRows: "Un número por renglón",
+    numberRowsHint: "Numera cada renglón de la ecuación alineada; cada uno se cita aparte.",
     insert: "Ecuación alineada",
     insertHint:
       "Ecuación en bloque de varios renglones alineados en el «=». Ctrl+; dentro de la ecuación agrega un renglón; & marca dónde se alinea.",
@@ -604,7 +619,8 @@ export const es = {
     inkSpaceBefore: "Espacio antes",
     inkSpaceAfter: "Espacio después",
     keepNext: "Conservar con el siguiente",
-    keepNextHint: "No deja este párrafo al pie de una hoja separado del que lo sigue (como los títulos).",
+    keepNextHint:
+      "No deja este párrafo al pie de una hoja separado del que lo sigue (como los títulos).",
     option: (name: string, value: string) => `${name}: ${value}`,
     alignments: { left: "Izquierda", center: "Centro", right: "Derecha", justify: "Justificar" },
   },

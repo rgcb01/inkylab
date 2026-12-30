@@ -4,6 +4,11 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Un número por renglón (ADR-0058, esquema 39): Herramientas de ecuación › Renglones › «Un número por renglón» (también en el Inspector). Cada renglón de una ecuación alineada lleva su número a su altura y se cita aparte. Word: un párrafo por renglón con tabuladores; LaTeX: `align` con una etiqueta por renglón.
+- Títulos numerados en Word con la numeración de Word (ADR-0059): una lista multinivel ligada a los estilos Título 1–3, así Word renumera si se mueve o se agrega una sección. Los apéndices van con letra (A.1).
+- Subfiguras (ADR-0060, esquema 39): Insertar › Imágenes › Subfiguras › «Agrupar en subfiguras» / «Separar subfiguras». Dos a cuatro figuras lado a lado bajo un solo número, cada una con su «(a) pie», citables como «Figura 3.2b». El pie del conjunto se edita en el Inspector. Word: tabla sin bordes; LaTeX: `subcaption`.
+- Encabezado y pie de la hoja horizontal (ADR-0061): en Word cada sección con otro ancho lleva su encabezado y su pie a su medida (antes, el número quedaba a media hoja).
+- Corregido: en LaTeX la hoja horizontal tenía el área de texto de una vertical y el pie quedaba fuera del papel (`\newgeometry` medía con el papel del preámbulo).
 - Títulos numerados (ADR-0054, esquema 38): Referencias › «Títulos numerados» numera Título 1, 2 y 3 por capítulo (3.1, 3.1.2) o seguidos sin capítulos (1, 1.1). Se citan con una referencia cruzada («Sección 3.2») que sigue el número, y salen en el índice general. Word: el número delante del título; LaTeX: `secnumdepth` y `\label`.
 - Tablas de libro (ADR-0055): Herramientas de tabla › Estilo: Con renglones (el de siempre), Cuadrícula o De libro (línea arriba, bajo los títulos y abajo). Sombreado de celda en cuatro tonos claros. El ancho de columna que se arrastra en la hoja llega a Word (twips, tabla fija) y a LaTeX (`p{…}`); LaTeX usa `booktabs` y `colortbl`. Una tabla «Con renglones» sale a LaTeX con reglas de libro, como se ve en la hoja, ya no como cuadrícula.
 - Corregido: las líneas de las tablas tenían huecos en cada unión de columnas.

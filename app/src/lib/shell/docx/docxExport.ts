@@ -38,10 +38,12 @@ import {
   TableAnchorType,
   TableBorders,
   TableLayoutType,
+  VerticalAlignTable,
   RelativeHorizontalPosition,
   ShadingType,
   TabStopType,
   LineNumberRestartFormat,
+  LevelSuffix,
   Table,
   TableCell,
   TableRow,
@@ -58,7 +60,9 @@ import type { Mark as PMMark, Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { mathMlToDocx } from "./mathToDocx";
 import { base64Bytes, cssVar, domLines, domText, rasterize } from "./exportShared";
-import { numberingOf, referenceLabel, type Numbered } from "../numbering";
+import { numberingOf, numbersRows, referenceLabel, rowId, type Numbered } from "../numbering";
+import { alignedRows } from "../alignedMath";
+import { documentChapters } from "../ChapterStartExtension";
 import { citationLabels } from "../references";
 import { listComments, type CommentInfo } from "../comments";
 import { validWrap } from "../figureWrap";
@@ -125,7 +129,48 @@ type Ctx = {
   /** El bloque en curso abre su propia sección de Word (ADR-0053): el
       salto lo pone la sección, no el párrafo. */
   startsSection: boolean;
+  /** Títulos numerados con la numeración de Word (ADR-0059): la lista
+      multinivel de los capítulos y la de los apéndices, o null (sin
+      títulos numerados, o un caso que Word no puede contar igual). */
+  sectionLists: { hasChapters: boolean } | null;
+  /** El capítulo en curso es un apéndice (su lista va con letras). */
+  inAppendix: boolean;
 };
+
+/** Listas de Word de los títulos numerados (ADR-0059). */
+const SECTION_LIST = "ink-sections";
+const APPENDIX_SECTION_LIST = "ink-sections-appendix";
+
+/**
+ * Niveles de la lista de títulos. Con capítulos, el nivel 0 es el párrafo
+ * del capítulo: no escribe nada («Capítulo 3» ya está en su texto) pero
+ * cuenta, así el Título 1 es «3.1» (`%1.%2`). Sin capítulos, el Título 1
+ * es el nivel 0.
+ */
+function sectionLevels(
+  hasChapters: boolean,
+  chapterFormat: (typeof LevelFormat)[keyof typeof LevelFormat],
+) {
+  const heading = (level: number, depth: number) => ({
+    level,
+    format: LevelFormat.DECIMAL,
+    text: Array.from({ length: depth }, (_, k) => `%${k + 1}`).join("."),
+    alignment: AlignmentType.LEFT,
+    suffix: LevelSuffix.TAB,
+  });
+  if (!hasChapters) return [1, 2, 3].map((d) => heading(d - 1, d));
+  return [
+    {
+      level: 0,
+      format: chapterFormat,
+      text: "",
+      alignment: AlignmentType.LEFT,
+      suffix: LevelSuffix.NOTHING,
+    },
+    // `%1` es el número del capítulo, o la letra del apéndice.
+    ...[1, 2, 3].map((l) => heading(l, l + 1)),
+  ];
+}
 
 /** Estilo de párrafo de los capítulos en Word (ADR-0039). */
 const CHAPTER_STYLE = "Chapter";
@@ -161,7 +206,17 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     warnings: new Set(),
     chaptersOnRight: doc.headerFooter.chaptersOnRight,
     startsSection: false,
+    sectionLists: null,
+    inAppendix: false,
   };
+  // Títulos numerados (ADR-0059): con la lista multinivel de Word si Word
+  // los cuenta igual que la hoja (capítulos seguidos y a lo más 26
+  // apéndices: después de la Z, Word pone «AA, BB»).
+  if (doc.sectionNumbers) {
+    const chapters = documentChapters(state.doc);
+    if (chapters.filter((c) => c.appendix).length <= 26)
+      ctx.sectionLists = { hasChapters: chapters.length > 0 };
+  }
 
   // Marca de agua (ADR-0050): la de Word (Diseño › Marca de agua), en el
   // encabezado de cada clase de página, para que Word la reconozca.
@@ -250,8 +305,14 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
 
   const hf = doc.headerFooter;
   const gutter = gutterMm(hf);
-  const textWidthTw = Math.round((size.widthMm - 2 * marginMm - gutter) * TWIP_PER_MM);
-  const band = (cells: HeaderFooterCells) =>
+  // Ancho del texto de una sección (ADR-0061): el tabulador del centro y
+  // el de la derecha del encabezado y el pie van a su medida.
+  const textWidthOf = (format: PageFormat) => {
+    const sheet = sheetSizeMm(format.pageSize, format.orientation);
+    const margin = MARGIN_PRESETS[format.margins].mm;
+    return Math.round((sheet.widthMm - 2 * margin - gutter) * TWIP_PER_MM);
+  };
+  const band = (cells: HeaderFooterCells, textWidthTw: number) =>
     cells.left || cells.center || cells.right
       ? [
           new Paragraph({
@@ -269,14 +330,55 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
           }),
         ]
       : null;
-  const header = band(hf.header);
-  const footer = band(hf.footer);
   // Pares propias, o a doble cara las de siempre con izquierda y derecha
   // intercambiadas (número afuera): Word las lleva como «pares».
   const evenPages = hf.differentOddEven || hf.twoSided;
-  const evenHeader = evenPages ? band(cellsFor(hf, "header", 1)) : null;
-  const evenFooter = evenPages ? band(cellsFor(hf, "footer", 1)) : null;
+  /**
+   * Encabezado y pie de una sección, a la medida de su texto. La primera
+   * lleva los suyos; las demás heredan los de la anterior (así es Word),
+   * salvo si cambia el ancho del texto (ADR-0061): una hoja horizontal
+   * lleva los suyos, y la vuelta al formato del documento, otra vez los
+   * del documento. La primera hoja distinta es solo la del libro.
+   */
+  const bands = (textWidthTw: number, first: boolean) => {
+    const header = band(hf.header, textWidthTw);
+    const footer = band(hf.footer, textWidthTw);
+    const evenHeader = evenPages ? band(cellsFor(hf, "header", 1), textWidthTw) : null;
+    const evenFooter = evenPages ? band(cellsFor(hf, "footer", 1), textWidthTw) : null;
+    const titleFirst = first && hf.differentFirstPage;
+    return {
+      headers:
+        header || evenHeader || watermark
+          ? {
+              default: new Header({ children: [...(header ?? []), ...watermarkParagraph()] }),
+              ...(evenHeader
+                ? { even: new Header({ children: [...evenHeader, ...watermarkParagraph()] }) }
+                : {}),
+              ...(titleFirst ? { first: new Header({ children: watermarkParagraph() }) } : {}),
+            }
+          : undefined,
+      footers:
+        footer || evenFooter
+          ? {
+              default: new Footer({ children: footer ?? [] }),
+              ...(evenFooter ? { even: new Footer({ children: evenFooter }) } : {}),
+              ...(titleFirst ? { first: new Footer({ children: [] }) } : {}),
+            }
+          : undefined,
+    };
+  };
 
+  // Los estilos Título 1 a 3 van en la lista de títulos (ADR-0059): un
+  // título nuevo que se escriba en Word también se numera.
+  const headingNumbering = (level: number) =>
+    ctx.sectionLists
+      ? {
+          numbering: {
+            reference: SECTION_LIST,
+            level: level - (ctx.sectionLists.hasChapters ? 0 : 1),
+          },
+        }
+      : {};
   const file = new Document({
     title: doc.title,
     creator: "Engineering Notebook",
@@ -288,15 +390,15 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
         },
         heading1: {
           run: { color: "1C2427", size: 32, bold: true },
-          paragraph: { spacing: { before: 240, after: 120 } },
+          paragraph: { spacing: { before: 240, after: 120 }, ...headingNumbering(1) },
         },
         heading2: {
           run: { color: "1C2427", size: 26, bold: true },
-          paragraph: { spacing: { before: 200, after: 100 } },
+          paragraph: { spacing: { before: 200, after: 100 }, ...headingNumbering(2) },
         },
         heading3: {
           run: { color: "1C2427", size: 23, bold: true },
-          paragraph: { spacing: { before: 160, after: 80 } },
+          paragraph: { spacing: { before: 160, after: 80 }, ...headingNumbering(3) },
         },
       },
       paragraphStyles: [
@@ -306,7 +408,12 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
           basedOn: "Heading1",
           next: "Normal",
           quickFormat: true,
-          paragraph: { outlineLevel: 0 },
+          // El capítulo no hereda el número del Título 1 (su nivel lo pone
+          // cada párrafo de capítulo, ADR-0059).
+          paragraph: {
+            outlineLevel: 0,
+            ...(ctx.sectionLists ? { numbering: false as const } : {}),
+          },
         },
         {
           id: MARGIN_NOTE_STYLE,
@@ -319,6 +426,18 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     },
     numbering: {
       config: [
+        ...(ctx.sectionLists
+          ? [
+              {
+                reference: SECTION_LIST,
+                levels: sectionLevels(ctx.sectionLists.hasChapters, LevelFormat.DECIMAL),
+              },
+              {
+                reference: APPENDIX_SECTION_LIST,
+                levels: sectionLevels(ctx.sectionLists.hasChapters, LevelFormat.UPPER_LETTER),
+              },
+            ]
+          : []),
         {
           reference: "ink-bullet",
           levels: Array.from({ length: 6 }, (_, level) => ({
@@ -395,26 +514,9 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
             },
           },
         },
-        headers:
-          k === 0 && (header || evenHeader || watermark)
-            ? {
-                default: new Header({ children: [...(header ?? []), ...watermarkParagraph()] }),
-                ...(evenHeader
-                  ? { even: new Header({ children: [...evenHeader, ...watermarkParagraph()] }) }
-                  : {}),
-                ...(hf.differentFirstPage
-                  ? { first: new Header({ children: watermarkParagraph() }) }
-                  : {}),
-              }
-            : undefined,
-        footers:
-          k === 0 && (footer || evenFooter)
-            ? {
-                default: new Footer({ children: footer ?? [] }),
-                ...(evenFooter ? { even: new Footer({ children: evenFooter }) } : {}),
-                ...(hf.differentFirstPage ? { first: new Footer({ children: [] }) } : {}),
-              }
-            : undefined,
+        ...(k === 0 || textWidthOf(format) !== textWidthOf(parts[k - 1].format)
+          ? bands(textWidthOf(format), k === 0)
+          : {}),
         children,
       };
     }),
@@ -584,9 +686,22 @@ async function blockBody(
           heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][
             level - 1
           ],
-          // Título numerado (ADR-0054): «3.1» y un tabulador, como Word.
+          // Título numerado: con la lista de Word (ADR-0059), que Word
+          // renumera si se mueve o se agrega un título; si no, «3.1» y un
+          // tabulador como texto (ADR-0054). Un título que no se numera
+          // (en una caja) se sale de la lista de su estilo.
+          ...(ctx.sectionLists
+            ? {
+                numbering: section
+                  ? {
+                      reference: ctx.inAppendix ? APPENDIX_SECTION_LIST : SECTION_LIST,
+                      level: level - (ctx.sectionLists.hasChapters ? 0 : 1),
+                    }
+                  : (false as const),
+              }
+            : {}),
           children: [
-            ...(section ? [new TextRun({ text: `${section.number}\t` })] : []),
+            ...(section && !ctx.sectionLists ? [new TextRun({ text: `${section.number}\t` })] : []),
             ...inlines(node, pos + 1, ctx),
           ],
         }),
@@ -687,9 +802,19 @@ async function blockBody(
       const title = String(node.attrs.title ?? "").trim();
       const label = domLines(ctx.view.nodeDOM(pos)).find((l) => l !== title) ?? "";
       const lines = [label, title].filter(Boolean);
+      ctx.inAppendix = !!node.attrs.appendix;
       return [
         new Paragraph({
           pageBreakBefore: !ctx.chaptersOnRight && !ctx.startsSection,
+          // Cuenta en la lista de títulos (ADR-0059) sin escribir nada.
+          ...(ctx.sectionLists?.hasChapters
+            ? {
+                numbering: {
+                  reference: ctx.inAppendix ? APPENDIX_SECTION_LIST : SECTION_LIST,
+                  level: 0,
+                },
+              }
+            : {}),
           // Estilo propio basado en Título 1 (ADR-0039): el campo del
           // encabezado {capítulo} lo busca a él y no a cualquier título.
           style: CHAPTER_STYLE,
@@ -711,6 +836,33 @@ async function blockBody(
     case "table":
       return tableBlock(node, pos, ctx);
     case "mathBlock": {
+      // Un número por renglón (ADR-0058): un párrafo por renglón. Lo de
+      // antes del «&» termina en una tabulación derecha al centro, así los
+      // «=» quedan alineados; el número va a la tabulación del margen.
+      if (node.attrs.id && numbersRows(node)) {
+        const id = String(node.attrs.id);
+        const center = Math.round((ctx.textWidthPx * 15) / 2);
+        const right = Math.round(ctx.textWidthPx * 15);
+        return alignedRows(String(node.attrs.latex)).map((row, k) => {
+          const amp = row.search(/(^|[^\\])&/);
+          const cut = amp < 0 ? -1 : row.indexOf("&", amp);
+          const lhs = cut < 0 ? "" : row.slice(0, cut).trim();
+          const rhs = (cut < 0 ? row : row.slice(cut + 1)).replace(/(^|[^\\])&/g, "$1").trim();
+          const n = ctx.numbers.get(rowId(id, k + 1));
+          return new Paragraph({
+            tabStops: [
+              { type: TabStopType.RIGHT, position: center },
+              { type: TabStopType.RIGHT, position: right },
+            ],
+            children: [
+              new TextRun({ text: "\t" }),
+              ...(lhs ? [equation(lhs, ctx)] : []),
+              ...(rhs ? [equation(rhs, ctx)] : []),
+              ...(n ? [new TextRun({ text: `\t${referenceLabel(n)}` })] : []),
+            ],
+          });
+        });
+      }
       const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
       return [
         new Paragraph({
@@ -729,6 +881,8 @@ async function blockBody(
     case "freeBody":
     case "plot":
       return drawingBlock(node, pos, ctx);
+    case "figureGroup":
+      return figureGroupBlock(node, pos, ctx);
     default: {
       // Lo que la hoja arma al dibujar (índice, notas del capítulo,
       // respuestas, glosario, bibliografía, cálculo): su texto tal como se
@@ -908,15 +1062,85 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]>
 /** Pie numerado («Figura 2. …», «Tabla 1. …») como en la hoja. */
 function captionParagraph(node: PMNode, ctx: Ctx): Paragraph | null {
   const caption = String(node.attrs.caption ?? "").trim();
-  if (!caption) return null;
   const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+  // Una subfigura lleva su letra aunque no tenga pie, como en la hoja.
+  if (!caption && !n?.sub) return null;
   return new Paragraph({
     alignment: AlignmentType.CENTER,
     children: [
-      ...(n ? [new TextRun({ text: `${referenceLabel(n)}. `, bold: true })] : []),
+      // Subfigura (ADR-0060): «(b) » delante de su pie.
+      ...(n
+        ? [new TextRun({ text: n.sub ? `(${n.sub}) ` : `${referenceLabel(n)}. `, bold: true })]
+        : []),
       new TextRun({ text: caption, italics: false }),
     ],
   });
+}
+
+/**
+ * Subfiguras (ADR-0060): una tabla sin bordes con una celda por figura,
+ * del ancho que tiene en la hoja, cada una con su imagen y su «(a) pie»;
+ * debajo, el pie del conjunto. Cada figura se exporta como sola, con el
+ * ancho de su celda como ancho del texto.
+ */
+async function figureGroupBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]> {
+  const kids: { child: PMNode; childPos: number }[] = [];
+  node.forEach((child, offset) => kids.push({ child, childPos: pos + 1 + offset }));
+  const groupDom = ctx.view.nodeDOM(pos) as HTMLElement | null;
+  const groupWidth = groupDom?.clientWidth || 0;
+  const textWidth = ctx.textWidthPx;
+  const shares = kids.map(({ childPos }) => {
+    const dom = ctx.view.nodeDOM(childPos) as HTMLElement | null;
+    return groupWidth && dom ? dom.getBoundingClientRect().width / groupWidth : 1 / kids.length;
+  });
+  const total = shares.reduce((a, b) => a + b, 0) || 1;
+  const widthsTw = shares.map((s) => Math.round(((textWidth * s) / total) * 15));
+  const none = { style: BorderStyle.NONE, size: 0, color: "auto" };
+  const cells: TableCell[] = [];
+  for (const [k, { child, childPos }] of kids.entries()) {
+    ctx.textWidthPx = widthsTw[k] / 15 - 8;
+    let blocks: Block[];
+    try {
+      blocks =
+        child.type.name === "portableImage"
+          ? await imageBlock(child, childPos, ctx)
+          : await drawingBlock(child, childPos, ctx);
+    } finally {
+      ctx.textWidthPx = textWidth;
+    }
+    cells.push(
+      new TableCell({
+        width: { size: widthsTw[k], type: WidthType.DXA },
+        borders: { top: none, bottom: none, left: none, right: none },
+        verticalAlign: VerticalAlignTable.BOTTOM,
+        children: blocks.length ? blocks : [new Paragraph({})],
+      }),
+    );
+  }
+  const out: Block[] = [
+    new Table({
+      width: { size: widthsTw.reduce((a, b) => a + b, 0), type: WidthType.DXA },
+      columnWidths: widthsTw,
+      layout: TableLayoutType.FIXED,
+      borders: TableBorders.NONE,
+      alignment: AlignmentType.CENTER,
+      rows: [new TableRow({ cantSplit: true, children: cells })],
+    }),
+  ];
+  const caption = captionParagraph(node, ctx);
+  if (caption) out.push(caption);
+  else {
+    // Sin pie, el número del conjunto igual se ve.
+    const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+    if (n)
+      out.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [new TextRun({ text: referenceLabel(n), bold: true })],
+        }),
+      );
+  }
+  return out;
 }
 
 async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]> {

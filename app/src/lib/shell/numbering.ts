@@ -7,6 +7,8 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { m } from "$lib/i18n/index.svelte";
 import { documentChapters } from "./ChapterStartExtension";
 import { idAttribute, uniqueIdPlugin } from "./uniqueIds";
+import { alignedRows, isAligned } from "./alignedMath";
+import { subfigureLetter } from "./figureGroup";
 
 /**
  * Numeración de figuras, tablas y ecuaciones y referencias cruzadas
@@ -39,7 +41,26 @@ export type Numbered = {
   number: string;
   pos: number;
   caption: string;
+  /** Renglón de una ecuación alineada con un número por renglón
+      (ADR-0058), desde 1; su id es `${idDelBloque}#${renglón}`. */
+  row?: number;
+  /** El id del bloque en una ecuación por renglones: apunta al primer
+      renglón, para que una referencia vieja siga teniendo número; no se
+      ofrece en el diálogo ni se dibuja. */
+  alias?: boolean;
+  /** Subfigura (ADR-0060): su letra («b» en «Figura 3.2b»). */
+  sub?: string;
 };
+
+/** Id de un renglón numerado de una ecuación alineada (ADR-0058). */
+export const rowId = (blockId: string, row: number) => `${blockId}#${row}`;
+
+/** ¿La ecuación lleva un número por renglón? (numerada, alineada y con la
+    opción puesta). */
+export const numbersRows = (node: PMNode) =>
+  !!node.attrs.numbered &&
+  node.attrs.numberRows === true &&
+  isAligned(String(node.attrs.latex ?? ""));
 
 /** Número de cada bloque numerado, por id, en orden del documento. Con
     `sections`, también los títulos (ADR-0054): «3.1», «3.1.2»; sin
@@ -99,6 +120,25 @@ export function computeNumbering(
     }
     const id = node.attrs.id as string | null | undefined;
     const caption = String(node.attrs.caption ?? "").trim();
+    // Subfiguras (ADR-0060): el grupo es una figura, siempre numerada, y
+    // cada figura de adentro es su número con letra («3.2b»).
+    if (type === "figureGroup") {
+      const number = next("figure");
+      if (id) out.set(id, { kind: "figure", number, pos, caption });
+      node.forEach((child, offset, k) => {
+        const childId = child.attrs.id as string | null | undefined;
+        if (!childId) return;
+        const sub = subfigureLetter(k);
+        out.set(childId, {
+          kind: "figure",
+          number: `${number}${sub}`,
+          pos: pos + 1 + offset,
+          caption: String(child.attrs.caption ?? "").trim(),
+          sub,
+        });
+      });
+      return false;
+    }
     if ((FIGURE_TYPES as readonly string[]).includes(type)) {
       if (id && caption) out.set(id, { kind: "figure", number: next("figure"), pos, caption });
       return false;
@@ -122,6 +162,21 @@ export function computeNumbering(
       return true;
     }
     if (type === "mathBlock") {
+      // Un número por renglón (ADR-0058): cada renglón se cita aparte.
+      if (id && numbersRows(node)) {
+        alignedRows(String(node.attrs.latex)).forEach((text, k) => {
+          const entry: Numbered = {
+            kind: "equation",
+            number: next("equation"),
+            pos,
+            caption: text.replace(/&/g, "").slice(0, 80),
+            row: k + 1,
+          };
+          out.set(rowId(id, k + 1), entry);
+          if (k === 0) out.set(id, { ...entry, alias: true });
+        });
+        return false;
+      }
       // Su "pie" es la propia fórmula, para reconocerla en el diálogo.
       if (id && node.attrs.numbered)
         out.set(id, {
@@ -165,7 +220,26 @@ export function numberingOf(state: EditorState): Map<string, Numbered> {
 
 function decorations(state: EditorState, numbers: Map<string, Numbered>): DecorationSet {
   const decos: Decoration[] = [];
+  // Ecuaciones con un número por renglón (ADR-0058): una sola decoración
+  // con la lista; la vista de la ecuación pone cada uno a la altura de su
+  // renglón.
+  const rows = new Map<number, string[]>();
   for (const n of numbers.values()) {
+    if (n.row === undefined || n.alias) continue;
+    rows.set(n.pos, [...(rows.get(n.pos) ?? []), referenceLabel(n)]);
+  }
+  for (const [pos, labels] of rows) {
+    const node = state.doc.nodeAt(pos);
+    if (!node) continue;
+    decos.push(
+      Decoration.node(pos, pos + node.nodeSize, {
+        class: "numbered-block numbered-equation numbered-rows",
+        "data-row-numbers": labels.join("|"),
+      }),
+    );
+  }
+  for (const n of numbers.values()) {
+    if (n.row !== undefined) continue;
     const node = state.doc.nodeAt(n.pos);
     if (!node || isNumberedBox(n.kind)) continue;
     if (n.kind === "section") {
@@ -179,14 +253,15 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
       );
       continue;
     }
-    const label = referenceLabel(n);
+    // Subfigura (ADR-0060): «(b) » delante de su pie.
+    const label = n.sub ? `(${n.sub})` : referenceLabel(n);
     decos.push(
       Decoration.node(n.pos, n.pos + node.nodeSize, {
         class: `numbered-block numbered-${n.kind}`,
         style:
           n.kind === "equation"
             ? `--number-label: ${cssString(label)}`
-            : `--number-label: ${cssString(`${label}. `)}; --number-caption: ${cssString(n.caption)}`,
+            : `--number-label: ${cssString(n.sub ? `${label} ` : `${label}. `)}; --number-caption: ${cssString(n.caption)}`,
       }),
     );
   }
@@ -281,6 +356,13 @@ export const Numbering = Extension.create<{ sectionNumbers: () => boolean }>({
             renderHTML: (attrs: Record<string, unknown>) =>
               attrs.numbered ? { "data-numbered": "true" } : {},
           },
+          // Un número por renglón en una ecuación alineada (ADR-0058).
+          numberRows: {
+            default: false,
+            parseHTML: (el: HTMLElement) => el.hasAttribute("data-number-rows"),
+            renderHTML: (attrs: Record<string, unknown>) =>
+              attrs.numberRows === true ? { "data-number-rows": "" } : {},
+          },
         },
       },
     ];
@@ -371,15 +453,33 @@ export type NumberTarget = {
   kind: NumberKind;
   caption: string;
   numbered: boolean;
+  /** Ecuación alineada (ADR-0058) y si lleva un número por renglón. */
+  aligned: boolean;
+  numberRows: boolean;
+  /** Subfigura (ADR-0060): el grupo, para editar también su pie. */
+  group: { pos: number; caption: string; label: string | null } | null;
   /** "Figura 3.2" si ya está numerado. */
   label: string | null;
 };
 
 export function numberTargetOf(state: EditorState): NumberTarget | null {
   const { selection } = state;
+  const groupOf = (pos: number) => {
+    const $pos = state.doc.resolve(pos);
+    if ($pos.parent.type.name !== "figureGroup") return null;
+    const group = $pos.parent;
+    const n = numberingOf(state).get(String(group.attrs.id ?? ""));
+    return {
+      pos: $pos.before(),
+      caption: String(group.attrs.caption ?? ""),
+      label: n ? referenceLabel(n) : null,
+    };
+  };
   const found = (node: PMNode, pos: number): NumberTarget | null => {
     const type = node.type.name;
-    const kind: NumberKind | null = (FIGURE_TYPES as readonly string[]).includes(type)
+    const kind: NumberKind | null = (
+      [...FIGURE_TYPES, "figureGroup"] as readonly string[]
+    ).includes(type)
       ? "figure"
       : type === "table"
         ? "table"
@@ -394,6 +494,9 @@ export function numberTargetOf(state: EditorState): NumberTarget | null {
       kind,
       caption: String(node.attrs.caption ?? ""),
       numbered: !!node.attrs.numbered,
+      aligned: type === "mathBlock" && isAligned(String(node.attrs.latex ?? "")),
+      numberRows: node.attrs.numberRows === true,
+      group: groupOf(pos),
       label: n ? referenceLabel(n) : null,
     };
   };
@@ -411,7 +514,7 @@ export function numberTargetOf(state: EditorState): NumberTarget | null {
 export function setNumberAttrs(
   view: { state: EditorState; dispatch: (tr: EditorState["tr"]) => void },
   pos: number,
-  attrs: { caption?: string; numbered?: boolean },
+  attrs: { caption?: string; numbered?: boolean; numberRows?: boolean },
 ) {
   const node = view.state.doc.nodeAt(pos);
   if (!node) return;

@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 38;
+pub const FILE_SCHEMA_VERSION: u32 = 39;
 
 pub mod circuit;
 pub mod contract;
@@ -119,7 +119,10 @@ mod tests {
         // 37 → 38 (ADR-0054 a ADR-0057): `sectionNumbers` en la raíz,
         // ancho de columna y estilo de tabla, ecuaciones alineadas y
         // espacio de párrafo; ausentes, como antes.
-        assert_eq!(FILE_SCHEMA_VERSION, 38);
+        // 38 → 39 (ADR-0058, ADR-0060): `data-number-rows` en la ecuación
+        // alineada y el grupo de subfiguras (`data-figure-group`);
+        // ausentes, un número por ecuación y figuras sueltas.
+        assert_eq!(FILE_SCHEMA_VERSION, 39);
     }
 
     #[test]

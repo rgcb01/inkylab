@@ -7,7 +7,8 @@ import { strToU8, zipSync } from "fflate";
 import type { Mark as PMMark, Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { m, i18n } from "../../i18n/index.svelte";
-import { numberingOf, type Numbered } from "../numbering";
+import { numberingOf, numbersRows, rowId, type Numbered } from "../numbering";
+import { alignedRows } from "../alignedMath";
 import { citationStyleOf } from "../references";
 import { validWrap } from "../figureWrap";
 import { hasCrop, parseCrop } from "../portableImage";
@@ -48,6 +49,8 @@ type Ctx = {
   usesPageFormat: boolean;
   /** Alguna figura con el texto alrededor (paquete wrapfig, ADR-0040). */
   usesWrap: boolean;
+  /** Subfiguras (ADR-0060): paquete subcaption. */
+  usesSubcaption: boolean;
   /** Tablas con reglas de libro (ADR-0055): booktabs. */
   usesBooktabs: boolean;
   /** Celdas sombreadas (ADR-0055): colortbl y sus colores. */
@@ -76,6 +79,7 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     usesDropCap: false,
     usesPageFormat: false,
     usesWrap: false,
+    usesSubcaption: false,
     usesBooktabs: false,
     usesCellColor: false,
     textWidthPx:
@@ -193,13 +197,18 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     `\\usepackage[paperwidth=${round(size.widthMm)}mm,paperheight=${round(size.heightMm)}mm,${geometryOptions(doc, gutter)}]{geometry}`,
     // Hoja nueva con otro papel y otros márgenes (ADR-0053): el papel de
     // pdfTeX, XeTeX o LuaTeX, y geometry para el área de texto.
+    // `\newgeometry` vuelve al papel del preámbulo para medir: con
+    // `layoutwidth` y `layoutheight` mide sobre el de la hoja (ADR-0061);
+    // si no, una hoja horizontal tenía el texto de una vertical y el pie
+    // quedaba fuera del papel.
     ...(ctx.usesPageFormat
       ? [
           "\\newcommand{\\inkpageformat}[3]{\\clearpage",
+          "  \\newgeometry{layoutwidth=#1,layoutheight=#2,#3}%",
           "  \\setlength{\\paperwidth}{#1}\\setlength{\\paperheight}{#2}%",
           "  \\ifdefined\\pdfpagewidth\\setlength{\\pdfpagewidth}{#1}\\setlength{\\pdfpageheight}{#2}\\fi",
           "  \\ifdefined\\pagewidth\\setlength{\\pagewidth}{#1}\\setlength{\\pageheight}{#2}\\fi",
-          "  \\newgeometry{#3}\\ifdefined\\fancyhfoffset\\fancyhfoffset{0pt}\\fi}",
+          "  \\ifdefined\\fancyhfoffset\\fancyhfoffset{0pt}\\fi}",
         ]
       : []),
     "\\usepackage{amsmath,amssymb,amsthm}",
@@ -231,6 +240,7 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
         ]
       : []),
     ...(ctx.usesWrap ? ["\\usepackage{wrapfig}"] : []),
+    ...(ctx.usesSubcaption ? ["\\usepackage{subcaption}"] : []),
     // Tablas de libro y sombreado de celdas (ADR-0055).
     ...(ctx.usesBooktabs ? ["\\usepackage{booktabs}"] : []),
     ...(ctx.usesCellColor
@@ -460,7 +470,10 @@ export function mathLatex(latex: string): string {
 }
 
 const label = (prefix: string, id: unknown) =>
-  `${prefix}:${String(id ?? "").replace(/[^A-Za-z0-9-]/g, "")}`;
+  `${prefix}:${String(id ?? "")
+    // Renglón de ecuación (ADR-0058): «id#2» → «id-r2».
+    .replace(/#(\d+)$/, "-r$1")
+    .replace(/[^A-Za-z0-9-]/g, "")}`;
 
 const PREFIX: Record<Numbered["kind"], string> = {
   figure: "fig",
@@ -570,7 +583,9 @@ function inline(node: PMNode, pos: number, ctx: Ctx): string {
     case "crossRef": {
       const target = ctx.numbers.get(String(node.attrs.target ?? ""));
       if (!target) return "??";
-      const ref = label(PREFIX[target.kind], node.attrs.target);
+      // El id de una ecuación por renglones apunta a su primer renglón.
+      const id = String(node.attrs.target);
+      const ref = label(PREFIX[target.kind], target.alias ? rowId(id, 1) : id);
       if (target.kind === "equation") return `\\eqref{${ref}}`;
       const word = {
         figure: m.numbering.figure,
@@ -689,6 +704,15 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
     case "titlePage":
       return `\\begin{titlepage}\n\\centering\n${await children(node, pos, ctx)}\n\\end{titlepage}`;
     case "mathBlock": {
+      // Un número por renglón (ADR-0058): `align`, con la etiqueta de cada
+      // renglón.
+      if (node.attrs.id && numbersRows(node)) {
+        const id = String(node.attrs.id);
+        const rows = alignedRows(String(node.attrs.latex)).map(
+          (row, k) => `${mathLatex(row)} \\label{${label("eq", rowId(id, k + 1))}}`,
+        );
+        return `\\begin{align}\n${rows.join(" \\\\\n")}\n\\end{align}`;
+      }
       const latex = mathLatex(String(node.attrs.latex ?? ""));
       const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
       return n
@@ -722,6 +746,8 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
     case "freeBody":
     case "plot":
       return figureBlock(node, pos, ctx);
+    case "figureGroup":
+      return figureGroupBlock(node, pos, ctx);
     case "documentIndex": {
       const kind = String(node.attrs.kind);
       if (kind === "contents") return "\\tableofcontents";
@@ -831,8 +857,61 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> 
   ].join("\n");
 }
 
-/** Imagen o dibujo: el archivo en `figuras/` y su `figure` con pie. */
-async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
+/**
+ * Subfiguras (ADR-0060): una `figure` con una `subfigure` por figura, del
+ * ancho que tiene en la hoja, cada una con su pie y su etiqueta; `\ref` a
+ * una subfigura da «3.2b» (subcaption).
+ */
+async function figureGroupBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
+  const parts: string[] = [];
+  const kids: { child: PMNode; childPos: number }[] = [];
+  node.forEach((child, offset) => kids.push({ child, childPos: pos + 1 + offset }));
+  const groupDom = ctx.view.nodeDOM(pos) as HTMLElement | null;
+  const groupWidth = groupDom?.clientWidth || 0;
+  for (const { child, childPos } of kids) {
+    const got = await figureFile(child, childPos, ctx, true);
+    if (!got) {
+      ctx.warnings.add("drawing");
+      continue;
+    }
+    const dom = ctx.view.nodeDOM(childPos) as HTMLElement | null;
+    const share = groupWidth && dom ? dom.getBoundingClientRect().width / groupWidth : 0;
+    const width = Math.min(0.98, Math.max(0.15, share || 0.96 / kids.length - 0.02));
+    const caption = String(child.attrs.caption ?? "").trim();
+    const n = child.attrs.id ? ctx.numbers.get(String(child.attrs.id)) : undefined;
+    parts.push(
+      [
+        `\\begin{subfigure}[b]{${round(width * 100) / 100}\\linewidth}`,
+        "\\centering",
+        `\\includegraphics[width=${round(got.widthFrac * 100) / 100}\\linewidth]{${got.file}}`,
+        `\\caption{${escapeText(caption)}}`,
+        ...(n ? [`\\label{${label("fig", child.attrs.id)}}`] : []),
+        "\\end{subfigure}",
+      ].join("\n"),
+    );
+  }
+  if (!parts.length) return "";
+  ctx.usesSubcaption = true;
+  const caption = String(node.attrs.caption ?? "").trim();
+  const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
+  return [
+    "\\begin{figure}[htbp]",
+    "\\centering",
+    parts.join("\\hfill\n"),
+    `\\caption{${escapeText(caption)}}`,
+    ...(n ? [`\\label{${label("fig", node.attrs.id)}}`] : []),
+    "\\end{figure}",
+  ].join("\n");
+}
+
+/** El archivo de una imagen o un dibujo en `figuras/` y el ancho que
+    ocupa: del texto, o de su lugar en un grupo de subfiguras. */
+async function figureFile(
+  node: PMNode,
+  pos: number,
+  ctx: Ctx,
+  inGroup = false,
+): Promise<{ file: string; widthFrac: number } | null> {
   let file = "";
   let widthFrac = 0.75;
   try {
@@ -870,17 +949,27 @@ async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string>
         file = `figuras/figura-${n}.png`;
         ctx.files[file] = await svgToPng(text, width, height, 3);
         const shown = svg.getBoundingClientRect().width;
-        const sheet = (dom?.closest(".tiptap") as HTMLElement | null)?.clientWidth || shown;
+        const sheet =
+          (inGroup ? dom?.getBoundingClientRect().width : undefined) ||
+          (dom?.closest(".tiptap") as HTMLElement | null)?.clientWidth ||
+          shown;
         widthFrac = Math.min(1, Math.max(0.2, shown / Math.max(sheet, 1)));
       }
     }
   } catch {
     file = "";
   }
-  if (!file) {
+  return file ? { file, widthFrac } : null;
+}
+
+/** Imagen o dibujo: el archivo en `figuras/` y su `figure` con pie. */
+async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
+  const got = await figureFile(node, pos, ctx);
+  if (!got) {
     ctx.warnings.add("drawing");
     return "";
   }
+  const { file, widthFrac } = got;
   const caption = String(node.attrs.caption ?? "").trim();
   const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
   // Texto alrededor (ADR-0040): `wrapfigure`, del ancho de la figura.

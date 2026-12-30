@@ -304,6 +304,13 @@ export function ribbonTabs(): TabSpec[] {
               icon: "wrapLeft",
               commands: FIGURE_WRAPS.map((w) => `figure.wrap.${w}`),
             },
+            // Subfiguras (ADR-0060).
+            {
+              menu: "figure.group",
+              label: m.figureGroup.menu,
+              icon: "figureGroup",
+              commands: ["figure.group", "figure.ungroup"],
+            },
           ],
         },
         {
@@ -756,6 +763,7 @@ export function ribbonTabs(): TabSpec[] {
           priority: 9,
           items: [
             { command: "math.aligned.addRow", size: "large" },
+            { command: "math.aligned.numberRows", size: "large" },
             { command: "math.aligned.flatten", size: "large" },
           ],
         },

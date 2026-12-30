@@ -212,6 +212,8 @@ export const iconRegistry = {
   tableStyle: RowsIcon,
   equationAligned: EqualsIcon,
   keepNext: LinkSimpleIcon,
+  equationNumber: ListNumbersIcon,
+  figureGroup: SquaresFourIcon,
   cellShading: PaintBucketIcon,
   pasteStyle: PaintBrushBroadIcon,
   saveStyle: BookmarksSimpleIcon,

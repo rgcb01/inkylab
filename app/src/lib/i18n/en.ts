@@ -173,7 +173,22 @@ export const en: Messages = {
     needsFigure: "Select an image or a diagram",
   },
 
+  figureGroup: {
+    menu: "Subfigures",
+    group: "Group as subfigures",
+    groupHint:
+      "Puts the selected figures (or this one and the ones after it) side by side under one number: (a), (b), (c).",
+    groupUnavailable: "Select two to four figures in a row, or a figure followed by others.",
+    ungroup: "Split subfigures",
+    ungroupHint: "Gives each figure its own number again.",
+    ungroupUnavailable: "Select a subfigure or a group.",
+    groupCaption: "Group caption",
+    subCaptionHint:
+      "Caption of this subfigure: shown as “(a) …”. Its number is the group's with its letter.",
+  },
   alignedMath: {
+    numberRows: "One number per line",
+    numberRowsHint: "Numbers every line of the aligned equation; each can be cited on its own.",
     insert: "Aligned equation",
     insertHint:
       "Display equation with several lines aligned at the “=”. Ctrl+; inside the equation adds a line; & marks the alignment point.",

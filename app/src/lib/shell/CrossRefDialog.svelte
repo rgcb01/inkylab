@@ -11,13 +11,17 @@
   const options = $derived.by(() => {
     const editor = crossRefDialog.editor;
     if (!editor) return [];
-    return [...numberingOf(editor.state).entries()].map(([id, n]) => ({
-      value: id,
-      label:
-        n.kind === "equation"
-          ? `${m.numbering.equation} ${referenceLabel(n)}${n.caption ? `: ${n.caption}` : ""}`
-          : `${referenceLabel(n)}: ${n.caption}`,
-    }));
+    // Sin el alias del bloque de una ecuación por renglones (ADR-0058):
+    // se ofrece cada renglón.
+    return [...numberingOf(editor.state).entries()]
+      .filter(([, n]) => !n.alias)
+      .map(([id, n]) => ({
+        value: id,
+        label:
+          n.kind === "equation"
+            ? `${m.numbering.equation} ${referenceLabel(n)}${n.caption ? `: ${n.caption}` : ""}`
+            : `${referenceLabel(n)}: ${n.caption}`,
+      }));
   });
   let choice = $state("");
   $effect(() => {

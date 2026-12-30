@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { execFileSync } from "node:child_process";
 import JSZip from "jszip";
 import mammoth from "mammoth";
 import {
@@ -746,7 +747,7 @@ test("a Word: una hoja horizontal es su propia sección, y el capítulo vuelve a
   expect(at("Otra vez vertical")).toBeGreaterThan(at(sections[1]));
 });
 
-test("a Word: los títulos numerados llevan su número y la referencia lo cita", async ({ page }) => {
+test("a Word: los títulos numerados son la lista multinivel de Word", async ({ page }) => {
   await newDoc(page);
   await paste(
     page,
@@ -760,8 +761,15 @@ test("a Word: los títulos numerados llevan su número y la referencia lo cita",
     .click();
   const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
   const xml = await zip.file("word/document.xml")!.async("string");
-  expect(xml).toMatch(/<w:t xml:space="preserve">1\t<\/w:t>.*Energía/);
-  expect(xml).toMatch(/<w:t xml:space="preserve">1\.1\t<\/w:t>.*Trabajo/);
+  const numbering = await zip.file("word/numbering.xml")!.async("string");
+  const styles = await zip.file("word/styles.xml")!.async("string");
+  // El número no va como texto: lo pone Word.
+  expect(xml).not.toMatch(/<w:t xml:space="preserve">1\t/);
+  expect(xml).toMatch(/<w:pStyle w:val="Heading1"\/><w:numPr><w:ilvl w:val="0"\/>/);
+  expect(xml).toMatch(/<w:pStyle w:val="Heading2"\/><w:numPr><w:ilvl w:val="1"\/>/);
+  expect(numbering).toContain('<w:lvlText w:val="%1.%2"/>');
+  // Los estilos de título también llevan la lista (un título nuevo en Word se numera).
+  expect(styles).toMatch(/w:styleId="Heading2"(?:(?!<\/w:style>).)*<w:numPr>/);
   expect(xml).toContain("Sección 1");
 });
 
@@ -830,4 +838,102 @@ test("a Word: una ecuación con «\\ » (espacio de MathLive, &nbsp;) sigue sien
   expect(xml).not.toContain("error");
   expect(xml).toContain("<m:oMath>");
   expect(xml).toMatch(/>501\.6</);
+});
+
+test("a Word: ecuación con un número por renglón, «=» alineados con tabulación", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    "<p>Intro.</p>" +
+      '<div data-math-block data-numbered="true" data-number-rows data-math-id="e1" data-latex="\\begin{aligned}Q &= mc \\\\ &= 2\\end{aligned}"></div>' +
+      '<p>Ver <span data-xref="e1#2"></span>.</p>',
+  );
+  const zip = await JSZip.loadAsync(readFileSync(await exportWord(page)));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect(xml.match(/<w:tab w:val="right" w:pos="\d+"\/>/g)!.length).toBeGreaterThanOrEqual(4);
+  expect(xml).toMatch(/<w:t xml:space="preserve">\t\(1\)<\/w:t>/);
+  expect(xml).toMatch(/<w:t xml:space="preserve">\t\(2\)<\/w:t>/);
+  expect(xml).not.toContain("<m:eqArr>");
+  expect(xml).toMatch(/Ver <\/w:t><\/w:r><w:r><w:t xml:space="preserve">\(2\)/);
+});
+
+test("a Word: títulos numerados por capítulo y en un apéndice (con letra)", async ({ page }) => {
+  await newDoc(page);
+  await paste(
+    page,
+    "<p>Intro.</p>" +
+      '<div data-chapter-start="" data-chapter-title="Uno"></div><h1>Primera</h1><h2>Detalle</h2>' +
+      '<div data-chapter-start="" data-chapter-title="Dos"></div><h1>Segunda</h1>' +
+      '<div data-chapter-start="" data-chapter-title="Tablas" data-chapter-appendix="true"></div><h1>Vapor</h1>',
+  );
+  await page.getByRole("tab", { name: "Referencias", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Títulos numerados", exact: true })
+    .click();
+  const path = await exportWord(page);
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const numbering = await zip.file("word/numbering.xml")!.async("string");
+  expect(numbering).toContain('<w:numFmt w:val="upperLetter"/>');
+  // El nivel del capítulo no lleva texto (docx omite `w:lvlText` vacío).
+  const level0 = numbering.match(/<w:lvl w:ilvl="0"[^>]*>(?:(?!<\/w:lvl>).)*<\/w:lvl>/g) ?? [];
+  expect(level0.some((l) => l.includes("upperLetter") && !l.includes("w:lvlText"))).toBe(true);
+  // Lo que se ve al abrirlo: LibreOffice calcula los números de la lista.
+  const out = join(dir, `sections-${Date.now()}`);
+  execFileSync("soffice", [
+    "--headless",
+    "--convert-to",
+    "txt:Text (encoded):UTF8",
+    "--outdir",
+    out,
+    path,
+  ]);
+  const text = readFileSync(join(out, basename(path).replace(/\.docx$/, ".txt")), "utf8");
+  expect(text).toMatch(/1\.1\s+Primera/);
+  expect(text).toMatch(/1\.1\.1\s+Detalle/);
+  expect(text).toMatch(/2\.1\s+Segunda/);
+  expect(text).toMatch(/A\.1\s+Vapor/);
+  // El capítulo cuenta sin escribir número delante.
+  expect(text).toMatch(/^\s*Capítulo 2$/m);
+  expect(text).toMatch(/^\s*Apéndice A$/m);
+});
+
+test("a Word: la hoja horizontal lleva su encabezado y pie a su medida (ADR-0061)", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    "<p>Intro.</p><p>Vertical.</p>" +
+      '<div data-page-start="" data-page-orientation="landscape"></div>' +
+      "<p>Tabla ancha.</p>" +
+      '<div data-chapter-start="" data-chapter-title="Dos"></div><p>Otra vez vertical.</p>',
+  );
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Pie de página", exact: true })
+    .click();
+  await page.getByRole("textbox", { name: "Pie de página, derecha" }).fill("Hoja {página}");
+  const path = await exportWord(page);
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  const rels = await zip.file("word/_rels/document.xml.rels")!.async("string");
+  const sections = [...xml.matchAll(/<w:sectPr>.*?<\/w:sectPr>/g)].map((m) => m[0]);
+  expect(sections).toHaveLength(3);
+  // Cada sección con su propio pie: la horizontal, y la vuelta a vertical
+  // (en Word heredaría el de la horizontal).
+  const footerOf = async (section: string) => {
+    const rid = section.match(/<w:footerReference w:type="default" r:id="(rId\d+)"/)![1];
+    const target = rels.match(new RegExp(`Id="${rid}"[^>]*Target="([^"]+)"`))![1];
+    const footer = await zip.file(`word/${target}`)!.async("string");
+    return footer.match(/<w:tab w:val="right"[^>]*w:pos="(\d+)"/)![1];
+  };
+  // Texto de 210 − 2·25,4 = 159,2 mm (9026 twips) y de 297 − 2·25,4 =
+  // 246,2 mm (13958 twips).
+  expect(await footerOf(sections[0])).toBe("9026");
+  expect(await footerOf(sections[1])).toBe("13958");
+  expect(await footerOf(sections[2])).toBe("9026");
 });

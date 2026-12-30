@@ -1,3 +1,5 @@
+import { setNumberAttrs } from "./numbering";
+import { figureGroupAt, groupableFigures } from "./figureGroup";
 import { tick } from "svelte";
 import { ALIGNED_TEMPLATE, flattenAligned, isAligned, withNewRow } from "./alignedMath";
 import { closeHistory } from "@tiptap/pm/history";
@@ -1816,6 +1818,32 @@ function registerRibbonRefinementCommands() {
     }
   }
 
+  // Subfiguras (ADR-0060).
+  commandRegistry.register({
+    id: "figure.group",
+    label: () => m.figureGroup.group,
+    description: () => m.figureGroup.groupHint,
+    icon: "figureGroup",
+    isEnabled: () => {
+      const editor = activeEditorState.editor;
+      return !!editor && !!groupableFigures(editor.state);
+    },
+    disabledReason: () => m.figureGroup.groupUnavailable,
+    execute: () => activeEditorState.editor?.chain().focus().groupFigures().run(),
+  });
+  commandRegistry.register({
+    id: "figure.ungroup",
+    label: () => m.figureGroup.ungroup,
+    description: () => m.figureGroup.ungroupHint,
+    icon: "figureGroup",
+    isEnabled: () => {
+      const editor = activeEditorState.editor;
+      return !!editor && !!figureGroupAt(editor.state);
+    },
+    disabledReason: () => m.figureGroup.ungroupUnavailable,
+    execute: () => activeEditorState.editor?.chain().focus().ungroupFigures().run(),
+  });
+
   // Conservar con el siguiente (ADR-0057).
   commandRegistry.register({
     id: "format.keepNext",
@@ -2886,6 +2914,15 @@ function registerRibbonRefinementCommands() {
     const mf = mathContext.field as (MathField & { value: string }) | null;
     return mf && mathContext.isBlock ? mf : null;
   };
+  /** El nodo de la ecuación en bloque actual, con su posición. */
+  const currentMathNode = () => {
+    const editor = activeEditorState.editor;
+    const mf = currentLatex();
+    if (!editor || !mf) return null;
+    const pos = editor.view.posAtDOM(mf.closest(".math-node-block") ?? mf, 0);
+    const node = editor.state.doc.nodeAt(pos);
+    return node?.type.name === "mathBlock" ? { node, pos } : null;
+  };
   const setLatex = (mf: MathField & { value: string }, latex: string) => {
     mf.value = latex;
     mf.focus();
@@ -2911,6 +2948,33 @@ function registerRibbonRefinementCommands() {
         mf.executeCommand("addRowAfter");
         mf.dispatchEvent(new Event("input"));
       } else setLatex(mf, withNewRow(mf.value));
+    },
+  });
+  commandRegistry.register({
+    id: "math.aligned.numberRows",
+    label: () => m.alignedMath.numberRows,
+    description: () => m.alignedMath.numberRowsHint,
+    icon: "equationNumber",
+    isEnabled: () => {
+      const mf = currentLatex();
+      return !!mf && isAligned(mf.value);
+    },
+    disabledReason: () => m.alignedMath.notAligned,
+    checked: () => {
+      const node = currentMathNode();
+      return !!node && node.node.attrs.numbered && node.node.attrs.numberRows === true;
+    },
+    execute: () => {
+      const editor = activeEditorState.editor;
+      const found = currentMathNode();
+      if (!editor || !found) return;
+      const on = !(found.node.attrs.numbered && found.node.attrs.numberRows === true);
+      // Numerar por renglón numera la ecuación; quitarlo deja un número.
+      setNumberAttrs(
+        editor.view,
+        found.pos,
+        on ? { numbered: true, numberRows: true } : { numberRows: false },
+      );
     },
   });
   commandRegistry.register({

@@ -24,11 +24,7 @@
   import NumericInput from "$lib/ui/NumericInput.svelte";
   import InspectorSection from "$lib/ui/InspectorSection.svelte";
   import DiagramLayersPanel from "./DiagramLayersPanel.svelte";
-  import {
-    MAX_WATERMARK_LENGTH,
-    validLineNumbering,
-    workspace,
-  } from "./workspaceState.svelte";
+  import { MAX_WATERMARK_LENGTH, validLineNumbering, workspace } from "./workspaceState.svelte";
   import { LINE_NUMBERING } from "./watermark";
   import { activeEditorState } from "./activeEditorState.svelte";
   import { describeSelection, wordCount, type SelectionContext } from "./documentInsights";
@@ -257,7 +253,7 @@
     const editor = activeEditorState.editor;
     return editor ? numberTargetOf(editor.state) : null;
   });
-  function setNumbering(attrs: { caption?: string; numbered?: boolean }) {
+  function setNumbering(attrs: { caption?: string; numbered?: boolean; numberRows?: boolean }) {
     const editor = activeEditorState.editor;
     if (!editor || !numberTarget) return;
     setNumberAttrs(editor.view, numberTarget.pos, attrs);
@@ -1496,10 +1492,20 @@
               label={m.numbering.numberEquation}
               bind:checked={() => nt.numbered, (v) => setNumbering({ numbered: v })}
             />
+            {#if nt.aligned}
+              <!-- Ecuación alineada (ADR-0058). -->
+              <Checkbox
+                label={m.alignedMath.numberRows}
+                disabled={!nt.numbered}
+                bind:checked={() => nt.numberRows, (v) => setNumbering({ numberRows: v })}
+              />
+            {/if}
           </div>
           <p class="inspector-hint">{m.numbering.equationHint}</p>
         {:else if nt.type === "portableImage"}
-          <p class="inspector-hint">{m.numbering.imageHint}</p>
+          <p class="inspector-hint">
+            {nt.group ? m.figureGroup.subCaptionHint : m.numbering.imageHint}
+          </p>
         {:else}
           {@const label = nt.kind === "table" ? m.numbering.tableCaption : m.numbering.caption}
           <PropertyField {label} for="inspector-number-caption">
@@ -1511,11 +1517,36 @@
             />
           </PropertyField>
           <p class="inspector-hint">
-            {nt.kind === "table" ? m.numbering.tableCaptionHint : m.numbering.captionHint}
+            {nt.kind === "table"
+              ? m.numbering.tableCaptionHint
+              : nt.group
+                ? m.figureGroup.subCaptionHint
+                : m.numbering.captionHint}
           </p>
         {/if}
         {#if nt.label}
           <p class="inspector-hint">{m.numbering.numberedAs(nt.label)}</p>
+        {/if}
+        {#if nt.group}
+          {@const group = nt.group}
+          <!-- Subfiguras (ADR-0060): el pie del conjunto. -->
+          <PropertyField label={m.figureGroup.groupCaption} for="inspector-group-caption">
+            <TextInput
+              id="inspector-group-caption"
+              compact
+              ariaLabel={m.figureGroup.groupCaption}
+              bind:value={
+                () => group.caption,
+                (v) => {
+                  const editor = activeEditorState.editor;
+                  if (editor) setNumberAttrs(editor.view, group.pos, { caption: v });
+                }
+              }
+            />
+          </PropertyField>
+          {#if group.label}
+            <p class="inspector-hint">{m.numbering.numberedAs(group.label)}</p>
+          {/if}
         {/if}
       </InspectorSection>
     {/if}

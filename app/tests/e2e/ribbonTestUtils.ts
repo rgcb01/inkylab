@@ -326,7 +326,13 @@ export async function useNewDocumentMode(page: Page, mode: "demo" | "blank") {
 }
 
 /** Menú de formato en un grupo que puede estar colapsado. */
-export async function chooseRibbonOption(page: Page, group: string, menu: string, option: string) {
+export async function chooseRibbonOption(
+  page: Page,
+  group: string,
+  menu: string,
+  option: string,
+  role: "menuitemcheckbox" | "menuitem" = "menuitemcheckbox",
+) {
   const panel = page.getByRole("tabpanel");
   const direct = panel.getByRole("button", { name: menu, exact: true });
   if (await isVisibleRetrying(direct, 1500)) {
@@ -335,5 +341,5 @@ export async function chooseRibbonOption(page: Page, group: string, menu: string
     await panel.getByRole("button", { name: group, exact: true }).click();
     await page.getByRole("menuitem", { name: menu, exact: true }).click();
   }
-  await page.getByRole("menuitemcheckbox", { name: option, exact: true }).click();
+  await page.getByRole(role, { name: option, exact: true }).click();
 }

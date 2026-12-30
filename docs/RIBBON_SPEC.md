@@ -88,7 +88,7 @@ español).
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
 | | Texto (6) | Línea horizontal, Hipervínculo, Código (bloque de código en Python; el lenguaje y «Sin colores» van en el Inspector, ADR-0047) |
-| | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Recortar (modo con barras en los lados, marcado mientras dura) y Quitar recorte (ADR-0041), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha; vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo) |
+| | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Recortar (modo con barras en los lados, marcado mientras dura) y Quitar recorte (ADR-0041), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha; vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo); Subfiguras (ADR-0060): Agrupar en subfiguras (las figuras seguidas de la selección, o la seleccionada y las que la siguen, hasta cuatro), Separar subfiguras. El pie de cada subfigura y el del conjunto se editan en el Inspector |
 | | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema, Nota, Advertencia, Objetivos, Resumen (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026, ADR-0042). Letra capitular (menú: Ninguna, En 2 renglones, En 3 renglones; solo en un párrafo; va aquí y no en Texto para que Ecuación conserve su «E», ADR-0052) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Principio en romanos (ADR-0022), Empezar la numeración en… (ADR-0043: abre y enfoca «Empezar en» en el inspector), Quitar) |
@@ -119,7 +119,7 @@ español).
 | | Estilo (7) | Estilo de tabla (Con renglones, Cuadrícula, De libro), Sombreado (Sin sombreado, Gris, Azul, Ámbar, Verde) (ADR-0055) |
 | | Eliminar (8) | Desplegable: fila, columna, tabla |
 | **Ecuación** (E, contextual) | Presentación (10) | En línea, En bloque (alternan; convierten la ecuación actual) |
-| | Renglones (9) | Renglón nuevo (vuelve alineada la ecuación en bloque o le agrega un renglón; Ctrl+; dentro de la ecuación), Un solo renglón (ADR-0056) |
+| | Renglones (9) | Renglón nuevo (vuelve alineada la ecuación en bloque o le agrega un renglón; Ctrl+; dentro de la ecuación), Un solo renglón (ADR-0056), Un número por renglón (interruptor; numera la ecuación si no lo estaba; también en el Inspector, ADR-0058) |
 | | Estructuras, Cálculo infinitesimal, Álgebra lineal, Símbolos | Las mismas galerías que Matemáticas, sobre la ecuación actual |
 | **Circuito** (C, contextual) | Insertar (10) | Agregar resistencia, fuente, capacitor, inductor, fuente AC, tierra |
 | | Edición (9) | Cable (alterna el modo "Cable"), Rotar, Eliminar componente |

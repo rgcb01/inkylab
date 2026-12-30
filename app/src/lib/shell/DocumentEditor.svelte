@@ -566,6 +566,24 @@
   .editor-slot :global(figure.numbered-figure figcaption::before) {
     content: var(--number-label);
   }
+  /* Subfiguras (ADR-0060): lado a lado, alineadas abajo; el pie del
+     conjunto en su propio renglón. */
+  .editor-slot :global(.tiptap .figure-group) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.5em 1.2em;
+    margin: 1em 0;
+  }
+  .editor-slot :global(.tiptap .figure-group > *) {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+  .editor-slot :global(.tiptap .figure-group.numbered-figure::after) {
+    flex-basis: 100%;
+  }
   .editor-slot :global(.numbered-equation) {
     position: relative;
   }
@@ -574,6 +592,17 @@
     position: absolute;
     right: 0;
     top: 0.6em;
+    color: var(--document-text);
+  }
+  /* Un número por renglón (ADR-0058): los pone la vista de la ecuación,
+     cada uno centrado en su renglón. */
+  .editor-slot :global(.numbered-rows::after) {
+    content: none;
+  }
+  .editor-slot :global(.math-row-numbers span) {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
     color: var(--document-text);
   }
   /* Cajas de libro (ADR-0018): Ejemplo y Problemas. Sin borde ni fondo

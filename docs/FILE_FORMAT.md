@@ -26,7 +26,25 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 38, ADR-0054 a ADR-0057)
+### Esquema actual (versión 39, ADR-0058 y ADR-0060)
+
+- Ecuación alineada con un número por renglón: `data-number-rows="true"`
+  en el `mathBlock` numerado. Ausente: un número para toda la ecuación.
+  Cada renglón se cita como `<id>#<renglón>` (`data-xref="e1#2"`); el id
+  solo apunta al primer renglón.
+- Subfiguras: `<div data-figure-group data-figure-group-id="<uuid>"
+  data-caption="pie del conjunto">` con dos a cuatro figuras adentro
+  (imagen, diagrama, gráfica, circuito o cuerpo libre), tal como irían
+  sueltas. El conjunto siempre se numera; cada figura de adentro es su
+  número con letra («Figura 3.2b») y conserva su propio id y su pie.
+
+Una versión anterior perdería el número por renglón (quedaría un número)
+y no reconocería el grupo: sus figuras quedarían sueltas o se perderían.
+Los títulos numerados con la lista de Word (ADR-0059) y el encabezado de
+la hoja horizontal (ADR-0061) solo cambian la exportación. Probado en
+`project.spec.ts` («esquema 39»).
+
+### Esquema 38 (ADR-0054 a ADR-0057)
 
 - `sectionNumbers` (booleano, en la raíz): títulos numerados (3.1,
   3.1.2). Ausente: sin números. Cada título lleva `data-heading-id`

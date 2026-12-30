@@ -72,7 +72,8 @@ export function indexEntries(state: EditorState, kind: IndexKind): IndexEntry[] 
   }
   const wanted = kind === "figures" ? "figure" : "table";
   for (const n of numberingOf(state).values())
-    if (n.kind === wanted)
+    // Las subfiguras (ADR-0060) no van en el índice, como en LaTeX.
+    if (n.kind === wanted && !n.sub)
       out.push({ pos: n.pos, level: 0, label: referenceLabel(n), text: n.caption });
   return out.sort((a, b) => a.pos - b.pos);
 }
