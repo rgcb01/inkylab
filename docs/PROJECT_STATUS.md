@@ -37,7 +37,9 @@ Verificado:
   abierto en LibreOffice (cuadro a la derecha con el texto alrededor,
   «ver la página 2», columnas con el salto);
 - `cargo test` (265), `svelte-check` y ESLint sin errores;
-- suite completa: en curso al hacer este commit (se anota al terminar).
+- suite completa: 908 de 914. Las 6 que faltan son las capturas de
+  `gallery.spec`: el repositorio solo tiene las de Windows, y en Linux no
+  hay contra qué comparar.
 
 Pendiente: el cuadro de texto no se puede arrastrar a otra altura (va
 donde está en el texto, como las figuras flotantes).
