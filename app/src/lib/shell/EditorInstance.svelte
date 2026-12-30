@@ -235,9 +235,7 @@
     if (workspace.activeId === doc.id) activeEditorState.setEditor(editor);
     const created = editor;
     stopReading?.();
-    stopReading = registerContentReader(doc.id, () =>
-      edited ? created.getHTML() : doc.content,
-    );
+    stopReading = registerContentReader(doc.id, () => (edited ? created.getHTML() : doc.content));
     // Nuevo/abierto por el usuario: cursor en la página, sincrónico (si
     // esperara una tarea, las primeras teclas tras Ctrl+N se perderían).
     // `view.focus()` directo: el comando `focus` de Tiptap espera a
