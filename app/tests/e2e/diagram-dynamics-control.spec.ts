@@ -68,7 +68,8 @@ for (const [group, names] of [
   test(`la galería ${group} de la cinta ofrece sus símbolos`, async ({ page }) => {
     // Desplegada entera hace falta el ancho de un monitor grande: con
     // menos, las bibliotecas se compactan (ribbon-compact-gallery.spec.ts).
-    await page.setViewportSize({ width: 2560, height: 900 });
+    // Con los equipos de Termodinámica (ADR-0090) ya no cabe en 2560.
+    await page.setViewportSize({ width: 3200, height: 900 });
     await emptyDiagram(page);
     const gallery = page
       .getByRole("region", { name: "Cinta de opciones" })

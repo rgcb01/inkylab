@@ -34,6 +34,9 @@
     type OpenDocument,
   } from "./workspaceState.svelte";
   let stopReading: (() => void) | undefined;
+  /** Hubo cambios desde que se abrió: sin ellos se guarda el HTML tal
+      como llegó, sin pasar por el esquema (como antes de ADR-0087). */
+  let edited = false;
   import { activeEditorState } from "./activeEditorState.svelte";
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
   import { PageStart } from "./PageStartExtension";
@@ -222,14 +225,19 @@
       onTransaction: ({ transaction }) => {
         // El HTML se pide al guardar (`currentContent`, ADR-0087), no con
         // cada tecla.
-        if (transaction.docChanged) workspace.markChanged(doc);
+        if (transaction.docChanged) {
+          edited = true;
+          workspace.markChanged(doc);
+        }
         if (workspace.activeId === doc.id) activeEditorState.bumpVersion();
       },
     });
     if (workspace.activeId === doc.id) activeEditorState.setEditor(editor);
     const created = editor;
     stopReading?.();
-    stopReading = registerContentReader(doc.id, () => created.getHTML());
+    stopReading = registerContentReader(doc.id, () =>
+      edited ? created.getHTML() : doc.content,
+    );
     // Nuevo/abierto por el usuario: cursor en la página, sincrónico (si
     // esperara una tarea, las primeras teclas tras Ctrl+N se perderían).
     // `view.focus()` directo: el comando `focus` de Tiptap espera a
@@ -285,7 +293,7 @@
 
   onDestroy(() => {
     // Lo último escrito queda en `content` (por si se vuelve a montar).
-    if (editor && !editor.isDestroyed) doc.content = editor.getHTML();
+    if (edited && editor && !editor.isDestroyed) doc.content = editor.getHTML();
     stopReading?.();
     if (activeEditorState.editor === editor) activeEditorState.setEditor(null);
     editor?.destroy();
