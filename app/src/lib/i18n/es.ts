@@ -188,6 +188,34 @@ export const es = {
     hint: "Alinea en el punto (o la coma) los números de la columna de la selección, como en una tabla de resultados. El renglón de títulos no cambia.",
     unavailable: "Pon el cursor en una celda de una tabla.",
   },
+  pageRef: {
+    insert: "Insertar",
+    number: "El número (Figura 3.2)",
+    page: "El número de página",
+    heading: "Título",
+    title: "Número de la página donde está lo citado; se actualiza solo.",
+    hint: "Escribe el número de la hoja donde está lo citado («ver la página 12»). Se actualiza solo si el texto se mueve.",
+  },
+  tableSort: {
+    group: "Datos",
+    menu: "Ordenar",
+    asc: "De menor a mayor",
+    desc: "De mayor a menor",
+    hint: "Ordena los renglones por la columna de la selección. El renglón de títulos se queda arriba; las celdas vacías van al final.",
+    noTable: "Pon el cursor en una celda de una tabla.",
+    merged: "La tabla tiene celdas combinadas: divídelas para ordenar.",
+    fewRows: "La tabla necesita al menos dos renglones para ordenar.",
+  },
+  textBox: {
+    menu: "Cuadro de texto",
+    insert: "Insertar cuadro de texto",
+    hint: "Un recuadro con texto que flota a un lado y el texto lo rodea. Con párrafos seleccionados, los pone dentro.",
+    unavailable: "Pon el cursor en un párrafo fuera de una tabla, una caja o dos columnas.",
+    notInBox: "Pon el cursor dentro de un cuadro de texto.",
+    width: "Ancho {n} %",
+    remove: "Quitar el cuadro (deja el texto)",
+    sides: { left: "A la izquierda", right: "A la derecha" },
+  },
   listStyle: {
     menu: "Estilo de numeración",
     decimal: "Números",
@@ -560,6 +588,11 @@ export const es = {
   },
 
   columns: {
+    break: "Salto de columna",
+    breakHint:
+      "Lo que sigue empieza la columna derecha (Ctrl+Mayús+Enter). En la columna derecha, pasa a la hoja siguiente.",
+    breakUnavailable: "Pon el cursor en un tramo a dos columnas.",
+    breakMark: "Salto de columna",
     group: "Columnas",
     insert: "Dos columnas",
     section: "Dos columnas",

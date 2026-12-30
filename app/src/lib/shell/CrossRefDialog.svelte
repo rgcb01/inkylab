@@ -5,12 +5,28 @@
   import Select from "$lib/ui/Select.svelte";
   import { crossRefDialog } from "./crossRefDialogState.svelte";
   import { numberingOf, referenceLabel } from "./numbering";
+  import { headingTargets } from "./pageRef";
 
   let open = $state(true);
-  // Figuras, tablas y ecuaciones numeradas, en orden del documento.
+  // Qué se escribe (ADR-0066): el número de lo citado («Figura 3.2») o el
+  // número de la hoja donde está («12»).
+  let insertWhat = $state<"number" | "page">("number");
+  const whatOptions = $derived([
+    { value: "number", label: m.pageRef.number },
+    { value: "page", label: m.pageRef.page },
+  ]);
+  // Figuras, tablas y ecuaciones numeradas, en orden del documento; para
+  // la página, también los títulos.
   const options = $derived.by(() => {
     const editor = crossRefDialog.editor;
     if (!editor) return [];
+    const headings =
+      insertWhat === "page"
+        ? headingTargets(editor.state).map((h) => ({
+            value: h.id,
+            label: `${m.pageRef.heading} ${h.level}: ${h.text}`,
+          }))
+        : [];
     // Sin el alias del bloque de una ecuación por renglones (ADR-0058):
     // se ofrece cada renglón.
     return [...numberingOf(editor.state).entries()]
@@ -21,21 +37,26 @@
           n.kind === "equation"
             ? `${m.numbering.equation} ${referenceLabel(n)}${n.caption ? `: ${n.caption}` : ""}`
             : `${referenceLabel(n)}: ${n.caption}`,
-      }));
+      }))
+      .concat(headings);
   });
   let choice = $state("");
   $effect(() => {
-    if (!choice && options.length) choice = options[0].value;
+    if (!options.some((o) => o.value === choice)) choice = options[0]?.value ?? "";
   });
 </script>
 
 <Dialog bind:open title={m.numbering.dialogTitle} onclose={() => crossRefDialog.close()}>
   <div class="xref-fields">
+    <Select label={m.pageRef.insert} options={whatOptions} bind:value={insertWhat} />
     <Select label={m.numbering.target} {options} bind:value={choice} />
-    <p class="xref-hint">{m.numbering.dialogHint}</p>
+    <p class="xref-hint">{insertWhat === "page" ? m.pageRef.hint : m.numbering.dialogHint}</p>
     <div class="xref-actions">
       <Button onclick={() => crossRefDialog.close()}>{m.common.cancel}</Button>
-      <Button variant="primary" disabled={!choice} onclick={() => crossRefDialog.insert(choice)}
+      <Button
+        variant="primary"
+        disabled={!choice}
+        onclick={() => crossRefDialog.insert(choice, insertWhat === "page")}
         >{m.numbering.insert}</Button
       >
     </div>

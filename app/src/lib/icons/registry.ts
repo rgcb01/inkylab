@@ -118,7 +118,11 @@ import FoldersIcon from "phosphor-svelte/lib/FoldersIcon";
 import FunctionIcon from "phosphor-svelte/lib/FunctionIcon";
 import ListBulletsIcon from "phosphor-svelte/lib/ListBulletsIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
+import ArrowElbowDownRightIcon from "phosphor-svelte/lib/ArrowElbowDownRightIcon";
 import TextAlignRightIcon from "phosphor-svelte/lib/TextAlignRightIcon";
+import SortAscendingIcon from "phosphor-svelte/lib/SortAscendingIcon";
+import TextboxIcon from "phosphor-svelte/lib/TextboxIcon";
+import SortDescendingIcon from "phosphor-svelte/lib/SortDescendingIcon";
 import TreeViewIcon from "phosphor-svelte/lib/TreeViewIcon";
 import RowsIcon from "phosphor-svelte/lib/RowsIcon";
 import EqualsIcon from "phosphor-svelte/lib/EqualsIcon";
@@ -217,6 +221,10 @@ export const iconRegistry = {
   figureGroup: SquaresFourIcon,
   listStyle: ListNumbersIcon,
   decimalAlign: TextAlignRightIcon,
+  columnBreak: ArrowElbowDownRightIcon,
+  sortAsc: SortAscendingIcon,
+  textBox: TextboxIcon,
+  sortDesc: SortDescendingIcon,
   cellShading: PaintBucketIcon,
   pasteStyle: PaintBrushBroadIcon,
   saveStyle: BookmarksSimpleIcon,

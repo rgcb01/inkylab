@@ -6,11 +6,45 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-30): índice de Word con campos, estilos de
+**Última porción (2026-12-30): referencia a página, salto de columna,
+ordenar tabla y cuadro de texto (ADR-0066 a ADR-0069; esquema 41).**
+
+Las cuatro que el usuario aceptó («Dale esas 4»).
+
+- **Referencia a página** (ADR-0066), en `pageRef.ts` y `pageRefIds.ts`:
+  - el diálogo de Referencia cruzada elige «el número» o «el número de
+    página»; `data-xref-page`;
+  - el plugin mide la hoja del destino con `documentIndex.pageOf` y la
+    vuelve a medir cuando cambia la paginación;
+  - Word: `PAGEREF`; LaTeX: `\pageref`.
+- **Salto de columna** (ADR-0067), en `columnBreak.ts`:
+  - `layoutColumns.balance` corta en el salto;
+  - Word: el tramo a dos columnas es ahora una sección continua (antes
+    iba en una columna, con aviso) y el salto va al principio del
+    párrafo siguiente; LaTeX: `\columnbreak`.
+- **Ordenar tabla** (ADR-0068), en `tableSort.ts`: números (coma, −,
+  exponente) o texto con `Intl.Collator`; título arriba, vacías al
+  final; no cambia el archivo.
+- **Cuadro de texto** (ADR-0069), en `textBox.ts`:
+  - `<aside data-text-box>` que flota como figura (ADR-0040);
+  - Word: tabla flotante con borde; LaTeX: `wrapfigure` con `\fbox`.
+
+Verificado:
+- `page-ref.spec.ts` (2), `column-break.spec.ts` (3, repetidas 5 veces),
+  `table-sort.spec.ts` (4), `text-box.spec.ts` (3) y «esquema 41» de
+  `project.spec.ts`;
+- capturas de la hoja; el `.tex` compilado con pdfLaTeX; el `.docx`
+  abierto en LibreOffice (cuadro a la derecha con el texto alrededor,
+  «ver la página 2», columnas con el salto);
+- `cargo test` (265), `svelte-check` y ESLint sin errores;
+- suite completa: en curso al hacer este commit (se anota al terminar).
+
+Pendiente: el cuadro de texto no se puede arrastrar a otra altura (va
+donde está en el texto, como las figuras flotantes).
+
+**Porción anterior (2026-12-30): índice de Word con campos, estilos de
 numeración, «Tabla 3.1 (continuación)» y alinear al punto decimal
 (ADR-0062 a ADR-0065; esquema 40).**
-
-Las cuatro que el usuario aceptó («Dale esos 4»).
 
 - **Índice y referencias de Word con campos** (ADR-0062), en
   `docxExport.ts`:

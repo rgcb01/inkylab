@@ -1,4 +1,5 @@
 import { problemInfos, stars } from "./problems";
+import { hasPageRefs, idPositions, targetNodeId } from "./pageRefIds";
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import type { BoxKind } from "./textbookBox";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -305,9 +306,23 @@ function decorations(state: EditorState, numbers: Map<string, Numbered>): Decora
       }),
     );
   }
-  // Referencias cruzadas: el número vigente de su destino.
+  // Referencias cruzadas: el número vigente de su destino. Una referencia
+  // a página (ADR-0066) vale mientras su destino exista; su número lo pone
+  // pageRef.ts.
+  const ids = hasPageRefs(state.doc) ? idPositions(state.doc) : null;
   state.doc.descendants((node, pos) => {
     if (node.type.name !== "crossRef") return true;
+    if (node.attrs.page) {
+      const exists = !!ids?.has(targetNodeId(String(node.attrs.target ?? "")));
+      decos.push(
+        Decoration.node(pos, pos + node.nodeSize, {
+          class: exists ? "xref-ok" : "xref-broken",
+          style: `--xref-label: ${cssString(exists ? "" : m.numbering.broken)}`,
+          title: exists ? m.pageRef.title : m.numbering.brokenHint,
+        }),
+      );
+      return false;
+    }
     const target = numbers.get(String(node.attrs.target ?? ""));
     decos.push(
       Decoration.node(pos, pos + node.nodeSize, {
@@ -394,7 +409,7 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     crossRef: {
       /** Inserta en el cursor una referencia cruzada al bloque `target`. */
-      insertCrossRef: (target: string) => ReturnType;
+      insertCrossRef: (target: string, page?: boolean) => ReturnType;
     };
   }
 }
@@ -420,6 +435,14 @@ export const CrossRef = Node.create({
           "data-xref": String(attrs.target ?? ""),
         }),
       },
+      // Referencia a página (ADR-0066): el número de la hoja del destino,
+      // no su número de figura o tabla.
+      page: {
+        default: false,
+        parseHTML: (el: HTMLElement) => el.hasAttribute("data-xref-page"),
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs.page ? { "data-xref-page": "" } : {},
+      },
     };
   },
 
@@ -438,9 +461,9 @@ export const CrossRef = Node.create({
   addCommands() {
     return {
       insertCrossRef:
-        (target: string) =>
+        (target: string, page = false) =>
         ({ commands }) =>
-          commands.insertContent({ type: this.name, attrs: { target } }),
+          commands.insertContent({ type: this.name, attrs: { target, page } }),
     };
   },
 });

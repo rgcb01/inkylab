@@ -289,6 +289,23 @@ export function ribbonTabs(): TabSpec[] {
             { command: "insert.horizontalRule", size: "large" },
             { command: "insert.link", size: "large" },
             { command: "insert.codeBlock", size: "large" },
+            // Cuadro de texto (ADR-0069): insertar y, dentro de uno, su
+            // lado, su ancho o quitarlo.
+            {
+              menu: "insert.textBoxMenu",
+              label: m.textBox.menu,
+              icon: "textBox",
+              size: "large",
+              commands: [
+                "insert.textBox",
+                "textBox.side.left",
+                "textBox.side.right",
+                "textBox.width.30",
+                "textBox.width.40",
+                "textBox.width.50",
+                "textBox.remove",
+              ],
+            },
           ],
         },
         {
@@ -491,7 +508,11 @@ export function ribbonTabs(): TabSpec[] {
           id: "columns",
           label: m.columns.group,
           priority: 6,
-          items: [{ command: "layout.columns", size: "large" }],
+          items: [
+            { command: "layout.columns", size: "large" },
+            // Salto de columna (ADR-0067).
+            { command: "layout.columnBreak" },
+          ],
         },
       ],
     },
@@ -733,6 +754,21 @@ export function ribbonTabs(): TabSpec[] {
             },
             // Alinear al punto decimal (ADR-0065).
             { command: "table.decimalAlign" },
+          ],
+        },
+        {
+          // Ordenar (ADR-0068), como «Datos › Ordenar» de Word.
+          id: "table-data",
+          label: m.tableSort.group,
+          priority: 6,
+          items: [
+            {
+              menu: "table.sort",
+              label: m.tableSort.menu,
+              icon: "sortAsc",
+              size: "large",
+              commands: ["table.sort.asc", "table.sort.desc"],
+            },
           ],
         },
         {

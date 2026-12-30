@@ -178,6 +178,34 @@ export const en: Messages = {
     hint: "Aligns the numbers of the selected column on their decimal point (or comma), as in a results table. The header row is not changed.",
     unavailable: "Put the cursor in a table cell.",
   },
+  pageRef: {
+    insert: "Insert",
+    number: "The number (Figure 3.2)",
+    page: "The page number",
+    heading: "Heading",
+    title: "Number of the page the target is on; it updates by itself.",
+    hint: "Writes the number of the page the target is on (“see page 12”). It updates by itself when the text moves.",
+  },
+  tableSort: {
+    group: "Data",
+    menu: "Sort",
+    asc: "Smallest to largest",
+    desc: "Largest to smallest",
+    hint: "Sorts the rows by the selected column. The header row stays on top; empty cells go last.",
+    noTable: "Put the cursor in a table cell.",
+    merged: "The table has merged cells: split them to sort.",
+    fewRows: "The table needs at least two rows to sort.",
+  },
+  textBox: {
+    menu: "Text box",
+    insert: "Insert text box",
+    hint: "A box of text that floats to one side, with the text around it. With paragraphs selected, it puts them inside.",
+    unavailable: "Put the cursor in a paragraph outside a table, a box or two columns.",
+    notInBox: "Put the cursor inside a text box.",
+    width: "Width {n}%",
+    remove: "Remove the box (keep the text)",
+    sides: { left: "On the left", right: "On the right" },
+  },
   listStyle: {
     menu: "Numbering style",
     decimal: "Numbers",
@@ -550,6 +578,11 @@ export const en: Messages = {
   },
 
   columns: {
+    break: "Column break",
+    breakHint:
+      "What follows starts the right column (Ctrl+Shift+Enter). In the right column, it moves to the next page.",
+    breakUnavailable: "Put the cursor in a two-column span.",
+    breakMark: "Column break",
     group: "Columns",
     insert: "Two columns",
     section: "Two columns",

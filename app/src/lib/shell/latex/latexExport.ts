@@ -9,6 +9,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { m, i18n } from "../../i18n/index.svelte";
 import { numberingOf, numbersRows, rowId, type Numbered } from "../numbering";
 import { decimalColumns, decimalParts } from "../decimalAlign";
+import { validBoxWidth, validSide } from "../textBox";
 import { validListStyle, type ListStyle } from "../listStyle";
 import { alignedRows } from "../alignedMath";
 import { citationStyleOf } from "../references";
@@ -38,6 +39,8 @@ export type LatexResult = { bytes: Uint8Array; warnings: string[] };
 type Ctx = {
   view: EditorView;
   numbers: Map<string, Numbered>;
+  /** Destinos de una referencia a página (ADR-0066). */
+  pageTargets: Set<string>;
   files: Record<string, Uint8Array>;
   figures: number;
   hasChapters: boolean;
@@ -76,6 +79,7 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
   const ctx: Ctx = {
     view,
     numbers: numberingOf(state),
+    pageTargets: pageTargetsOf(state.doc),
     files: {},
     figures: 0,
     hasChapters: false,
@@ -486,6 +490,16 @@ export function mathLatex(latex: string): string {
     .replace(/\\mathstrut/g, "");
 }
 
+/** Ids citados por una referencia a página (ADR-0066). */
+function pageTargetsOf(doc: PMNode): Set<string> {
+  const out = new Set<string>();
+  doc.descendants((node) => {
+    if (node.type.name === "crossRef" && node.attrs.page) out.add(String(node.attrs.target ?? ""));
+    return true;
+  });
+  return out;
+}
+
 const label = (prefix: string, id: unknown) =>
   `${prefix}:${String(id ?? "")
     // Renglón de ecuación (ADR-0058): «id#2» → «id-r2».
@@ -599,6 +613,13 @@ function inline(node: PMNode, pos: number, ctx: Ctx): string {
       return `\\marginpar{\\footnotesize\\raggedright ${inlines(node, pos + 1, ctx)}}`;
     case "crossRef": {
       const target = ctx.numbers.get(String(node.attrs.target ?? ""));
+      // Referencia a página (ADR-0066): \pageref a su etiqueta; un título
+      // sin número también la lleva (ver `pageTargets`).
+      if (node.attrs.page) {
+        const id = String(node.attrs.target ?? "");
+        const prefix = target ? PREFIX[target.kind] : "sec";
+        return `\\pageref{${label(prefix, target?.alias ? rowId(id, 1) : id)}}`;
+      }
       if (!target) return "??";
       // El id de una ecuación por renglones apunta a su primer renglón.
       const id = String(node.attrs.target);
@@ -680,7 +701,10 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
       const cmd = ["\\section", "\\subsection", "\\subsubsection"][level - 1];
       // Título numerado (ADR-0054): su etiqueta, para `\ref`.
       const numbered = ctx.numbers.get(String(node.attrs.id ?? ""))?.kind === "section";
-      const tag = numbered ? `\\label{${label("sec", node.attrs.id)}}` : "";
+      const tag =
+        numbered || ctx.pageTargets.has(String(node.attrs.id ?? ""))
+          ? `\\label{${label("sec", node.attrs.id)}}`
+          : "";
       return withComments(`${cmd}{${inlines(node, pos + 1, ctx)}}${tag}`, ctx);
     }
     case "chapterStart": {
@@ -721,6 +745,23 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
     case "pageStart":
       // La pone `documentToLatex` con su formato (ADR-0053).
       return "\\clearpage";
+    // Cuadro de texto (ADR-0069): `wrapfigure` del ancho elegido, con un
+    // recuadro adentro.
+    case "textBox": {
+      ctx.usesWrap = true;
+      const frac = validBoxWidth(node.attrs.width) / 100;
+      const side = validSide(node.attrs.wrap) === "left" ? "l" : "r";
+      return [
+        `\\begin{wrapfigure}{${side}}{${frac.toFixed(2)}\\linewidth}`,
+        `\\fbox{\\begin{minipage}{\\dimexpr\\linewidth-2\\fboxsep-2\\fboxrule\\relax}`,
+        await children(node, pos, ctx),
+        "\\end{minipage}}",
+        "\\end{wrapfigure}",
+      ].join("\n");
+    }
+    // Salto de columna (ADR-0067).
+    case "columnBreak":
+      return "\\columnbreak";
     case "columns":
       return `\\begin{multicols}{2}\n${await children(node, pos, ctx)}\n\\end{multicols}`;
     case "titlePage":

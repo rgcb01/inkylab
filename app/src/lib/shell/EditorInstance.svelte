@@ -52,6 +52,9 @@
   import { FigureGroup } from "./figureGroup";
   import { ListStyleExtension } from "./listStyle";
   import { DecimalAlignExtension } from "./decimalAlign";
+  import { PageRefExtension } from "./pageRef";
+  import { ColumnBreak } from "./columnBreak";
+  import { TextBox } from "./textBox";
   import { SpellCheck } from "./spellcheck/SpellCheckExtension";
   import { Comment } from "./comments";
   import { Deletion, FormatChange, Insertion, TrackChanges } from "./trackChanges";
@@ -144,6 +147,9 @@
         FigureGroup,
         ListStyleExtension,
         DecimalAlignExtension,
+        PageRefExtension,
+        ColumnBreak,
+        TextBox,
         SpellCheck,
         Comment,
         Insertion,

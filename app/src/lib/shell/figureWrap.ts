@@ -16,6 +16,8 @@ export function validWrap(value: unknown): FigureWrap {
 }
 
 export function isFloatingFigure(node: PMNode): boolean {
+  // El cuadro de texto (ADR-0069) siempre flota.
+  if (node.type.name === "textBox") return true;
   return WRAPPABLE_NODES.has(node.type.name) && validWrap(node.attrs.wrap) !== "none";
 }
 

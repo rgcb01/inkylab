@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { activeEditorState } from "./activeEditorState.svelte";
 import { numberingOf } from "./numbering";
+import { headingTargets } from "./pageRef";
 
 /**
  * Diálogo "Referencia cruzada" (ADR-0017): elige una figura, tabla o
@@ -13,7 +14,8 @@ function canInsert(editor: Editor | null): boolean {
   if (!editor || editor.isDestroyed) return false;
   const { selection } = editor.state;
   if (!(selection instanceof TextSelection) || !selection.$from.parent.isTextblock) return false;
-  return numberingOf(editor.state).size > 0;
+  // Con títulos también: se citan por su página (ADR-0066).
+  return numberingOf(editor.state).size > 0 || headingTargets(editor.state).length > 0;
 }
 
 export const crossRefDialog = {
@@ -28,11 +30,11 @@ export const crossRefDialog = {
     const editor = activeEditorState.editor;
     if (canInsert(editor)) target = editor;
   },
-  insert(id: string) {
+  insert(id: string, page = false) {
     const editor = target;
     target = null;
     if (!editor || editor.isDestroyed) return;
-    editor.chain().focus().insertCrossRef(id).run();
+    editor.chain().focus().insertCrossRef(id, page).run();
   },
   close() {
     const editor = target;

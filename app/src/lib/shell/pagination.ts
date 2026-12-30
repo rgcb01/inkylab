@@ -384,7 +384,14 @@ export type LayoutUnit = {
   /** Tramo a dos columnas (ADR-0021): posición y alto natural (sin
       relleno de corte) de cada bloque, y el espacio entre bloques. Con
       esto, `height - currentPad` es el alto de los bloques apilados. */
-  columns?: { childPos: number[]; heights: number[]; gap: number };
+  columns?: {
+    childPos: number[];
+    heights: number[];
+    gap: number;
+    /** Bloques que empiezan la columna derecha (tras un salto de columna,
+        ADR-0067), por su índice. */
+    starts?: number[];
+  };
   /** Alto (px sin zoom) del clon del encabezado YA renderizado justo antes
       de esta unidad (si lo hay esta pasada) — no es el relleno de ESTA
       unidad (no tiene relleno propio, ver el comentario de módulo), es
@@ -675,7 +682,16 @@ function layoutColumns(
   const sum = (a: number, b: number) => outer.slice(a, b).reduce((acc, h) => acc + h, 0);
   // División pareja de los bloques [a, b): dónde empieza la derecha (b si
   // va todo a la izquierda) y el alto de la columna más alta.
+  // Salto de columna (ADR-0067): el bloque que sigue a uno empieza la
+  // columna derecha. Con dos en un tramo, el segundo empieza hoja.
+  const starts = c.starts ?? [];
   const balance = (a: number, b: number) => {
+    const forced = starts.filter((s) => s > a && s < b);
+    if (forced.length > 1) return { m: b, h: Infinity };
+    if (forced.length === 1) {
+      const m = forced[0];
+      return { m, h: Math.max(sum(a, m), sum(m, b)) };
+    }
     let best = { m: b, h: sum(a, b) };
     for (let m = b - 1; m > a; m--) {
       const left = sum(a, m);
@@ -1463,10 +1479,14 @@ function measureWith(
       const node = view.state.doc.nodeAt(u.pos);
       const childPos: number[] = [];
       const heights: number[] = [];
-      node?.forEach((_child, offset) => {
+      const starts: number[] = [];
+      let afterBreak = false;
+      node?.forEach((child, offset) => {
         const p = u.pos + 1 + offset;
         const ce = view.nodeDOM(p);
         if (!(ce instanceof HTMLElement)) return;
+        if (afterBreak) starts.push(childPos.length);
+        afterBreak = child.type.name === "columnBreak";
         childPos.push(p);
         heights.push(ce.getBoundingClientRect().height / sc.scale - (pads.get(padKey(p)) ?? 0));
       });
@@ -1481,7 +1501,7 @@ function measureWith(
           currentPad: r.height / sc.scale - stacked,
           forced: u.forced,
           sec: u.sec,
-          columns: { childPos, heights, gap },
+          columns: { childPos, heights, gap, ...(starts.length ? { starts } : {}) },
         });
         continue;
       }

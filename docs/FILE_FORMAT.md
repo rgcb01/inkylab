@@ -26,7 +26,23 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 40, ADR-0063 y ADR-0065)
+### Esquema actual (versión 41, ADR-0066, ADR-0067 y ADR-0069)
+
+- Referencia a página: la referencia cruzada (`<span data-xref>`) lleva
+  `data-xref-page` (vacío; cuenta que esté). Ausente: el número del
+  destino, como antes.
+- Salto de columna: `<div data-column-break>` dentro de
+  `<div data-columns>`.
+- Cuadro de texto: `<aside data-text-box data-ink-wrap="left|right"
+  data-width="30|40|50">` con bloques adentro (párrafos, listas,
+  ecuaciones, títulos).
+
+Una versión anterior mostraría el número del destino en vez de la
+página, no conocería el salto de columna y dejaría el texto del cuadro
+como párrafos normales. «Ordenar tabla» (ADR-0068) no cambia el
+archivo. Probado en `project.spec.ts` («esquema 41»).
+
+### Esquema 40 (ADR-0063 y ADR-0065)
 
 - Estilo de numeración de una lista: `data-list-style` en `<ol>`, uno de
   `decimalParen` (1)), `lowerAlpha` (a)), `lowerRoman` (i)), `upperAlpha`
@@ -38,7 +54,7 @@ exporta la biblioteca todavía. No cambia el esquema del documento.
 Una versión anterior pondría «1.» en esas listas y alinearía esas celdas
 a la izquierda; el texto no se pierde. El índice con campos de Word
 (ADR-0062) y «Tabla 3.1 (continuación)» (ADR-0064) solo cambian la hoja
-y la exportación. Probado en `project.spec.ts` («esquema 40»).
+y la exportación.
 
 ### Esquema 39 (ADR-0058 y ADR-0060)
 

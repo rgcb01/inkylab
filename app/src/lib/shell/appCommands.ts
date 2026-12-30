@@ -1,4 +1,15 @@
 import { setNumberAttrs } from "./numbering";
+import { canBreakColumn } from "./columnBreak";
+import {
+  TEXT_BOX_SIDES,
+  TEXT_BOX_WIDTHS,
+  removeTextBoxTr,
+  setTextBoxAttr,
+  textBoxAt,
+  validBoxWidth,
+  validSide,
+} from "./textBox";
+import { sortBlocker, sortTableTr } from "./tableSort";
 import { columnDecimalAligned, toggleDecimalColumnTr } from "./decimalAlign";
 import { LIST_STYLES, LIST_STYLE_SAMPLE, inProblemList, orderedListAt } from "./listStyle";
 import { figureGroupAt, groupableFigures } from "./figureGroup";
@@ -60,7 +71,7 @@ import {
 import { FONT_FAMILIES, FONT_SIZES, TEXT_COLORS, HIGHLIGHT_COLORS } from "./TextFormatExtension";
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { IconName } from "../icons";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { insertPortableImage } from "./PortableImageExtension";
 import { crossRefDialog } from "./crossRefDialogState.svelte";
 import { citationDialog } from "./citationDialogState.svelte";
@@ -496,6 +507,92 @@ export function registerAppCommands() {
     checked: () => activeEditorState.editor?.isActive("bulletList") ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleBulletList().run(),
   });
+
+  // Cuadro de texto (ADR-0069): insertar, lado, ancho y quitar.
+  commandRegistry.register({
+    id: "insert.textBox",
+    label: () => m.textBox.insert,
+    description: () => m.textBox.hint,
+    icon: "textBox",
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertTextBox();
+    },
+    disabledReason: () => m.textBox.unavailable,
+    execute: () => {
+      activeEditorState.editor?.chain().focus().insertTextBox().run();
+    },
+  });
+  const inTextBox = () => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return editor ? textBoxAt(editor.state) : null;
+  };
+  const applyTextBox = (make: (state: EditorState) => Transaction | null) => {
+    const editor = activeEditorState.editor;
+    if (!editor) return;
+    const tr = make(editor.state);
+    if (tr) editor.view.dispatch(tr);
+    editor.view.focus();
+    requestRelayout(editor.view);
+  };
+  for (const side of TEXT_BOX_SIDES) {
+    commandRegistry.register({
+      id: `textBox.side.${side}`,
+      label: () => m.textBox.sides[side],
+      icon: side === "left" ? "wrapLeft" : "wrapRight",
+      isEnabled: () => !!inTextBox(),
+      disabledReason: () => m.textBox.notInBox,
+      checked: () => validSide(inTextBox()?.node.attrs.wrap) === side && !!inTextBox(),
+      execute: () => applyTextBox((s) => setTextBoxAttr(s, { wrap: side })),
+    });
+  }
+  for (const width of TEXT_BOX_WIDTHS) {
+    commandRegistry.register({
+      id: `textBox.width.${width}`,
+      label: () => m.textBox.width.replace("{n}", String(width)),
+      icon: "textBox",
+      isEnabled: () => !!inTextBox(),
+      disabledReason: () => m.textBox.notInBox,
+      checked: () => !!inTextBox() && validBoxWidth(inTextBox()?.node.attrs.width) === width,
+      execute: () => applyTextBox((s) => setTextBoxAttr(s, { width })),
+    });
+  }
+  commandRegistry.register({
+    id: "textBox.remove",
+    label: () => m.textBox.remove,
+    icon: "delete",
+    isEnabled: () => !!inTextBox(),
+    disabledReason: () => m.textBox.notInBox,
+    execute: () => applyTextBox(removeTextBoxTr),
+  });
+
+  // Ordenar la tabla por la columna de la selección (ADR-0068).
+  for (const direction of ["asc", "desc"] as const) {
+    commandRegistry.register({
+      id: `table.sort.${direction}`,
+      label: () => m.tableSort[direction],
+      description: () => m.tableSort.hint,
+      icon: direction === "asc" ? "sortAsc" : "sortDesc",
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && sortBlocker(editor.state) === null;
+      },
+      disabledReason: () => {
+        const editor = activeEditorState.editor;
+        const why = editor ? sortBlocker(editor.state) : "noTable";
+        return m.tableSort[why ?? "noTable"];
+      },
+      execute: () => {
+        const editor = activeEditorState.editor;
+        if (!editor) return;
+        const tr = sortTableTr(editor.state, direction);
+        if (tr) editor.view.dispatch(tr.scrollIntoView());
+        editor.view.focus();
+      },
+    });
+  }
 
   // Alinear al punto decimal (ADR-0065): la columna de la selección.
   commandRegistry.register({
@@ -2502,6 +2599,27 @@ function registerRibbonRefinementCommands() {
     disabledReason: () => m.columns.unavailable,
     execute: () => {
       activeEditorState.editor?.chain().focus().insertColumns().run();
+    },
+  });
+  // Salto de columna (ADR-0067), Ctrl+Mayús+Enter como en Word.
+  commandRegistry.register({
+    id: "layout.columnBreak",
+    label: () => m.columns.break,
+    description: () => m.columns.breakHint,
+    icon: "columnBreak",
+    shortcut: "Ctrl+Shift+Enter",
+    isEnabled: () => {
+      void activeEditorState.version;
+      const editor = activeEditorState.editor;
+      return !!editor && canBreakColumn(editor.state);
+    },
+    disabledReason: () => m.columns.breakUnavailable,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      syncSelectionFromDOM(editor.view);
+      editor.view.focus();
+      editor.commands.setColumnBreak();
     },
   });
   commandRegistry.register({

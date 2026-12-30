@@ -4,6 +4,11 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Referencia a página (ADR-0066, esquema 41): en el diálogo de Referencia cruzada, «Insertar: el número de página» escribe «ver la página 12», que sigue al destino si se mueve. También a títulos. Word: campo `PAGEREF`; LaTeX: `\pageref`.
+- Salto de columna (ADR-0067, esquema 41): Disposición › Columnas › «Salto de columna» o Ctrl+Mayús+Enter, dentro de dos columnas. Lo que sigue empieza arriba en la columna derecha. Word: salto de columna; LaTeX: `\columnbreak`.
+- Corregido: los tramos a dos columnas llegaban a Word en una columna. Ahora son secciones continuas a dos columnas.
+- Ordenar tabla (ADR-0068): Herramientas de tabla › Datos › Ordenar, ascendente o descendente, por la columna del cursor. Números (con coma decimal, −, exponente) o texto; el título se queda arriba; las vacías al final. Un paso de deshacer.
+- Cuadro de texto (ADR-0069, esquema 41): Insertar › Texto › Cuadro de texto. Un recuadro que flota a un lado, con el texto alrededor, de 30, 40 o 50 % del ancho. Word: tabla flotante con borde; LaTeX: `wrapfigure` con `\fbox`.
 - Índice y referencias de Word con campos (ADR-0062): el índice general es una tabla de contenido de Word («Actualizar tabla» funciona), con vínculo y número de hoja en cada renglón; los índices de figuras y tablas y las referencias cruzadas son vínculos a marcadores. Las hojas ya vienen escritas al abrir.
 - Estilos de numeración (ADR-0063, esquema 40): Inicio › Párrafo › Numeración: 1., 1), a), i), A., I. Las listas anidadas siguen 1. › a. › i., como Word. Word y LaTeX (`enumitem`).
 - «Tabla 3.1 (continuación)» (ADR-0064): una tabla numerada que cruza de hoja lo dice arriba de los títulos repetidos. LaTeX: `longtable`.

@@ -554,6 +554,30 @@
     width: min(var(--diagram-width, 100%), 100%);
     padding-left: 0;
   }
+  /* Cuadro de texto (ADR-0069): flota a un lado con el texto alrededor,
+     del ancho elegido; borde fino y aire adentro, como en Word. */
+  .editor-slot :global(.tiptap aside.text-box) {
+    box-sizing: border-box;
+    width: var(--text-box-width, 40%);
+    border: 1px solid var(--document-text);
+    padding: 2mm 3mm;
+  }
+  .editor-slot :global(.tiptap aside.text-box[data-ink-wrap="left"]) {
+    float: left;
+    clear: left;
+    margin: 0.25em 5mm 0.5em 0;
+  }
+  .editor-slot :global(.tiptap aside.text-box[data-ink-wrap="right"]) {
+    float: right;
+    clear: right;
+    margin: 0.25em 0 0.5em 5mm;
+  }
+  .editor-slot :global(.tiptap aside.text-box > :first-child) {
+    margin-top: 0;
+  }
+  .editor-slot :global(.tiptap aside.text-box > :last-child) {
+    margin-bottom: 0;
+  }
   /* Corte de una figura flotante: espaciador en el flujo (pagination.ts). */
   .editor-slot :global(.tiptap .page-float-spacer) {
     display: block;
@@ -1151,6 +1175,11 @@
     margin-top: var(--col-mt, 0px) !important;
     margin-bottom: calc(var(--col-gap) + var(--col-extra, 0px)) !important;
   }
+  /* Salto de columna (ADR-0067): con la letra del texto, así su espacio
+     de abajo (0.5em) es el que la paginación supone para cada bloque. */
+  .editor-slot :global(.tiptap .two-columns > .column-break) {
+    font-size: inherit;
+  }
   .editor-slot :global(.tiptap .two-columns > .col-right) {
     margin-left: calc(50% + 4mm);
   }
@@ -1438,6 +1467,10 @@
   /* Referencia cruzada: el número vigente de lo citado. */
   .editor-slot :global(.xref::before) {
     content: var(--xref-label);
+  }
+  /* Referencia a página (ADR-0066): el número de la hoja, medido. */
+  .editor-slot :global(.xref[data-xref-page].xref-ok::before) {
+    content: var(--xref-page, "…");
   }
   .editor-slot :global(.xref) {
     color: var(--document-accent);

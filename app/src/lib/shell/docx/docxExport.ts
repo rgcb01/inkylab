@@ -40,6 +40,7 @@ import {
   MultiplePagesType,
   Paragraph,
   SectionType,
+  ColumnBreak,
   SimpleField,
   TableAnchorType,
   TableBorders,
@@ -71,6 +72,7 @@ import { alignedRows } from "../alignedMath";
 import { documentChapters } from "../ChapterStartExtension";
 import { citationLabels } from "../references";
 import { decimalColumns, decimalParts } from "../decimalAlign";
+import { validBoxWidth, validSide } from "../textBox";
 import { LIST_STYLES, LIST_STYLE_PARTS, validListStyle } from "../listStyle";
 import { indexEntries, pageOf, sheetLabels, type IndexKind } from "../documentIndex";
 import { m } from "$lib/i18n/index.svelte";
@@ -139,6 +141,8 @@ type Ctx = {
   /** El bloque en curso abre su propia sección de Word (ADR-0053): el
       salto lo pone la sección, no el párrafo. */
   startsSection: boolean;
+  /** Salto de columna pendiente para el párrafo siguiente (ADR-0067). */
+  columnBreakNext: boolean;
   /** Títulos numerados con la numeración de Word (ADR-0059): la lista
       multinivel de los capítulos y la de los apéndices, o null (sin
       títulos numerados, o un caso que Word no puede contar igual). */
@@ -163,6 +167,13 @@ export function bookmarkName(id: string): string {
 
 /** El contenido de un párrafo dentro del marcador de su destino, que
     anota su hoja. Sin id, igual. */
+/** Toma el salto de columna pendiente, si hay (ADR-0067). */
+function takeColumnBreak(ctx: Ctx): boolean {
+  const pending = ctx.columnBreakNext;
+  ctx.columnBreakNext = false;
+  return pending;
+}
+
 function marked(id: unknown, pos: number, ctx: Ctx, children: ParagraphChild[]): ParagraphChild[] {
   if (!id || !children.length) return children;
   const name = bookmarkName(String(id));
@@ -240,6 +251,7 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     warnings: new Set(),
     chaptersOnRight: doc.headerFooter.chaptersOnRight,
     startsSection: false,
+    columnBreakNext: false,
     sectionLists: null,
     inAppendix: false,
     bookmarkPages: new Map(),
@@ -291,6 +303,8 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     children: Block[];
     format: PageFormat;
     type?: (typeof SectionType)[keyof typeof SectionType];
+    /** Tramo a dos columnas (ADR-0067): sección continua de dos. */
+    columns?: number;
   };
   const parts: Part[] = [{ children: [], format: docFormat }];
   const children: { node: PMNode; pos: number }[] = [];
@@ -326,9 +340,33 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
       parts.push(next);
       ctx.startsSection = true;
     }
+    // Dos columnas de primer nivel (ADR-0067): una sección continua a dos
+    // columnas, y otra continua para lo que sigue, a una. Word equilibra
+    // las columnas al final de la sección, como la hoja.
+    if (node.type.name === "columns") {
+      const here = parts.at(-1)!;
+      const twoCols: Part = {
+        children: [],
+        format: here.format,
+        type: SectionType.CONTINUOUS,
+        columns: 2,
+      };
+      if (here.children.length) parts.push(twoCols);
+      // Sección recién abierta (hoja nueva, capítulo): conserva su salto.
+      else here.columns = 2;
+      const kids: { node: PMNode; pos: number }[] = [];
+      node.forEach((child, offset) => kids.push({ node: child, pos: pos + 1 + offset }));
+      for (const k of kids) parts.at(-1)!.children.push(...(await block(k.node, k.pos, ctx)));
+      parts.push({ children: [], format: here.format, type: SectionType.CONTINUOUS });
+      ctx.startsSection = false;
+      continue;
+    }
     parts.at(-1)!.children.push(...(await block(node, pos, ctx)));
     ctx.startsSection = false;
   }
+  // Una sección sin nada (tras un tramo a dos columnas al final) lleva un
+  // párrafo vacío, que Word pide.
+  for (const part of parts) if (!part.children.length) part.children.push(new Paragraph(""));
   if (!parts[0].children.length) parts[0].children.push(new Paragraph(""));
 
   const commentList: ICommentOptions[] = [...comments.values()].map((c) => ({
@@ -553,7 +591,7 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     ...(doc.hyphenation ? { hyphenation: { autoHyphenation: true } } : {}),
     // Márgenes simétricos (ADR-0039): el izquierdo es el interior.
     ...(hf.twoSided ? { multiplePages: { type: MultiplePagesType.MIRROR_MARGINS } } : {}),
-    sections: parts.map(({ children, format, type }, k) => {
+    sections: parts.map(({ children, format, type, columns }, k) => {
       const portrait = sheetSizeMm(format.pageSize);
       const marginMm = MARGIN_PRESETS[format.margins].mm;
       return {
@@ -575,6 +613,7 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
               }
             : {}),
           ...(k > 0 && type ? { type } : {}),
+          ...(columns ? { column: { count: columns, space: Math.round(8 * TWIP_PER_MM) } } : {}),
           page: {
             // Primer número (ADR-0043). Word no numera el principio en
             // romanos aparte: el número cuenta desde la primera hoja.
@@ -746,6 +785,9 @@ async function blockBody(
               }
             : {}),
           children: [
+            // Salto de columna justo antes (ADR-0067): al principio de este
+            // párrafo, como lo pone Word.
+            ...(takeColumnBreak(ctx) ? [new ColumnBreak()] : []),
             ...(opts.problem
               ? [
                   new TextRun({ text: opts.problem.number, bold: true, color: "1C2427" }),
@@ -926,11 +968,26 @@ async function blockBody(
       return out;
     }
     case "columns":
-      // Word necesita una sección para columnas: aquí el texto va en una.
+      // Dentro de una caja o una lista Word no puede abrir una sección de
+      // columnas: el texto va en una (el tramo de primer nivel sí es una
+      // sección a dos columnas, ver `parts`).
       ctx.warnings.add("columns");
       return inner();
+    // Salto de columna (ADR-0067): el de Word. Va al principio del
+    // párrafo que sigue: en un párrafo propio, su renglón vacío pasaría a
+    // la otra columna y la bajaría un renglón.
+    case "columnBreak":
+      if (ctx.view.state.doc.nodeAt(pos + node.nodeSize)?.type.name === "paragraph") {
+        ctx.columnBreakNext = true;
+        return [];
+      }
+      return [new Paragraph({ children: [new ColumnBreak()] })];
     case "textbookBox":
       return [await boxTable(node, pos, ctx, await inner())];
+    // Cuadro de texto (ADR-0069): una tabla flotante de una celda con
+    // borde, como las figuras flotantes (ADR-0040); el texto la rodea.
+    case "textBox":
+      return [textBoxTable(node, await inner(), ctx)];
     case "table":
       return tableBlock(node, pos, ctx);
     case "mathBlock": {
@@ -991,6 +1048,46 @@ async function blockBody(
       return lines.map((line) => new Paragraph({ children: [new TextRun(line)] }));
     }
   }
+}
+
+/** Cuadro de texto (ADR-0069): tabla flotante de una celda, con borde
+    fino y aire adentro, del ancho elegido; 5 mm hacia el texto. */
+function textBoxTable(node: PMNode, blocks: Block[], ctx: Ctx): Table {
+  const side = validSide(node.attrs.wrap);
+  const widthTw = Math.round((ctx.textWidthPx * 15 * validBoxWidth(node.attrs.width)) / 100);
+  const gap = Math.round(5 * TWIP_PER_MM);
+  const line = { style: BorderStyle.SINGLE, size: 6, color: "1C2427" };
+  const pad = Math.round(2 * TWIP_PER_MM);
+  return new Table({
+    width: { size: widthTw, type: WidthType.DXA },
+    columnWidths: [widthTw],
+    float: {
+      horizontalAnchor: TableAnchorType.MARGIN,
+      relativeHorizontalPosition:
+        side === "left" ? RelativeHorizontalPosition.LEFT : RelativeHorizontalPosition.RIGHT,
+      verticalAnchor: TableAnchorType.TEXT,
+      absoluteVerticalPosition: 0,
+      ...(side === "left" ? { rightFromText: gap } : { leftFromText: gap }),
+      bottomFromText: Math.round(2 * TWIP_PER_MM),
+    },
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: widthTw, type: WidthType.DXA },
+            borders: { top: line, bottom: line, left: line, right: line },
+            margins: {
+              top: pad,
+              bottom: pad,
+              left: Math.round(pad * 1.5),
+              right: Math.round(pad * 1.5),
+            },
+            children: (blocks.length ? blocks : [new Paragraph("")]) as (Paragraph | Table)[],
+          }),
+        ],
+      }),
+    ],
+  });
 }
 
 /** Figura con el texto alrededor (ADR-0040): imagen y pie en una tabla
@@ -1637,6 +1734,12 @@ function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
       // Vínculo al marcador de su destino (ADR-0062): un clic lleva a él.
       const id = String(node.attrs.target ?? "");
       const target = ctx.numbers.get(id);
+      // Referencia a página (ADR-0066): el campo PAGEREF de Word, con la
+      // hoja de la app ya escrita (opción `pageNumbers`).
+      if (node.attrs.page) {
+        const name = bookmarkName(target?.alias ? rowId(id, 1) : id);
+        return [new PageReference(name, { hyperlink: true })];
+      }
       if (!target) return [new TextRun({ text: "??", ...style })];
       return [
         new InternalHyperlink({

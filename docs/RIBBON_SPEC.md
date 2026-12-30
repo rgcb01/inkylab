@@ -87,7 +87,7 @@ español).
 | | Edición (5) | Seleccionar todo |
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
 | | Tablas (9) | Tabla |
-| | Texto (6) | Línea horizontal, Hipervínculo, Código (bloque de código en Python; el lenguaje y «Sin colores» van en el Inspector, ADR-0047) |
+| | Texto (6) | Línea horizontal, Hipervínculo, Código (bloque de código en Python; el lenguaje y «Sin colores» van en el Inspector, ADR-0047), Cuadro de texto (menú: insertar, a la izquierda / a la derecha, ancho 30/40/50 %, quitar el cuadro; ADR-0069) |
 | | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Recortar (modo con barras en los lados, marcado mientras dura) y Quitar recorte (ADR-0041), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha; vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo); Subfiguras (ADR-0060): Agrupar en subfiguras (las figuras seguidas de la selección, o la seleccionada y las que la siguen, hasta cuatro), Separar subfiguras. El pie de cada subfigura y el del conjunto se editan en el Inspector |
 | | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema, Nota, Advertencia, Objetivos, Resumen (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026, ADR-0042). Letra capitular (menú: Ninguna, En 2 renglones, En 3 renglones; solo en un párrafo; va aquí y no en Texto para que Ecuación conserve su «E», ADR-0052) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
@@ -95,13 +95,13 @@ español).
 | Disposición (D) | Configurar página (10) | Tamaño (A4, Carta), Márgenes (Estrecho, Normal, Ancho), Orientación (Vertical, Horizontal): desplegables con el actual marcado. Imprenta (ADR-0039): Páginas pares e impares, medianil (Sin, 5, 10, 15 mm), Capítulos en página impar, Pares e impares diferentes, Encabezado con el capítulo. Guiones (ADR-0048): Sin guiones, Guiones automáticos. Marca de agua (ADR-0050): Sin marca de agua, BORRADOR, CONFIDENCIAL, MUESTRA, Personalizada… (lleva al campo del Inspector). Números de renglón (ADR-0051): Ninguno, Reiniciar en cada página, Continuos |
 | | Saltos (8) | Salto de página, Página nueva, Capítulo nuevo, Apéndice nuevo (con letra: A, B, C…; ADR-0024) |
 | | Libro (7) | Portada (al principio, sola en su hoja y sin encabezado ni pie; una por documento; ADR-0024) |
-| | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; sigue en la hoja siguiente si no cabe; ADR-0020, ADR-0021) |
+| | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; sigue en la hoja siguiente si no cabe; ADR-0020, ADR-0021), Salto de columna (Ctrl+Mayús+Enter, solo dentro de dos columnas; ADR-0067) |
 | Referencias (R) | Índices (9) | Índices (menú: Contenido, Índice de figuras, Índice de tablas, Índice alfabético; ADR-0019, ADR-0023) · Marcar entrada (pone lo seleccionado en el índice alfabético; ADR-0023) |
 | | Problemas (8) | Respuesta (en el problema del cursor; se edita en el Inspector), Respuestas (bloque «Respuestas a problemas seleccionados»; uno por documento; ADR-0024) |
 | | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector, con formato y ecuaciones; ADR-0020, ADR-0021) · Nota al margen (ancla en el texto, texto en el Inspector; en el margen exterior de la hoja; ADR-0044) · Notas al final (bloque «Notas» del capítulo; uno por capítulo; ADR-0022) |
 | | Glosario (9) | Nomenclatura, Glosario (listas que se escriben en la hoja; una de cada una; se ordenan desde el Inspector; ADR-0023) |
 | | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020) |
-| | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; también títulos con «Títulos numerados»; ADR-0017), Títulos numerados (alterna 1.1, 1.1.1 por capítulo; ADR-0054) |
+| | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; también títulos con «Títulos numerados»; ADR-0017; «Insertar: el número de página» da «ver la página 12», que se actualiza sola, ADR-0066), Títulos numerados (alterna 1.1, 1.1.1 por capítulo; ADR-0054) |
 | Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque, Ecuación alineada (varios renglones alineados en «=»; ADR-0056), Cantidad con unidad (convierte lo seleccionado, como «9.81 m/s^2», o inserta una vacía; valor y unidad en el Inspector, ADR-0046) |
 | | Estructuras (9) | Fracción, Superíndice, Subíndice, Raíz, Raíz n-ésima, Paréntesis, Valor absoluto, Casos |
 | | Cálculo infinitesimal (8) | Derivada, Derivada parcial, Integral, Integral definida, doble, de contorno, Límite, Sumatoria, Productoria |
@@ -116,6 +116,7 @@ español).
 | | Apariencia (5) | Tema claro/oscuro |
 | **Tabla** (T, contextual) | Filas y columnas (10) | Insertar fila arriba/debajo, columna izquierda/derecha |
 | | Combinar (9) | Combinar celdas, Dividir celda |
+| | Datos (6) | Ordenar (menú: Ascendente, Descendente, por la columna del cursor; el título se queda arriba; ADR-0068) |
 | | Estilo (7) | Estilo de tabla (Con renglones, Cuadrícula, De libro), Sombreado (Sin sombreado, Gris, Azul, Ámbar, Verde) (ADR-0055), Alinear al punto decimal (alterna la columna; ADR-0065) |
 | | Eliminar (8) | Desplegable: fila, columna, tabla |
 | **Ecuación** (E, contextual) | Presentación (10) | En línea, En bloque (alternan; convierten la ecuación actual) |
