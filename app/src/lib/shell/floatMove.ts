@@ -11,7 +11,10 @@ import {
 import type { EditorView } from "@tiptap/pm/view";
 import { closeHistory } from "@tiptap/pm/history";
 import { m } from "$lib/i18n/index.svelte";
-import { isFloatingFigure } from "./figureWrap";
+import { isFloatingFigure as isSideFloat, pagePlacement } from "./figureWrap";
+
+/** Se mueve con su manija: a un lado o arriba / abajo de la página. */
+const isFloatingFigure = (node: PMNode) => isSideFloat(node) || pagePlacement(node) !== null;
 
 /**
  * Mover una figura flotante o un cuadro de texto (ADR-0073): una figura

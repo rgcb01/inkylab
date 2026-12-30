@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 42;
+pub const FILE_SCHEMA_VERSION: u32 = 43;
 
 pub mod circuit;
 pub mod contract;
@@ -131,7 +131,10 @@ mod tests {
         // 41 → 42 (ADR-0071, ADR-0072): un hipervínculo puede llevar
         // `#id` (un lugar del documento) y una figura de diagrama el
         // relleno `hatch` (rayado de material).
-        assert_eq!(FILE_SCHEMA_VERSION, 42);
+        // 42 → 43 (ADR-0074): `data-ink-wrap` admite `top` y `bottom`
+        // (figura arriba o abajo de la página); un lector viejo los toma
+        // como «en línea».
+        assert_eq!(FILE_SCHEMA_VERSION, 43);
     }
 
     #[test]

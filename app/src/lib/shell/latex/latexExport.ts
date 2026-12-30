@@ -1116,7 +1116,7 @@ async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string>
   const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
   // Texto alrededor (ADR-0040): `wrapfigure`, del ancho de la figura.
   const wrap = validWrap(node.attrs.wrap);
-  if (wrap !== "none") {
+  if (wrap === "left" || wrap === "right") {
     ctx.usesWrap = true;
     return [
       `\\begin{wrapfigure}{${wrap === "left" ? "l" : "r"}}{${round(widthFrac * 100) / 100}\\linewidth}`,
@@ -1127,8 +1127,11 @@ async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string>
       "\\end{wrapfigure}",
     ].join("\n");
   }
+  // Arriba o abajo de la página (ADR-0074): `[t]` o `[b]`; si no, donde
+  // LaTeX vea mejor.
+  const where = wrap === "top" ? "t" : wrap === "bottom" ? "b" : "htbp";
   return [
-    "\\begin{figure}[htbp]",
+    `\\begin{figure}[${where}]`,
     "\\centering",
     `\\includegraphics[width=${round(widthFrac * 100) / 100}\\linewidth]{${file}}`,
     ...(caption ? [`\\caption{${escapeText(caption)}}`] : []),

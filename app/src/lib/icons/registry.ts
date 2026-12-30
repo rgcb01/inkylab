@@ -242,6 +242,7 @@ export const iconRegistry = {
   layerUp: ArrowUpIcon,
   moveUp: ArrowUpIcon,
   moveDown: ArrowDownIcon,
+  twoPages: BookOpenTextIcon,
   layerDown: ArrowDownIcon,
   crossRef: BookmarkSimpleIcon,
   exampleBox: ChalkboardTeacherIcon,

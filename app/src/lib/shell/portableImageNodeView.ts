@@ -14,7 +14,7 @@ import {
   type ImageCrop,
 } from "./portableImage";
 import { IMAGE_CROP_EVENT, imageCrop } from "./imageCrop.svelte";
-import { validWrap } from "./figureWrap";
+import { isSideWrap, validWrap } from "./figureWrap";
 import { requestRelayout } from "./pagination";
 
 const corners = ["nw", "ne", "sw", "se"] as const;
@@ -83,7 +83,8 @@ export function createPortableImageNodeView({
     | undefined;
   let cropping = false;
 
-  const floating = () => validWrap(node.attrs.wrap) !== "none";
+  // Arriba o abajo de la página (ADR-0074) va a todo el ancho, como en línea.
+  const floating = () => isSideWrap(validWrap(node.attrs.wrap));
   // En línea, el marco mide un % de la columna y va centrado. Flotante
   // (ADR-0040), la figura entera mide ese % y el marco la llena.
   const paint = (width: string) => {

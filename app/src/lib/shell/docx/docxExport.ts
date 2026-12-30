@@ -47,6 +47,7 @@ import {
   TableLayoutType,
   VerticalAlignTable,
   RelativeHorizontalPosition,
+  RelativeVerticalPosition,
   ShadingType,
   TabStopType,
   LineNumberRestartFormat,
@@ -1094,12 +1095,45 @@ function textBoxTable(node: PMNode, blocks: Block[], ctx: Ctx): Table {
 /** Figura con el texto alrededor (ADR-0040): imagen y pie en una tabla
     flotante de una celda, sin bordes, a la izquierda o a la derecha del
     margen, con 5 mm de aire hacia el texto. En línea, tal cual. */
-function wrapFigure(node: PMNode, blocks: Block[], widthPx: number): Block[] {
+function wrapFigure(node: PMNode, blocks: Block[], widthPx: number, textWidthPx: number): Block[] {
   const wrap = validWrap(node.attrs.wrap);
   if (wrap === "none" || !blocks.length) return blocks;
-  const widthTw = Math.round(widthPx * 15);
   const gap = Math.round(5 * TWIP_PER_MM);
   const none = { style: BorderStyle.NONE, size: 0, color: "auto" };
+  if (wrap === "top" || wrap === "bottom") {
+    // Arriba o abajo de la página (ADR-0074): la tabla flotante mide el
+    // ancho del texto (nada corre a su lado) y se ancla al margen de
+    // arriba o de abajo de su página.
+    const fullTw = Math.round(textWidthPx * 15);
+    return [
+      new Table({
+        width: { size: fullTw, type: WidthType.DXA },
+        columnWidths: [fullTw],
+        borders: TableBorders.NONE,
+        float: {
+          horizontalAnchor: TableAnchorType.MARGIN,
+          relativeHorizontalPosition: RelativeHorizontalPosition.CENTER,
+          verticalAnchor: TableAnchorType.MARGIN,
+          relativeVerticalPosition:
+            wrap === "top" ? RelativeVerticalPosition.TOP : RelativeVerticalPosition.BOTTOM,
+          ...(wrap === "top" ? { bottomFromText: gap } : { topFromText: gap }),
+        },
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: fullTw, type: WidthType.DXA },
+                borders: { top: none, bottom: none, left: none, right: none },
+                margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                children: blocks as (Paragraph | Table)[],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ];
+  }
+  const widthTw = Math.round(widthPx * 15);
   return [
     new Table({
       width: { size: widthTw, type: WidthType.DXA },
@@ -1504,7 +1538,7 @@ async function imageBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]>
   }
   const caption = captionParagraph(node, pos, ctx);
   if (caption) out.push(caption);
-  return wrapFigure(node, out, shownWidth);
+  return wrapFigure(node, out, shownWidth, ctx.textWidthPx);
 }
 
 /** Diagrama, circuito, cuerpo libre o gráfica: el dibujo de la hoja como
@@ -1547,7 +1581,7 @@ async function drawingBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[
   } else ctx.warnings.add("drawing");
   const caption = captionParagraph(node, pos, ctx);
   if (caption) out.push(caption);
-  return wrapFigure(node, out, shownWidth);
+  return wrapFigure(node, out, shownWidth, ctx.textWidthPx);
 }
 
 // ─── Texto ────────────────────────────────────────────────────────────────

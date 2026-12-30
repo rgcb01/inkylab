@@ -78,6 +78,10 @@ export function authorYear(text: string): { surnames: string[]; year: string } {
     const first = head.split(/[,.(]/)[0].trim().slice(0, 40);
     if (first) surnames.push(first);
   }
+  // «Carnot, S., Clapeyron, É. et al.»: más autores que los escritos (una
+  // referencia importada de BibTeX con «and others», ADR-0076).
+  if (/\bet al\b/.test(head))
+    while (surnames.length && surnames.length < 3) surnames.push("et al.");
   return { surnames, year: yearMatch?.[1] ?? "" };
 }
 

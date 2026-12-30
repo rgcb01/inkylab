@@ -1,5 +1,6 @@
 import { setNumberAttrs } from "./numbering";
 import { canBreakColumn } from "./columnBreak";
+import { canStepSection, stepSectionTr } from "./sectionMove";
 import { canStepFloat, stepFloatTr } from "./floatMove";
 import { TEXT_SYMBOLS } from "./textSymbols";
 import { autocorrectPref } from "./autocorrect.svelte";
@@ -132,6 +133,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { readText as readClipboardText } from "@tauri-apps/plugin-clipboard-manager";
 import { readRichClipboard } from "./clipboardFormatting";
 import { notices, describeError } from "./notices.svelte";
+import { spreadView } from "./spreadView.svelte";
+import { formatEntry, importBibTr, parseBibtex } from "./bibtex";
+import { pickBibFile } from "./bibFile";
 
 /**
  * Comandos reales de la aplicación — primer uso real del contrato de
@@ -406,6 +410,21 @@ export function registerAppCommands() {
     isEnabled: () => !!workspace.active,
     disabledReason: noDocReason,
     execute: () => toggleFitWidth(),
+  });
+
+  // Vista de dos páginas (ADR-0077): el libro abierto, de lectura.
+  commandRegistry.register({
+    id: "view.twoPages",
+    label: () => m.spread.command,
+    description: () => m.spread.description,
+    icon: "twoPages",
+    checked: () => spreadView.open,
+    isEnabled: () => !!workspace.active,
+    disabledReason: noDocReason,
+    execute: () => {
+      if (spreadView.open) spreadView.close();
+      else spreadView.show((workspace.active?.currentPage ?? 1) - 1);
+    },
   });
 
   commandRegistry.register({
@@ -2616,6 +2635,35 @@ function registerRibbonRefinementCommands() {
       activeEditorState.editor?.chain().focus().insertBibliography().run();
     },
   });
+  // Importar BibTeX (ADR-0076): un .bib a la bibliografía.
+  commandRegistry.register({
+    id: "references.importBib",
+    label: () => m.references.importBib,
+    description: () => m.references.importBibHint,
+    icon: "bibliography",
+    isEnabled: () => !!activeEditorState.editor,
+    disabledReason: () => m.common.noDocument,
+    execute: async () => {
+      let text: string | null;
+      try {
+        text = await pickBibFile();
+      } catch (e) {
+        notices.reportError(m.references.bibFailed(describeError(e)));
+        return;
+      }
+      const editor = activeEditorState.editor;
+      if (text === null || !editor) return;
+      const entries = parseBibtex(text).map((e) => formatEntry(e, m.references.bibWords));
+      const { tr, added, skipped } = importBibTr(editor.state, entries);
+      if (!tr) {
+        notices.reportInfo(m.references.bibNothing);
+        return;
+      }
+      editor.view.dispatch(tr);
+      editor.view.focus();
+      notices.reportInfo(m.references.bibImported(added, skipped));
+    },
+  });
   commandRegistry.register({
     id: "insert.citation",
     label: () => m.references.cite,
@@ -2725,7 +2773,15 @@ function registerRibbonRefinementCommands() {
       id: `figure.wrap.${wrap}`,
       label: () => m.figureWrap.options[wrap],
       description: () => m.figureWrap.description,
-      icon: wrap === "none" ? "image" : wrap === "left" ? "wrapLeft" : "wrapRight",
+      icon: (
+        {
+          none: "image",
+          left: "wrapLeft",
+          right: "wrapRight",
+          top: "alignTop",
+          bottom: "alignBottom",
+        } satisfies Record<FigureWrap, IconName>
+      )[wrap],
       isEnabled: () => !!wrapTarget(),
       disabledReason: () => m.figureWrap.needsFigure,
       checked: () => wrapTarget()?.wrap === wrap,
@@ -2735,6 +2791,30 @@ function registerRibbonRefinementCommands() {
         target.set(wrap);
         const view = activeEditorState.editor?.view;
         if (view) requestRelayout(view);
+      },
+    });
+  }
+
+  // Mover una sección entera (ADR-0075): con el cursor en su título.
+  for (const dir of [-1, 1] as const) {
+    commandRegistry.register({
+      id: dir < 0 ? "section.moveUp" : "section.moveDown",
+      label: () => (dir < 0 ? m.sectionMove.up : m.sectionMove.down),
+      description: () => m.sectionMove.hint,
+      icon: dir < 0 ? "moveUp" : "moveDown",
+      shortcut: dir < 0 ? "Alt+Shift+↑" : "Alt+Shift+↓",
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && canStepSection(editor.state, dir);
+      },
+      disabledReason: () => m.sectionMove.unavailable,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        if (!editor) return;
+        const tr = stepSectionTr(editor.state, dir);
+        if (tr) editor.view.dispatch(tr);
+        editor.view.focus();
       },
     });
   }

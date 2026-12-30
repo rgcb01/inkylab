@@ -167,9 +167,11 @@ export const en: Messages = {
       none: "In line with text",
       left: "Figure on the left",
       right: "Figure on the right",
+      top: "Top of the page",
+      bottom: "Bottom of the page",
     },
     description:
-      "The figure (image or diagram) floats to one side and the text runs beside it, as in a book",
+      "The figure (image or diagram) floats to one side and the text runs beside it, or goes at the top or bottom of its page, as in a book",
     needsFigure: "Select an image or a diagram",
   },
 
@@ -275,6 +277,27 @@ export const en: Messages = {
     none: "The document has no headings or numbered figures, tables or equations yet.",
     follow: "Ctrl+click to go",
     broken: "This link's place no longer exists",
+  },
+  spread: {
+    group: "Views",
+    command: "Two pages",
+    description:
+      "The open book: pages two at a time, even on the left and odd on the right, as they print. It is for reading; Esc or a click on a page goes back to the sheet.",
+    region: "Two-page view",
+    roledescription: "open book",
+    pages: (a: string, b: string, total: number) => `Pages ${a} and ${b} of ${total}`,
+    page: (a: string, total: number) => `Page ${a} of ${total}`,
+    previous: "Previous",
+    next: "Next",
+    close: "Back to the sheet",
+    goTo: (page: string) => `Go to page ${page}`,
+    hint: "← → or Page Up / Page Down to turn pages; Esc or a click on a page to write there.",
+  },
+  sectionMove: {
+    up: "Move section up",
+    down: "Move section down",
+    hint: "Moves the heading and everything under it (subheadings, figures, tables) before the previous or after the next section of the same level.",
+    unavailable: "Put the cursor in a heading that has a sibling section on that side.",
   },
   floatMove: {
     handle: "Move",
@@ -625,6 +648,29 @@ export const en: Messages = {
   },
 
   references: {
+    importBib: "Import BibTeX…",
+    importBibHint:
+      "Adds the references of a .bib file (from Zotero, Mendeley, JabRef or Google Scholar) to the bibliography, written as in a book. References already there are not repeated.",
+    bibImported: (added: number, skipped: number) =>
+      `Added ${added} reference${added === 1 ? "" : "s"} to the bibliography${skipped ? ` (${skipped} already there)` : ""}.`,
+    bibNothing: "The file has no new references.",
+    bibFailed: (why: string) => `Could not import the bibliography: ${why}`,
+    bibWords: {
+      and: "and",
+      edition: (n: string) => {
+        if (!/^\d+$/.test(n)) return `${n} ed.`;
+        const k = Number(n);
+        const suffix =
+          k % 100 >= 11 && k % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][k % 10] ?? "th");
+        return `${n}${suffix} ed.`;
+      },
+      pages: (p: string) => `pp. ${p}`,
+      volume: "vol.",
+      in: "In",
+      thesis: { phd: "Doctoral dissertation", master: "Master's thesis" },
+      report: "Technical report",
+      noDate: "n.d.",
+    },
     sortBib: "Sort alphabetically",
     sortBibHint: "By surnames and year. Citations follow their reference.",
     style: "Citation style",
@@ -1752,6 +1798,7 @@ export const en: Messages = {
     chaptersEmpty: "No chapters yet. 'New chapter' (Insert) starts the first one.",
     outline: "Outline",
     emptyHeading: "(empty heading)",
+    outlineMoveHint: "Drag a heading to move its whole section, or press Alt+Shift+↑/↓ on it.",
     outlineEmpty: "No headings yet. Headings (Heading 1–3) appear here as an outline.",
     openDocuments: "Open documents",
     noDocuments: 'No open documents. Use "New document" to start.',

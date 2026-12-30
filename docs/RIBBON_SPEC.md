@@ -89,7 +89,7 @@ español).
 | | Tablas (9) | Tabla |
 | | Texto (6) | Línea horizontal, Hipervínculo, Código (bloque de código en Python; el lenguaje y «Sin colores» van en el Inspector, ADR-0047), Cuadro de texto (menú: insertar, a la izquierda / a la derecha, ancho 30/40/50 %, subir o bajar un bloque, quitar el cuadro; ADR-0069) |
 | | Símbolos (5) | Símbolo (panel de 48 fichas: °, ±, ×, µ, Ω, relaciones, flechas, griegas; se inserta como texto; ADR-0070) |
-| | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Recortar (modo con barras en los lados, marcado mientras dura) y Quitar recorte (ADR-0041), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha, Subir un bloque, Bajar un bloque (Alt+Mayús+↑/↓; ADR-0073); vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo); Subfiguras (ADR-0060): Agrupar en subfiguras (las figuras seguidas de la selección, o la seleccionada y las que la siguen, hasta cuatro), Separar subfiguras. El pie de cada subfigura y el del conjunto se editan en el Inspector |
+| | Imágenes (1, solo menú) | Insertar imagen local, Ancho de imagen (25–100 %), Recortar (modo con barras en los lados, marcado mientras dura) y Quitar recorte (ADR-0041), Texto alrededor (ADR-0040): En línea con el texto, Figura a la izquierda, Figura a la derecha, Arriba de la página, Abajo de la página (ADR-0074), Subir un bloque, Bajar un bloque (Alt+Mayús+↑/↓; ADR-0073); vale para la imagen seleccionada o el diagrama activo (la pestaña Diagrama no tiene lugar: está en el Inspector, en el lienzo); Subfiguras (ADR-0060): Agrupar en subfiguras (las figuras seguidas de la selección, o la seleccionada y las que la siguen, hasta cuatro), Separar subfiguras. El pie de cada subfigura y el del conjunto se editan en el Inspector |
 | | Libro (5, después de Contenido científico) | Caja (menú): Ejemplo, Problemas, Definición, Teorema, Nota, Advertencia, Objetivos, Resumen (cajas de libro; deshabilitado dentro de otra caja; ADR-0018, ADR-0026, ADR-0042). Letra capitular (menú: Ninguna, En 2 renglones, En 3 renglones; solo en un párrafo; va aquí y no en Texto para que Ecuación conserve su «E», ADR-0052) |
 | | Contenido científico (10) | Ecuación, Ecuación en bloque, Cálculo, Gráfica, Diagrama, Circuito |
 | | Encabezado y pie (5) | Encabezado, Pie de página (abren y enfocan su campo en el inspector), Número de página (desplegable: 4 posiciones con la actual marcada, Principio en romanos (ADR-0022), Empezar la numeración en… (ADR-0043: abre y enfoca «Empezar en» en el inspector), Quitar) |
@@ -101,7 +101,7 @@ español).
 | | Problemas (8) | Respuesta (en el problema del cursor; se edita en el Inspector), Respuestas (bloque «Respuestas a problemas seleccionados»; uno por documento; ADR-0024) |
 | | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector, con formato y ecuaciones; ADR-0020, ADR-0021) · Nota al margen (ancla en el texto, texto en el Inspector; en el margen exterior de la hoja; ADR-0044) · Notas al final (bloque «Notas» del capítulo; uno por capítulo; ADR-0022) |
 | | Glosario (9) | Nomenclatura, Glosario (listas que se escriben en la hoja; una de cada una; se ordenan desde el Inspector; ADR-0023) |
-| | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020) |
+| | Citas y bibliografía (10) | Cita (diálogo con las referencias escritas), Bibliografía (una por documento; ADR-0020), Importar BibTeX… (agrega las entradas de un `.bib`; ADR-0076) |
 | | Referencias cruzadas (8) | Referencia cruzada (diálogo con lo numerado; también títulos con «Títulos numerados»; ADR-0017; «Insertar: el número de página» da «ver la página 12», que se actualiza sola, ADR-0066), Títulos numerados (alterna 1.1, 1.1.1 por capítulo; ADR-0054) |
 | Matemáticas (M) | Ecuación (10) | Ecuación, Ecuación en bloque, Ecuación alineada (varios renglones alineados en «=»; ADR-0056), Cantidad con unidad (convierte lo seleccionado, como «9.81 m/s^2», o inserta una vacía; valor y unidad en el Inspector, ADR-0046) |
 | | Estructuras (9) | Fracción, Superíndice, Subíndice, Raíz, Raíz n-ésima, Paréntesis, Valor absoluto, Casos |
@@ -113,6 +113,7 @@ español).
 | | Comentarios (9) | Nuevo comentario (Ctrl+Alt+M), Anterior, Siguiente, Eliminar comentario (ADR-0027) |
 | | Control de cambios (8) | Control de cambios (alterna, Ctrl+Mayús+E), Mostrar (Con marcas, Final, Original; ADR-0032), Aceptar, Rechazar, Aceptar todos, Rechazar todos, Cambio anterior, Cambio siguiente (ADR-0031) |
 | Vista (V) | Paneles (10) | Panel de navegación, Inspector (alternan) |
+| | Vistas (9) | Dos páginas (pliego a la medida de la ventana, marcado mientras está abierto; ADR-0077) |
 | | Zoom (8) | Acercar, Alejar, 100 %, Ajustar al ancho |
 | | Apariencia (5) | Tema claro/oscuro |
 | **Tabla** (T, contextual) | Filas y columnas (10) | Insertar fila arriba/debajo, columna izquierda/derecha |

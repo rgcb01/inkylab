@@ -6,7 +6,45 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-30): símbolos y autocorrección, vínculos
+**Última porción (2026-12-30): figura arriba o abajo de la página,
+reordenar secciones, importar BibTeX y vista de dos páginas (ADR-0074 a
+ADR-0077; esquema 43).**
+
+Las cuatro que el usuario aceptó («Dale las 4»).
+
+- **Figura arriba / abajo de la página** (ADR-0074): `data-ink-wrap`
+  `top`/`bottom` (`figureWrap.ts`). En `pagination.ts` la figura es una
+  unidad fuera del flujo (`place`): reserva el principio o el final del
+  área de texto de su hoja (`topReserve`/`bottomReserve`); una de arriba
+  que llega con la hoja empezada se asigna y se reparte otra vez
+  (`topAssign`). El corte lleva `place {top, print}` y la decoración
+  pone `--page-place-top` / `--page-place-print-top`; la figura es
+  `position: absolute`. Word: tabla flotante anclada al margen; LaTeX:
+  `figure[t]`/`[b]`.
+- **Reordenar secciones** (ADR-0075): `sectionMove.ts`; arrastrar en el
+  Esquema (`NavigationPane.svelte`) y Alt+Mayús+↑/↓.
+- **Importar BibTeX** (ADR-0076): `bibtex.ts` (lector y formato),
+  `bibFile.ts` (abrir el archivo); autor-año con «et al.» en
+  `references.ts`.
+- **Vista de dos páginas** (ADR-0077): `spreadView.svelte.ts`,
+  `SpreadView.svelte` (copias inertes de la hoja, con las ecuaciones de
+  MathLive copiadas desde su shadow DOM).
+
+Verificado:
+- `figure-place.spec.ts` (3), `section-move.spec.ts` (2),
+  `bibtex.spec.ts` (1), `two-pages.spec.ts` (2), «esquema 43» en
+  `project.spec.ts`;
+- revisión visual: hoja, PDF impreso, `.docx` en LibreOffice y `.tex`
+  compilado con la figura arriba y abajo; pliego 2–3 con ecuaciones y
+  sin regla; Esquema con la línea de arrastre;
+- `cargo test`, `svelte-check` y ESLint sin errores;
+- suite completa: ver abajo.
+
+Pendiente: figura «en página aparte» (`[p]`); mover capítulos enteros
+desde el Esquema; exportar la clave BibTeX a LaTeX; editar en la vista
+de dos páginas.
+
+**Porción anterior (2026-12-30): símbolos y autocorrección, vínculos
 internos, estilos de libro en diagramas y mover figuras flotantes
 (ADR-0070 a ADR-0073; esquema 42).**
 

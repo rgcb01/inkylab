@@ -26,7 +26,18 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 42, ADR-0071 y ADR-0072)
+### Esquema actual (versión 43, ADR-0074)
+
+- Figura arriba o abajo de la página: `data-ink-wrap="top"` o
+  `"bottom"` en `figure[data-ink-figure]` y en el diagrama
+  (`div[data-diagram]`), además de `left` y `right` (ADR-0040).
+
+Una versión anterior deja la figura en línea. Reordenar secciones
+(ADR-0075), importar BibTeX (ADR-0076) y la vista de dos páginas
+(ADR-0077) no cambian el archivo. Probado en `project.spec.ts`
+(«esquema 43»).
+
+### Esquema 42 (ADR-0071 y ADR-0072)
 
 - Vínculo a un lugar del documento: `<a href="#id">`, con el id de un
   título, una figura, una tabla o una ecuación.

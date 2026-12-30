@@ -1,7 +1,7 @@
 import { documentChapters } from "./ChapterStartExtension";
 import { m } from "$lib/i18n/index.svelte";
 import { dispatchQuietly } from "./quietDispatch";
-import { isFloatingFigure } from "./figureWrap";
+import { isFloatingFigure, pagePlacement } from "./figureWrap";
 import { footnoteList } from "./footnote";
 import { marginNoteList } from "./marginNote";
 import { Extension } from "@tiptap/core";
@@ -296,7 +296,14 @@ export type PageBreak = {
   /** El encabezado repetido lleva «Tabla 3.1 (continuación)» arriba
       (ADR-0064). */
   tableContinued?: boolean;
+  /** Figura arriba o abajo de la página (ADR-0074): no es un corte; dónde
+      se dibuja (px sin zoom desde el borde de arriba de la hoja 1, en
+      pantalla y al imprimir, donde las hojas van sin separación). */
+  place?: { top: number; print: number };
 };
+
+/** Aire entre una figura arriba o abajo de la página y el texto (5 mm). */
+export const PLACE_GAP_PX = (5 * 96) / 25.4;
 
 /** Alto del renglón «Tabla 3.1 (continuación)» (ADR-0064), en px de la
     hoja: la paginación lo cuenta y el CSS lo usa. */
@@ -414,6 +421,9 @@ export type LayoutUnit = {
   /** Figura flotante (ADR-0040): su corte es un espaciador antes de ella,
       que baja también el texto de al lado. */
   float?: boolean;
+  /** Figura arriba o abajo de la página (ADR-0074): fuera del flujo (va
+      en posición absoluta); `height` es su alto. */
+  place?: "top" | "bottom";
 };
 
 export type PageLayout = { breaks: PageBreak[]; pageCount: number; sheets: SheetBox[] };
@@ -444,9 +454,21 @@ export function computePageLayout(
   chaptersOnRight = false,
 ): PageLayout {
   const early = new Set<number>();
-  let result = layoutOnce(units, sections, gapPx, footnoteSepPx, early, chaptersOnRight);
+  // Figuras arriba de la página (ADR-0074) que llegan cuando su hoja ya
+  // tiene texto: se les reserva el principio de esa hoja y se reparte otra
+  // vez desde el principio. Una vez asignada, la hoja no cambia (así no
+  // oscila aunque su ancla pase a la siguiente).
+  const topAssign = new Map<number, number>();
+  const run = () =>
+    layoutOnce(units, sections, gapPx, footnoteSepPx, early, chaptersOnRight, topAssign);
+  let result = run();
   // Cada vuelta adelanta al menos un corte; el tope es de seguridad.
   for (let pass = 0; pass < 50; pass++) {
+    if (result.wantTop.length) {
+      for (const [i, p] of result.wantTop) topAssign.set(i, p);
+      result = run();
+      continue;
+    }
     const fix: number[] = [];
     for (let k = 1; k < units.length; k++) {
       if (!result.overflowStart[k] || !units[k - 1].keepWithNext) continue;
@@ -465,7 +487,7 @@ export function computePageLayout(
     if (!fix.length) break;
     // De a uno, el primero: adelantarlo mueve todo lo que sigue.
     early.add(fix[0]);
-    result = layoutOnce(units, sections, gapPx, footnoteSepPx, early, chaptersOnRight);
+    result = run();
   }
   return { breaks: result.breaks, pageCount: result.pageCount, sheets: result.sheets };
 }
@@ -479,7 +501,13 @@ function layoutOnce(
   footnoteSepPx: number,
   early: Set<number>,
   chaptersOnRight = false,
-): PageLayout & { pageOf: number[]; overflowStart: boolean[]; firstOnPage: boolean[] } {
+  topAssign: ReadonlyMap<number, number> = new Map(),
+): PageLayout & {
+  pageOf: number[];
+  overflowStart: boolean[];
+  firstOnPage: boolean[];
+  wantTop: [number, number][];
+} {
   const pageOf: number[] = [];
   const overflowStart: boolean[] = [];
   const firstOnPage: boolean[] = [];
@@ -499,6 +527,17 @@ function layoutOnce(
     };
   };
   const nextTop = (p: number) => sheets[p].top + sheets[p].heightPx + gapPx;
+  // Figuras arriba / abajo de la página (ADR-0074): lo que ocupan en cada
+  // hoja, y las que esperan hoja (abajo, si en la suya ya no cabían).
+  const topReserve: number[] = [];
+  const bottomReserve: number[] = [];
+  const figures: { index: number; page: number; where: "top" | "bottom" }[] = [];
+  let pendingBottom: number[] = [];
+  const wantTop: [number, number][] = [];
+  for (const [i, p] of topAssign) {
+    topReserve[p] = (topReserve[p] ?? 0) + units[i].height + PLACE_GAP_PX;
+    figures.push({ index: i, page: p, where: "top" });
+  }
   const push = (sec: number) => {
     const prev = sheets[sheets.length - 1];
     sheets.push(
@@ -506,8 +545,14 @@ function layoutOnce(
         ? box(sec, nextTop(sheets.length - 1), prev.heightsBefore + prev.heightPx)
         : box(sec, 0, 0),
     );
+    const p = sheets.length - 1;
+    for (const i of pendingBottom) {
+      bottomReserve[p] = (bottomReserve[p] ?? 0) + units[i].height + PLACE_GAP_PX;
+      figures.push({ index: i, page: p, where: "bottom" });
+    }
+    pendingBottom = [];
   };
-  const contentTop = (p: number) => sheets[p].top + sheets[p].marginPx;
+  const contentTop = (p: number) => sheets[p].top + sheets[p].marginPx + (topReserve[p] ?? 0);
   // Alto de notas al pie ya asignado a cada hoja: se le resta al área de
   // texto (con la raya), más el de la unidad que se está colocando.
   const noteHeight: number[] = [];
@@ -517,7 +562,8 @@ function layoutOnce(
       sheets[p].top +
       sheets[p].heightPx -
       sheets[p].marginPx -
-      (notes > 0 ? notes + footnoteSepPx : 0)
+      (notes > 0 ? notes + footnoteSepPx : 0) -
+      (bottomReserve[p] ?? 0)
     );
   };
 
@@ -536,6 +582,27 @@ function layoutOnce(
   const heightByPos = new Map<number, number>();
 
   for (const [index, u] of units.entries()) {
+    if (u.place) {
+      // Fuera del flujo: no mueve nada; reserva su lugar en una hoja.
+      pageOf[index] = page;
+      firstOnPage[index] = false;
+      const need = u.height + PLACE_GAP_PX;
+      if (u.place === "top") {
+        if (topAssign.has(index)) continue;
+        if (placed === 0) {
+          // La hoja sigue vacía: su principio está libre.
+          topReserve[page] = (topReserve[page] ?? 0) + need;
+          figures.push({ index, page, where: "top" });
+        } else wantTop.push([index, page]);
+        continue;
+      }
+      const used = Math.max(lastBottom, contentTop(page));
+      if (placed === 0 || used + need <= contentBottom(page) + EPS) {
+        bottomReserve[page] = (bottomReserve[page] ?? 0) + need;
+        figures.push({ index, page, where: "bottom" });
+      } else pendingBottom.push(index);
+      continue;
+    }
     const sec = u.sec ?? 0;
     const widgetPad = u.widgetPad ?? 0;
     const top = u.top - removed + added - widgetPad;
@@ -659,7 +726,50 @@ function layoutOnce(
     last++
   )
     push(sheets[last].sec);
-  return { breaks, pageCount: sheets.length, sheets, pageOf, overflowStart, firstOnPage };
+  // Una figura de abajo que no cupo en la última hoja: una hoja más.
+  if (pendingBottom.length) push(sheets[sheets.length - 1].sec);
+  // Dónde va cada figura arriba / abajo de su hoja, en el orden del
+  // documento: las de arriba desde el margen, las de abajo hasta las notas.
+  const printTops: number[] = [];
+  sheets.forEach((s, i) => {
+    printTops[i] = i === 0 ? 0 : printTops[i - 1] + Math.ceil(sheets[i - 1].heightPx);
+  });
+  const nextAt = new Map<string, number>();
+  for (const f of [...figures].sort((a, z) => a.index - z.index)) {
+    const s = sheets[f.page];
+    if (!s) continue;
+    const key = `${f.page}:${f.where}`;
+    let y = nextAt.get(key);
+    if (y === undefined) {
+      if (f.where === "top") y = s.top + s.marginPx;
+      else {
+        const notes = noteHeight[f.page] ?? 0;
+        y =
+          s.top +
+          s.heightPx -
+          s.marginPx -
+          (notes > 0 ? notes + footnoteSepPx : 0) -
+          (bottomReserve[f.page] ?? 0) +
+          PLACE_GAP_PX;
+      }
+    }
+    nextAt.set(key, y + units[f.index].height + PLACE_GAP_PX);
+    breaks.push({
+      pos: units[f.index].pos,
+      pad: 0,
+      startsPage: false,
+      place: { top: y, print: printTops[f.page] + (y - s.top) },
+    });
+  }
+  return {
+    breaks,
+    pageCount: sheets.length,
+    sheets,
+    pageOf,
+    overflowStart,
+    firstOnPage,
+    wantTop,
+  };
 }
 
 /**
@@ -745,7 +855,9 @@ function sameBreaks(a: PageBreak[], b: PageBreak[]): boolean {
         x.startsPage === b[i].startsPage &&
         !!x.blank === !!b[i].blank &&
         !!x.float === !!b[i].float &&
-        Math.abs(x.pad - b[i].pad) < EPS,
+        Math.abs(x.pad - b[i].pad) < EPS &&
+        Math.abs((x.place?.top ?? 0) - (b[i].place?.top ?? 0)) < EPS &&
+        Math.abs((x.place?.print ?? 0) - (b[i].place?.print ?? 0)) < EPS,
     )
   );
 }
@@ -832,6 +944,14 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
     // un párrafo (sin `line`, o índice 0) es una unidad normal: el párrafo
     // entero pasa a la hoja siguiente, igual que un párrafo corto.
     if (b.line && b.line.index > 0) continue;
+    if (b.place) {
+      // Figura arriba o abajo de la página (ADR-0074): su lugar en la hoja.
+      at(b.pos).style.push(
+        `--page-place-top: ${b.place.top.toFixed(2)}px`,
+        `--page-place-print-top: ${b.place.print.toFixed(2)}px`,
+      );
+      continue;
+    }
     if (b.col) {
       const e = at(b.pos);
       if (b.col.right) e.cls.push("col-right");
@@ -990,6 +1110,8 @@ type Structure = {
     chapter?: boolean;
     /** Figura con el texto alrededor (ADR-0040). */
     float?: boolean;
+    /** Figura arriba o abajo de la página (ADR-0074). */
+    place?: "top" | "bottom";
   }[];
   /** Índice del capítulo de cada sección (en orden del documento), o
       `null` antes del primero (ADR-0039). */
@@ -1099,6 +1221,12 @@ function collectStructure(state: EditorState): Structure {
         });
         forceNext = false;
       });
+      return;
+    }
+    const place = pagePlacement(node);
+    if (place) {
+      // Fuera del flujo (ADR-0074): no toma el salto pendiente.
+      units.push({ pos: offset, forced: false, sec, paragraph: false, place });
       return;
     }
     units.push({
@@ -1531,6 +1659,18 @@ function measureWith(
           sec: u.sec,
         });
       }
+      continue;
+    }
+    if (u.place) {
+      units.push({
+        pos: u.pos,
+        top: (r.top - sc.rect.top) / sc.scale,
+        height: r.height / sc.scale,
+        currentPad: 0,
+        forced: false,
+        sec: u.sec,
+        place: u.place,
+      });
       continue;
     }
     let height = r.height;

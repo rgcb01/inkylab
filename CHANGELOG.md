@@ -4,6 +4,10 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Figura arriba o abajo de la página (ADR-0074, esquema 43): «Texto alrededor» › «Arriba de la página» / «Abajo de la página», para imágenes y diagramas. La paginación le reserva el principio o el final del área de texto de la hoja de su ancla, a todo el ancho; igual al imprimir. Word: tabla flotante anclada al margen; LaTeX: `figure[t]` / `[b]`.
+- Reordenar secciones (ADR-0075): en Navegación › Esquema, arrastrar un título mueve su sección con sus subsecciones; Alt+Mayús+↑/↓ la cambia con su hermana (también en la hoja y en la paleta de comandos). Un paso de deshacer.
+- Importar BibTeX (ADR-0076): Referencias › Citas › «Importar BibTeX…» agrega las entradas de un `.bib` a la bibliografía, con formato de autor, cursivas, acentos de LaTeX y DOI; no repite las que ya están. Autor-año con «et al.».
+- Vista de dos páginas (ADR-0077): Vista › Vistas › «Dos páginas» muestra el pliego (par a la izquierda, impar a la derecha, la 1 sola) a la medida de la ventana; ←/→ cambian de pliego, clic en una página o Esc regresa a la hoja.
 - Símbolos en el texto (ADR-0070): Insertar › Símbolos › Símbolo, un panel con °, ±, ×, µ, Ω, relaciones, flechas y letras griegas, que se insertan como texto con el formato del cursor. LaTeX: cada uno con su comando.
 - Autocorrección (ADR-0070): `->` →, `<=>` ⇔, `+-` ±, `<=` ≤, `!=` ≠, `(c)` ©, `...` … y otras al escribir; Ctrl+Z justo después regresa lo escrito; no actúa en código; se apaga en Revisar.
 - Corregido: las flechas, relaciones y letras griegas del texto se veían con otra fuente, más chicas. La fuente del documento cae en STIX Two Math.

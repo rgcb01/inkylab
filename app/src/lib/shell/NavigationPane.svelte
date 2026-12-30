@@ -11,7 +11,8 @@
   import { listComments, selectComment, type CommentInfo } from "./comments";
   import RecentList from "./RecentList.svelte";
   import { getRecentFiles, clearRecentFiles, onRecentFilesChange } from "./recentFiles";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
+  import { headingIndexAt, moveSectionTr, sectionSpan, stepTarget } from "./sectionMove";
 
   const nodes = $derived<TreeNodeData[]>([
     {
@@ -66,6 +67,82 @@
     editor.view.dom
       .querySelectorAll("h1, h2, h3")
       [outline.indexOf(entry)]?.scrollIntoView({ block: "start", behavior: "auto" });
+  }
+
+  // Reordenar secciones (ADR-0075): solo los títulos de primer nivel del
+  // documento (no los de dentro de una caja) se arrastran.
+  const movable = (entry: OutlineEntry) => {
+    const editor = activeEditorState.editor;
+    return !!editor && headingIndexAt(editor.state.doc, entry.pos) !== null;
+  };
+  let outlineList = $state<HTMLUListElement>();
+  let dragging = $state<number | null>(null);
+  /** Dónde caería: antes de la entrada `index` del esquema, o después de
+      su sección (`after`). */
+  let dropAt = $state<{ index: number; after: boolean } | null>(null);
+
+  function moveSection(fromPos: number, target: { pos: number; after: boolean } | number) {
+    const editor = activeEditorState.editor;
+    if (!editor) return false;
+    const { doc } = editor.state;
+    const index = headingIndexAt(doc, fromPos);
+    if (index === null) return false;
+    let to: number | null;
+    if (typeof target === "number") to = target;
+    else {
+      const t = headingIndexAt(doc, target.pos);
+      to = t === null ? null : target.after ? (sectionSpan(doc, t)?.[1] ?? null) : t;
+    }
+    if (to === null) return false;
+    const tr = moveSectionTr(editor.state, index, to);
+    if (!tr) return false;
+    editor.view.dispatch(tr);
+    return true;
+  }
+
+  function onDragStart(e: DragEvent, entry: OutlineEntry) {
+    if (!movable(entry) || !e.dataTransfer) return;
+    dragging = entry.pos;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", entry.text);
+  }
+  function onDragOver(e: DragEvent, index: number) {
+    if (dragging === null || !movable(outline[index])) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    dropAt = { index, after: e.clientY > r.top + r.height / 2 };
+  }
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    if (dragging !== null && dropAt) {
+      const entry = outline[dropAt.index];
+      moveSection(dragging, { pos: entry.pos, after: dropAt.after });
+    }
+    dragging = null;
+    dropAt = null;
+  }
+  function onDragEnd() {
+    dragging = null;
+    dropAt = null;
+  }
+
+  /** Alt+Mayús+↑/↓ sobre un título del esquema: sube o baja su sección
+      entre sus hermanas; el foco sigue en el mismo título. */
+  async function onOutlineKey(e: KeyboardEvent, entry: OutlineEntry) {
+    if (!e.altKey || !e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    const editor = activeEditorState.editor;
+    if (!editor) return;
+    e.preventDefault();
+    const index = headingIndexAt(editor.state.doc, entry.pos);
+    if (index === null) return;
+    const to = stepTarget(editor.state.doc, index, e.key === "ArrowUp" ? -1 : 1);
+    if (to === null || !moveSection(entry.pos, to)) return;
+    const head = editor.state.selection.$from.before(1);
+    await tick();
+    outlineList
+      ?.querySelector<HTMLButtonElement>(`button[data-pos="${head}"]`)
+      ?.focus({ preventScroll: true });
   }
 
   // Capítulos reales del documento activo (ADR-0008): marcas leídas del
@@ -145,20 +222,32 @@
 
     <InspectorSection title={m.nav.outline} bind:open={openOutline}>
       {#if outline.length > 0}
-        <ul class="outline-list">
-          {#each outline as entry (entry.pos)}
-            <li>
+        <ul class="outline-list" bind:this={outlineList} aria-describedby="outline-move-hint">
+          {#each outline as entry, i (entry.pos)}
+            <li
+              class:drop-before={dropAt?.index === i && !dropAt.after}
+              class:drop-after={dropAt?.index === i && dropAt.after}
+            >
               <button
                 type="button"
                 class="outline-item level-{entry.level}"
                 class:current={entry.pos === currentHeadingPos}
+                class:dragging={dragging === entry.pos}
                 aria-current={entry.pos === currentHeadingPos ? "location" : undefined}
                 title={entry.text}
+                data-pos={entry.pos}
+                draggable={movable(entry)}
+                ondragstart={(e) => onDragStart(e, entry)}
+                ondragover={(e) => onDragOver(e, i)}
+                ondrop={onDrop}
+                ondragend={onDragEnd}
+                onkeydown={(e) => onOutlineKey(e, entry)}
                 onclick={() => goToHeading(entry)}>{entry.text}</button
               >
             </li>
           {/each}
         </ul>
+        <p id="outline-move-hint" class="nav-pane-hint">{m.nav.outlineMoveHint}</p>
       {:else}
         <p class="nav-pane-empty">{m.nav.outlineEmpty}</p>
       {/if}
@@ -275,6 +364,21 @@
   }
   .outline-item:hover {
     background: var(--state-hover-bg);
+  }
+  .outline-item.dragging {
+    opacity: 0.5;
+  }
+  /* Dónde cae la sección que se arrastra (ADR-0075). */
+  li.drop-before {
+    box-shadow: inset 0 2px 0 var(--accent-default);
+  }
+  li.drop-after {
+    box-shadow: inset 0 -2px 0 var(--accent-default);
+  }
+  .nav-pane-hint {
+    margin: var(--space-1) 0 0;
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
   }
   .outline-item.current {
     background: var(--state-selected-bg);

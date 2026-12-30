@@ -58,6 +58,7 @@
   import { Autocorrect } from "./autocorrect.svelte";
   import { InternalLinks } from "./internalLinks";
   import { FloatMove } from "./floatMove";
+  import { SectionMove } from "./sectionMove";
   import { SpellCheck } from "./spellcheck/SpellCheckExtension";
   import { Comment } from "./comments";
   import { Deletion, FormatChange, Insertion, TrackChanges } from "./trackChanges";
@@ -156,6 +157,7 @@
         Autocorrect,
         InternalLinks,
         FloatMove,
+        SectionMove,
         SpellCheck,
         Comment,
         Insertion,

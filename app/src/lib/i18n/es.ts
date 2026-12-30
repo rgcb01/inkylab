@@ -177,9 +177,11 @@ export const es = {
       none: "En línea con el texto",
       left: "Figura a la izquierda",
       right: "Figura a la derecha",
+      top: "Arriba de la página",
+      bottom: "Abajo de la página",
     },
     description:
-      "La figura (imagen o diagrama) flota a un lado y el texto corre junto a ella, como en un libro",
+      "La figura (imagen o diagrama) flota a un lado y el texto corre junto a ella, o va arriba o abajo de su página, como en un libro",
     needsFigure: "Selecciona una imagen o un diagrama",
   },
 
@@ -285,6 +287,27 @@ export const es = {
     none: "El documento no tiene títulos ni figuras, tablas o ecuaciones numeradas todavía.",
     follow: "Ctrl+clic para ir",
     broken: "El lugar de este vínculo ya no existe",
+  },
+  spread: {
+    group: "Vistas",
+    command: "Dos páginas",
+    description:
+      "El libro abierto: las páginas de a dos, la par a la izquierda y la impar a la derecha, como quedan impresas. Es de lectura; Esc o un clic en una página vuelve a la hoja.",
+    region: "Vista de dos páginas",
+    roledescription: "libro abierto",
+    pages: (a: string, b: string, total: number) => `Páginas ${a} y ${b} de ${total}`,
+    page: (a: string, total: number) => `Página ${a} de ${total}`,
+    previous: "Anterior",
+    next: "Siguiente",
+    close: "Volver a la hoja",
+    goTo: (page: string) => `Ir a la página ${page}`,
+    hint: "← → o Re Pág / Av Pág para pasar las hojas; Esc o un clic en una página para escribir ahí.",
+  },
+  sectionMove: {
+    up: "Subir sección",
+    down: "Bajar sección",
+    hint: "Mueve el título y todo su contenido (subtítulos, figuras, tablas) antes de la sección anterior o después de la siguiente del mismo nivel.",
+    unavailable: "Pon el cursor en un título que tenga una sección hermana de ese lado.",
   },
   floatMove: {
     handle: "Mover",
@@ -637,6 +660,23 @@ export const es = {
   },
 
   references: {
+    importBib: "Importar BibTeX…",
+    importBibHint:
+      "Agrega a la bibliografía las referencias de un archivo .bib (de Zotero, Mendeley, JabRef o Google Académico), escritas como en un libro. Las que ya están no se repiten.",
+    bibImported: (added: number, skipped: number) =>
+      `${added === 1 ? "Se agregó 1 referencia" : `Se agregaron ${added} referencias`} a la bibliografía${skipped ? ` (${skipped} ya estaba${skipped === 1 ? "" : "n"})` : ""}.`,
+    bibNothing: "El archivo no tiene referencias nuevas.",
+    bibFailed: (why: string) => `No se pudo importar la bibliografía: ${why}`,
+    bibWords: {
+      and: "y",
+      edition: (n: string) => (/^\d+$/.test(n) ? `${n}.ª ed.` : `${n} ed.`),
+      pages: (p: string) => `pp. ${p}`,
+      volume: "vol.",
+      in: "En",
+      thesis: { phd: "Tesis doctoral", master: "Tesis de maestría" },
+      report: "Informe técnico",
+      noDate: "s. f.",
+    },
     sortBib: "Ordenar alfabéticamente",
     sortBibHint: "Por apellidos y año. Las citas siguen a su referencia.",
     style: "Estilo de citas",
@@ -1780,6 +1820,7 @@ export const es = {
     outline: "Esquema",
     emptyHeading: "(título vacío)",
     outlineEmpty: "Sin títulos todavía. Los títulos (Título 1–3) aparecen aquí como esquema.",
+    outlineMoveHint: "Arrastra un título para mover su sección entera; o Alt+Mayús+↑/↓ sobre él.",
     openDocuments: "Documentos abiertos",
     noDocuments: 'No hay documentos abiertos. Usa "Nuevo documento" para empezar.',
     recents: "Recientes",

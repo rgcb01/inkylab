@@ -608,6 +608,7 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "insert.citation", size: "large" },
             { command: "insert.bibliography", size: "large" },
+            { command: "references.importBib", size: "large" },
           ],
         },
         {
@@ -714,6 +715,12 @@ export function ribbonTabs(): TabSpec[] {
           label: m.ribbon.groups.panels,
           priority: 10,
           items: [{ command: "view.toggleNavPane" }, { command: "view.toggleInspector" }],
+        },
+        {
+          id: "views",
+          label: m.spread.group,
+          priority: 9,
+          items: [{ command: "view.twoPages", size: "large" }],
         },
         {
           id: "zoom",

@@ -547,10 +547,43 @@
     clear: right;
     margin: 0.25em 0 0.5em 5mm;
   }
-  .editor-slot :global(.tiptap figure[data-ink-wrap] .ink-image-frame) {
+  .editor-slot :global(.tiptap figure[data-ink-wrap="left"] .ink-image-frame),
+  .editor-slot :global(.tiptap figure[data-ink-wrap="right"] .ink-image-frame) {
     margin: 0;
   }
-  .editor-slot :global(.tiptap .diagram-block[data-ink-wrap]) {
+  /* Arriba o abajo de la página (ADR-0074): fuera del flujo, en el lugar
+     que le da la paginación, a todo el ancho del texto. */
+  .editor-slot :global(.tiptap) {
+    position: relative;
+  }
+  .editor-slot :global(.tiptap > [data-ink-wrap="top"]),
+  .editor-slot :global(.tiptap > [data-ink-wrap="bottom"]) {
+    position: absolute;
+    top: var(--page-place-top, 0px);
+    left: calc(var(--page-margin, var(--space-6)) + var(--page-gutter, 0mm));
+    right: calc(
+      var(--page-inset-right, var(--page-margin, var(--space-6))) + var(--page-gutter, 0mm)
+    );
+    /* Gana al margen de una figura en línea (`figure[data-ink-figure]`):
+       la paginación ya deja el aire. */
+    margin: 0 !important;
+    box-sizing: border-box;
+  }
+  .editor-slot :global(.tiptap > [data-ink-wrap="top"] .ink-image-frame),
+  .editor-slot :global(.tiptap > [data-ink-wrap="bottom"] .ink-image-frame),
+  .editor-slot :global(.tiptap > [data-ink-wrap="top"] img[data-ink-image]),
+  .editor-slot :global(.tiptap > [data-ink-wrap="bottom"] img[data-ink-image]) {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  @media print {
+    .editor-slot :global(.tiptap > [data-ink-wrap="top"]),
+    .editor-slot :global(.tiptap > [data-ink-wrap="bottom"]) {
+      top: var(--page-place-print-top, 0px);
+    }
+  }
+  .editor-slot :global(.tiptap .diagram-block[data-ink-wrap="left"]),
+  .editor-slot :global(.tiptap .diagram-block[data-ink-wrap="right"]) {
     width: min(var(--diagram-width, 100%), 100%);
     padding-left: 0;
   }

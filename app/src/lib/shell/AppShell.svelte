@@ -10,6 +10,7 @@
   import PropertiesInspector from "./PropertiesInspector.svelte";
   import StatusBar from "./StatusBar.svelte";
   import DocumentEditor from "./DocumentEditor.svelte";
+  import SpreadView from "./SpreadView.svelte";
   import { workspace } from "./workspaceState.svelte";
   import { shellLayout } from "./shellLayoutState.svelte";
   import { activeEditorState } from "./activeEditorState.svelte";
@@ -353,16 +354,23 @@
         />
       {/if}
 
-      <main class="app-shell-workspace" class:home={!workspace.active} bind:this={workspaceEl}>
-        {#if workspace.active}
-          <DocumentEditor />
-        {:else}
-          <!-- Pantalla de inicio (D04): la misma vista que Archivo, dentro del
+      <div class="app-shell-workspace-wrap">
+        <main class="app-shell-workspace" class:home={!workspace.active} bind:this={workspaceEl}>
+          {#if workspace.active}
+            <DocumentEditor />
+          {:else}
+            <!-- Pantalla de inicio (D04): la misma vista que Archivo, dentro del
                área de trabajo mientras no hay documentos. Los paneles de
                navegación e inspector no se muestran: estarían vacíos. -->
-          <Backstage mode="home" />
+            <Backstage mode="home" />
+          {/if}
+        </main>
+        <!-- Vista de dos páginas (ADR-0077): encima del área de trabajo, sin
+           desplazarse con ella. -->
+        {#if workspace.active}
+          <SpreadView />
         {/if}
-      </main>
+      </div>
 
       {#if !shellLayout.inspectorCollapsed && workspace.active}
         <ResizeHandle
@@ -473,6 +481,12 @@
   .app-shell-pane {
     flex-shrink: 0;
     overflow: hidden;
+  }
+  .app-shell-workspace-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    position: relative;
   }
   .app-shell-workspace {
     flex: 1;
