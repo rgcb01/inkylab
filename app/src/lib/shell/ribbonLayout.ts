@@ -6,6 +6,7 @@ import type { Command } from "../commands/commandTypes";
 import type { IconName } from "../icons";
 import type { RibbonGroupDef, RibbonGalleryCommand } from "../ribbon/ribbonTypes";
 import { toRibbonCommand, toRibbonGallery, toRibbonMenu } from "./commandAdapters";
+import { TEXT_SYMBOLS } from "./textSymbols";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { GUTTERS, PAGE_NUMBER_PRESETS, type Gutter } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
@@ -303,8 +304,30 @@ export function ribbonTabs(): TabSpec[] {
                 "textBox.width.30",
                 "textBox.width.40",
                 "textBox.width.50",
+                "figure.moveUp",
+                "figure.moveDown",
                 "textBox.remove",
               ],
+            },
+          ],
+        },
+        {
+          // Símbolos en el texto (ADR-0070): panel de fichas, como el
+          // «Símbolo» de Word.
+          id: "symbols",
+          label: m.textSymbols.group,
+          priority: 5,
+          items: [
+            {
+              gallery: "insert.symbol",
+              label: m.textSymbols.menu,
+              icon: "symbol",
+              layout: "panel",
+              description: m.textSymbols.hint,
+              items: TEXT_SYMBOLS.map((s) => ({
+                command: `insert.symbol.${s.id}`,
+                preview: `glyph:${s.id}`,
+              })),
             },
           ],
         },
@@ -327,7 +350,11 @@ export function ribbonTabs(): TabSpec[] {
               menu: "figure.wrap",
               label: m.figureWrap.menu,
               icon: "wrapLeft",
-              commands: FIGURE_WRAPS.map((w) => `figure.wrap.${w}`),
+              commands: [
+                ...FIGURE_WRAPS.map((w) => `figure.wrap.${w}`),
+                "figure.moveUp",
+                "figure.moveDown",
+              ],
             },
             // Subfiguras (ADR-0060).
             {
@@ -633,6 +660,7 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "review.toggleSpelling", size: "large" },
             { command: "review.nextSpellingError", size: "large" },
+            { command: "review.toggleAutocorrect", size: "large" },
           ],
         },
         {

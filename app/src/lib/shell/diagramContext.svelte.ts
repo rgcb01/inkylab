@@ -100,7 +100,16 @@ export type DiagramLayerInfo = {
 
 export const STROKE_WEIGHTS = ["thin", "normal", "thick"] as const;
 /** "paper" es el de siempre (el color de la hoja). */
-export const FILL_COLORS = ["paper", "none", "gray", "blue", "green", "yellow", "red"] as const;
+export const FILL_COLORS = [
+  "paper",
+  "none",
+  "gray",
+  "blue",
+  "green",
+  "yellow",
+  "red",
+  "hatch",
+] as const;
 
 export type DiagramField = Partial<{
   stroke: TextStyleValue["stroke"];

@@ -554,6 +554,47 @@
     width: min(var(--diagram-width, 100%), 100%);
     padding-left: 0;
   }
+  /* Mover una figura flotante (ADR-0073): la manija de cuatro flechas
+     en su esquina y la línea de donde va a caer. Fuera del texto (no se
+     imprime ni se exporta). */
+  .editor-slot :global(.float-move-handle) {
+    position: absolute;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--border-strong, #8a8f93);
+    border-radius: 4px;
+    background: var(--surface, #fff);
+    color: var(--text-primary, #1c2427);
+    cursor: move;
+    touch-action: none;
+  }
+  .editor-slot :global(.float-move-handle[hidden]),
+  .editor-slot :global(.float-move-guide[hidden]) {
+    display: none;
+  }
+  .editor-slot :global(.float-move-guide) {
+    position: absolute;
+    z-index: 5;
+    height: 2px;
+    background: var(--document-accent, #2f6fd6);
+    pointer-events: none;
+  }
+  @media print {
+    .editor-slot :global(.float-move-handle),
+    .editor-slot :global(.float-move-guide) {
+      display: none;
+    }
+  }
+  /* Vínculo a un lugar del documento (ADR-0071); roto, tachado en rojo
+     como una referencia rota. */
+  .editor-slot :global(.tiptap a .link-broken),
+  .editor-slot :global(.tiptap .link-broken) {
+    text-decoration: underline wavy var(--danger, #b3261e);
+  }
   /* Cuadro de texto (ADR-0069): flota a un lado con el texto alrededor,
      del ancho elegido; borde fino y aire adentro, como en Word. */
   .editor-slot :global(.tiptap aside.text-box) {
@@ -2321,6 +2362,11 @@
   }
   .editor-slot :global(.diagram-fill-red) {
     fill: color-mix(in srgb, #d0453a 20%, var(--document-page-bg));
+  }
+  /* Rayado de material (ADR-0072): líneas finas de tinta a 45°. */
+  .editor-slot :global(.diagram-hatch-line) {
+    stroke: var(--document-text);
+    stroke-width: 0.8;
   }
   .editor-slot :global(.diagram-shape-selected) {
     stroke: var(--document-accent);

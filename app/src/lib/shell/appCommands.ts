@@ -1,5 +1,8 @@
 import { setNumberAttrs } from "./numbering";
 import { canBreakColumn } from "./columnBreak";
+import { canStepFloat, stepFloatTr } from "./floatMove";
+import { TEXT_SYMBOLS } from "./textSymbols";
+import { autocorrectPref } from "./autocorrect.svelte";
 import {
   TEXT_BOX_SIDES,
   TEXT_BOX_WIDTHS,
@@ -2529,6 +2532,35 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+  // Símbolos en el texto (ADR-0070): como texto, con el formato del cursor.
+  for (const sym of TEXT_SYMBOLS) {
+    commandRegistry.register({
+      id: `insert.symbol.${sym.id}`,
+      label: () => `${sym.glyph}  ${sym.name}`,
+      icon: "symbol",
+      isEnabled: () => !!activeEditorState.editor,
+      disabledReason: () => m.common.noDocument,
+      execute: () => {
+        activeEditorState.editor
+          ?.chain()
+          .focus()
+          .command(({ tr }) => {
+            tr.insertText(sym.glyph, tr.selection.from, tr.selection.to);
+            return true;
+          })
+          .run();
+      },
+    });
+  }
+  // Autocorrección (ADR-0070): preferencia de la máquina.
+  commandRegistry.register({
+    id: "review.toggleAutocorrect",
+    label: () => m.autocorrect.toggle,
+    icon: "autocorrect",
+    description: () => m.autocorrect.description,
+    checked: () => autocorrectPref.enabled,
+    execute: () => autocorrectPref.setEnabled(!autocorrectPref.enabled),
+  });
   // Revisión ortográfica (ADR-0025).
   commandRegistry.register({
     id: "review.toggleSpelling",
@@ -2699,6 +2731,32 @@ function registerRibbonRefinementCommands() {
         target.set(wrap);
         const view = activeEditorState.editor?.view;
         if (view) requestRelayout(view);
+      },
+    });
+  }
+
+  // Mover una figura flotante o un cuadro de texto (ADR-0073): de a un
+  // bloque con el teclado; con el ratón, su manija.
+  for (const dir of [-1, 1] as const) {
+    commandRegistry.register({
+      id: dir < 0 ? "figure.moveUp" : "figure.moveDown",
+      label: () => (dir < 0 ? m.floatMove.up : m.floatMove.down),
+      description: () => m.floatMove.hint,
+      icon: dir < 0 ? "moveUp" : "moveDown",
+      shortcut: dir < 0 ? "Alt+Shift+↑" : "Alt+Shift+↓",
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && canStepFloat(editor.state, dir);
+      },
+      disabledReason: () => m.floatMove.unavailable,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        if (!editor) return;
+        const tr = stepFloatTr(editor.state, dir);
+        if (tr) editor.view.dispatch(tr);
+        editor.view.focus();
+        requestRelayout(editor.view);
       },
     });
   }

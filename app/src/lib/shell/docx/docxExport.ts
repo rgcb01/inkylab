@@ -8,7 +8,6 @@ import { problemInfos, stars, type ProblemInfo } from "../problems";
 import {
   AlignmentType,
   Bookmark,
-  InternalHyperlink,
   LeaderType,
   PageReference,
   StyleLevel,
@@ -19,6 +18,7 @@ import {
   CommentReference,
   Document,
   ExternalHyperlink,
+  InternalHyperlink,
   Footer,
   FootnoteReferenceRun,
   FrameAnchorType,
@@ -73,6 +73,7 @@ import { documentChapters } from "../ChapterStartExtension";
 import { citationLabels } from "../references";
 import { decimalColumns, decimalParts } from "../decimalAlign";
 import { validBoxWidth, validSide } from "../textBox";
+import { internalLinkTarget } from "../linkAddress";
 import { LIST_STYLES, LIST_STYLE_PARTS, validListStyle } from "../listStyle";
 import { indexEntries, pageOf, sheetLabels, type IndexKind } from "../documentIndex";
 import { m } from "$lib/i18n/index.svelte";
@@ -165,8 +166,6 @@ export function bookmarkName(id: string): string {
   return ("_ink" + id.replace(/-/g, "").replace(/[^A-Za-z0-9]/g, "_")).slice(0, 40);
 }
 
-/** El contenido de un párrafo dentro del marcador de su destino, que
-    anota su hoja. Sin id, igual. */
 /** Toma el salto de columna pendiente, si hay (ADR-0067). */
 function takeColumnBreak(ctx: Ctx): boolean {
   const pending = ctx.columnBreakNext;
@@ -174,6 +173,8 @@ function takeColumnBreak(ctx: Ctx): boolean {
   return pending;
 }
 
+/** El contenido de un párrafo dentro del marcador de su destino, que
+    anota su hoja. Sin id, igual. */
 function marked(id: unknown, pos: number, ctx: Ctx, children: ParagraphChild[]): ParagraphChild[] {
   if (!id || !children.length) return children;
   const name = bookmarkName(String(id));
@@ -1660,6 +1661,12 @@ function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
   const link = node.marks.find((mk) => mk.type.name === "link");
   const wrap = (runs: TextRun[]): ParagraphChild[] => {
     const href = link ? String(link.attrs.href ?? "") : "";
+    // Vínculo a un lugar del documento (ADR-0071): al marcador del destino.
+    const target = internalLinkTarget(href);
+    if (target)
+      return [
+        new InternalHyperlink({ anchor: bookmarkName(target), children: runs.map((r) => r) }),
+      ];
     return href && /^(https?:|mailto:)/i.test(href)
       ? [new ExternalHyperlink({ link: href, children: runs.map((r) => r) })]
       : runs;

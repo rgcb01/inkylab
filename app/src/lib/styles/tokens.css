@@ -105,7 +105,7 @@
      nunca CDN. Los alternos de sistema solo cubren el instante de carga. */
   --font-family-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-family-mono: "IBM Plex Mono", "Cascadia Code", Consolas, monospace;
-  --font-family-document: "STIX Two Text", Cambria, Georgia, serif;
+  --font-family-document: "STIX Two Text", "STIX Two Math", Cambria, Georgia, serif;
   --font-size-xs: 11px;
   --font-size-sm: 12px;
   --font-size-md: 13px;

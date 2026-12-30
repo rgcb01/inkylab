@@ -122,6 +122,8 @@ import ArrowElbowDownRightIcon from "phosphor-svelte/lib/ArrowElbowDownRightIcon
 import TextAlignRightIcon from "phosphor-svelte/lib/TextAlignRightIcon";
 import SortAscendingIcon from "phosphor-svelte/lib/SortAscendingIcon";
 import TextboxIcon from "phosphor-svelte/lib/TextboxIcon";
+import PiIcon from "phosphor-svelte/lib/PiIcon";
+import MagicWandIcon from "phosphor-svelte/lib/MagicWandIcon";
 import SortDescendingIcon from "phosphor-svelte/lib/SortDescendingIcon";
 import TreeViewIcon from "phosphor-svelte/lib/TreeViewIcon";
 import RowsIcon from "phosphor-svelte/lib/RowsIcon";
@@ -224,6 +226,8 @@ export const iconRegistry = {
   columnBreak: ArrowElbowDownRightIcon,
   sortAsc: SortAscendingIcon,
   textBox: TextboxIcon,
+  symbol: PiIcon,
+  autocorrect: MagicWandIcon,
   sortDesc: SortDescendingIcon,
   cellShading: PaintBucketIcon,
   pasteStyle: PaintBrushBroadIcon,
@@ -236,6 +240,8 @@ export const iconRegistry = {
   layerHidden: EyeSlashIcon,
   layerLocked: LockSimpleIcon,
   layerUp: ArrowUpIcon,
+  moveUp: ArrowUpIcon,
+  moveDown: ArrowDownIcon,
   layerDown: ArrowDownIcon,
   crossRef: BookmarkSimpleIcon,
   exampleBox: ChalkboardTeacherIcon,

@@ -216,6 +216,35 @@ export const es = {
     remove: "Quitar el cuadro (deja el texto)",
     sides: { left: "A la izquierda", right: "A la derecha" },
   },
+  textSymbols: {
+    group: "Símbolos",
+    menu: "Símbolo",
+    hint: "Inserta en el texto un símbolo: letras griegas, °, ±, ×, relaciones y flechas.",
+  },
+  autocorrect: {
+    toggle: "Autocorrección",
+    description:
+      "Al escribir, cambia -> por →, +- por ±, <= por ≤, (c) por ©, ... por … y otras. Ctrl+Z regresa lo que escribiste.",
+  },
+  internalLink: {
+    kind: "Vincular a",
+    web: "Una página web o un correo",
+    doc: "Un lugar de este documento",
+    target: "Lugar",
+    hint: "Títulos, figuras, tablas y ecuaciones numeradas. En el texto, Ctrl+clic lleva ahí.",
+    none: "El documento no tiene títulos ni figuras, tablas o ecuaciones numeradas todavía.",
+    follow: "Ctrl+clic para ir",
+    broken: "El lugar de este vínculo ya no existe",
+  },
+  floatMove: {
+    handle: "Mover",
+    handleHint: "Arrastra para llevarla a otro lugar del texto (también Alt+Mayús+↑/↓)",
+    up: "Subir un bloque",
+    down: "Bajar un bloque",
+    hint: "Lleva la figura flotante o el cuadro de texto antes del bloque anterior o después del siguiente. También se arrastra su manija.",
+    unavailable:
+      "Selecciona una figura con el texto alrededor o pon el cursor en un cuadro de texto",
+  },
   listStyle: {
     menu: "Estilo de numeración",
     decimal: "Números",
@@ -1145,6 +1174,7 @@ export const es = {
       green: "Verde",
       yellow: "Amarillo",
       red: "Rojo",
+      hatch: "Rayado (material)",
     },
     angle: "Ángulo (°)",
     angleHint:
@@ -1161,6 +1191,10 @@ export const es = {
         accent: "Destacado",
         auxiliary: "Auxiliar",
         title: "Título",
+        ink: "Tinta",
+        force: "Fuerza",
+        dimension: "Cota",
+        material: "Material",
       },
       builtinDescription: {
         normal: "Quita el estilo: trazo normal, sin relleno de color, letra de siempre.",
@@ -1169,6 +1203,11 @@ export const es = {
         accent: "Trazo grueso y relleno azul.",
         auxiliary: "Trazo fino, sin relleno y líneas punteadas: construcciones y referencias.",
         title: "Letra grande y negrita.",
+        ink: "Línea de tinta normal, sin relleno: el trazo de un libro.",
+        force: "Trazo grueso con punta al final y etiqueta en negrita, como una fuerza.",
+        dimension:
+          "Trazo fino con punta en los dos extremos y letra chica en cursiva, como una cota.",
+        material: "Rayado a 45°: el corte de un material, un suelo o una pared.",
       },
       copy: "Copiar estilo",
       copyDescription: "Toma el estilo de la forma seleccionada (Ctrl+Mayús+C).",

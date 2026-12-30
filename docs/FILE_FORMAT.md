@@ -26,7 +26,19 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 41, ADR-0066, ADR-0067 y ADR-0069)
+### Esquema actual (versión 42, ADR-0071 y ADR-0072)
+
+- Vínculo a un lugar del documento: `<a href="#id">`, con el id de un
+  título, una figura, una tabla o una ecuación.
+- Relleno rayado de una figura de diagrama: `"fill": "hatch"` en la
+  forma (dentro de `data-shapes`).
+
+Una versión anterior quitaría el vínculo `#id` (el texto queda) y
+dibujaría la figura rayada con el blanco de la hoja. Símbolos,
+autocorrección (ADR-0070) y mover figuras (ADR-0073) no cambian el
+archivo. Probado en `project.spec.ts` («esquema 42»).
+
+### Esquema 41 (ADR-0066, ADR-0067 y ADR-0069)
 
 - Referencia a página: la referencia cruzada (`<span data-xref>`) lleva
   `data-xref-page` (vacío; cuenta que esté). Ausente: el número del
@@ -40,7 +52,7 @@ exporta la biblioteca todavía. No cambia el esquema del documento.
 Una versión anterior mostraría el número del destino en vez de la
 página, no conocería el salto de columna y dejaría el texto del cuadro
 como párrafos normales. «Ordenar tabla» (ADR-0068) no cambia el
-archivo. Probado en `project.spec.ts` («esquema 41»).
+archivo.
 
 ### Esquema 40 (ADR-0063 y ADR-0065)
 

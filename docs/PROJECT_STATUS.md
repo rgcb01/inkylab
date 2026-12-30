@@ -6,7 +6,41 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-30): referencia a página, salto de columna,
+**Última porción (2026-12-30): símbolos y autocorrección, vínculos
+internos, estilos de libro en diagramas y mover figuras flotantes
+(ADR-0070 a ADR-0073; esquema 42).**
+
+Las cuatro que el usuario aceptó («Dale los 4»).
+
+- **Símbolos y autocorrección** (ADR-0070): `textSymbols.ts`, panel en
+  Insertar › Símbolos; `autocorrect.svelte.ts`, reglas de entrada con
+  Ctrl+Z que regresa lo escrito; se apaga en Revisar. La fuente del
+  documento cae en STIX Two Math para flechas y griegas.
+- **Vínculos internos** (ADR-0071): `internalLinks.ts`; `href="#id"`;
+  Ctrl+clic; vínculo roto marcado. Word: `w:hyperlink w:anchor`; LaTeX:
+  `\hyperref`.
+- **Estilos de libro** (ADR-0072): `FigureStyle.arrows`, relleno
+  `hatch` con patrón SVG; Tinta, Fuerza, Cota y Material.
+- **Mover figuras flotantes** (ADR-0073): `floatMove.ts`, manija que se
+  arrastra con línea guía; Alt+Mayús+↑/↓.
+- **Corregido**: un documento con un diagrama cuyas formas tenían texto
+  no abría (`editingTextId` se leía antes de declararse, desde el
+  21 de diciembre). Prueba de regresión en `project.spec.ts`.
+
+Verificado:
+- `text-symbols.spec.ts` (4), `internal-link.spec.ts` (2),
+  `diagram-styles.spec.ts` (4), `float-move.spec.ts` (2), «esquema 42»
+  y la regresión de `project.spec.ts`;
+- capturas de la hoja y del panel de símbolos; el `.tex` compilado con
+  pdfLaTeX; el `.docx` abierto en LibreOffice (rayado, flechas de
+  fuerza y cota, vínculo, cuadro de texto);
+- `cargo test` (265), `svelte-check` y ESLint sin errores;
+- suite completa: en curso al hacer este commit (se anota al terminar).
+
+Pendiente: fijar una figura en un punto de la hoja (no ligada a un
+párrafo).
+
+**Porción anterior (2026-12-30): referencia a página, salto de columna,
 ordenar tabla y cuadro de texto (ADR-0066 a ADR-0069; esquema 41).**
 
 Las cuatro que el usuario aceptó («Dale esas 4»).

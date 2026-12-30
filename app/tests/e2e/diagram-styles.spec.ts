@@ -145,3 +145,60 @@ test("guardar un estilo propio, usarlo tras recargar, renombrarlo y eliminarlo",
   await manage.getByRole("button", { name: "Cerrar", exact: true }).last().click();
   await expect(await styles(page, "Agua")).toHaveCount(0);
 });
+
+test("estilos de libro (ADR-0072): Fuerza, Cota, Material y Tinta", async ({ page }) => {
+  await emptyDiagram(page);
+  // Material en un rectángulo: rayado; el Inspector lo dice.
+  await place(page, "Rectángulo", 40, 40);
+  await (await styles(page, "Material")).click();
+  const rect = figure(page, "rect");
+  await expect(rect).toHaveAttribute("style", /fill: url\("?#diagram-hatch-/);
+  await expect(field(page, "fill")).toHaveValue("hatch");
+  // Tinta lo deja sin relleno.
+  await (await styles(page, "Tinta")).click();
+  await expect(rect).toHaveClass(/diagram-fill-none/);
+  await expect(rect).not.toHaveAttribute("style", /hatch/);
+  // El Inspector también ofrece «Rayado (material)».
+  await field(page, "fill").selectOption("hatch");
+  await expect(rect).toHaveAttribute("style", /hatch/);
+
+  // Fuerza en una línea: gruesa, con punta al final.
+  await clickRibbonCommand(page, "Línea", "Formas");
+  // Pasos de deshacer aparte (ProseMirror junta lo de menos de 500 ms).
+  await page.waitForTimeout(600);
+  await (await styles(page, "Fuerza")).click();
+  const line = blocks(page).locator(".diagram-line").first();
+  await expect(line).toHaveClass(/diagram-stroke-thick/);
+  await expect(line).toHaveAttribute("marker-end", /url\(#diagram-arrow-/);
+  await expect(line).not.toHaveAttribute("marker-start", /.+/);
+  // Cota: fina, con punta en los dos extremos; un paso de deshacer.
+  await page.waitForTimeout(600);
+  await (await styles(page, "Cota")).click();
+  await expect(line).toHaveClass(/diagram-stroke-thin/);
+  await expect(line).toHaveAttribute("marker-start", /url\(#diagram-arrow-/);
+  await expect(line).toHaveAttribute("marker-end", /url\(#diagram-arrow-/);
+  await page.keyboard.press("Control+z");
+  await expect(line).toHaveClass(/diagram-stroke-thick/);
+  await expect(line).not.toHaveAttribute("marker-start", /.+/);
+
+  // El rayado sale en el SVG exportado.
+  await page.evaluate(() => {
+    const w = window as unknown as { __lastBlob?: Blob };
+    const original = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (obj: Blob | MediaSource) => {
+      if (obj instanceof Blob) w.__lastBlob = obj;
+      return original(obj);
+    };
+  });
+  const pending = page.waitForEvent("download");
+  await clickRibbonCommand(page, "Exportar como SVG", "Exportar imagen");
+  await pending;
+  const svg = await page.evaluate(() =>
+    (window as unknown as { __lastBlob: Blob }).__lastBlob.text(),
+  );
+  expect(svg).toMatch(/<pattern [^>]*id="diagram-hatch-/);
+  expect(svg).toMatch(
+    /fill="url\(&quot;#diagram-hatch-|fill="url\(#diagram-hatch-|fill="url\(\\?"#diagram-hatch-/,
+  );
+  expect(svg).not.toContain("diagram-grid");
+});

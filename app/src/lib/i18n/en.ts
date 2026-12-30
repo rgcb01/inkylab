@@ -206,6 +206,34 @@ export const en: Messages = {
     remove: "Remove the box (keep the text)",
     sides: { left: "On the left", right: "On the right" },
   },
+  textSymbols: {
+    group: "Symbols",
+    menu: "Symbol",
+    hint: "Inserts a symbol in the text: Greek letters, °, ±, ×, relations and arrows.",
+  },
+  autocorrect: {
+    toggle: "AutoCorrect",
+    description:
+      "While typing, changes -> to →, +- to ±, <= to ≤, (c) to ©, ... to … and others. Ctrl+Z restores what you typed.",
+  },
+  internalLink: {
+    kind: "Link to",
+    web: "A web page or an email",
+    doc: "A place in this document",
+    target: "Place",
+    hint: "Headings and numbered figures, tables and equations. In the text, Ctrl+click goes there.",
+    none: "The document has no headings or numbered figures, tables or equations yet.",
+    follow: "Ctrl+click to go",
+    broken: "This link's place no longer exists",
+  },
+  floatMove: {
+    handle: "Move",
+    handleHint: "Drag to take it to another place in the text (also Alt+Shift+↑/↓)",
+    up: "Move up a block",
+    down: "Move down a block",
+    hint: "Takes the floating figure or text box before the previous block or after the next one. Its handle can also be dragged.",
+    unavailable: "Select a figure with text around it or put the cursor in a text box",
+  },
   listStyle: {
     menu: "Numbering style",
     decimal: "Numbers",
@@ -1129,6 +1157,7 @@ export const en: Messages = {
       green: "Green",
       yellow: "Yellow",
       red: "Red",
+      hatch: "Hatched (material)",
     },
     angle: "Angle (°)",
     angleHint:
@@ -1148,6 +1177,10 @@ export const en: Messages = {
         accent: "Accent",
         auxiliary: "Auxiliary",
         title: "Title",
+        ink: "Ink",
+        force: "Force",
+        dimension: "Dimension",
+        material: "Material",
       },
       builtinDescription: {
         normal: "Removes the style: normal stroke, no color fill, usual lettering.",
@@ -1156,6 +1189,11 @@ export const en: Messages = {
         accent: "Thick stroke and blue fill.",
         auxiliary: "Thin stroke, no fill and dashed lines: constructions and references.",
         title: "Large bold lettering.",
+        ink: "Normal ink line, no fill: a textbook stroke.",
+        force: "Thick stroke with an arrowhead at the end and a bold label, like a force.",
+        dimension:
+          "Thin stroke with arrowheads at both ends and small italic lettering, like a dimension.",
+        material: "45° hatching: a section of a material, the ground or a wall.",
       },
       copy: "Copy style",
       copyDescription: "Takes the style of the selected shape (Ctrl+Shift+C).",

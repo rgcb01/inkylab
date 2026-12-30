@@ -5,6 +5,7 @@
   import LibraryPreview from "./LibraryPreview.svelte";
   import StylePreview from "./StylePreview.svelte";
   import FigureStylePreview from "./FigureStylePreview.svelte";
+  import GlyphPreview from "./GlyphPreview.svelte";
 
   /**
    * Muestras visuales de comandos (sistema B, ver
@@ -27,4 +28,6 @@
   <LibraryPreview {name} />
 {:else if family === "figstyle"}
   <FigureStylePreview {name} />
+{:else if family === "glyph"}
+  <GlyphPreview {name} />
 {/if}

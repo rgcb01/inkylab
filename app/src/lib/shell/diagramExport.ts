@@ -53,7 +53,8 @@ const STYLE_PROPS = [
 const MARGIN = 12;
 
 function isUi(el: Element): boolean {
-  if (el.tagName === "pattern") return true;
+  // El rayado de un material (ADR-0072) es del dibujo; la cuadrícula no.
+  if (el.tagName === "pattern") return !el.classList.contains("diagram-hatch-pattern");
   if ((el.getAttribute("fill") ?? "").startsWith("url(#diagram-grid")) return true;
   return UI_CLASSES.some((c) => el.classList.contains(c));
 }

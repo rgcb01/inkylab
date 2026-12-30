@@ -4,6 +4,13 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Símbolos en el texto (ADR-0070): Insertar › Símbolos › Símbolo, un panel con °, ±, ×, µ, Ω, relaciones, flechas y letras griegas, que se insertan como texto con el formato del cursor. LaTeX: cada uno con su comando.
+- Autocorrección (ADR-0070): `->` →, `<=>` ⇔, `+-` ±, `<=` ≤, `!=` ≠, `(c)` ©, `...` … y otras al escribir; Ctrl+Z justo después regresa lo escrito; no actúa en código; se apaga en Revisar.
+- Corregido: las flechas, relaciones y letras griegas del texto se veían con otra fuente, más chicas. La fuente del documento cae en STIX Two Math.
+- Vínculos a un lugar del documento (ADR-0071, esquema 42): el diálogo de Hipervínculo puede vincular a un título, una figura, una tabla o una ecuación. Ctrl+clic lleva ahí; si el destino desaparece, el vínculo se marca roto. Word: vínculo a marcador; LaTeX: `\hyperref`.
+- Estilos de libro en diagramas (ADR-0072, esquema 42): Tinta, Fuerza (flecha gruesa), Cota (flecha en los dos extremos) y Material (relleno rayado a 45°, también en el Inspector). El rayado sale en las imágenes exportadas, en Word y en LaTeX.
+- Corregido: un documento con un diagrama cuyas formas tenían texto no abría.
+- Mover figuras flotantes y cuadros de texto (ADR-0073): una manija de cuatro flechas en su esquina se arrastra a otro lugar del texto; también Alt+Mayús+↑/↓ y «Subir/Bajar un bloque» en la cinta. Un paso de deshacer.
 - Referencia a página (ADR-0066, esquema 41): en el diálogo de Referencia cruzada, «Insertar: el número de página» escribe «ver la página 12», que sigue al destino si se mueve. También a títulos. Word: campo `PAGEREF`; LaTeX: `\pageref`.
 - Salto de columna (ADR-0067, esquema 41): Disposición › Columnas › «Salto de columna» o Ctrl+Mayús+Enter, dentro de dos columnas. Lo que sigue empieza arriba en la columna derecha. Word: salto de columna; LaTeX: `\columnbreak`.
 - Corregido: los tramos a dos columnas llegaban a Word en una columna. Ahora son secciones continuas a dos columnas.

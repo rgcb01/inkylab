@@ -6,12 +6,34 @@
   import Button from "$lib/ui/Button.svelte";
   import Dialog from "$lib/ui/Dialog.svelte";
   import TextInput from "$lib/ui/TextInput.svelte";
+  import Select from "$lib/ui/Select.svelte";
   import { linkDialog } from "./linkDialogState.svelte";
-  import { safeLinkAddress } from "./linkAddress";
+  import { internalLinkTarget, safeLinkAddress } from "./linkAddress";
+  import { goToLinkTarget, linkTargets } from "./internalLinks";
+  import { activeEditorState } from "./activeEditorState.svelte";
   import { describeError, notices } from "./notices.svelte";
 
   let { initialHref, insertion }: { initialHref: string; insertion: boolean } = $props();
-  let href = $state(untrack(() => initialHref));
+  // A dónde lleva (ADR-0071): una dirección web o de correo, o un lugar
+  // de este documento (un título, una figura, una tabla, una ecuación).
+  const initialTarget = untrack(() => internalLinkTarget(initialHref));
+  let kind = $state<"web" | "doc">(initialTarget ? "doc" : "web");
+  const kindOptions = $derived([
+    { value: "web", label: m.internalLink.web },
+    { value: "doc", label: m.internalLink.doc },
+  ]);
+  let webHref = $state(untrack(() => (initialTarget ? "" : initialHref)));
+  let target = $state(untrack(() => initialTarget ?? ""));
+  const targets = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    return editor ? linkTargets(editor.state) : [];
+  });
+  $effect(() => {
+    if (kind === "doc" && !targets.some((t) => t.value === target))
+      target = targets[0]?.value ?? "";
+  });
+  const href = $derived(kind === "doc" ? (target ? `#${target}` : "") : webHref);
   let label = $state("");
   let open = $state(true);
   const valid = $derived(safeLinkAddress(href));
@@ -24,6 +46,12 @@
   }
 
   async function visit() {
+    if (initialTarget) {
+      const view = activeEditorState.editor?.view;
+      linkDialog.close();
+      if (view && !goToLinkTarget(view, initialTarget)) notices.reportError(m.internalLink.broken);
+      return;
+    }
     const address = safeLinkAddress(initialHref);
     if (!address) return;
     try {
@@ -40,8 +68,16 @@
     {#if insertion}
       <TextInput label={m.link.text} bind:value={label} />
     {/if}
-    <TextInput label={m.link.address} bind:value={href} placeholder="https://" />
-    <p class="link-hint">{m.link.hint}</p>
+    <Select label={m.internalLink.kind} options={kindOptions} bind:value={kind} />
+    {#if kind === "doc"}
+      {#if targets.length}
+        <Select label={m.internalLink.target} options={targets} bind:value={target} />
+      {/if}
+      <p class="link-hint">{targets.length ? m.internalLink.hint : m.internalLink.none}</p>
+    {:else}
+      <TextInput label={m.link.address} bind:value={webHref} placeholder="https://" />
+      <p class="link-hint">{m.link.hint}</p>
+    {/if}
     <div class="link-actions">
       {#if initialHref}
         <Button onclick={() => void visit()}>{m.link.visit}</Button>

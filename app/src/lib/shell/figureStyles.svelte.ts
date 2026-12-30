@@ -22,7 +22,12 @@ export type FigureStyle = {
   italic?: boolean | null;
   /** Solo líneas y conectores. */
   dashed?: boolean;
+  /** Puntas de flecha (ADR-0072), solo líneas y conectores: una fuerza
+      lleva punta al final; una cota, en los dos extremos. */
+  arrows?: (typeof ARROW_ENDS)[number];
 };
+
+export const ARROW_ENDS = ["none", "end", "both"] as const;
 
 export type SavedStyle = { id: string; name: string; style: FigureStyle };
 
@@ -45,6 +50,15 @@ export const BUILTIN_STYLES = [
   { id: "accent", style: { stroke: "thick", fill: "blue" } },
   { id: "auxiliary", style: { stroke: "thin", fill: "none", dashed: true } },
   { id: "title", style: { textSize: "large", bold: true } },
+  // De libro (ADR-0072): como se dibuja en un texto de estática,
+  // termodinámica o circuitos.
+  { id: "ink", style: { stroke: "normal", fill: "none", bold: false, dashed: false } },
+  { id: "force", style: { stroke: "thick", arrows: "end", dashed: false, bold: true } },
+  {
+    id: "dimension",
+    style: { stroke: "thin", arrows: "both", dashed: false, textSize: "small", italic: true },
+  },
+  { id: "material", style: { fill: "hatch", stroke: "normal" } },
 ] as const satisfies readonly { id: string; style: FigureStyle }[];
 
 export type BuiltinStyleId = (typeof BUILTIN_STYLES)[number]["id"];
@@ -68,6 +82,7 @@ export function validStyle(raw: unknown): FigureStyle | null {
   if (typeof r.bold === "boolean") out.bold = r.bold;
   if (typeof r.italic === "boolean" || r.italic === null) out.italic = r.italic;
   if (typeof r.dashed === "boolean") out.dashed = r.dashed;
+  if (oneOf(ARROW_ENDS, r.arrows)) out.arrows = r.arrows;
   return Object.keys(out).length ? out : null;
 }
 
@@ -79,7 +94,11 @@ type Styleable = {
   bold?: boolean;
   italic?: boolean;
   dashed?: boolean;
+  arrowStart?: boolean;
+  arrowEnd?: boolean;
 };
+
+const hasEnds = (shape: Styleable) => shape.kind === "line" || shape.kind === "connector";
 
 /** La forma con el estilo aplicado. Los valores de siempre ("normal",
     "paper", `false`, `null`) quitan el campo, para que el archivo quede
@@ -101,6 +120,19 @@ export function withStyle<S extends Styleable>(shape: S, style: FigureStyle, can
     else out.italic = style.italic;
   }
   if (shape.kind !== "rect") set("dashed", style.dashed, false);
+  if (style.arrows !== undefined && hasEnds(shape)) {
+    // Un conector sin `arrowEnd` lleva punta al final (ADR-0011); una
+    // línea sin el campo, no.
+    const connector = shape.kind === "connector";
+    delete out.arrowStart;
+    delete out.arrowEnd;
+    if (style.arrows === "none") {
+      if (connector) out.arrowEnd = false;
+    } else {
+      if (!connector) out.arrowEnd = true;
+      if (style.arrows === "both") out.arrowStart = true;
+    }
+  }
   return out as S;
 }
 
@@ -113,7 +145,13 @@ export function styleOfShape(shape: Styleable, canFill: boolean): FigureStyle {
     bold: !!shape.bold,
     italic: typeof shape.italic === "boolean" ? shape.italic : null,
     ...(shape.kind !== "rect" ? { dashed: !!shape.dashed } : {}),
+    ...(hasEnds(shape) ? { arrows: arrowsOf(shape) } : {}),
   };
+}
+
+function arrowsOf(shape: Styleable): (typeof ARROW_ENDS)[number] {
+  const end = shape.kind === "connector" ? shape.arrowEnd !== false : !!shape.arrowEnd;
+  return end ? (shape.arrowStart ? "both" : "end") : "none";
 }
 
 function load(): SavedStyle[] {

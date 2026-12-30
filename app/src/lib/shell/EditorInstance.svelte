@@ -55,6 +55,9 @@
   import { PageRefExtension } from "./pageRef";
   import { ColumnBreak } from "./columnBreak";
   import { TextBox } from "./textBox";
+  import { Autocorrect } from "./autocorrect.svelte";
+  import { InternalLinks } from "./internalLinks";
+  import { FloatMove } from "./floatMove";
   import { SpellCheck } from "./spellcheck/SpellCheckExtension";
   import { Comment } from "./comments";
   import { Deletion, FormatChange, Insertion, TrackChanges } from "./trackChanges";
@@ -150,6 +153,9 @@
         PageRefExtension,
         ColumnBreak,
         TextBox,
+        Autocorrect,
+        InternalLinks,
+        FloatMove,
         SpellCheck,
         Comment,
         Insertion,

@@ -10,6 +10,7 @@ import { m, i18n } from "../../i18n/index.svelte";
 import { numberingOf, numbersRows, rowId, type Numbered } from "../numbering";
 import { decimalColumns, decimalParts } from "../decimalAlign";
 import { validBoxWidth, validSide } from "../textBox";
+import { internalLinkTarget } from "../linkAddress";
 import { validListStyle, type ListStyle } from "../listStyle";
 import { alignedRows } from "../alignedMath";
 import { citationStyleOf } from "../references";
@@ -449,6 +450,22 @@ const TEXT_SYMBOLS: Record<string, string> = {
   Ω: "\\ensuremath{\\Omega}",
   "√": "\\ensuremath{\\surd}",
   "…": "\\ldots{}",
+  // Símbolos de Insertar › Símbolo y de la autocorrección (ADR-0070).
+  "÷": "\\ensuremath{\\div}",
+  "∂": "\\ensuremath{\\partial}",
+  "∇": "\\ensuremath{\\nabla}",
+  "∫": "\\ensuremath{\\int}",
+  "∑": "\\ensuremath{\\sum}",
+  "∝": "\\ensuremath{\\propto}",
+  "←": "\\ensuremath{\\leftarrow}",
+  "↔": "\\ensuremath{\\leftrightarrow}",
+  "⇒": "\\ensuremath{\\Rightarrow}",
+  "⇔": "\\ensuremath{\\Leftrightarrow}",
+  "′": "\\ensuremath{'}",
+  "‰": "\\textperthousand{}",
+  Å: "\\AA{}",
+  "©": "\\textcopyright{}",
+  "®": "\\textregistered{}",
   "\u00a0": "~",
 };
 const GREEK =
@@ -495,6 +512,12 @@ function pageTargetsOf(doc: PMNode): Set<string> {
   const out = new Set<string>();
   doc.descendants((node) => {
     if (node.type.name === "crossRef" && node.attrs.page) out.add(String(node.attrs.target ?? ""));
+    // También los destinos de un vínculo interno (ADR-0071).
+    for (const mk of node.marks) {
+      const target =
+        mk.type.name === "link" ? internalLinkTarget(String(mk.attrs.href ?? "")) : null;
+      if (target) out.add(target);
+    }
     return true;
   });
   return out;
@@ -559,7 +582,13 @@ function wrapMarks(text: string, marks: readonly PMMark[], ctx: Ctx): string {
         break;
       case "link": {
         const href = String(mk.attrs.href ?? "");
-        if (/^(https?:|mailto:)/i.test(href))
+        // Vínculo a un lugar del documento (ADR-0071): \hyperref a su
+        // etiqueta (un título la lleva aunque no tenga número).
+        const target = internalLinkTarget(href);
+        if (target) {
+          const n = ctx.numbers.get(target);
+          out = `\\hyperref[${label(n ? PREFIX[n.kind] : "sec", n?.alias ? rowId(target, 1) : target)}]{${out}}`;
+        } else if (/^(https?:|mailto:)/i.test(href))
           out = `\\href{${href.replace(/[\\{}%#]/g, (ch) => `\\${ch}`)}}{${out}}`;
         break;
       }

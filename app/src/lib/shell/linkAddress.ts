@@ -1,9 +1,20 @@
-/** Solo destinos web explícitos o correo. No rutas locales ni esquemas
- * ejecutables. Rechaza controles, espacios y credenciales ambiguas.
+/** Vínculo a un lugar del documento (ADR-0071): «#» y el id del destino
+    (un título, una figura, una tabla, una ecuación). */
+const INTERNAL = /^#([A-Za-z0-9_-]{1,128})$/;
+
+/** El id del destino de un vínculo interno, o null. */
+export function internalLinkTarget(href: unknown): string | null {
+  return typeof href === "string" ? (INTERNAL.exec(href.trim())?.[1] ?? null) : null;
+}
+
+/** Solo destinos web explícitos, correo o un lugar del documento. No
+ * rutas locales ni esquemas ejecutables. Rechaza controles, espacios y
+ * credenciales ambiguas.
  */
 export function safeLinkAddress(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const address = value.trim();
+  if (INTERNAL.test(address)) return address;
   if (
     !address ||
     address.length > 2048 ||

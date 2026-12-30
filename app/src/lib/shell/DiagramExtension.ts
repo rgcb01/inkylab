@@ -268,7 +268,7 @@ export type TextStyle = {
   /** Trazo y relleno (ADR-0016 §Trazo y relleno). Sin el campo: trazo
       normal y el color de la hoja. El relleno solo en figuras. */
   stroke?: "thin" | "normal" | "thick";
-  fill?: "paper" | "none" | "gray" | "blue" | "green" | "yellow" | "red";
+  fill?: "paper" | "none" | "gray" | "blue" | "green" | "yellow" | "red" | "hatch";
 };
 
 /** Clases del trazo y del relleno de una forma. */
@@ -1218,6 +1218,8 @@ function createDiagramNodeView() {
 
     const gridPatternId = `diagram-grid-${node.attrs.id}`;
     const arrowMarkerId = `diagram-arrow-${node.attrs.id}`;
+    // Relleno rayado (ADR-0072): el corte de un material, a 45°.
+    const hatchPatternId = `diagram-hatch-${node.attrs.id}`;
 
     function renderShapes(preview: DiagramShape[] = shapes) {
       svg.replaceChildren();
@@ -1254,6 +1256,23 @@ function createDiagramNodeView() {
       tip.setAttribute("class", "diagram-arrowhead");
       marker.appendChild(tip);
       defs.appendChild(marker);
+      const hatch = document.createElementNS(svgNS, "pattern");
+      hatch.setAttribute("id", hatchPatternId);
+      hatch.setAttribute("class", "diagram-hatch-pattern");
+      hatch.setAttribute("width", "6");
+      hatch.setAttribute("height", "6");
+      hatch.setAttribute("patternUnits", "userSpaceOnUse");
+      hatch.setAttribute("patternTransform", "rotate(45)");
+      const hatchLine = document.createElementNS(svgNS, "line");
+      hatchLine.setAttribute("x1", "0");
+      hatchLine.setAttribute("y1", "0");
+      hatchLine.setAttribute("x2", "0");
+      hatchLine.setAttribute("y2", "6");
+      hatchLine.setAttribute("class", "diagram-hatch-line");
+      hatch.appendChild(hatchLine);
+      // Solo si algún rectángulo lo usa: un SVG exportado sin rayado no
+      // lleva patrones.
+      if (preview.some((s) => s.kind === "rect" && s.fill === "hatch")) defs.appendChild(hatch);
       svg.appendChild(defs);
 
       const gridBg = document.createElementNS(svgNS, "rect");
@@ -1390,6 +1409,9 @@ function createDiagramNodeView() {
             );
             el.setAttribute("data-shape-id", shape.id);
             el.setAttribute("data-figure", shape.figure ?? "rect");
+            // Rayado (ADR-0072): el patrón de este diagrama, en línea para
+            // que gane a la clase y salga igual al exportar.
+            if (shape.fill === "hatch") el.style.fill = `url(#${hatchPatternId})`;
             // Giro libre de una figura: la figura y su texto, juntos.
             if (shape.tilt) el.setAttribute("transform", tiltTransform(shape));
             svg.appendChild(el);
@@ -1844,6 +1866,13 @@ function createDiagramNodeView() {
       fo.appendChild(div);
       return fo;
     }
+
+    // Forma cuyo texto se edita en el lugar (ver «Edición de texto en el
+    // lugar» más abajo). Declarada antes del primer dibujo: `renderShapes`
+    // la lee y un diagrama abierto con texto en sus formas se dibuja aquí
+    // mismo, antes de llegar a esa parte.
+    let editingTextId: string | null = null;
+    let textEditor: HTMLTextAreaElement | null = null;
 
     const render = () => {
       renderShapes();
@@ -3235,8 +3264,6 @@ function createDiagramNodeView() {
     // <textarea> encima del rectángulo. Enter confirma, Mayús+Enter salta
     // de línea, Escape cancela y salir del campo confirma. Un solo paso de
     // deshacer por edición (se confirma una vez, no por tecla).
-    let editingTextId: string | null = null;
-    let textEditor: HTMLTextAreaElement | null = null;
 
     function startTextEdit(id: string) {
       const shape = shapes.find((s) => s.id === id);
