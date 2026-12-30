@@ -182,3 +182,44 @@ export function equalGaps(moving: Box, others: Box[], tolerance = 0.5): Gap[] {
   }
   return out;
 }
+
+/**
+ * Al cambiar el tamaño (ADR-0083): a dónde llevar el borde que se arrastra
+ * (`raw`, en el eje `axis`; el opuesto queda en `fixed`) para que la forma
+ * mida lo mismo que otra, o para que ese borde quede alineado con un borde
+ * o el centro de otra. Indefinido si nada queda a menos de `radius`.
+ */
+export function snapEdge(
+  raw: number,
+  fixed: number,
+  axis: "x" | "y",
+  others: Box[],
+  radius = GUIDE_RADIUS,
+): number | undefined {
+  const dir = raw >= fixed ? 1 : -1;
+  let best: number | undefined;
+  const consider = (v: number) => {
+    const d = Math.abs(v - raw);
+    if (d <= radius && (best === undefined || d < Math.abs(best - raw))) best = v;
+  };
+  for (const o of others) {
+    consider(fixed + dir * (axis === "x" ? o.width : o.height));
+    for (const v of lines(o, axis)) consider(v);
+  }
+  return best;
+}
+
+/** Marcas de tamaño igual (ADR-0083): una cota sobre `box` y sobre cada
+    forma que mide lo mismo de ancho (o a la izquierda, de alto). */
+export function equalSizes(box: Box, others: Box[], tolerance = 0.5): Gap[] {
+  const out: Gap[] = [];
+  const width = others.filter((o) => Math.abs(o.width - box.width) <= tolerance);
+  if (width.length)
+    for (const b of [box, ...width])
+      out.push({ axis: "x", from: b.x, to: b.x + b.width, at: b.y - GAP_OFFSET });
+  const height = others.filter((o) => Math.abs(o.height - box.height) <= tolerance);
+  if (height.length)
+    for (const b of [box, ...height])
+      out.push({ axis: "y", from: b.y, to: b.y + b.height, at: b.x - GAP_OFFSET });
+  return out;
+}

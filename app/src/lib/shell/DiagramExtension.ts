@@ -18,6 +18,8 @@ import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExpo
 import {
   alignToOthers,
   equalGaps,
+  equalSizes,
+  snapEdge,
   spaceEvenly,
   type Box as GuideBox,
   type Gap,
@@ -1230,6 +1232,8 @@ function createDiagramNodeView() {
     let dragGaps: Gap[] = [];
     /** Alt al arrastrar: sin guías, grilla ni enganche (ADR-0078). */
     let freeDrag = false;
+    /** Redimensionando una forma girada: sin igualar tamaño (ADR-0083). */
+    let resizeTilted = false;
 
     const gridPatternId = `diagram-grid-${node.attrs.id}`;
     const arrowMarkerId = `diagram-arrow-${node.attrs.id}`;
@@ -2075,9 +2079,20 @@ function createDiagramNodeView() {
       const top = original.y;
       const right = original.x + original.width;
       const bottom = original.y + original.height;
+      // Igualar tamaño o alinear el borde con otra forma (ADR-0083); sin
+      // nada cerca, la grilla. Con Alt, libre; girada, solo la grilla.
+      const others = freeDrag || resizeTilted ? [] : guideBoxes(new Set([original.id]));
+      const edge = (raw: number, fixed: number, axis: "x" | "y") =>
+        freeDrag ? Math.round(raw) : (snapEdge(raw, fixed, axis, others) ?? snap(raw));
 
       function fromCorner(fixed: { x: number; y: number }, rawX: number, rawY: number): RectShape {
-        const anchor = snapAnchor(rawX, rawY, original.id);
+        const grid = freeDrag
+          ? { x: Math.round(rawX), y: Math.round(rawY) }
+          : snapAnchor(rawX, rawY, original.id);
+        const anchor = {
+          x: snapEdge(rawX, fixed.x, "x", others) ?? grid.x,
+          y: snapEdge(rawY, fixed.y, "y", others) ?? grid.y,
+        };
         return {
           ...original,
           x: Math.min(fixed.x, anchor.x),
@@ -2097,7 +2112,7 @@ function createDiagramNodeView() {
         case "se":
           return fromCorner({ x: left, y: top }, right + dx, bottom + dy);
         case "n": {
-          const snapped = snap(top + dy);
+          const snapped = edge(top + dy, bottom, "y");
           return {
             ...original,
             y: Math.min(bottom, snapped),
@@ -2105,7 +2120,7 @@ function createDiagramNodeView() {
           };
         }
         case "s": {
-          const snapped = snap(bottom + dy);
+          const snapped = edge(bottom + dy, top, "y");
           return {
             ...original,
             y: Math.min(top, snapped),
@@ -2113,7 +2128,7 @@ function createDiagramNodeView() {
           };
         }
         case "w": {
-          const snapped = snap(left + dx);
+          const snapped = edge(left + dx, right, "x");
           return {
             ...original,
             x: Math.min(right, snapped),
@@ -2121,7 +2136,7 @@ function createDiagramNodeView() {
           };
         }
         case "e": {
-          const snapped = snap(right + dx);
+          const snapped = edge(right + dx, left, "x");
           return {
             ...original,
             x: Math.min(left, snapped),
@@ -2556,10 +2571,18 @@ function createDiagramNodeView() {
           ? []
           : gluePoints(glued as GlueShape, portsOf);
       const moving = new Set([dragging.id]);
-      dragGuides =
-        dragging.endpoint || dragging.resizeHandle || (dx === 0 && dy === 0)
-          ? []
-          : guidesFor(shapeBounds(moved), moving);
+      if (dragging.resizeHandle && !freeDrag && !((dragging.original as RectShape).tilt ?? 0)) {
+        // Al cambiar el tamaño (ADR-0083): con qué quedó alineado el borde
+        // y qué formas miden lo mismo.
+        const box = shapeBounds(moved);
+        const others = guideBoxes(moving);
+        dragGuides = alignToOthers(box, others, 1e-6).guides;
+        dragGaps = equalSizes(box, others);
+      } else
+        dragGuides =
+          dragging.endpoint || dragging.resizeHandle || (dx === 0 && dy === 0)
+            ? []
+            : guidesFor(shapeBounds(moved), moving);
       renderShapes(
         dragging.resizeHandle
           ? (resolveGlue(preview as GlueShape[], portsOf) as DiagramShape[])
@@ -3737,7 +3760,9 @@ function createDiagramNodeView() {
       const tilt = original.tilt ?? 0;
       if (!tilt) return resizedShape(original, handle, dx, dy);
       const local = rotateAround({ x: dx, y: dy }, { x: 0, y: 0 }, -tilt);
+      resizeTilted = true;
       const r = resizedShape(original, handle, local.x, local.y);
+      resizeTilted = false;
       const c0 = { x: original.x + original.width / 2, y: original.y + original.height / 2 };
       const c1 = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       const real = rotateAround(c1, c0, tilt);

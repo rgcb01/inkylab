@@ -323,6 +323,12 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     ...(ctx.usesDropCap ? ["\\usepackage{lettrine}"] : []),
     ...(ctx.usesIndex ? ["\\usepackage{makeidx}", "\\makeindex"] : []),
     ...(ctx.bibtexOnly && ctx.authorYear ? ["\\usepackage[round]{natbib}"] : []),
+    // Bibliografía de BibTeX en el idioma del documento (ADR-0082):
+    // babelbib traduce «edición», «En», «páginas». No tiene estilo de
+    // autor-año para natbib: ese sigue en inglés.
+    ...(ctx.bibtexOnly && !ctx.authorYear
+      ? ["\\usepackage{babelbib}", `\\selectbiblanguage{${es ? "spanish" : "english"}}`]
+      : []),
     ...(hasHf ? ["\\usepackage{fancyhdr}"] : []),
     ...(usesTotal ? ["\\usepackage{lastpage}"] : []),
     "\\usepackage[hidelinks]{hyperref}",
@@ -906,11 +912,11 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
     case "bibliography": {
       // Todas vinieron de un `.bib` (ADR-0080): la arma BibTeX con
       // `references.bib`. Numérica: en el orden de la hoja (\\nocite{*}
-      // al principio y `unsrt`); autor-año: natbib, por apellido.
+      // al principio y `babunsrt`, ADR-0082); autor-año: natbib, por apellido.
       if (ctx.bibtexOnly) {
         return ctx.authorYear
           ? "\\bibliographystyle{plainnat}\n\\bibliography{references}"
-          : "\\bibliographystyle{unsrt}\n\\bibliography{references}";
+          : "\\bibliographystyle{babunsrt}\n\\bibliography{references}";
       }
       const items: string[] = [];
       node.forEach((entry, offset) => {

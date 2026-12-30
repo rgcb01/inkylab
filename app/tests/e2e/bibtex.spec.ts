@@ -133,8 +133,10 @@ test("a LaTeX: \\cite con la clave del .bib, references.bib y BibTeX en el orden
   let tex = await zip.file("main.tex")!.async("string");
   expect(tex).toContain("\\cite{carnot}");
   expect(tex).toContain("\\nocite{*}");
-  expect(tex).toContain("\\bibliographystyle{unsrt}\n\\bibliography{references}");
+  expect(tex).toContain("\\bibliographystyle{babunsrt}\n\\bibliography{references}");
   expect(tex).not.toContain("thebibliography");
+  // En español (ADR-0082).
+  expect(tex).toContain("\\usepackage{babelbib}\n\\selectbiblanguage{spanish}");
   const bib = await zip.file("references.bib")!.async("string");
   // Las tres, en el orden de la hoja, con su LaTeX; @string ya aplicada.
   expect([...bib.matchAll(/^@(\w+)\{([^,]+),/gm)].map((x) => `${x[1]}:${x[2]}`)).toEqual([

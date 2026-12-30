@@ -99,3 +99,61 @@ test("con Alt se mueve libre: sin guías, sin cotas y sin grilla", async ({ page
   expect(Math.abs(x - 364)).toBeLessThanOrEqual(1);
   expect(Math.abs(y - 57)).toBeLessThanOrEqual(1);
 });
+
+/** Arrastra la manija `dir` de la forma seleccionada `dx`, `dy` unidades
+    del diagrama. */
+async function dragHandle(page: Page, dir: string, dx: number, dy: number, alt = false) {
+  const handle = blocks(page).locator(`.diagram-rect-handle[data-resize-handle="${dir}"]`);
+  const box = (await handle.boundingBox())!;
+  const svg = (await blocks(page).locator(".diagram-canvas").boundingBox())!;
+  const k = svg.width / 560;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  if (alt) await page.keyboard.down("Alt");
+  await page.mouse.down();
+  await page.mouse.move(x + dx * k, y + dy * k, { steps: 8 });
+  return async () => {
+    await page.mouse.up();
+    if (alt) await page.keyboard.up("Alt");
+  };
+}
+
+test("al cambiar el tamaño, se pega al ancho de otra forma y lo marca (ADR-0083)", async ({
+  page,
+}) => {
+  await threeRects(page);
+  // C (60 de ancho) a 97: A y B miden 100 → 100, con tres cotas de ancho.
+  const release = await dragHandle(page, "e", 37, 0);
+  await expect(gaps(page)).toHaveCount(3);
+  await expect(gaps(page).first()).toHaveAttribute("data-gap", "100");
+  await release();
+  await expect(gaps(page)).toHaveCount(0);
+  expect(await values(page, ["x", "width", "height"])).toEqual([300, 100, 40]);
+  // El alto: de 40 a 57 → 60, como A y B.
+  const release2 = await dragHandle(page, "s", 0, 17);
+  // Ya mide lo mismo de ancho y ahora de alto: tres cotas de cada uno.
+  await expect(gaps(page)).toHaveCount(6);
+  if (process.env.OUT) await blocks(page).screenshot({ path: `${process.env.OUT}/sizes.png` });
+  await release2();
+  expect(await values(page, ["y", "height"])).toEqual([240, 60]);
+});
+
+test("al cambiar el tamaño, el borde se alinea con el de otra forma (ADR-0083)", async ({
+  page,
+}) => {
+  await threeRects(page);
+  // El borde izquierdo de C (x = 300) a 203: se alinea con el de B (200).
+  const release = await dragHandle(page, "w", -97, 0);
+  await expect(guides(page).and(blocks(page).locator('[x1="200"][x2="200"]'))).toHaveCount(1);
+  await release();
+  expect(await values(page, ["x", "width"])).toEqual([200, 160]);
+});
+
+test("con Alt el tamaño es libre (ADR-0083)", async ({ page }) => {
+  await threeRects(page);
+  const release = await dragHandle(page, "e", 33, 0, true);
+  await expect(gaps(page)).toHaveCount(0);
+  await release();
+  const [width] = await values(page, ["width"]);
+  expect(Math.abs(width - 93)).toBeLessThanOrEqual(1);
+});

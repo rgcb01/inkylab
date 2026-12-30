@@ -1692,6 +1692,38 @@ function registerWordCommands() {
     },
   });
   commandRegistry.register({
+    id: "file.exportHtml",
+    label: () => m.cmd.exportHtml,
+    icon: "exportHtml",
+    description: () => m.desc.exportHtml,
+    isEnabled: () => !!workspace.active && !!activeEditorState.editor && !busy,
+    disabledReason: () => m.common.noDocument,
+    execute: async () => {
+      const doc = workspace.active;
+      const editor = activeEditorState.editor;
+      if (!doc || !editor || busy) return;
+      busy = true;
+      try {
+        const [{ documentToHtml }, { saveBytes, safeFileName }] = await Promise.all([
+          import("./html/htmlExport"),
+          import("./diagramExport"),
+        ]);
+        const { html } = documentToHtml(editor.view, doc);
+        const saved = await saveBytes(html, {
+          fileName: `${safeFileName(doc.title)}.html`,
+          filterName: m.common.htmlFilter,
+          extension: "html",
+          mime: "text/html",
+        });
+        if (saved) notices.reportInfo(m.notice.htmlExported(doc.title));
+      } catch (e) {
+        notices.reportError(m.notice.htmlFailed(doc.title, describeError(e)));
+      } finally {
+        busy = false;
+      }
+    },
+  });
+  commandRegistry.register({
     id: "file.exportLatex",
     label: () => m.cmd.exportLatex,
     icon: "exportLatex",

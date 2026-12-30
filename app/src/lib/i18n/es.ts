@@ -76,6 +76,7 @@ export const es = {
     pdfFilter: "Documento PDF",
     docxFilter: "Documento de Word",
     latexFilter: "Proyecto LaTeX (zip)",
+    htmlFilter: "Página web (HTML)",
     /** Nombres de teclas para mostrar atajos ("Ctrl+Más"). */
     keyNames: { Más: "Más", Menos: "Menos" },
   },
@@ -883,6 +884,7 @@ export const es = {
     exportPdf: "Exportar a PDF",
     exportDocx: "Exportar a Word",
     exportLatex: "Exportar a LaTeX",
+    exportHtml: "Exportar a HTML",
     importDocx: "Importar de Word",
     header: "Encabezado",
     footer: "Pie de página",
@@ -905,6 +907,8 @@ export const es = {
   desc: {
     print: "Diálogo de impresión del sistema; también permite guardar como PDF.",
     exportPdf: "PDF vectorial con las hojas del documento, a su tamaño de papel.",
+    exportHtml:
+      "Un solo archivo .html que se abre en cualquier navegador, sin internet: índice con vínculos, ecuaciones, figuras y referencias.",
     exportLatex:
       "Proyecto .zip con main.tex y las figuras: compila con pdfLaTeX o súbelo a Overleaf.",
     exportDocx:
@@ -977,6 +981,8 @@ export const es = {
     latexExported: (title: string, notes: string) =>
       `«${title}» exportado a LaTeX (main.tex y figuras, para pdfLaTeX u Overleaf).${notes}`,
     latexFailed: (title: string, e: string) => `No se pudo exportar «${title}» a LaTeX: ${e}`,
+    htmlExported: (title: string) => `«${title}» exportado a HTML.`,
+    htmlFailed: (title: string, e: string) => `No se pudo exportar «${title}» a HTML: ${e}`,
     latexNotes: {
       textStyle: "el tamaño y el resaltado del texto no van",
       rowspan: "las celdas que ocupan varias filas van en una",
@@ -1943,6 +1949,7 @@ export const es = {
       exportPdf: "Exportar a PDF",
       exportDocx: "Exportar a Word",
       exportLatex: "Exportar a LaTeX",
+      exportHtml: "Exportar a HTML",
       importDocx: "Importar de Word",
       close: "Cerrar",
       recovery: "Recuperación",

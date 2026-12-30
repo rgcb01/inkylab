@@ -14,6 +14,7 @@
  * propia geometría, puertos y convenciones IEC/ANSI).
  */
 import EyeIcon from "phosphor-svelte/lib/EyeIcon";
+import FileHtmlIcon from "phosphor-svelte/lib/FileHtmlIcon";
 import EyeSlashIcon from "phosphor-svelte/lib/EyeSlashIcon";
 import SwatchesIcon from "phosphor-svelte/lib/SwatchesIcon";
 import PaintBrushIcon from "phosphor-svelte/lib/PaintBrushIcon";
@@ -192,6 +193,7 @@ export const iconRegistry = {
   exportPdf: FilePdfIcon,
   exportDocx: FileDocIcon,
   exportLatex: FileCodeIcon,
+  exportHtml: FileHtmlIcon,
   codeBlock: CodeBlockIcon,
   quantity: RulerIcon,
   importDocx: FileArrowUpIcon,
