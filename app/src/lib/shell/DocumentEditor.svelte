@@ -2,6 +2,7 @@
   import { cellsFor, chapterField, gutterMm, pageLabels, renderCell } from "./headerFooter";
   import { styleOverrideVariables, styleProfileVariables } from "./documentStyles";
   import { pageRule } from "./printPage";
+  import { m } from "$lib/i18n/index.svelte";
 
   // Regla @page con el tamaño del documento activo (print.css): así
   // cualquier impresión usa el papel correcto, también Exportar a PDF.
@@ -135,6 +136,7 @@
       doc.styleOverrides,
     )}"
     style:zoom={doc.id === workspace.activeId ? effectiveZoom(doc) / 100 : undefined}
+    style:--solution-label={JSON.stringify(m.problemSolution.label)}
     data-style-profile={doc.styleProfile}
     data-zoom={effectiveZoom(doc)}
     data-pages={pages}
@@ -837,6 +839,28 @@
   .editor-slot :global(.tiptap .textbook-box-summary > ul) {
     margin: 0.2em 0;
     padding-left: 1.4em;
+  }
+  /* Solución de un problema (ADR-0088): de la edición del profesor; en la
+     del alumno no ocupa lugar (la paginación la salta). Raya a la
+     izquierda y su nombre arriba, en el color de lo que no es del libro
+     del alumno. */
+  .editor-slot :global(.tiptap .problem-solution) {
+    border-left: 3px solid var(--document-accent);
+    padding: 0.1em 0 0.1em 0.8em;
+    margin: 0.4em 0;
+  }
+  .editor-slot :global(.tiptap .problem-solution::before) {
+    content: var(--solution-label);
+    display: block;
+    font-weight: 600;
+    font-size: 0.9em;
+    color: var(--document-accent);
+  }
+  .editor-slot :global(.tiptap .problem-solution > :first-child) {
+    margin-top: 0;
+  }
+  :global(html[data-edition="student"]) .editor-slot :global(.tiptap .problem-solution) {
+    display: none;
   }
   /* Problemas: 3.1, 3.2… por todo el capítulo, con su dificultad en
      estrellas (ADR-0045). El número lo pone una decoración (numbering.ts). */

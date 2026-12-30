@@ -47,6 +47,8 @@
   import { IndexTerm } from "./indexTerm";
   import { TitlePage } from "./titlePage";
   import { AnswerList, ProblemAnswer } from "./problemAnswer";
+  import { ProblemSolution } from "./problemSolution";
+  import { edition } from "./edition.svelte";
   import { BibEntry, Bibliography, Citation } from "./references";
   import { Columns } from "./columns";
   import { FigureGroup } from "./figureGroup";
@@ -144,6 +146,7 @@
         TitlePage,
         ProblemAnswer,
         AnswerList,
+        ProblemSolution,
         Bibliography,
         BibEntry,
         Citation,
@@ -247,6 +250,9 @@
     void doc.headerFooter.chaptersOnRight;
     void doc.headerFooter.twoSided;
     void doc.headerFooter.gutter;
+    // Edición del alumno o del profesor (ADR-0088): las soluciones entran
+    // o salen de la hoja.
+    void edition.value;
     if (editor) requestRelayout(editor.view);
   });
 

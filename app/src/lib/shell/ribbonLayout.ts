@@ -579,6 +579,7 @@ export function ribbonTabs(): TabSpec[] {
           priority: 8,
           items: [
             { command: "insert.problemAnswer", size: "large" },
+            { command: "insert.problemSolution", size: "large" },
             { command: "insert.answerList", size: "large" },
           ],
         },
@@ -702,6 +703,18 @@ export function ribbonTabs(): TabSpec[] {
             { command: "review.previousChange", size: "large" },
             { command: "review.nextChange", size: "large" },
             { command: "review.compare", size: "large" },
+          ],
+        },
+        {
+          // Antes de publicar (ADR-0088, ADR-0089): revisar el libro y
+          // elegir qué edición sale.
+          id: "publish",
+          label: m.publishCheck.group,
+          priority: 3,
+          items: [
+            { command: "review.publishCheck", size: "large" },
+            { command: "review.teacherEdition", size: "large" },
+            { command: "review.solutionsManual", size: "large" },
           ],
         },
       ],

@@ -193,6 +193,126 @@ export const THERMO_SYMBOLS: SymbolDef[] = [
     labelAt: { x: 0.5, y: 0 },
   },
   {
+    // Tobera: se angosta hacia la salida (la velocidad sube).
+    id: "thermo.nozzle",
+    size: { width: 70, height: 40 },
+    preview: { width: 30, height: 18 },
+    draw: (w, h) => [
+      {
+        tag: "path",
+        d: `M 0 0 C ${w * 0.5} 0 ${w * 0.55} ${h * 0.3} ${w} ${h * 0.3}`,
+        style: "ink",
+      },
+      {
+        tag: "path",
+        d: `M 0 ${h} C ${w * 0.5} ${h} ${w * 0.55} ${h * 0.7} ${w} ${h * 0.7}`,
+        style: "ink",
+      },
+    ],
+    ports: [
+      { x: 0, y: 0.5 },
+      { x: 1, y: 0.5 },
+    ],
+    labelAt: { x: 0.5, y: 0 },
+  },
+  {
+    // Difusor: se abre hacia la salida (la velocidad baja).
+    id: "thermo.diffuser",
+    size: { width: 70, height: 40 },
+    preview: { width: 30, height: 18 },
+    draw: (w, h) => [
+      {
+        tag: "path",
+        d: `M 0 ${h * 0.3} C ${w * 0.45} ${h * 0.3} ${w * 0.5} 0 ${w} 0`,
+        style: "ink",
+      },
+      {
+        tag: "path",
+        d: `M 0 ${h * 0.7} C ${w * 0.45} ${h * 0.7} ${w * 0.5} ${h} ${w} ${h}`,
+        style: "ink",
+      },
+    ],
+    ports: [
+      { x: 0, y: 0.5 },
+      { x: 1, y: 0.5 },
+    ],
+    labelAt: { x: 0.5, y: 0 },
+  },
+  {
+    // Cámara de mezcla (calentador abierto de agua de alimentación): dos
+    // entradas, una salida.
+    id: "thermo.mixingChamber",
+    size: { width: 70, height: 50 },
+    preview: { width: 28, height: 20 },
+    draw: (w, h) => [{ tag: "path", d: roundedRect(w, h, Math.min(8, h * 0.2)), style: "solid" }],
+    ports: [
+      { x: 0, y: 0.5 },
+      { x: 0.5, y: 0 },
+      { x: 1, y: 0.5 },
+      { x: 0.5, y: 1 },
+    ],
+    labelAt: { x: 0.5, y: 0.5 },
+    labelInside: true,
+  },
+  {
+    // Cámara de combustión: recipiente con la llama adentro.
+    id: "thermo.combustionChamber",
+    size: { width: 60, height: 60 },
+    draw: (w, h) => {
+      const fx = w / 2;
+      const flame =
+        `M ${fx} ${h * 0.25} C ${fx + w * 0.2} ${h * 0.45} ${fx + w * 0.18} ${h * 0.75} ${fx} ${h * 0.78} ` +
+        `C ${fx - w * 0.18} ${h * 0.75} ${fx - w * 0.2} ${h * 0.45} ${fx} ${h * 0.25} Z`;
+      return [
+        { tag: "path", d: roundedRect(w, h, Math.min(10, h * 0.2)), style: "solid" },
+        { tag: "path", d: flame, style: "ink" },
+      ];
+    },
+    ports: SIDES,
+    labelAt: { x: 0.5, y: 0 },
+  },
+  {
+    // Cámara de evaporación instantánea (separador): tanque vertical,
+    // entra mezcla por un lado, sale vapor arriba y líquido abajo.
+    id: "thermo.flashChamber",
+    size: { width: 44, height: 80 },
+    preview: { width: 16, height: 30 },
+    draw: (w, h) => [
+      { tag: "path", d: roundedRect(w, h, Math.min(w / 2, 14)), style: "solid" },
+      { tag: "line", x1: 4, y1: h * 0.62, x2: w - 4, y2: h * 0.62, style: "dash" },
+    ],
+    ports: [
+      { x: 0, y: 0.45 },
+      { x: 0.5, y: 0 },
+      { x: 0.5, y: 1 },
+      { x: 1, y: 0.45 },
+    ],
+    labelAt: { x: 1, y: 0.2 },
+  },
+  {
+    // Ventilador: círculo con aspas.
+    id: "thermo.fan",
+    size: { width: 48, height: 48 },
+    draw: (w, h) => {
+      const r = Math.min(w, h) / 2 - 1;
+      const cx = w / 2;
+      const cy = h / 2;
+      const blades = [0, 120, 240].map((deg) => {
+        const a = (deg * Math.PI) / 180;
+        const b = a + 0.7;
+        const tip = { x: cx + Math.cos(a) * r * 0.8, y: cy + Math.sin(a) * r * 0.8 };
+        const side = { x: cx + Math.cos(b) * r * 0.55, y: cy + Math.sin(b) * r * 0.55 };
+        return `M ${cx} ${cy} Q ${tip.x} ${tip.y} ${side.x} ${side.y} Z`;
+      });
+      return [
+        { tag: "circle", cx, cy, r, style: "solid" },
+        ...blades.map((d) => ({ tag: "path" as const, d, style: "ink" as const })),
+      ];
+    },
+    ports: SIDES,
+    labelAt: { x: 0.5, y: 1 },
+  },
+  {
     id: "thermo.reservoir",
     size: { width: 120, height: 44 },
     preview: { width: 36, height: 16 },
@@ -257,6 +377,12 @@ export const THERMO_ITEMS: string[] = [
   "thermo.pump",
   "thermo.heatExchanger",
   "thermo.valve",
+  "thermo.nozzle",
+  "thermo.diffuser",
+  "thermo.mixingChamber",
+  "thermo.combustionChamber",
+  "thermo.flashChamber",
+  "thermo.fan",
   "thermo.reservoir",
   "thermo.engine",
   "thermo.heat",

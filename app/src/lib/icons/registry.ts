@@ -15,6 +15,9 @@
  */
 import EyeIcon from "phosphor-svelte/lib/EyeIcon";
 import GitDiffIcon from "phosphor-svelte/lib/GitDiffIcon";
+import LightbulbIcon from "phosphor-svelte/lib/LightbulbIcon";
+import BookOpenUserIcon from "phosphor-svelte/lib/BookOpenUserIcon";
+import NotepadIcon from "phosphor-svelte/lib/NotepadIcon";
 import FileHtmlIcon from "phosphor-svelte/lib/FileHtmlIcon";
 import EyeSlashIcon from "phosphor-svelte/lib/EyeSlashIcon";
 import SwatchesIcon from "phosphor-svelte/lib/SwatchesIcon";
@@ -197,6 +200,10 @@ export const iconRegistry = {
   exportHtml: FileHtmlIcon,
   exportEpub: BookOpenTextIcon,
   compare: GitDiffIcon,
+  publishCheck: ListChecksIcon,
+  problemSolution: LightbulbIcon,
+  teacherEdition: BookOpenUserIcon,
+  solutionsManual: NotepadIcon,
   codeBlock: CodeBlockIcon,
   quantity: RulerIcon,
   importDocx: FileArrowUpIcon,

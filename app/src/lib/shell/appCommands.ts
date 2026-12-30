@@ -23,6 +23,8 @@ import { closeHistory } from "@tiptap/pm/history";
 import { CELL_FILLS, TABLE_STYLES, tableAt, validTableStyle } from "./tableStyle";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
+import { edition } from "./edition.svelte";
+import { problemInfos } from "./problems";
 import { refreshDocumentIndexes } from "./documentIndex";
 import { shellLayout } from "./shellLayoutState.svelte";
 import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.svelte";
@@ -2424,6 +2426,60 @@ function registerRibbonRefinementCommands() {
       );
     },
   });
+  // Edición del alumno y del profesor (ADR-0088).
+  commandRegistry.register({
+    id: "insert.problemSolution",
+    label: () => m.problemSolution.insert,
+    icon: "problemSolution",
+    description: () => m.problemSolution.description,
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertProblemSolution();
+    },
+    disabledReason: () => m.problemSolution.unavailable,
+    execute: async () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      const { edition } = await import("./edition.svelte");
+      // Para escribirla hay que verla.
+      if (!edition.showSolutions) {
+        edition.set("teacher");
+        notices.reportInfo(m.problemSolution.switched);
+      }
+      editor.chain().focus().insertProblemSolution().run();
+    },
+  });
+  commandRegistry.register({
+    id: "review.teacherEdition",
+    label: () => m.problemSolution.teacherEdition,
+    icon: "teacherEdition",
+    description: () => m.problemSolution.teacherEditionDescription,
+    checked: () => edition.showSolutions,
+    execute: () => edition.set(edition.showSolutions ? "student" : "teacher"),
+  });
+  commandRegistry.register({
+    id: "review.solutionsManual",
+    label: () => m.problemSolution.manual,
+    icon: "solutionsManual",
+    description: () => m.problemSolution.manualDescription,
+    isEnabled: () => {
+      void activeEditorState.version;
+      const editor = activeEditorState.editor;
+      return !!editor && problemInfos(editor.state.doc).length > 0;
+    },
+    disabledReason: () => m.problemSolution.manualUnavailable,
+    execute: async () => {
+      const editor = activeEditorState.editor;
+      const source = workspace.active;
+      if (!editor || !source) return;
+      const { solutionsManualHtml } = await import("./solutionsManual");
+      const r = solutionsManualHtml(editor.state.doc, source.title);
+      const doc = workspace.newDocument({ content: r.html, styleProfile: source.styleProfile });
+      doc.title = m.problemSolution.manualTitle(source.title);
+      doc.dirty = true;
+      notices.reportInfo(m.problemSolution.manualDone(r.problems, r.solved));
+    },
+  });
   commandRegistry.register({
     id: "insert.answerList",
     label: () => m.answers.insertList,
@@ -2573,6 +2629,19 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+  // Revisar antes de publicar (ADR-0089).
+  commandRegistry.register({
+    id: "review.publishCheck",
+    label: () => m.publishCheck.label,
+    icon: "publishCheck",
+    description: () => m.publishCheck.description,
+    isEnabled: () => !!activeEditorState.editor,
+    disabledReason: () => m.common.noDocument,
+    execute: async () => {
+      const { publishCheckDialog } = await import("./publishCheckState.svelte");
+      publishCheckDialog.open();
+    },
+  });
   // Comparar con otra versión (ADR-0085).
   let comparing = false;
   commandRegistry.register({

@@ -1,3 +1,4 @@
+import { edition } from "../edition.svelte";
 import { validWatermark } from "../workspaceState.svelte";
 import { dropCapLetter, validDropCap } from "../dropCap";
 import { codeStyle, highlightSpans } from "../codeBlock";
@@ -871,6 +872,10 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
         ? `\\begin{equation}\n${latex}\n\\label{${label("eq", node.attrs.id)}}\n\\end{equation}`
         : `\\begin{equation*}\n${latex}\n\\end{equation*}`;
     }
+    // Solución de un problema (ADR-0088): solo en la edición del profesor.
+    case "problemSolution":
+      if (!edition.showSolutions) return "";
+      return `\\par\\noindent\\textbf{${escapeText(m.problemSolution.label)}}\\par\n${await children(node, pos, ctx)}`;
     case "textbookBox": {
       const kind = String(node.attrs.kind);
       const title = escapeText(String(node.attrs.title ?? "").trim());

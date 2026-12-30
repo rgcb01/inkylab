@@ -24,6 +24,12 @@ const THERMO = [
   "Bomba",
   "Intercambiador de calor",
   "Válvula de estrangulamiento",
+  "Tobera",
+  "Difusor",
+  "Cámara de mezcla",
+  "Cámara de combustión",
+  "Cámara de evaporación instantánea",
+  "Ventilador",
   "Depósito térmico",
   "Máquina térmica",
   "Calor Q̇",
@@ -123,4 +129,39 @@ test("un ciclo de termodinámica no tiene violaciones de accesibilidad", async (
     .include('[role="region"][aria-label="Cinta de opciones"]')
     .analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("tobera, difusor, cámaras y ventilador: equipos de flujo estable con sus conexiones", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  const ports: Record<string, number> = {
+    Tobera: 2,
+    Difusor: 2,
+    "Cámara de mezcla": 4,
+    "Cámara de combustión": 4,
+    "Cámara de evaporación instantánea": 4,
+    Ventilador: 4,
+  };
+  for (const name of Object.keys(ports)) await clickRibbonCommand(page, name, "Termodinámica");
+  const ids = [
+    "thermo.nozzle",
+    "thermo.diffuser",
+    "thermo.mixingChamber",
+    "thermo.combustionChamber",
+    "thermo.flashChamber",
+    "thermo.fan",
+  ];
+  for (const id of ids) await expect(symbol(page, id)).toHaveCount(1);
+  // La última (el ventilador) queda seleccionada con sus cuatro puntos.
+  await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(4);
+  await clickRibbonCommand(page, "Tobera", "Termodinámica");
+  await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(2);
+  if (process.env.OUT) {
+    await blocks(page).locator("[data-figure]").first().click({ force: true });
+    await page.keyboard.press("Escape");
+    await blocks(page)
+      .first()
+      .screenshot({ path: `${process.env.OUT}/thermo.png` });
+  }
 });

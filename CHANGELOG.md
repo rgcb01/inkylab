@@ -4,6 +4,9 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Edición del alumno y del profesor (ADR-0088, esquema 45): Referencias › Solución escribe la solución completa de un problema en la hoja; Revisar › Edición del profesor la muestra (hoja, impresión, Word, LaTeX, HTML, ePub) y apagada no sale. Revisar › Crear solucionario abre un documento con cada problema, su respuesta y su solución, por capítulo.
+- Revisar antes de publicar (ADR-0089): Revisar › Publicar lista referencias cruzadas y citas rotas, figuras y tablas sin título o sin citar, referencias sin cita, títulos y notas vacíos, cambios y comentarios pendientes; «Ir» lleva a cada uno.
+- Termodinámica (ADR-0090): tobera, difusor, cámara de mezcla, cámara de combustión, cámara de evaporación instantánea y ventilador en la galería, con sus puntos de conexión.
 - Exportar a ePub (ADR-0086): Archivo › Exportar a ePub, libro electrónico EPUB 3 con un archivo por capítulo, índice, ecuaciones en MathML y figuras; pasa EPUBCheck sin errores.
 - Bibliografía autor-año de LaTeX en español (ADR-0086): `plainnat-es.bst` va en el paquete exportado.
 - Bibliografía de LaTeX en español (ADR-0082): con BibTeX numérico, `babelbib` escribe «edición», «En», «páginas».

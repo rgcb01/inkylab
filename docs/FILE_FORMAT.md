@@ -26,7 +26,18 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 44, ADR-0080 y ADR-0081)
+### Esquema actual (versión 45, ADR-0088)
+
+- Solución de un problema: `div[data-problem-solution]` con
+  `data-solution-id`, al final del `li` de una caja de Problemas. Su
+  contenido son bloques comunes.
+
+La edición (alumno o profesor) no va en el archivo: es un ajuste de la
+vista de este equipo. Una versión anterior perdería la solución al
+guardar (avisa `newerSchema`). Probado en `project.spec.ts` («esquema
+45»).
+
+### Esquema 44 (ADR-0080 y ADR-0081)
 
 - Referencia importada de BibTeX: `data-bibtex` en `p[data-ref-id]`, la
   entrada tal como venía (`@book{clave, …}`). Ausente: escrita a mano.

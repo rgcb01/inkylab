@@ -1,3 +1,4 @@
+import { edition } from "../edition.svelte";
 import { DOMSerializer, type Node as PMNode, type DOMOutputSpec } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { convertLatexToMathMl } from "mathlive";
@@ -106,6 +107,8 @@ export function buildBook(view: EditorView): { main: HTMLElement; notes: HTMLEle
     (node: PMNode): DOMOutputSpec => {
       // Una referencia vacía es un hueco del editor, no del libro.
       if (name === "bibEntry" && node.content.size === 0) return ["drop-x"];
+      // Solución (ADR-0088): solo en la edición del profesor.
+      if (name === "problemSolution" && !edition.showSolutions) return ["drop-x"];
       const orig = base.nodes[name];
       const { dom, contentDOM } = DOMSerializer.renderSpec(document, orig(node));
       // Un renglón vacío no lleva rótulo: el de la hoja es texto de ayuda.
@@ -322,6 +325,8 @@ table { border-collapse: collapse; margin: 1.5rem auto; font-variant-numeric: ta
 th, td { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: .35rem .8rem; text-align: left; }
 th { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); }
 td p, th p { margin: 0; }
+.problem-solution { border-left: 3px solid var(--accent); padding: .1rem 0 .1rem .8rem; margin: .5rem 0; }
+.problem-solution > .label:first-child { display: block; font-weight: 600; }
 [data-textbook-box] { border-left: 4px solid var(--accent); background: #f3f6f9; padding: .6rem 1rem; margin: 1.25rem 0; }
 [data-textbook-box] > .label:first-child { display: block; font-family: system-ui, sans-serif; }
 pre { background: #f5f6f8; padding: .8rem 1rem; overflow-x: auto; font-size: .9em; }

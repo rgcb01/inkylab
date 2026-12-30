@@ -1,3 +1,4 @@
+import { edition } from "../edition.svelte";
 import { TextWatermark } from "docx/watermarks";
 import { validWatermark } from "../workspaceState.svelte";
 import { codeStyle, highlightSpans } from "../codeBlock";
@@ -986,6 +987,17 @@ async function blockBody(
       return [new Paragraph({ children: [new ColumnBreak()] })];
     case "textbookBox":
       return [await boxTable(node, pos, ctx, await inner())];
+    // Solución de un problema (ADR-0088): solo en la edición del profesor,
+    // con su nombre en negrita encima.
+    case "problemSolution":
+      if (!edition.showSolutions) return [];
+      return [
+        new Paragraph({
+          keepNext: true,
+          children: [new TextRun({ text: m.problemSolution.label, bold: true })],
+        }),
+        ...(await inner()),
+      ];
     // Cuadro de texto (ADR-0069): una tabla flotante de una celda con
     // borde, como las figuras flotantes (ADR-0040); el texto la rodea.
     case "textBox":

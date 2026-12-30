@@ -35,6 +35,8 @@
   import ManageStylesDialog from "./ManageStylesDialog.svelte";
   import { figureDialogs } from "./figureDialogs.svelte";
   import CrossRefDialog from "./CrossRefDialog.svelte";
+  import PublishCheckDialog from "./PublishCheckDialog.svelte";
+  import { publishCheckDialog } from "./publishCheckState.svelte";
   import SpellMenu from "./spellcheck/SpellMenu.svelte";
   import { crossRefDialog } from "./crossRefDialogState.svelte";
   import CitationDialog from "./CitationDialog.svelte";
@@ -424,6 +426,9 @@
   <ManageStylesDialog />
 {/if}
 
+{#if publishCheckDialog.editor}
+  <PublishCheckDialog />
+{/if}
 {#if crossRefDialog.editor}
   <CrossRefDialog />
 {/if}

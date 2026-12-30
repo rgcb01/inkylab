@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 44;
+pub const FILE_SCHEMA_VERSION: u32 = 45;
 
 pub mod circuit;
 pub mod contract;
@@ -138,7 +138,10 @@ mod tests {
         // (`p[data-ref-id]`), la entrada del `.bib` de donde vino (ausente,
         // escrita a mano), y `data-ink-wrap="page"` (figura en página
         // aparte; un lector viejo la deja en línea).
-        assert_eq!(FILE_SCHEMA_VERSION, 44);
+        // 44 → 45 (ADR-0088): solución de un problema
+        // (`div[data-problem-solution]` dentro del `li` de una caja de
+        // Problemas); una versión anterior la perdería al guardar.
+        assert_eq!(FILE_SCHEMA_VERSION, 45);
     }
 
     #[test]
