@@ -18,7 +18,6 @@ function stored(): Edition {
 }
 
 let current = $state<Edition>(stored());
-const listeners = new Set<() => void>();
 
 function apply() {
   if (typeof document !== "undefined") document.documentElement.dataset.edition = current;
@@ -41,11 +40,5 @@ export const edition = {
       /* sin almacenamiento: dura la sesión */
     }
     apply();
-    for (const l of listeners) l();
-  },
-  /** Para repaginar cuando cambia. Devuelve cómo dejar de escuchar. */
-  onChange(listener: () => void): () => void {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
   },
 };
