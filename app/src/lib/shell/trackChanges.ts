@@ -589,10 +589,32 @@ export function resolveChanges(
     }
     tr.removeMark(r.from, r.to, r.mark);
   }
-  for (const r of joinAcrossBlocks(state.doc, removeText).sort((a, b) => b.from - a.from))
-    tr.delete(r.from, r.to);
+  for (const r of joinAcrossBlocks(state.doc, removeText).sort((a, b) => b.from - a.from)) {
+    const whole = wholeBlocks(state.doc, r.from, r.to);
+    tr.delete(whole?.from ?? r.from, whole?.to ?? r.to);
+  }
   view.dispatch(tr.scrollIntoView());
   return ids.size;
+}
+
+/**
+ * Si lo que se quita es todo el texto de uno o más párrafos seguidos (un
+ * párrafo insertado que se rechaza, uno borrado que se acepta), se quitan
+ * los párrafos, no solo su texto: no queda un renglón vacío (ADR-0085).
+ * No si son todo lo que hay en su contenedor (una celda, una caja).
+ */
+function wholeBlocks(doc: PMNode, from: number, to: number): { from: number; to: number } | null {
+  const $from = doc.resolve(from);
+  const $to = doc.resolve(to);
+  if (!$from.parent.isTextblock || !$to.parent.isTextblock) return null;
+  if ($from.depth !== $to.depth || $from.depth < 1) return null;
+  if (from !== $from.start() || to !== $to.end()) return null;
+  if (!$from.sameParent($to) && $from.node(-1) !== $to.node(-1)) return null;
+  const container = $from.node(-1);
+  const first = $from.index(-1);
+  const last = $to.index(-1);
+  if (last - first + 1 >= container.childCount) return null;
+  return { from: $from.before(), to: $to.after() };
 }
 
 /**

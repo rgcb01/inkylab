@@ -6,7 +6,38 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-30): espaciado igual en diagramas, mover
+**Última porción (2026-12-30): bibliografía LaTeX en español, igualar
+tamaño al redimensionar, exportar a HTML y comparar dos versiones
+(ADR-0082 a ADR-0085; sin cambio de esquema).**
+
+Las cuatro que el usuario aceptó («Dale»).
+
+- **BibTeX en español** (ADR-0082): `babelbib` + `babunsrt` en
+  `latexExport.ts`; autor-año sigue en inglés (no hay estilo natbib).
+- **Igualar tamaño** (ADR-0083): `snapEdge` / `equalSizes` en
+  `diagramGuides.ts`; `resizedShape` en `DiagramExtension.ts` los usa;
+  Alt libre, girada solo grilla.
+- **HTML** (ADR-0084): `shell/html/htmlExport.ts` (`DOMSerializer` con
+  nodos propios; rótulos de `::before`/`::after`; MathML; SVG); comando
+  `file.exportHtml` en Archivo.
+- **Comparar** (ADR-0085): `compareDocs.ts` (Myers en bloques y
+  palabras), `compareFiles.ts` (elegir y leer el `.engnb`), comando
+  `review.compare`; `resolveChanges` quita párrafos enteros
+  (`wholeBlocks`).
+
+Verificado:
+- `bibtex.spec.ts` (3), `diagram-spacing.spec.ts` (6),
+  `html-export.spec.ts` (1), `compare.spec.ts` (3), `diagram.spec.ts`,
+  `diagram-guides.spec.ts` y `track-changes.spec.ts` siguen pasando;
+- revisión visual: cotas de tamaño, el HTML abierto en el navegador, las
+  marcas de la comparación; `.tex` compilado con BibTeX en español;
+- `svelte-check` y ESLint sin errores;
+- suite completa: ver abajo.
+
+Pendiente: autor-año en español; HTML por capítulos y ePub; marcar
+ecuaciones y figuras cambiadas en la comparación.
+
+**Porción anterior (2026-12-30): espaciado igual en diagramas, mover
 capítulos, claves BibTeX hasta LaTeX y figura en página aparte (ADR-0078
 a ADR-0081; esquema 44).**
 

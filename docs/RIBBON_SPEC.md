@@ -111,7 +111,7 @@ español).
 | | Cómputo (5) | Cálculo (matemática de cómputo, separada de la de presentación) |
 | Revisar (S) | Revisión (10) | Ortografía (alterna; ADR-0025), Siguiente error (F7), Autocorrección (alterna; -> →, +- ±, <= ≤…; ADR-0070) |
 | | Comentarios (9) | Nuevo comentario (Ctrl+Alt+M), Anterior, Siguiente, Eliminar comentario (ADR-0027) |
-| | Control de cambios (8) | Control de cambios (alterna, Ctrl+Mayús+E), Mostrar (Con marcas, Final, Original; ADR-0032), Aceptar, Rechazar, Aceptar todos, Rechazar todos, Cambio anterior, Cambio siguiente (ADR-0031) |
+| | Control de cambios (8) | Control de cambios (alterna, Ctrl+Mayús+E), Mostrar (Con marcas, Final, Original; ADR-0032), Aceptar, Rechazar, Aceptar todos, Rechazar todos, Cambio anterior, Cambio siguiente (ADR-0031), Comparar (ADR-0085) |
 | Vista (V) | Paneles (10) | Panel de navegación, Inspector (alternan) |
 | | Vistas (9) | Dos páginas (pliego a la medida de la ventana, marcado mientras está abierto; ADR-0077) |
 | | Zoom (8) | Acercar, Alejar, 100 %, Ajustar al ancho |

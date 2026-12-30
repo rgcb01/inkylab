@@ -534,6 +534,19 @@ export const es = {
       publisher: "Editorial · ciudad · año",
     },
   },
+  compare: {
+    label: "Comparar",
+    description:
+      "Compara este documento con otra versión (.engnb): las diferencias quedan como cambios marcados, para aceptarlas o rechazarlas.",
+    pendingChanges: "Antes de comparar, acepta o rechaza los cambios marcados de este documento.",
+    same: (title: string) => `«${title}» es igual a este documento.`,
+    done: (title: string, changes: number, untracked: number) =>
+      `Comparado con «${title}»: ${changes} ${changes === 1 ? "cambio marcado" : "cambios marcados"}.` +
+      (untracked
+        ? ` ${untracked} ${untracked === 1 ? "ecuación, figura o tabla cambió" : "ecuaciones, figuras o tablas cambiaron"} y se ${untracked === 1 ? "tomó" : "tomaron"} de la otra versión sin marca.`
+        : ""),
+    failed: (name: string, e: string) => `No se pudo comparar con «${name}»: ${e}`,
+  },
   changes: {
     track: "Control de cambios",
     trackDescription:

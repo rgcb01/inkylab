@@ -2541,6 +2541,65 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+  // Comparar con otra versión (ADR-0085).
+  let comparing = false;
+  commandRegistry.register({
+    id: "review.compare",
+    label: () => m.compare.label,
+    icon: "compare",
+    description: () => m.compare.description,
+    isEnabled: () => !!activeEditorState.editor && !comparing,
+    disabledReason: () => m.common.noDocument,
+    execute: async () => {
+      const editor = activeEditorState.editor;
+      if (!editor || comparing) return;
+      if (neighbourChange(editor.state, 1) || neighbourChange(editor.state, -1)) {
+        notices.reportError(m.compare.pendingChanges);
+        return;
+      }
+      const [{ pickEngnb, parseVersion }, { compareDocs }, { SKIP_TRACKING }, { newId }] =
+        await Promise.all([
+          import("./compareFiles"),
+          import("./compareDocs"),
+          import("./trackChanges"),
+          import("./uniqueIds"),
+        ]);
+      let picked: Awaited<ReturnType<typeof pickEngnb>>;
+      try {
+        picked = await pickEngnb();
+      } catch (e) {
+        notices.reportError(m.notice.openDialogFailed(describeError(e)));
+        return;
+      }
+      if (!picked) return;
+      comparing = true;
+      try {
+        const { state } = editor.view;
+        const other = parseVersion(picked.text, state.schema);
+        const result = compareDocs(state.doc, other.doc, {
+          author: other.title,
+          date: new Date().toISOString(),
+          newId,
+        });
+        if (!result.changes && !result.untracked) {
+          notices.reportInfo(m.compare.same(other.title));
+          return;
+        }
+        editor.view.dispatch(
+          state.tr
+            .replaceWith(0, state.doc.content.size, result.content)
+            .setMeta(SKIP_TRACKING, true)
+            .scrollIntoView(),
+        );
+        notices.reportInfo(m.compare.done(other.title, result.changes, result.untracked));
+      } catch (e) {
+        notices.reportError(m.compare.failed(picked.name, describeError(e)));
+      } finally {
+        comparing = false;
+        editor.view.focus();
+      }
+    },
+  });
   // Vista de los cambios: con marcas, final u original.
   for (const view of ["markup", "final", "original"] as ChangesView[]) {
     commandRegistry.register({

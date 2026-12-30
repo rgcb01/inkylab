@@ -4,6 +4,10 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Bibliografía de LaTeX en español (ADR-0082): con BibTeX numérico, `babelbib` escribe «edición», «En», «páginas».
+- Igualar tamaño al redimensionar formas (ADR-0083): el borde se pega al ancho o alto de otra forma, o a sus bordes y centro, con cotas; Alt, libre.
+- Exportar a HTML (ADR-0084): Archivo › Exportar a HTML, un solo archivo que se abre sin internet: índice, ecuaciones en MathML, diagramas en SVG, referencias y citas como vínculos, notas al final.
+- Comparar dos versiones (ADR-0085): Revisar › Comparar con otro `.engnb`; las diferencias, palabra por palabra, quedan como cambios marcados. Aceptar o rechazar un párrafo entero ya no deja un renglón vacío.
 - Espaciado igual en diagramas (ADR-0078): al arrastrar una forma, el hueco con su vecina se iguala al de otras de la misma fila, o se centra entre dos; una cota debajo de cada hueco igual lo muestra. Alt al arrastrar mueve libre (sin guías ni grilla).
 - Mover capítulos enteros (ADR-0079): en Navegación › Capítulos se arrastra un capítulo con todo lo suyo; Alt+Mayús+↑/↓ sobre él, y «Subir / Bajar capítulo» en la paleta de comandos. La bibliografía y los índices del final se quedan al final.
 - Claves BibTeX hasta LaTeX (ADR-0080, esquema 44): la referencia importada guarda su entrada del `.bib`. En LaTeX, `\cite{clave}` y `references.bib`; si todas vienen de BibTeX, la bibliografía la arma BibTeX (`unsrt` en el orden de la hoja, o natbib en autor-año).

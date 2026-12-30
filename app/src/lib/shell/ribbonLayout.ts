@@ -701,6 +701,7 @@ export function ribbonTabs(): TabSpec[] {
             { command: "review.rejectAllChanges", size: "large" },
             { command: "review.previousChange", size: "large" },
             { command: "review.nextChange", size: "large" },
+            { command: "review.compare", size: "large" },
           ],
         },
       ],

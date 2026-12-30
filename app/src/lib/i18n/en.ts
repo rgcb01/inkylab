@@ -523,6 +523,19 @@ export const en: Messages = {
       publisher: "Publisher · city · year",
     },
   },
+  compare: {
+    label: "Compare",
+    description:
+      "Compares this document with another version (.engnb): the differences become tracked changes to accept or reject.",
+    pendingChanges: "Before comparing, accept or reject this document’s tracked changes.",
+    same: (title: string) => `“${title}” is the same as this document.`,
+    done: (title: string, changes: number, untracked: number) =>
+      `Compared with “${title}”: ${changes} tracked ${changes === 1 ? "change" : "changes"}.` +
+      (untracked
+        ? ` ${untracked} ${untracked === 1 ? "equation, figure or table changed and was" : "equations, figures or tables changed and were"} taken from the other version without a mark.`
+        : ""),
+    failed: (name: string, e: string) => `Could not compare with “${name}”: ${e}`,
+  },
   changes: {
     track: "Track changes",
     trackDescription:
