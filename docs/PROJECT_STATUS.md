@@ -32,7 +32,9 @@ Verificado:
 - revisión visual: cotas de tamaño, el HTML abierto en el navegador, las
   marcas de la comparación; `.tex` compilado con BibTeX en español;
 - `svelte-check` y ESLint sin errores;
-- suite completa: ver abajo.
+- suite completa: 945 de 952; las 6 capturas de `gallery.spec` (solo hay
+  referencias de Windows) y `home-file.spec` que comprobaba que no
+  existiera «Exportar a HTML»: actualizada, 20 de 20.
 
 Pendiente: autor-año en español; HTML por capítulos y ePub; marcar
 ecuaciones y figuras cambiadas en la comparación.
