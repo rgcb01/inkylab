@@ -37,7 +37,8 @@ Verificado:
   la página 2; `.tex` compilado con pdfLaTeX + BibTeX (numérico y
   autor-año);
 - `cargo test`, `svelte-check` y ESLint sin errores;
-- suite completa: ver abajo.
+- suite completa: 938 de 944; las 6 que fallan son las capturas de
+  `gallery.spec` (en el repositorio solo hay referencias de Windows).
 
 Pendiente: espaciado igual al cambiar el tamaño; estilo BibTeX en
 español; figura de arriba que pase a la hoja siguiente si su ancla queda
