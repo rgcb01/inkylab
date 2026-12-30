@@ -38,7 +38,8 @@ Verificado:
   compilado con la figura arriba y abajo; pliego 2–3 con ecuaciones y
   sin regla; Esquema con la línea de arrastre;
 - `cargo test`, `svelte-check` y ESLint sin errores;
-- suite completa: ver abajo.
+- suite completa: 928 de 934; las 6 que fallan son las capturas de
+  `gallery.spec` (en el repositorio solo hay referencias de Windows).
 
 Pendiente: figura «en página aparte» (`[p]`); mover capítulos enteros
 desde el Esquema; exportar la clave BibTeX a LaTeX; editar en la vista
