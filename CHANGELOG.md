@@ -10,6 +10,7 @@ publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 - Vínculos a un lugar del documento (ADR-0071, esquema 42): el diálogo de Hipervínculo puede vincular a un título, una figura, una tabla o una ecuación. Ctrl+clic lleva ahí; si el destino desaparece, el vínculo se marca roto. Word: vínculo a marcador; LaTeX: `\hyperref`.
 - Estilos de libro en diagramas (ADR-0072, esquema 42): Tinta, Fuerza (flecha gruesa), Cota (flecha en los dos extremos) y Material (relleno rayado a 45°, también en el Inspector). El rayado sale en las imágenes exportadas, en Word y en LaTeX.
 - Corregido: un documento con un diagrama cuyas formas tenían texto no abría.
+- Corregido: Ctrl+Alt+M justo después de seleccionar con Mayús+Fin comentaba solo una palabra.
 - Mover figuras flotantes y cuadros de texto (ADR-0073): una manija de cuatro flechas en su esquina se arrastra a otro lugar del texto; también Alt+Mayús+↑/↓ y «Subir/Bajar un bloque» en la cinta. Un paso de deshacer.
 - Referencia a página (ADR-0066, esquema 41): en el diálogo de Referencia cruzada, «Insertar: el número de página» escribe «ver la página 12», que sigue al destino si se mueve. También a títulos. Word: campo `PAGEREF`; LaTeX: `\pageref`.
 - Salto de columna (ADR-0067, esquema 41): Disposición › Columnas › «Salto de columna» o Ctrl+Mayús+Enter, dentro de dos columnas. Lo que sigue empieza arriba en la columna derecha. Word: salto de columna; LaTeX: `\columnbreak`.

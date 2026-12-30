@@ -2371,6 +2371,9 @@ function registerRibbonRefinementCommands() {
     execute: () => {
       const editor = activeEditorState.editor;
       if (!editor) return;
+      // Un atajo justo después de Mayús+Fin llega antes de que el editor
+      // lea la selección nueva: sin esto comentaría solo la palabra.
+      syncSelectionFromDOM(editor.view);
       const author = getCommentAuthor() || m.comments.defaultAuthor;
       // Sin `.focus()`: Tiptap lo hace un cuadro después y le quitaría el
       // foco al Inspector.
@@ -2536,7 +2539,8 @@ function registerRibbonRefinementCommands() {
   for (const sym of TEXT_SYMBOLS) {
     commandRegistry.register({
       id: `insert.symbol.${sym.id}`,
-      label: () => `${sym.glyph}  ${sym.name}`,
+      label: () =>
+        `${sym.glyph}  ${m.textSymbols.names[sym.id as keyof typeof m.textSymbols.names]}`,
       icon: "symbol",
       isEnabled: () => !!activeEditorState.editor,
       disabledReason: () => m.common.noDocument,

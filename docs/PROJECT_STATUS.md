@@ -35,7 +35,16 @@ Verificado:
   pdfLaTeX; el `.docx` abierto en LibreOffice (rayado, flechas de
   fuerza y cota, vínculo, cuadro de texto);
 - `cargo test` (265), `svelte-check` y ESLint sin errores;
-- suite completa: en curso al hacer este commit (se anota al terminar).
+- suite completa: 919 de 925; las 6 que fallan son las capturas de
+  `gallery.spec` (en el repositorio solo hay referencias de Windows).
+  La primera corrida encontró tres fallas, ya corregidas:
+  - los nombres de los símbolos no estaban traducidos al inglés;
+  - las 48 fichas del panel Símbolo se llevaban las teclas de acceso de
+    la pestaña Insertar; ahora solo el panel lleva tecla;
+  - Ctrl+Alt+M justo después de Mayús+Fin comentaba solo la palabra
+    (14 de 20 veces), porque el atajo llegaba antes de que el editor
+    leyera la selección nueva. Ahora la lee primero, como ya hacía el
+    salto de página (30 de 30).
 
 Pendiente: fijar una figura en un punto de la hoja (no ligada a un
 párrafo).

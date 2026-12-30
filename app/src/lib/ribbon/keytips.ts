@@ -55,8 +55,10 @@ export function assignKeytips(groups: RibbonGroupDef[]): Map<string, string> {
         g.commands.flatMap((c) => [
           { id: c.id, label: c.label, shortcutKey: shortcutKey(c.shortcut) },
           // Cada muestra de una galería tiene su propia letra (la galería
-          // también, para cuando se presenta como desplegable).
-          ...(c.kind === "gallery"
+          // también, para cuando se presenta como desplegable). Las de un
+          // panel (Mis figuras, Símbolo) solo se ven al abrirlo: llevan
+          // letra solo el panel, y se eligen con las flechas.
+          ...(c.kind === "gallery" && c.layout !== "panel"
             ? c.items.map((i) => ({
                 id: i.id,
                 label: i.label,
