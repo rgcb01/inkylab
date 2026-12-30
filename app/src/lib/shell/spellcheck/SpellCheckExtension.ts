@@ -132,6 +132,22 @@ function rescan(set: DecorationSet, state: EditorState, ranges: [number, number]
   return set;
 }
 
+/** Vuelve a revisar solo los bloques que tienen alguna de `words` (las
+    que acaban de llegar del revisor): rehacer todo el libro con cada
+    palabra nueva que se escribe costaba decenas de ms por tecla. */
+function rescanWords(set: DecorationSet, state: EditorState, words: string[]) {
+  const head = caret(state);
+  const plain = words.map((w) => w.replace("'", "’"));
+  eachTextblock(state.doc, 0, state.doc.content.size, (node, pos) => {
+    const text = node.textContent;
+    if (!words.some((w, i) => text.includes(w) || text.includes(plain[i]))) return;
+    set = set
+      .remove(set.find(pos, pos + node.nodeSize))
+      .add(state.doc, blockDecorations(node, pos, head));
+  });
+  return set;
+}
+
 /** Errores marcados ahora, en orden. */
 export function spellingErrors(state: EditorState): SpellError[] {
   const set = spellCheckKey.getState(state);
@@ -175,7 +191,10 @@ export const SpellCheck = Extension.create({
         state: {
           init: (_config, state) => buildAll(state),
           apply(tr, set, oldState, newState) {
-            if (tr.getMeta(spellCheckKey) === "refresh") return buildAll(newState);
+            const meta = tr.getMeta(spellCheckKey) as "refresh" | { words: string[] } | undefined;
+            if (meta === "refresh") return buildAll(newState);
+            if (meta && spellService.enabled && !tr.docChanged)
+              return rescanWords(set, newState, meta.words);
             if (!spellService.enabled) return DecorationSet.empty;
             const ranges: [number, number][] = [];
             if (tr.docChanged) {
@@ -223,11 +242,19 @@ export const SpellCheck = Extension.create({
         },
         view: (view) => {
           let frame = 0;
-          const unsubscribe = spellService.subscribe(() => {
+          // Palabras pendientes de esta vuelta; `null`: hay que rehacer todo.
+          let words: Set<string> | null = new Set();
+          const unsubscribe = spellService.subscribe((changed) => {
+            if (!changed) words = null;
+            else if (words) for (const w of changed) words.add(w);
             if (frame) return;
             frame = requestAnimationFrame(() => {
               frame = 0;
-              dispatchQuietly(view, (state) => state.tr.setMeta(spellCheckKey, "refresh"));
+              const these = words;
+              words = new Set();
+              dispatchQuietly(view, (state) =>
+                state.tr.setMeta(spellCheckKey, these ? { words: [...these] } : "refresh"),
+              );
             });
           });
           return {

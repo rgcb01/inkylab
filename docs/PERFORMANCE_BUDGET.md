@@ -45,6 +45,24 @@ procesamiento paralelo opcional (evaluado solo cuando una medición lo
 justifique), fallback de renderizado compatible con software, cancelación y
 límites de recursos.
 
+## Libro grande (ADR-0087)
+
+Banco: `tests/perf/large-book.spec.ts` (`playwright.perf.config.ts`, fuera
+de la suite). Chromium de Playwright en el contenedor de desarrollo
+(Linux), build de producción. Libro de 12 capítulos, 1 670 bloques, 276
+páginas.
+
+| Medida | Antes | Después |
+|---|---|---|
+| Tecla al principio, mediana | 8 423 ms | 109 ms |
+| Tecla en medio / al final | 7 825 / 3 045 ms | 100 / 86 ms |
+| Abrir (pegar hasta asentarse) | 8.2 s | 8–10 s |
+| Repaginar tras Enter | — | 1.9 s (en la pausa de escritura) |
+| Montón de JS con el libro | 34.7 MB | 34.8 MB |
+
+No cumple todavía el cuadro de 16.7 ms por tecla en 276 páginas; ver
+pendientes en ADR-0087.
+
 ## Línea base medida (M02)
 
 Medición real en la máquina de desarrollo de este proyecto — no es la

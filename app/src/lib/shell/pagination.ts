@@ -1383,10 +1383,48 @@ function scaleOf(view: EditorView): { rect: DOMRect; scale: number } | null {
     existen en el párrafo real. Se corrige dividiendo por `scale` para
     declarar el ancho SIN zoom, igual que ya se hace con cada medida que
     sale de este módulo (`measure`, más abajo). */
+/**
+ * Renglones ya medidos de cada párrafo (ADR-0087). Un nodo de ProseMirror
+ * que no cambió es el mismo objeto en el documento siguiente, así que se
+ * guardan por nodo, con lo que más decide dónde corta cada renglón (ancho,
+ * escala, clase y tipografía del párrafo). Sin esto, cada pasada medía
+ * todos los párrafos del libro con un clon que, al entrar y salir del DOM,
+ * obligaba a recalcular el layout del documento entero: con cada tecla,
+ * segundos en un libro de 300 páginas.
+ */
+/** `rel`: posición de la línea desde el principio del párrafo (el nodo no
+    cambió, así que vale aunque el párrafo se mueva). */
+type CachedLine = { k: number; rel?: number; offsetTop: number; height: number };
+type CachedLines = { sig: string; lines: CachedLine[] | null };
+const lineCache = new WeakMap<PMNode, CachedLines>();
+
+function lineSignature(el: HTMLElement, width: number, scale: number): string {
+  const cs = getComputedStyle(el);
+  return [
+    width.toFixed(2),
+    scale.toFixed(4),
+    // Sin las clases del párrafo: las de corte de página cambian en cada
+    // pasada y el clon no las lleva (mide con el CSS del contenedor).
+    cs.fontFamily,
+    cs.fontSize,
+    cs.fontWeight,
+    cs.fontStyle,
+    cs.lineHeight,
+    cs.letterSpacing,
+    cs.wordSpacing,
+    cs.textIndent,
+    cs.hyphens,
+    cs.paddingLeft,
+    cs.paddingRight,
+  ].join("|");
+}
+
 function measureParagraphLines(
   view: EditorView,
   el: HTMLElement,
   scale: number,
+  node?: PMNode | null,
+  paraPos = 0,
 ): { pos: number; offsetTop: number; height: number }[] | undefined {
   const fullText = el.textContent ?? "";
   if (!fullText.trim()) return undefined;
@@ -1409,6 +1447,23 @@ function measureParagraphLines(
   };
 
   const rect = el.getBoundingClientRect();
+  const sig = node ? lineSignature(el, rect.width / scale, scale) : "";
+  // `posAtDOM` suma los tamaños de todo lo anterior: en un libro largo es
+  // caro, así que se calcula una vez y se guarda relativo al párrafo.
+  const toPos = (lines: CachedLine[]) =>
+    lines.map((ln) => {
+      if (ln.rel === undefined) {
+        const { node: textNode, offset } = at(ln.k);
+        ln.rel = view.posAtDOM(textNode, offset) - paraPos;
+      }
+      return { pos: paraPos + ln.rel, offsetTop: ln.offsetTop, height: ln.height };
+    });
+  const cached = node ? lineCache.get(node) : undefined;
+  if (cached && cached.sig === sig) return cached.lines ? toPos(cached.lines) : undefined;
+  const remember = (lines: CachedLine[] | null) => {
+    if (node) lineCache.set(node, { sig, lines });
+    return lines ? toPos(lines) : undefined;
+  };
   const clone = document.createElement("p");
   clone.style.cssText =
     "position:fixed;visibility:hidden;pointer-events:none;" +
@@ -1438,7 +1493,7 @@ function measureParagraphLines(
     // entre el borde del párrafo y nada más reflowaba distinto (mismo
     // defecto de fondo que motivó medir con el clon, aquí en un caso que
     // el clon no cubre: ya no hay "antes" en texto corrido que comparar).
-    if (lineRects.length < 3) return undefined;
+    if (lineRects.length < 3) return remember(null);
     const cloneText = clone.firstChild as Text;
     /** `top` del renglón del carácter `k` del CLON (0-based): el último
         rect de un `Range` desde su principio hasta justo después de él. */
@@ -1454,7 +1509,7 @@ function measureParagraphLines(
     // binario, no en su inicio — no debería pasar en texto normal.
     const MAX_WORD_SCAN = 200;
     const baseTop = lineRects[0].top;
-    const out: { pos: number; offsetTop: number; height: number }[] = [];
+    const out: CachedLine[] = [];
     for (let i = 0; i < lineRects.length; i++) {
       let posK = 0;
       if (i > 0) {
@@ -1475,14 +1530,13 @@ function measureParagraphLines(
           scanned++;
         }
       }
-      const { node, offset } = at(posK);
       out.push({
-        pos: view.posAtDOM(node, offset),
+        k: posK,
         offsetTop: lineRects[i].top - baseTop,
         height: lineRects[i].height,
       });
     }
-    return out;
+    return remember(out);
   } finally {
     clone.remove();
     observer?.start();
@@ -1495,10 +1549,20 @@ function measureParagraphLines(
  * un clon fuera de la vista con el ancho de texto de la hoja. `sep` es el
  * alto de la raya y su espacio, que se suma una vez por hoja con notas.
  */
+/** Altos de notas al pie ya medidos, entre pasadas (ADR-0087): medir
+    cada nota en cada pasada costaba medio segundo por tecla en un libro de
+    300 páginas. La clave lleva la escala y la tipografía de la hoja. */
+const footnoteHeights = new Map<string, number>();
+
 function footnoteMeter(view: EditorView, scale: number) {
   const host = view.dom.parentElement;
   let box: HTMLDivElement | null = null;
-  const cache = new Map<string, number>();
+  const cache = footnoteHeights;
+  if (cache.size > 5000) cache.clear();
+  const hostStyle = host ? getComputedStyle(host) : null;
+  const styleKey = hostStyle
+    ? `${scale.toFixed(4)}|${hostStyle.fontFamily}|${hostStyle.fontSize}|${hostStyle.lineHeight}`
+    : String(scale);
   const ensure = () => {
     if (box || !host) return box;
     box = document.createElement("div");
@@ -1517,7 +1581,7 @@ function footnoteMeter(view: EditorView, scale: number) {
       return b.getBoundingClientRect().height / scale;
     },
     height(note: SheetFootnote, widthPx: number): number {
-      const key = `${widthPx}|${note.number}|${note.html}`;
+      const key = `${styleKey}|${widthPx}|${note.number}|${note.html}`;
       const known = cache.get(key);
       if (known !== undefined) return known;
       const b = ensure();
@@ -1620,9 +1684,9 @@ function measureWith(
     if (!(el instanceof HTMLElement)) continue;
     const r = el.getBoundingClientRect();
     if (u.paragraph) {
-      const lines = measureParagraphLines(view, el, sc.scale);
+      const node = view.state.doc.nodeAt(u.pos);
+      const lines = measureParagraphLines(view, el, sc.scale, node, u.pos);
       if (lines) {
-        const node = view.state.doc.nodeAt(u.pos);
         const paraEnd = node ? u.pos + node.nodeSize - 1 : u.pos;
         // Rellenos ya aplicados en este párrafo: el de la primera línea
         // (del nodo) y el de cada tramo en línea, por índice de línea. Las
@@ -1830,6 +1894,11 @@ export function onLayoutChange(view: EditorView, listener: () => void): () => vo
   return () => set.delete(listener);
 }
 
+/** Medir más que esto se considera caro (un libro largo): se repagina en
+    la pausa de escritura, no con cada tecla (ADR-0087). */
+const SLOW_MS = 40;
+const TYPING_PAUSE_MS = 400;
+
 export function requestRelayout(view: EditorView): void {
   relayoutHooks.get(view)?.();
 }
@@ -1917,7 +1986,22 @@ export const Pagination = Extension.create<PaginationOptions>({
             options.onLayout(reported);
             layoutListeners.get(view)?.forEach((listener) => listener());
           };
+          // Repaginar en segundo plano (ADR-0087): si medir tarda (un libro
+          // largo), mientras se escribe se espera una pausa en vez de medir
+          // con cada tecla; los cortes anteriores se quedan donde estaban.
+          // En un documento corto (medir < SLOW_MS) es inmediato, como antes.
+          let lastCost = 0;
+          let lastEdit = 0;
+          let idleTimer = 0;
           const run = () => {
+            const started = performance.now();
+            try {
+              runInner();
+            } finally {
+              lastCost = performance.now() - started;
+            }
+          };
+          const runInner = () => {
             frame = 0;
             if (view.isDestroyed) return;
             // Nunca medir con estilos de impresión (print.css cambia los
@@ -1977,27 +2061,49 @@ export const Pagination = Extension.create<PaginationOptions>({
             report();
           };
           const schedule = () => {
+            if (idleTimer) {
+              clearTimeout(idleTimer);
+              idleTimer = 0;
+            }
             if (!frame) frame = requestAnimationFrame(run);
+          };
+          /** Lo que sigue a una edición o a un cambio de alto: si medir es
+              caro y se está escribiendo, espera la pausa. */
+          const request = () => {
+            const typing = performance.now() - lastEdit < TYPING_PAUSE_MS;
+            if (lastCost < SLOW_MS || !typing) return schedule();
+            if (idleTimer) clearTimeout(idleTimer);
+            idleTimer = window.setTimeout(() => {
+              idleTimer = 0;
+              schedule();
+            }, TYPING_PAUSE_MS);
           };
           relayoutHooks.set(view, schedule);
           const printing = window.matchMedia("print");
           printing.addEventListener("change", schedule);
           // Cambios de alto sin transacción: fuentes que terminan de cargar,
           // MathLive al montarse, pestaña que vuelve a mostrarse.
-          const observer = new ResizeObserver(schedule);
+          const observer = new ResizeObserver(request);
           observer.observe(view.dom);
           schedule();
           return {
             update(view, prev) {
-              if (view.state.doc !== prev.doc) unstablePasses = 0;
-              if (paginationKey.getState(view.state) !== paginationKey.getState(prev)) schedule();
-              else if (!view.state.selection.eq(prev.selection)) report();
+              const edited = view.state.doc !== prev.doc;
+              if (edited) {
+                unstablePasses = 0;
+                lastEdit = performance.now();
+              }
+              if (paginationKey.getState(view.state) !== paginationKey.getState(prev)) {
+                if (edited) request();
+                else schedule();
+              } else if (!view.state.selection.eq(prev.selection)) report();
             },
             destroy() {
               observer.disconnect();
               printing.removeEventListener("change", schedule);
               relayoutHooks.delete(view);
               if (frame) cancelAnimationFrame(frame);
+              if (idleTimer) clearTimeout(idleTimer);
             },
           };
         },

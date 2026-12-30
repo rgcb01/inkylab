@@ -11,6 +11,7 @@ import {
   type Orientation,
 } from "./pageFormat";
 import {
+  currentContent,
   validLineNumbering,
   validWatermark,
   type LineNumbering,
@@ -66,7 +67,7 @@ export async function buildDocumentPayload(doc: OpenDocument): Promise<DocumentF
     schemaVersion: await invoke<number>("file_schema_version"),
     id: doc.id,
     title: doc.title,
-    content: doc.content,
+    content: currentContent(doc),
     pageSize: doc.pageSize,
     margins: doc.margins,
     headerFooter: doc.headerFooter,

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { newDocument } from "../e2e/ribbonTestUtils";
 import { largeBookHtml, LARGE_BOOK } from "./largeBook";
@@ -34,8 +34,13 @@ async function settle(page: Page, since: number, quietMs = 1500): Promise<number
           subtree: true,
           attributeFilter: ["data-pages", "style", "class"],
         });
+        const start = performance.now();
         const tick = () => {
-          if (performance.now() - last >= quietMs) {
+          // Tope: si nunca se asienta, -1.
+          if (performance.now() - start > 180_000) {
+            obs.disconnect();
+            resolve(-1);
+          } else if (performance.now() - last >= quietMs) {
             obs.disconnect();
             resolve(last - since);
           } else setTimeout(tick, 100);
@@ -89,7 +94,10 @@ async function typeMeasured(page: Page, text: string): Promise<number[]> {
 }
 
 test("libro grande: abrir, escribir y repaginar", async ({ page }) => {
-  const html = largeBookHtml();
+  const chapters = Number(process.env.BOOK_CHAPTERS ?? LARGE_BOOK.chapters);
+  const shape = { ...LARGE_BOOK, chapters };
+  const html = largeBookHtml(shape);
+  const log = (...a: unknown[]) => console.log(`[perf ${chapters} cap.]`, ...a);
   await page.goto("/");
   await newDocument(page);
   const baseHeap = await heapMb(page);
@@ -105,10 +113,11 @@ test("libro grande: abrir, escribir y repaginar", async ({ page }) => {
     );
   }, html);
   const loadMs = await settle(page, t0);
+  log("cargado", loadMs, "ms");
   const pageCount = await pages(page);
   const blocks = await editor(page).evaluate((el) => el.children.length);
   const heap = await heapMb(page);
-  expect(pageCount).toBeGreaterThan(250);
+  log("páginas", pageCount, "bloques", blocks, "montón", heap);
 
   // Escribir al principio, en medio y al final.
   const paras = editor(page).locator(":scope > p");
@@ -124,6 +133,7 @@ test("libro grande: abrir, escribir y repaginar", async ({ page }) => {
     await p.click();
     await page.keyboard.press("End");
     typing[where] = stats(await typeMeasured(page, " prueba de escritura"));
+    log("tecla", where, typing[where]);
   }
 
   // Repaginar: Enter al principio mueve todo lo de abajo.
@@ -135,7 +145,7 @@ test("libro grande: abrir, escribir y repaginar", async ({ page }) => {
 
   const result = {
     date: new Date().toISOString(),
-    shape: LARGE_BOOK,
+    shape,
     htmlKb: Math.round(html.length / 1024),
     blocks,
     pages: pageCount,
@@ -146,5 +156,5 @@ test("libro grande: abrir, escribir y repaginar", async ({ page }) => {
   };
   console.log(JSON.stringify(result, null, 2));
   mkdirSync("test-results", { recursive: true });
-  writeFileSync("test-results/perf.json", JSON.stringify(result, null, 2));
+  writeFileSync(`test-results/perf-${chapters}.json`, JSON.stringify(result, null, 2));
 });

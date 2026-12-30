@@ -6,7 +6,41 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-30): exportar a ePub y bibliografía autor-año
+**Última porción (2026-12-30): rendimiento con un libro grande,
+edición del profesor, revisar antes de publicar y equipos de
+termodinámica (ADR-0087 a ADR-0090).**
+
+Cuatro propuestas aprobadas («Dale», tras «Q le hace falta y q lo haría
+mejor q Word»).
+
+- **ADR-0087, libro grande**: banco `tests/perf/large-book.spec.ts`
+  (`playwright.perf.config.ts`, fuera de la suite). En 276 páginas la
+  tecla al principio pasó de 8.4 s a ~110 ms. Se logró con:
+  - renglones guardados por nodo;
+  - repaginar en la pausa de escritura si medir es caro;
+  - el contenido HTML solo al guardar (`currentContent`);
+  - altos de notas al pie entre pasadas;
+  - ortografía incremental.
+
+  Pendiente: abrir tarda 8–10 s, el reparto de viudas repite hasta 50
+  pasadas, y falta medir en la máquina de 4 GB.
+- **ADR-0088, edición del alumno y del profesor**: bloque «Solución»
+  dentro de un problema (esquema 45), oculto en la edición del alumno (en
+  pantalla y al exportar), y un solucionario como documento nuevo.
+- **ADR-0089, revisar antes de publicar**: diálogo con referencias rotas,
+  figuras sin pie o sin citar, títulos y notas vacías, cambios y
+  comentarios pendientes, con «Ir».
+- **ADR-0090**: tobera, difusor, cámara de mezcla, de combustión, de
+  vaporización súbita y ventilador.
+
+Verificado:
+- Las suites de la porción: 83 de 83.
+- `cargo test`: 237.
+- `svelte-check`: 0 errores.
+- Revisión visual de los diálogos, del solucionario y de los equipos.
+- Banco de rendimiento con 3 y 12 capítulos.
+
+**Porción anterior (2026-12-30): exportar a ePub y bibliografía autor-año
 en español (ADR-0086).**
 
 Dos de los pendientes de la porción anterior («Sigue»).

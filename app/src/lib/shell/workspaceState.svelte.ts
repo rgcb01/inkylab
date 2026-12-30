@@ -39,6 +39,32 @@ export function validLineNumbering(value: unknown): LineNumbering {
   return value === "page" || value === "continuous" ? value : "none";
 }
 
+/**
+ * Contenido al día de cada documento con editor (ADR-0087). Serializar el
+ * libro entero a HTML con cada tecla costaba casi un segundo en un libro
+ * de 300 páginas; ahora se serializa al leerlo (guardar, borrador de
+ * recuperación, plantilla). Sin editor (todavía no montado), `content`.
+ */
+// No reactivo a propósito: se lee al guardar, nadie lo observa.
+// eslint-disable-next-line svelte/prefer-svelte-reactivity
+const contentReaders = new Map<string, () => string>();
+
+export function registerContentReader(id: string, read: () => string): () => void {
+  contentReaders.set(id, read);
+  return () => {
+    if (contentReaders.get(id) === read) contentReaders.delete(id);
+  };
+}
+
+/** El HTML del documento tal como está ahora. */
+export function currentContent(doc: OpenDocument): string {
+  const read = contentReaders.get(doc.id);
+  if (!read) return doc.content;
+  const html = read();
+  doc.content = html;
+  return html;
+}
+
 export type OpenDocument = {
   id: string;
   title: string;

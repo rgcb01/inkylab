@@ -5,7 +5,7 @@ import {
 } from "./documentPayload";
 import { normalizeHeaderFooter } from "./headerFooter";
 import { normalizeStyleOverrides } from "./documentStyles";
-import { workspace, type OpenDocument } from "./workspaceState.svelte";
+import { currentContent, workspace, type OpenDocument } from "./workspaceState.svelte";
 
 export type UserTemplate = {
   id: string;
@@ -64,7 +64,7 @@ export async function saveUserTemplate(
       schemaVersion: KNOWN_SCHEMA_VERSION,
       id,
       title,
-      content: includeContent ? doc.content : "<p></p>",
+      content: includeContent ? currentContent(doc) : "<p></p>",
       pageSize: doc.pageSize,
       margins: doc.margins,
       orientation: doc.orientation,

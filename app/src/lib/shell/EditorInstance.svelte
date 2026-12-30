@@ -27,7 +27,13 @@
     Superscript,
     Subscript,
   } from "./TextFormatExtension";
-  import { workspace, consumeFocusRequest, type OpenDocument } from "./workspaceState.svelte";
+  import {
+    workspace,
+    consumeFocusRequest,
+    registerContentReader,
+    type OpenDocument,
+  } from "./workspaceState.svelte";
+  let stopReading: (() => void) | undefined;
   import { activeEditorState } from "./activeEditorState.svelte";
   import { PageBreak, PageBreakKeymap } from "./PageBreakExtension";
   import { PageStart } from "./PageStartExtension";
@@ -213,17 +219,17 @@
         // única, igual en Windows, en la web y al imprimir.
         attributes: () => ({ "aria-label": m.document.label(doc.title), spellcheck: "false" }),
       },
-      onTransaction: ({ editor, transaction }) => {
-        if (transaction.docChanged) {
-          // El contenido se serializa ANTES de avanzar la revisión: un
-          // guardado que capture esta revisión siempre ve este contenido.
-          doc.content = editor.getHTML();
-          workspace.markChanged(doc);
-        }
+      onTransaction: ({ transaction }) => {
+        // El HTML se pide al guardar (`currentContent`, ADR-0087), no con
+        // cada tecla.
+        if (transaction.docChanged) workspace.markChanged(doc);
         if (workspace.activeId === doc.id) activeEditorState.bumpVersion();
       },
     });
     if (workspace.activeId === doc.id) activeEditorState.setEditor(editor);
+    const created = editor;
+    stopReading?.();
+    stopReading = registerContentReader(doc.id, () => created.getHTML());
     // Nuevo/abierto por el usuario: cursor en la página, sincrónico (si
     // esperara una tarea, las primeras teclas tras Ctrl+N se perderían).
     // `view.focus()` directo: el comando `focus` de Tiptap espera a
@@ -278,6 +284,9 @@
   });
 
   onDestroy(() => {
+    // Lo último escrito queda en `content` (por si se vuelve a montar).
+    if (editor && !editor.isDestroyed) doc.content = editor.getHTML();
+    stopReading?.();
     if (activeEditorState.editor === editor) activeEditorState.setEditor(null);
     editor?.destroy();
   });

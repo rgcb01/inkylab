@@ -63,7 +63,7 @@ class SpellService {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private nextId = 1;
   private suggestWaiters = new Map<number, (s: string[]) => void>();
-  private listeners = new Set<() => void>();
+  private listeners = new Set<(words?: string[]) => void>();
 
   private start() {
     if (this.worker || typeof Worker === "undefined") return;
@@ -92,20 +92,22 @@ class SpellService {
         this.known.set(w, !wrong.has(w));
         this.asked.delete(w);
       }
-      this.notify();
+      this.notify(msg.words);
     } else if (msg.type === "suggested") {
       this.suggestWaiters.get(msg.id)?.(msg.suggestions);
       this.suggestWaiters.delete(msg.id);
     }
   }
 
-  private notify() {
+  /** `words`: solo cambió lo que se sabe de estas (ADR-0087: el plugin
+      revisa solo los bloques que las tienen); sin ellas, todo. */
+  private notify(words?: string[]) {
     this.generation += 1;
-    for (const l of this.listeners) l();
+    for (const l of this.listeners) l(words);
   }
 
   /** Avisa cuando hay respuestas nuevas o cambió qué se marca. */
-  subscribe(listener: () => void): () => void {
+  subscribe(listener: (words?: string[]) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -147,7 +149,7 @@ class SpellService {
   /** «Omitir todo»: deja de marcarla hasta cerrar la app. */
   ignore(word: string) {
     this.ignored.add(word);
-    this.notify();
+    this.notify([word]);
   }
 
   /** «Agregar al diccionario»: para siempre, en este equipo. */
@@ -159,7 +161,7 @@ class SpellService {
       // Sin almacenamiento: vale para esta sesión.
     }
     this.worker?.postMessage({ type: "add", words: [word] });
-    this.notify();
+    this.notify([word]);
   }
 
   setEnabled(on: boolean) {
