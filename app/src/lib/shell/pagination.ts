@@ -1,4 +1,5 @@
 import { documentChapters } from "./ChapterStartExtension";
+import { m } from "$lib/i18n/index.svelte";
 import { dispatchQuietly } from "./quietDispatch";
 import { isFloatingFigure } from "./figureWrap";
 import { footnoteList } from "./footnote";
@@ -292,7 +293,14 @@ export type PageBreak = {
   /** Fila de encabezado a repetir (clon visual) justo antes de esta, si
       rompe aquí (ver `Structure::units::tableHeaderPos`). */
   tableHeaderPos?: number;
+  /** El encabezado repetido lleva «Tabla 3.1 (continuación)» arriba
+      (ADR-0064). */
+  tableContinued?: boolean;
 };
+
+/** Alto del renglón «Tabla 3.1 (continuación)» (ADR-0064), en px de la
+    hoja: la paginación lo cuenta y el CSS lo usa. */
+export const TABLE_CONTINUED_PX = 22;
 
 /**
  * Corte dentro de un nodo átomo que se parte por dentro (ADR-0021): su
@@ -369,6 +377,8 @@ export type LayoutUnit = {
   line?: LineInfo;
   /** Ver `Structure::units::tableHeaderPos`. */
   tableHeaderPos?: number;
+  /** Ver `PageBreak::tableContinued`. */
+  tableContinued?: boolean;
   /** Ver `PageBreak::sub`. */
   sub?: number;
   /** Tramo a dos columnas (ADR-0021): posición y alto natural (sin
@@ -595,10 +605,15 @@ function layoutOnce(
         ...(u.float ? { float: true } : {}),
         line: u.line,
         tableHeaderPos: u.tableHeaderPos,
+        ...(u.tableContinued ? { tableContinued: true } : {}),
         sub: u.sub,
       });
       const insertsHeaderWidget = startsPage && u.tableHeaderPos !== undefined;
-      added += insertsHeaderWidget ? pad + (heightByPos.get(u.tableHeaderPos!) ?? 0) : pad;
+      added += insertsHeaderWidget
+        ? pad +
+          (heightByPos.get(u.tableHeaderPos!) ?? 0) +
+          (u.tableContinued ? TABLE_CONTINUED_PX : 0)
+        : pad;
     }
     if (u.columns) {
       const total = layoutColumns(
@@ -858,6 +873,7 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
     }
     const headerPos = b.tableHeaderPos!;
     const pad = b.pad;
+    const continued = !!b.tableContinued;
     tableHeaderDecos.push(
       Decoration.widget(
         b.pos,
@@ -865,15 +881,33 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
           const headerRow = view.nodeDOM(headerPos);
           const row = document.createElement("tr");
           row.className = "page-table-header-repeat page-start page-start-break";
-          row.style.setProperty("--page-break-pad", `${pad.toFixed(2)}px`);
+          // «Tabla 3.1 (continuación)» (ADR-0064): arriba del encabezado,
+          // en un alto que la paginación ya contó.
+          const extra = continued ? TABLE_CONTINUED_PX : 0;
+          row.style.setProperty("--page-break-pad", `${(pad + extra).toFixed(2)}px`);
+          row.style.setProperty("--continued-top", `${pad.toFixed(2)}px`);
           if (headerRow instanceof HTMLElement && headerRow.tagName === "TR") {
             for (const cell of Array.from(headerRow.children)) {
               row.appendChild(cell.cloneNode(true));
             }
           }
+          const first = row.firstElementChild as HTMLElement | null;
+          const table = headerRow instanceof HTMLElement ? headerRow.closest("table") : null;
+          const wrapper = table?.closest(".tableWrapper") as HTMLElement | null;
+          const label = wrapper
+            ? getComputedStyle(wrapper)
+                .getPropertyValue("--number-label")
+                .trim()
+                .replace(/^"|"$/g, "")
+                .replace(/\.\s*$/, "")
+            : "";
+          if (continued && first && label) {
+            first.dataset.continued = `${label} (${m.numbering.continued})`;
+            row.style.setProperty("--continued-width", `${table!.offsetWidth}px`);
+          }
           return row;
         },
-        { side: -1, key: `table-header-repeat-${headerPos}-${b.pos}` },
+        { side: -1, key: `table-header-repeat-${headerPos}-${b.pos}-${continued}` },
       ),
     );
   }
@@ -924,6 +958,8 @@ type Structure = {
         tabla tiene una, M05 continuación): posición de esa fila de
         encabezado, para repetirla cuando esta fila empiece hoja. */
     tableHeaderPos?: number;
+    /** Ver `PageBreak::tableContinued`: la tabla está numerada. */
+    tableContinued?: boolean;
     /** Esta unidad es el comienzo de una caja (ADR-0018): su alto es el
         del encabezado más el primer bloque (o problema), no el de la
         caja entera, cuyo resto son unidades propias. */
@@ -1034,6 +1070,8 @@ function collectStructure(state: EditorState): Structure {
       const firstRow = node.firstChild;
       const hasHeaderRow = firstRow?.firstChild?.type.name === "tableHeader";
       const headerPos = hasHeaderRow ? offset + 1 : undefined;
+      // Numerada (con pie, ADR-0017): su continuación lo dice (ADR-0064).
+      const numbered = !!node.attrs.id && !!String(node.attrs.caption ?? "").trim();
       node.forEach((_row, rowOffset) => {
         units.push({
           pos: offset + 1 + rowOffset,
@@ -1041,6 +1079,7 @@ function collectStructure(state: EditorState): Structure {
           sec,
           paragraph: false,
           tableHeaderPos: rowOffset > 0 ? headerPos : undefined,
+          ...(rowOffset > 0 && headerPos !== undefined && numbered ? { tableContinued: true } : {}),
         });
         forceNext = false;
       });
@@ -1489,6 +1528,7 @@ function measureWith(
       forced: u.forced,
       sec: u.sec,
       tableHeaderPos: u.tableHeaderPos,
+      tableContinued: u.tableContinued,
       widgetPad: u.float ? (pads.get(padKey(u.pos)) ?? 0) : widgetPad,
       keepWithNext: u.keepNext,
       chapter: u.chapter,

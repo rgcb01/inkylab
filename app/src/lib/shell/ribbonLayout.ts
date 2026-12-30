@@ -1,4 +1,5 @@
 import { LINE_NUMBERING, WATERMARK_PRESETS } from "./watermark";
+import { LIST_STYLES } from "./listStyle";
 import { CELL_FILLS, TABLE_STYLES } from "./tableStyle";
 import { DROP_CAP_LINES } from "./dropCap";
 import type { Command } from "../commands/commandTypes";
@@ -204,6 +205,13 @@ export function ribbonTabs(): TabSpec[] {
           items: [
             { command: "format.bulletList" },
             { command: "format.orderedList" },
+            // Estilo de numeración (ADR-0063).
+            {
+              menu: "format.listStyle",
+              label: m.listStyle.menu,
+              icon: "listStyle",
+              commands: LIST_STYLES.map((s) => `format.listStyle.${s}`),
+            },
             // Conservar con el siguiente (ADR-0057).
             { command: "format.keepNext" },
           ],
@@ -723,6 +731,8 @@ export function ribbonTabs(): TabSpec[] {
               size: "large",
               commands: ["none", ...CELL_FILLS].map((f) => `table.shading.${f}`),
             },
+            // Alinear al punto decimal (ADR-0065).
+            { command: "table.decimalAlign" },
           ],
         },
         {

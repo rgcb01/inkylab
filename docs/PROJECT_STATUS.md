@@ -6,7 +6,68 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-29): títulos numerados, tablas de libro,
+**Última porción (2026-12-30): índice de Word con campos, estilos de
+numeración, «Tabla 3.1 (continuación)» y alinear al punto decimal
+(ADR-0062 a ADR-0065; esquema 40).**
+
+Las cuatro que el usuario aceptó («Dale esos 4»).
+
+- **Índice y referencias de Word con campos** (ADR-0062), en
+  `docxExport.ts`:
+  - marcadores `_ink…` en cada destino numerado;
+  - referencias como vínculos internos;
+  - el índice general es un campo TOC con su contenido ya escrito, y los
+    de figuras y tablas usan el estilo «table of figures»;
+  - `PAGEREF` con la hoja de la app (`documentIndex.sheetLabels` →
+    opción `pageNumbers` de docx).
+- **Estilos de numeración** (ADR-0063), en `listStyle.ts`:
+  - `data-list-style` en `<ol>`; las anidadas 1. › a. › i. con CSS;
+  - Word: una numeración por estilo; LaTeX: `enumitem` y `\setlist`.
+- **«Tabla 3.1 (continuación)»** (ADR-0064), en `pagination.ts`:
+  - el clon del renglón de títulos lleva el rótulo, y su alto
+    (`TABLE_CONTINUED_PX`) entra en la paginación;
+  - LaTeX: `longtable`;
+  - Word no tiene un equivalente nativo.
+- **Alinear al punto decimal** (ADR-0065), en `decimalAlign.ts`:
+  - el relleno de cada celda se mide y va en una decoración;
+  - Word: tabulador decimal sin carácter de tabulación; LaTeX: `\phantom`.
+
+Verificado:
+- `list-style.spec.ts` (4), `table-continued.spec.ts` (3),
+  `decimal-align.spec.ts` (3), la prueba nueva de `word.spec.ts` y
+  «esquema 40» de `project.spec.ts`;
+- capturas de la hoja;
+- el `.tex` compilado con pdfLaTeX;
+- el `.docx` abierto en LibreOffice: índice con hojas, decimales
+  alineados y listas 1. › a. › i.;
+- `cargo test` (265), `svelte-check` y ESLint sin errores;
+- suite completa: 900 de 901. La que falló, `textbook-boxes.spec`
+  («sin número…»), ya fallaba antes de estos cambios: 2 de 3 en el commit
+  anterior. Escribía antes de que el foco volviera de un menú. Ahora la
+  prueba espera el cursor en la caja: 36 de 36.
+
+Pendiente: en Word, el rótulo «(continuación)» (no hay manera nativa).
+
+**Porción anterior (2026-12-30): número por renglón, títulos con
+numeración de Word, subfiguras y encabezado de la hoja horizontal
+(ADR-0058 a ADR-0061; esquema 39).**
+
+- Número por renglón en ecuaciones alineadas:
+  - Word: un párrafo por renglón;
+  - LaTeX: `align`.
+- Títulos numerados en Word con una lista multinivel ligada a los
+  estilos de título.
+- Subfiguras «(a)»: `figureGroup.ts`.
+  - Word: tabla sin bordes; LaTeX: `subcaption`.
+- Encabezado y pie a la medida de la hoja horizontal en Word.
+- Corregido: en LaTeX el área de texto de la hoja horizontal era la de
+  una vertical.
+- Suite completa de esa porción: 882 pasan. Fallan las 6 capturas de
+  `gallery.spec` y la prueba «esquema 39», que buscaba
+  `data-number-rows="true"`; el atributo se guarda vacío. La prueba se
+  corrigió en esta porción.
+
+**Porción anterior (2026-12-29): títulos numerados, tablas de libro,
 ecuaciones alineadas y espacio de párrafo (ADR-0054 a ADR-0057; esquema
 38).**
 

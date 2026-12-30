@@ -251,10 +251,22 @@ function termLine(className: string, text: string, refs: TermGroup["refs"]): HTM
   return li;
 }
 
+/** Cada hoja del documento: dónde empieza en pantalla y el número que
+    muestra. */
+export function sheetLabels(view: EditorView): { top: number; label: string }[] {
+  const slot = view.dom.closest(".editor-slot");
+  return slot
+    ? [...slot.querySelectorAll<HTMLElement>(".page-sheet")].map((s, i) => ({
+        top: s.getBoundingClientRect().top,
+        label: s.dataset.pageLabel ?? String(i + 1),
+      }))
+    : [];
+}
+
 /** Número de la hoja donde empieza el contenido del nodo en `pos`, tal
     como lo muestra la hoja (`data-page-label`: en romanos al principio del
     libro, ADR-0022). */
-function pageOf(
+export function pageOf(
   view: EditorView,
   pos: number,
   sheets: { top: number; label: string }[],
@@ -329,13 +341,7 @@ function createIndexView({
   const refresh = () => {
     const kind = node.attrs.kind as IndexKind;
     const entries = indexEntries(view.state, kind);
-    const slot = view.dom.closest(".editor-slot");
-    const sheets = slot
-      ? [...slot.querySelectorAll<HTMLElement>(".page-sheet")].map((s, i) => ({
-          top: s.getBoundingClientRect().top,
-          label: s.dataset.pageLabel ?? String(i + 1),
-        }))
-      : [];
+    const sheets = sheetLabels(view);
     if (kind === "terms") return refreshTerms(sheets);
     const pages = entries.map((e) => pageOf(view, e.pos, sheets));
     const titleText =

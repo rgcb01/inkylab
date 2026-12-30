@@ -26,10 +26,24 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 39, ADR-0058 y ADR-0060)
+### Esquema actual (versión 40, ADR-0063 y ADR-0065)
 
-- Ecuación alineada con un número por renglón: `data-number-rows="true"`
-  en el `mathBlock` numerado. Ausente: un número para toda la ecuación.
+- Estilo de numeración de una lista: `data-list-style` en `<ol>`, uno de
+  `decimalParen` (1)), `lowerAlpha` (a)), `lowerRoman` (i)), `upperAlpha`
+  (A.) o `upperRoman` (I.). Ausente: «1.», y las anidadas 1. › a. › i.
+- Alinear al punto decimal: atributo `data-decimal-align` (vacío; cuenta
+  que esté) en cada celda `<td>` del cuerpo de la columna. Ausente: a la
+  izquierda.
+
+Una versión anterior pondría «1.» en esas listas y alinearía esas celdas
+a la izquierda; el texto no se pierde. El índice con campos de Word
+(ADR-0062) y «Tabla 3.1 (continuación)» (ADR-0064) solo cambian la hoja
+y la exportación. Probado en `project.spec.ts` («esquema 40»).
+
+### Esquema 39 (ADR-0058 y ADR-0060)
+
+- Ecuación alineada con un número por renglón: atributo
+  `data-number-rows` (vacío; cuenta que esté) en el `mathBlock` numerado. Ausente: un número para toda la ecuación.
   Cada renglón se cita como `<id>#<renglón>` (`data-xref="e1#2"`); el id
   solo apunta al primer renglón.
 - Subfiguras: `<div data-figure-group data-figure-group-id="<uuid>"

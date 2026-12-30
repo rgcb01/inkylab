@@ -38,6 +38,17 @@ async function insert(page: Page, name: string) {
     // Las cuatro cajas van en el menú «Caja» (ADR-0026).
     await page.getByRole("tabpanel").getByRole("button", { name: "Caja", exact: true }).click();
     await page.getByRole("menuitem", { name, exact: true }).click();
+    // Al cerrar el menú, el foco vuelve al editor en otra tarea: escribir
+    // antes perdía las primeras letras. Se espera el cursor en la caja.
+    await expect
+      .poll(() =>
+        editor(page).evaluate((root) => {
+          const node = document.getSelection()?.anchorNode;
+          const el = node instanceof Element ? node : node?.parentElement;
+          return document.activeElement === root && !!el?.closest(".textbook-box");
+        }),
+      )
+      .toBe(true);
     return;
   }
   await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();

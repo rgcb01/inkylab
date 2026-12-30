@@ -364,6 +364,27 @@
     user-select: none;
     pointer-events: none;
   }
+  /* «Tabla 3.1 (continuación)» (ADR-0064): en el renglón que la
+     paginación reserva arriba del encabezado repetido, centrado sobre la
+     tabla. */
+  .editor-slot :global(.tiptap tr.page-table-header-repeat > [data-continued]) {
+    position: relative;
+  }
+  .editor-slot :global(.tiptap tr.page-table-header-repeat > [data-continued]::before) {
+    content: attr(data-continued);
+    position: absolute;
+    left: 0;
+    top: var(--continued-top, 0px);
+    width: var(--continued-width, 100%);
+    height: 22px;
+    line-height: 22px;
+    text-align: center;
+    font-size: 0.875em;
+    font-weight: normal;
+    font-style: italic;
+    white-space: nowrap;
+    color: var(--document-text-secondary);
+  }
   /* Texto de una página conceptual con otro ancho o margen que el
      documento (pagination.ts): márgenes laterales relativos al relleno del
      editor. */
@@ -565,6 +586,56 @@
   }
   .editor-slot :global(figure.numbered-figure figcaption::before) {
     content: var(--number-label);
+  }
+  /* Alinear al punto decimal (ADR-0065): a la derecha, con el relleno
+     que mide decimalAlign.ts para que los puntos queden alineados; cifras
+     del mismo ancho. */
+  .editor-slot :global(.tiptap td[data-decimal-align]) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .editor-slot :global(.tiptap td[data-decimal-align] > p) {
+    text-align: right;
+    padding-right: var(--decimal-pad, 0px);
+  }
+  /* Listas numeradas (ADR-0063): una lista dentro de otra sigue el ciclo
+     de Word (1. › a. › i.), y el estilo elegido manda sobre él. Los
+     estilos con paréntesis son @counter-style propios. */
+  .editor-slot :global(.tiptap ol ol) {
+    list-style-type: lower-alpha;
+  }
+  .editor-slot :global(.tiptap ol ol ol) {
+    list-style-type: lower-roman;
+  }
+  .editor-slot :global(.tiptap ol[data-list-style="decimal"]) {
+    list-style-type: decimal;
+  }
+  .editor-slot :global(.tiptap ol[data-list-style="decimalParen"]) {
+    list-style-type: ink-decimal-paren;
+  }
+  .editor-slot :global(.tiptap ol[data-list-style="lowerAlpha"]) {
+    list-style-type: ink-lower-alpha-paren;
+  }
+  .editor-slot :global(.tiptap ol[data-list-style="lowerRoman"]) {
+    list-style-type: ink-lower-roman-paren;
+  }
+  .editor-slot :global(.tiptap ol[data-list-style="upperAlpha"]) {
+    list-style-type: upper-alpha;
+  }
+  .editor-slot :global(.tiptap ol[data-list-style="upperRoman"]) {
+    list-style-type: upper-roman;
+  }
+  @counter-style ink-decimal-paren {
+    system: extends decimal;
+    suffix: ") ";
+  }
+  @counter-style ink-lower-alpha-paren {
+    system: extends lower-alpha;
+    suffix: ") ";
+  }
+  @counter-style ink-lower-roman-paren {
+    system: extends lower-roman;
+    suffix: ") ";
   }
   /* Subfiguras (ADR-0060): lado a lado, alineadas abajo; el pie del
      conjunto en su propio renglón. */

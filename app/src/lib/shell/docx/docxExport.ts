@@ -7,6 +7,12 @@ import { FILL_HEX, columnWidths, validCellFill, validTableStyle } from "../table
 import { problemInfos, stars, type ProblemInfo } from "../problems";
 import {
   AlignmentType,
+  Bookmark,
+  InternalHyperlink,
+  LeaderType,
+  PageReference,
+  StyleLevel,
+  TableOfContents,
   BorderStyle,
   CommentRangeEnd,
   CommentRangeStart,
@@ -64,6 +70,10 @@ import { numberingOf, numbersRows, referenceLabel, rowId, type Numbered } from "
 import { alignedRows } from "../alignedMath";
 import { documentChapters } from "../ChapterStartExtension";
 import { citationLabels } from "../references";
+import { decimalColumns, decimalParts } from "../decimalAlign";
+import { LIST_STYLES, LIST_STYLE_PARTS, validListStyle } from "../listStyle";
+import { indexEntries, pageOf, sheetLabels, type IndexKind } from "../documentIndex";
+import { m } from "$lib/i18n/index.svelte";
 import { listComments, type CommentInfo } from "../comments";
 import { validWrap } from "../figureWrap";
 import { cropVisible, hasCrop, parseCrop } from "../portableImage";
@@ -87,7 +97,7 @@ import type { OpenDocument } from "../workspaceState.svelte";
  * Todo ocurre en el equipo: la librería `docx` arma el archivo sin red.
  */
 
-type Block = Paragraph | Table;
+type Block = Paragraph | Table | TableOfContents;
 
 const TWIP_PER_MM = 1440 / 25.4;
 const PX_PER_MM = 96 / 25.4;
@@ -135,7 +145,31 @@ type Ctx = {
   sectionLists: { hasChapters: boolean } | null;
   /** El capítulo en curso es un apéndice (su lista va con letras). */
   inAppendix: boolean;
+  /** Marcadores de Word (ADR-0062): la hoja de cada uno, como la muestra
+      la hoja de la app, para los números de página del índice. */
+  bookmarkPages: Map<string, string>;
+  /** Hojas de la app: dónde empieza cada una y su número. */
+  sheets: { top: number; label: string }[];
 };
+
+/**
+ * Nombre del marcador de Word de un destino (ADR-0062): «_ink» y su id sin
+ * guiones (un marcador que empieza con «_» no sale en la lista de Word;
+ * a lo más 40 caracteres).
+ */
+export function bookmarkName(id: string): string {
+  return ("_ink" + id.replace(/-/g, "").replace(/[^A-Za-z0-9]/g, "_")).slice(0, 40);
+}
+
+/** El contenido de un párrafo dentro del marcador de su destino, que
+    anota su hoja. Sin id, igual. */
+function marked(id: unknown, pos: number, ctx: Ctx, children: ParagraphChild[]): ParagraphChild[] {
+  if (!id || !children.length) return children;
+  const name = bookmarkName(String(id));
+  if (ctx.bookmarkPages.has(name)) return children;
+  ctx.bookmarkPages.set(name, pageOf(ctx.view, pos, ctx.sheets) ?? "");
+  return [new Bookmark({ id: name, children })];
+}
 
 /** Listas de Word de los títulos numerados (ADR-0059). */
 const SECTION_LIST = "ink-sections";
@@ -208,6 +242,8 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
     startsSection: false,
     sectionLists: null,
     inAppendix: false,
+    bookmarkPages: new Map(),
+    sheets: sheetLabels(view),
   };
   // Títulos numerados (ADR-0059): con la lista multinivel de Word si Word
   // los cuenta igual que la hoja (capítulos seguidos y a lo más 26
@@ -402,6 +438,25 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
         },
       },
       paragraphStyles: [
+        // Renglones del índice (ADR-0062), con la sangría de su nivel; Word
+        // los usa también al actualizar la tabla de contenido.
+        ...[1, 2, 3, 4].map((level) => ({
+          id: `TOC${level}`,
+          name: `toc ${level}`,
+          basedOn: "Normal",
+          next: "Normal",
+          paragraph: { indent: { left: 360 * (level - 1) }, spacing: { after: 60 } },
+          ...(level === 1 ? { run: { bold: true } } : {}),
+        })),
+        // Índice de figuras o de tablas (ADR-0062): el estilo de Word para
+        // ellos, sin negritas.
+        {
+          id: "TableofFigures",
+          name: "table of figures",
+          basedOn: "Normal",
+          next: "Normal",
+          paragraph: { spacing: { after: 60 } },
+        },
         {
           id: CHAPTER_STYLE,
           name: CHAPTER_STYLE,
@@ -448,6 +503,29 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
             style: { paragraph: { indent: { left: 360 * (level + 1), hanging: 260 } } },
           })),
         },
+        // Un estilo de numeración elegido (ADR-0063): una lista de Word
+        // por estilo, con ese formato en todos los niveles.
+        ...LIST_STYLES.map((style) => ({
+          reference: `ink-ordered-${style}`,
+          levels: Array.from({ length: 6 }, (_, level) => ({
+            level,
+            format:
+              LevelFormat[
+                (
+                  {
+                    decimal: "DECIMAL",
+                    lowerLetter: "LOWER_LETTER",
+                    lowerRoman: "LOWER_ROMAN",
+                    upperLetter: "UPPER_LETTER",
+                    upperRoman: "UPPER_ROMAN",
+                  } as const
+                )[LIST_STYLE_PARTS[style].format]
+              ],
+            text: `%${level + 1}${LIST_STYLE_PARTS[style].suffix}`,
+            alignment: AlignmentType.LEFT,
+            style: { paragraph: { indent: { left: 360 * (level + 1), hanging: 360 } } },
+          })),
+        })),
         {
           reference: "ink-ordered",
           levels: Array.from({ length: 6 }, (_, level) => ({
@@ -462,6 +540,12 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
         },
       ],
     },
+    // Hoja de cada marcador (ADR-0062), como la cuenta la app: los
+    // números de página del índice y de sus referencias quedan escritos.
+    pageNumbers: () => ({
+      bookmarks: ctx.bookmarkPages,
+      pageCount: ctx.sheets.length || undefined,
+    }),
     footnotes: ctx.footnotes,
     comments: { children: commentList },
     evenAndOddHeaderAndFooters: evenPages,
@@ -700,20 +784,29 @@ async function blockBody(
                   : (false as const),
               }
             : {}),
-          children: [
+          // Marcador (ADR-0062): destino del índice y de las referencias.
+          children: marked(node.attrs.id, pos, ctx, [
             ...(section && !ctx.sectionLists ? [new TextRun({ text: `${section.number}\t` })] : []),
             ...inlines(node, pos + 1, ctx),
-          ],
+          ]),
         }),
       ];
     }
     case "bulletList":
     case "orderedList": {
       const level = opts.list ? opts.list.level + 1 : 0;
-      const reference = type === "bulletList" ? "ink-bullet" : "ink-ordered";
+      const listStyle = validListStyle(node.attrs.listStyle);
+      const reference =
+        type === "bulletList"
+          ? "ink-bullet"
+          : listStyle
+            ? `ink-ordered-${listStyle}`
+            : "ink-ordered";
+      // Una lista de adentro con otro estilo es otra lista de Word, que
+      // empieza en 1.
       const instance =
         type === "orderedList"
-          ? level === 0
+          ? level === 0 || reference !== opts.list?.reference
             ? ++ctx.listInstance
             : opts.list?.instance
           : undefined;
@@ -818,7 +911,12 @@ async function blockBody(
           // Estilo propio basado en Título 1 (ADR-0039): el campo del
           // encabezado {capítulo} lo busca a él y no a cualquier título.
           style: CHAPTER_STYLE,
-          children: lines.map((text, k) => new TextRun({ text, break: k ? 1 : 0 })),
+          children: marked(
+            node.attrs.id,
+            pos,
+            ctx,
+            lines.map((text, k) => new TextRun({ text, break: k ? 1 : 0 })),
+          ),
         }),
       ];
     }
@@ -854,12 +952,12 @@ async function blockBody(
               { type: TabStopType.RIGHT, position: center },
               { type: TabStopType.RIGHT, position: right },
             ],
-            children: [
+            children: marked(n ? rowId(id, k + 1) : null, pos, ctx, [
               new TextRun({ text: "\t" }),
               ...(lhs ? [equation(lhs, ctx)] : []),
               ...(rhs ? [equation(rhs, ctx)] : []),
               ...(n ? [new TextRun({ text: `\t${referenceLabel(n)}` })] : []),
-            ],
+            ]),
           });
         });
       }
@@ -867,10 +965,10 @@ async function blockBody(
       return [
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [
+          children: marked(n ? node.attrs.id : null, pos, ctx, [
             equation(String(node.attrs.latex ?? ""), ctx),
             ...(n ? [new TextRun({ text: `\t${referenceLabel(n)}` })] : []),
-          ],
+          ]),
         }),
       ];
     }
@@ -883,6 +981,8 @@ async function blockBody(
       return drawingBlock(node, pos, ctx);
     case "figureGroup":
       return figureGroupBlock(node, pos, ctx);
+    case "documentIndex":
+      return indexBlock(node, pos, ctx);
     default: {
       // Lo que la hoja arma al dibujar (índice, notas del capítulo,
       // respuestas, glosario, bibliografía, cálculo): su texto tal como se
@@ -960,9 +1060,15 @@ async function boxTable(node: PMNode, pos: number, ctx: Ctx, content: Block[]) {
             },
             children: [
               ...(heading
-                ? [new Paragraph({ children: [new TextRun({ text: heading, bold: true })] })]
+                ? [
+                    new Paragraph({
+                      children: marked(node.attrs.id, pos, ctx, [
+                        new TextRun({ text: heading, bold: true }),
+                      ]),
+                    }),
+                  ]
                 : []),
-              ...(content.length ? content : [new Paragraph("")]),
+              ...((content.length ? content : [new Paragraph("")]) as (Paragraph | Table)[]),
             ],
           }),
         ],
@@ -998,6 +1104,25 @@ function tableBorders(style: ReturnType<typeof validTableStyle>) {
 
 async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]> {
   const style = validTableStyle(node.attrs.tableStyle);
+  // Ancho de columna (ADR-0055): el de la hoja, en px a 96 ppp (1 px =
+  // 15 twips); si no cabe en el ancho del texto, se reduce en proporción.
+  const px = columnWidths(node);
+  const textTw = Math.round(ctx.textWidthPx * 15);
+  const fit = px ? Math.min(1, textTw / (px.reduce((a, b) => a + b, 0) * 15)) : 1;
+  const widths = px?.map((w) => Math.round(w * 15 * fit));
+  // Alinear al punto decimal (ADR-0065): un tabulador decimal de Word en
+  // cada celda de la columna, donde cabe la parte decimal más larga.
+  const decimalAt = new Map<number, number>();
+  let cols = 0;
+  node.firstChild?.forEach((cell) => (cols += Number(cell.attrs.colspan) || 1));
+  for (const [col, cells] of decimalColumns(node)) {
+    const frac = Math.max(0, ...cells.map((c) => decimalParts(c.text)?.frac.length ?? 0));
+    const width = widths?.[col] ?? textTw / Math.max(cols, 1);
+    // Márgenes de celda de Word (108 twips por lado) y una cifra de 11 pt
+    // (≈ 120 twips) por carácter decimal.
+    const stop = Math.max(240, Math.round(width - 216 - frac * 120));
+    for (const c of cells) decimalAt.set(c.offset, stop);
+  }
   const rows: TableRow[] = [];
   const rowNodes: { node: PMNode; pos: number }[] = [];
   node.forEach((row, offset) => rowNodes.push({ node: row, pos: pos + 1 + offset }));
@@ -1009,7 +1134,20 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]>
       const content: Block[] = [];
       const kids: { node: PMNode; pos: number }[] = [];
       c.node.forEach((child, offset) => kids.push({ node: child, pos: c.pos + 1 + offset }));
-      for (const k of kids) content.push(...(await block(k.node, k.pos, ctx)));
+      const stop = decimalAt.get(c.pos - pos - 1);
+      for (const k of kids) {
+        if (stop !== undefined && k.node.type.name === "paragraph") {
+          content.push(
+            new Paragraph({
+              tabStops: [{ type: TabStopType.DECIMAL, position: stop }],
+              // Sin tabulador: en una celda, Word alinea al tabulador
+              // decimal el texto del párrafo solo (con un tabulador, el
+              // número baja de renglón en LibreOffice).
+              children: inlines(k.node, k.pos + 1, ctx),
+            }),
+          );
+        } else content.push(...(await block(k.node, k.pos, ctx)));
+      }
       const header = c.node.type.name === "tableHeader";
       // Sombreado propio (ADR-0055); si no, el título en gris claro solo en
       // la cuadrícula (la tabla de libro no sombrea).
@@ -1028,21 +1166,15 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]>
                 },
               }
             : {}),
-          children: content.length ? content : [new Paragraph("")],
+          children: (content.length ? content : [new Paragraph("")]) as (Paragraph | Table)[],
         }),
       );
     }
     rows.push(new TableRow({ children: cells, tableHeader: r.pos === rowNodes[0].pos }));
   }
   const out: Block[] = [];
-  const caption = captionParagraph(node, ctx);
+  const caption = captionParagraph(node, pos, ctx);
   if (caption) out.push(caption);
-  // Ancho de columna (ADR-0055): el de la hoja, en px a 96 ppp (1 px =
-  // 15 twips); si no cabe en el ancho del texto, se reduce en proporción.
-  const px = columnWidths(node);
-  const textTw = Math.round(ctx.textWidthPx * 15);
-  const fit = px ? Math.min(1, textTw / (px.reduce((a, b) => a + b, 0) * 15)) : 1;
-  const widths = px?.map((w) => Math.round(w * 15 * fit));
   out.push(
     new Table({
       rows,
@@ -1060,21 +1192,97 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]>
 }
 
 /** Pie numerado («Figura 2. …», «Tabla 1. …») como en la hoja. */
-function captionParagraph(node: PMNode, ctx: Ctx): Paragraph | null {
+function captionParagraph(node: PMNode, pos: number, ctx: Ctx): Paragraph | null {
   const caption = String(node.attrs.caption ?? "").trim();
   const n = node.attrs.id ? ctx.numbers.get(String(node.attrs.id)) : undefined;
   // Una subfigura lleva su letra aunque no tenga pie, como en la hoja.
   if (!caption && !n?.sub) return null;
   return new Paragraph({
     alignment: AlignmentType.CENTER,
-    children: [
+    // Marcador (ADR-0062): destino del índice de figuras o tablas y de
+    // las referencias.
+    children: marked(n ? node.attrs.id : null, pos, ctx, [
       // Subfigura (ADR-0060): «(b) » delante de su pie.
       ...(n
         ? [new TextRun({ text: n.sub ? `(${n.sub}) ` : `${referenceLabel(n)}. `, bold: true })]
         : []),
       new TextRun({ text: caption, italics: false }),
+    ]),
+  });
+}
+
+/**
+ * Índices (ADR-0062). **Contenido**: la tabla de contenido de Word, con
+ * los renglones que muestra la hoja ya escritos (vínculo al marcador de
+ * cada título y su hoja como referencia de página), así Word la enseña
+ * tal cual y la rehace con «Actualizar tabla». Capítulo, Título 1, 2 y 3
+ * son sus niveles. **Figuras** y **tablas**: un renglón por entrada, con
+ * vínculo y referencia de página (que Word también actualiza).
+ * **Alfabético**: su texto, como antes.
+ */
+function indexBlock(node: PMNode, pos: number, ctx: Ctx): Block[] {
+  const kind = String(node.attrs.kind) as IndexKind;
+  if (kind === "terms") {
+    const lines = domLines(ctx.view.nodeDOM(pos));
+    return lines.map((line) => new Paragraph({ children: [new TextRun(line)] }));
+  }
+  const entries = indexEntries(ctx.view.state, kind);
+  const hasChapters = entries.some((e) => e.level === 0) && kind === "contents";
+  const width = Math.round(ctx.textWidthPx * 15);
+  const line = (level: number, text: string, anchor: string | null) =>
+    new Paragraph({
+      style: kind === "contents" ? `TOC${Math.min(level, 4)}` : "TableofFigures",
+      tabStops: [{ type: TabStopType.RIGHT, position: width, leader: LeaderType.DOT }],
+      children: anchor
+        ? [
+            new InternalHyperlink({ anchor, children: [new TextRun(text)] }),
+            new TextRun({ text: "\t" }),
+            new PageReference(anchor, { hyperlink: true }),
+          ]
+        : [new TextRun(text)],
+    });
+  const anchorOf = (entryPos: number) => {
+    const target = ctx.view.state.doc.nodeAt(entryPos);
+    return target?.attrs.id ? bookmarkName(String(target.attrs.id)) : null;
+  };
+  const title = new Paragraph({
+    spacing: { after: 120 },
+    children: [
+      new TextRun({
+        text:
+          kind === "contents"
+            ? m.documentIndex.contents
+            : kind === "figures"
+              ? m.documentIndex.figures
+              : m.documentIndex.tables,
+        bold: true,
+        size: 28,
+      }),
     ],
   });
+  const rows = entries.map((e) =>
+    line(
+      kind === "contents" ? (hasChapters ? e.level + 1 : Math.max(e.level, 1)) : 1,
+      kind === "contents" ? [e.label, e.text].filter(Boolean).join("  ") : `${e.label}. ${e.text}`,
+      anchorOf(e.pos),
+    ),
+  );
+  if (kind !== "contents") return [title, ...rows];
+  const levels = hasChapters
+    ? [
+        new StyleLevel(CHAPTER_STYLE, 1),
+        ...[1, 2, 3].map((l) => new StyleLevel(`heading ${l}`, l + 1)),
+      ]
+    : [1, 2, 3].map((l) => new StyleLevel(`heading ${l}`, l));
+  return [
+    title,
+    new TableOfContents(m.documentIndex.contents, {
+      hyperlink: true,
+      stylesWithLevels: levels,
+      contentChildren: rows.length ? rows : [new Paragraph("")],
+      beginDirty: false,
+    }),
+  ];
 }
 
 /**
@@ -1113,7 +1321,7 @@ async function figureGroupBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Bl
         width: { size: widthsTw[k], type: WidthType.DXA },
         borders: { top: none, bottom: none, left: none, right: none },
         verticalAlign: VerticalAlignTable.BOTTOM,
-        children: blocks.length ? blocks : [new Paragraph({})],
+        children: (blocks.length ? blocks : [new Paragraph({})]) as (Paragraph | Table)[],
       }),
     );
   }
@@ -1127,7 +1335,7 @@ async function figureGroupBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Bl
       rows: [new TableRow({ cantSplit: true, children: cells })],
     }),
   ];
-  const caption = captionParagraph(node, ctx);
+  const caption = captionParagraph(node, pos, ctx);
   if (caption) out.push(caption);
   else {
     // Sin pie, el número del conjunto igual se ve.
@@ -1143,7 +1351,7 @@ async function figureGroupBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Bl
   return out;
 }
 
-async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]> {
+async function imageBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[]> {
   const src = String(node.attrs.src ?? "");
   const width = (Number(node.attrs.width) || 75) / 100;
   const out: Block[] = [];
@@ -1196,7 +1404,7 @@ async function imageBlock(node: PMNode, _pos: number, ctx: Ctx): Promise<Block[]
   } catch {
     ctx.warnings.add("image");
   }
-  const caption = captionParagraph(node, ctx);
+  const caption = captionParagraph(node, pos, ctx);
   if (caption) out.push(caption);
   return wrapFigure(node, out, shownWidth);
 }
@@ -1239,7 +1447,7 @@ async function drawingBlock(node: PMNode, pos: number, ctx: Ctx): Promise<Block[
       ctx.warnings.add("drawing");
     }
   } else ctx.warnings.add("drawing");
-  const caption = captionParagraph(node, ctx);
+  const caption = captionParagraph(node, pos, ctx);
   if (caption) out.push(caption);
   return wrapFigure(node, out, shownWidth);
 }
@@ -1426,8 +1634,16 @@ function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
       );
       return [];
     case "crossRef": {
-      const target = ctx.numbers.get(String(node.attrs.target ?? ""));
-      return [new TextRun({ text: target ? referenceLabel(target) : "??", ...style })];
+      // Vínculo al marcador de su destino (ADR-0062): un clic lleva a él.
+      const id = String(node.attrs.target ?? "");
+      const target = ctx.numbers.get(id);
+      if (!target) return [new TextRun({ text: "??", ...style })];
+      return [
+        new InternalHyperlink({
+          anchor: bookmarkName(target.alias ? rowId(id, 1) : id),
+          children: [new TextRun({ text: referenceLabel(target), ...style })],
+        }),
+      ];
     }
     case "citation": {
       const label = ctx.citations.get(String(node.attrs.target ?? ""));

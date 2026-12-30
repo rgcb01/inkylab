@@ -97,9 +97,10 @@ test("exportar a LaTeX: capítulo, secciones, ecuaciones, referencias, notas, ta
   expect(tex).toContain("% Comentario: Ana: ¿Unidades?");
   expect(tex).toContain("\\begin{itemize}\n\\item Uno\n\\item Dos\n\\end{itemize}");
   // Tabla con título y etiqueta; la de siempre (con renglones, ADR-0055)
-  // sale con las reglas de booktabs, como en la hoja.
+  // sale con las reglas de booktabs, como en la hoja. Numerada y con
+  // títulos, es longtable, que se parte entre hojas (ADR-0064).
   expect(tex).toMatch(
-    /\\caption\{Propiedades\}\n\\label\{tab:[\w-]+\}\n\\begin\{tabular\}\{ll\}\n\\toprule/,
+    /\\begin\{longtable\}\{ll\}\n\\caption\{Propiedades\}\\label\{tab:[\w-]+\}\\\\\n\\toprule/,
   );
   expect(tex).toContain("\\textbf{T} & \\textbf{p} \\\\ \\midrule");
   // Cajas como entornos de teorema, numeradas por capítulo.

@@ -1,4 +1,6 @@
 import { setNumberAttrs } from "./numbering";
+import { columnDecimalAligned, toggleDecimalColumnTr } from "./decimalAlign";
+import { LIST_STYLES, LIST_STYLE_SAMPLE, inProblemList, orderedListAt } from "./listStyle";
 import { figureGroupAt, groupableFigures } from "./figureGroup";
 import { tick } from "svelte";
 import { ALIGNED_TEMPLATE, flattenAligned, isAligned, withNewRow } from "./alignedMath";
@@ -494,6 +496,73 @@ export function registerAppCommands() {
     checked: () => activeEditorState.editor?.isActive("bulletList") ?? false,
     execute: () => activeEditorState.editor?.chain().focus().toggleBulletList().run(),
   });
+
+  // Alinear al punto decimal (ADR-0065): la columna de la selección.
+  commandRegistry.register({
+    id: "table.decimalAlign",
+    label: () => m.decimalAlign.label,
+    description: () => m.decimalAlign.hint,
+    icon: "decimalAlign",
+    isEnabled: () => {
+      const editor = activeEditorState.editor;
+      return !!editor && columnDecimalAligned(editor.state) !== null;
+    },
+    disabledReason: () => m.decimalAlign.unavailable,
+    checked: () => {
+      const editor = activeEditorState.editor;
+      return !!editor && columnDecimalAligned(editor.state) === true;
+    },
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      const tr = toggleDecimalColumnTr(editor.state);
+      if (tr) editor.view.dispatch(tr);
+      editor.view.focus();
+    },
+  });
+
+  // Estilos de numeración (ADR-0063): ponen la lista si no la hay, en un
+  // solo paso de deshacer.
+  for (const style of LIST_STYLES)
+    commandRegistry.register({
+      id: `format.listStyle.${style}`,
+      label: () => `${LIST_STYLE_SAMPLE[style]}  ${m.listStyle[style]}`,
+      description: () => m.listStyle.hint,
+      icon: "orderedList",
+      isEnabled: () => {
+        const editor = activeEditorState.editor;
+        return !!editor && !inProblemList(editor.state);
+      },
+      disabledReason: () => m.listStyle.problemsUnavailable,
+      checked: () => {
+        const editor = activeEditorState.editor;
+        const list = editor ? orderedListAt(editor.state) : null;
+        return !!list && (list.style ?? "decimal") === style;
+      },
+      execute: () => {
+        const editor = activeEditorState.editor;
+        if (!editor) return;
+        let chain = editor.chain().focus();
+        if (!editor.isActive("orderedList")) chain = chain.toggleOrderedList();
+        chain
+          .command(({ tr }) => {
+            // Su propio paso de deshacer, aparte de lo que se escribió antes.
+            closeHistory(tr);
+            const $from = tr.selection.$from;
+            for (let d = $from.depth; d > 0; d--) {
+              const node = $from.node(d);
+              if (node.type.name !== "orderedList") continue;
+              tr.setNodeMarkup($from.before(d), undefined, {
+                ...node.attrs,
+                listStyle: style === "decimal" ? null : style,
+              });
+              return true;
+            }
+            return false;
+          })
+          .run();
+      },
+    });
 
   commandRegistry.register({
     id: "format.orderedList",

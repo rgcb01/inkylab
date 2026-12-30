@@ -183,6 +183,22 @@ export const es = {
     needsFigure: "Selecciona una imagen o un diagrama",
   },
 
+  decimalAlign: {
+    label: "Alinear al punto decimal",
+    hint: "Alinea en el punto (o la coma) los números de la columna de la selección, como en una tabla de resultados. El renglón de títulos no cambia.",
+    unavailable: "Pon el cursor en una celda de una tabla.",
+  },
+  listStyle: {
+    menu: "Estilo de numeración",
+    decimal: "Números",
+    decimalParen: "Números con paréntesis",
+    lowerAlpha: "Letras",
+    lowerRoman: "Romanos",
+    upperAlpha: "Letras mayúsculas",
+    upperRoman: "Romanos mayúsculos",
+    hint: "Cómo se numera la lista: 1., a), i)… Si no hay lista, la pone. Una lista dentro de otra (Tab) lleva su propio estilo.",
+    problemsUnavailable: "La lista de Problemas se numera por capítulo.",
+  },
   figureGroup: {
     menu: "Subfiguras",
     group: "Agrupar en subfiguras",
@@ -230,6 +246,7 @@ export const es = {
     },
   },
   numbering: {
+    continued: "continuación",
     sectionWord: "Sección",
     sectionNumbers: "Títulos numerados",
     sectionNumbersHint:

@@ -8,6 +8,8 @@ import type { Mark as PMMark, Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { m, i18n } from "../../i18n/index.svelte";
 import { numberingOf, numbersRows, rowId, type Numbered } from "../numbering";
+import { decimalColumns, decimalParts } from "../decimalAlign";
+import { validListStyle, type ListStyle } from "../listStyle";
 import { alignedRows } from "../alignedMath";
 import { citationStyleOf } from "../references";
 import { validWrap } from "../figureWrap";
@@ -51,6 +53,10 @@ type Ctx = {
   usesWrap: boolean;
   /** Subfiguras (ADR-0060): paquete subcaption. */
   usesSubcaption: boolean;
+  /** Listas con estilo de numeración (ADR-0063): enumitem. */
+  usesEnumitem: boolean;
+  /** Tabla que se parte entre hojas (ADR-0064): longtable. */
+  usesLongtable: boolean;
   /** Tablas con reglas de libro (ADR-0055): booktabs. */
   usesBooktabs: boolean;
   /** Celdas sombreadas (ADR-0055): colortbl y sus colores. */
@@ -80,6 +86,8 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     usesPageFormat: false,
     usesWrap: false,
     usesSubcaption: false,
+    usesEnumitem: false,
+    usesLongtable: false,
     usesBooktabs: false,
     usesCellColor: false,
     textWidthPx:
@@ -241,6 +249,15 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
       : []),
     ...(ctx.usesWrap ? ["\\usepackage{wrapfig}"] : []),
     ...(ctx.usesSubcaption ? ["\\usepackage{subcaption}"] : []),
+    ...(ctx.usesEnumitem
+      ? [
+          "\\usepackage{enumitem}",
+          "\\setlist[enumerate,1]{label=\\arabic*.}",
+          "\\setlist[enumerate,2]{label=\\alph*.}",
+          "\\setlist[enumerate,3]{label=\\roman*.}",
+        ]
+      : []),
+    ...(ctx.usesLongtable ? ["\\usepackage{longtable}"] : []),
     // Tablas de libro y sombreado de celdas (ADR-0055).
     ...(ctx.usesBooktabs ? ["\\usepackage{booktabs}"] : []),
     ...(ctx.usesCellColor
@@ -677,7 +694,12 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
     case "orderedList": {
       const start = Number(node.attrs.start ?? 1);
       const set = start > 1 ? `\\setcounter{enumi}{${start - 1}}\n` : "";
-      return `\\begin{enumerate}\n${set}${await children(node, pos, ctx, "\n")}\n\\end{enumerate}`;
+      // Estilo de numeración (ADR-0063): la etiqueta de enumitem.
+      const style = validListStyle(node.attrs.listStyle);
+      // Con enumitem, las anidadas siguen como en la hoja: 1. › a. › i.
+      ctx.usesEnumitem = true;
+      const opt = style ? `[label=${ENUM_LABELS[style]}]` : "";
+      return `\\begin{enumerate}${opt}\n${set}${await children(node, pos, ctx, "\n")}\n\\end{enumerate}`;
     }
     case "listItem": {
       // Problema (ADR-0045): su número del capítulo y sus estrellas.
@@ -801,6 +823,17 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> 
     row.forEach((c) => (all &&= c.type.name === "tableHeader"));
     return all;
   };
+  // Alinear al punto decimal (ADR-0065): a la derecha, con un \\phantom
+  // de las cifras decimales que le faltan a cada celda para igualar la más
+  // larga de su columna (las cifras de la fuente miden lo mismo).
+  const decimal = new Map<number, number>();
+  const decimalCols = new Set<number>();
+  for (const [col, cells] of decimalColumns(node)) {
+    decimalCols.add(col);
+    const frac = Math.max(0, ...cells.map((c) => decimalParts(c.text)?.frac.length ?? 0));
+    for (const c of cells)
+      decimal.set(c.offset, frac - (decimalParts(c.text)?.frac.length ?? frac));
+  }
   const rows: string[] = [];
   for (const [k, r] of rowNodes.entries()) {
     const cells: string[] = [];
@@ -809,6 +842,14 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> 
     for (const c of cellNodes) {
       let text = (await children(c.node, c.pos, ctx, " \\newline ")).trim();
       if (c.node.type.name === "tableHeader" && text) text = `\\textbf{${text}}`;
+      const missing = decimal.get(c.pos - pos - 1);
+      if (missing !== undefined) {
+        const parts = decimalParts(c.node.textContent);
+        // Un entero en una columna con decimales: también el separador.
+        const pad =
+          parts && !parts.frac && missing > 0 ? `.${"0".repeat(missing - 1)}` : "0".repeat(missing);
+        text = `\\hfill ${text}${pad ? `\\phantom{${pad}}` : ""}`;
+      }
       const fill = validCellFill(c.node.attrs.background);
       if (fill) {
         ctx.usesCellColor = true;
@@ -842,15 +883,36 @@ async function tableBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> 
     specs = px.map(
       (w) => `p{${((w / Math.max(total, ctx.textWidthPx)) * 0.94).toFixed(3)}\\linewidth}`,
     );
-  } else specs = Array.from({ length: Math.max(cols, 1) }, () => "l");
+  } else
+    specs = Array.from({ length: Math.max(cols, 1) }, (_, i) => (decimalCols.has(i) ? "r" : "l"));
   const width = grid ? `|${specs.join("|")}|` : specs.join("");
+  const top = grid ? "\\hline" : "\\toprule";
+  // Numerada y con renglón de títulos (ADR-0064): longtable, que se parte
+  // entre hojas; arriba de cada parte que sigue, «Tabla 3.1
+  // (continuación)» y otra vez los títulos, como en la hoja.
+  if (n && caption && rowNodes.length > 1 && isHeaderRow(rowNodes[0].node)) {
+    ctx.usesLongtable = true;
+    return [
+      `\\begin{longtable}{${width}}`,
+      `\\caption{${escapeText(caption)}}\\label{${label("tab", node.attrs.id)}}\\\\`,
+      top,
+      rows[0],
+      "\\endfirsthead",
+      `\\multicolumn{${Math.max(cols, 1)}}{c}{\\tablename~\\thetable{} (${m.numbering.continued})}\\\\`,
+      top,
+      rows[0],
+      "\\endhead",
+      ...rows.slice(1),
+      "\\end{longtable}",
+    ].join("\n");
+  }
   return [
     "\\begin{table}[htbp]",
     "\\centering",
     ...(caption ? [`\\caption{${escapeText(caption)}}`] : []),
     ...(n ? [`\\label{${label("tab", node.attrs.id)}}`] : []),
     `\\begin{tabular}{${width}}`,
-    grid ? "\\hline" : "\\toprule",
+    top,
     ...rows,
     "\\end{tabular}",
     "\\end{table}",
@@ -961,6 +1023,16 @@ async function figureFile(
   }
   return file ? { file, widthFrac } : null;
 }
+
+/** Etiqueta de enumitem de cada estilo de numeración (ADR-0063). */
+const ENUM_LABELS: Record<ListStyle, string> = {
+  decimal: "\\arabic*.",
+  decimalParen: "\\arabic*)",
+  lowerAlpha: "\\alph*)",
+  lowerRoman: "\\roman*)",
+  upperAlpha: "\\Alph*.",
+  upperRoman: "\\Roman*.",
+};
 
 /** Imagen o dibujo: el archivo en `figuras/` y su `figure` con pie. */
 async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string> {

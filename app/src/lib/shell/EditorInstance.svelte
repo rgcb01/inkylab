@@ -50,6 +50,8 @@
   import { BibEntry, Bibliography, Citation } from "./references";
   import { Columns } from "./columns";
   import { FigureGroup } from "./figureGroup";
+  import { ListStyleExtension } from "./listStyle";
+  import { DecimalAlignExtension } from "./decimalAlign";
   import { SpellCheck } from "./spellcheck/SpellCheckExtension";
   import { Comment } from "./comments";
   import { Deletion, FormatChange, Insertion, TrackChanges } from "./trackChanges";
@@ -140,6 +142,8 @@
         Citation,
         Columns,
         FigureGroup,
+        ListStyleExtension,
+        DecimalAlignExtension,
         SpellCheck,
         Comment,
         Insertion,

@@ -128,7 +128,8 @@ test("exportar a Word: texto, listas, tabla, nota, comentario, imagen y página"
 
   // Mammoth (otro lector de .docx) lo lee igual.
   const html = (await mammoth.convertToHtml({ path })).value;
-  expect(html).toContain("<h1>Termodinámica</h1>");
+  // El título lleva su marcador (ADR-0062), que Mammoth escribe como ancla.
+  expect(html).toMatch(/<h1>(<a id="_ink\w+"><\/a>)?Termodinámica<\/h1>/);
   expect(html).toContain("<strong>entalpía</strong>");
   expect(html).toMatch(/<ul><li>Primera ley<\/li><li>Segunda ley<\/li><\/ul>/);
   expect(html).toContain("<table>");
@@ -856,7 +857,9 @@ test("a Word: ecuación con un número por renglón, «=» alineados con tabulac
   expect(xml).toMatch(/<w:t xml:space="preserve">\t\(1\)<\/w:t>/);
   expect(xml).toMatch(/<w:t xml:space="preserve">\t\(2\)<\/w:t>/);
   expect(xml).not.toContain("<m:eqArr>");
-  expect(xml).toMatch(/Ver <\/w:t><\/w:r><w:r><w:t xml:space="preserve">\(2\)/);
+  // La referencia es un vínculo al marcador de su renglón (ADR-0062).
+  expect(xml).toMatch(/<w:bookmarkStart w:name="_inke1_2" w:id="\d+"\/>/);
+  expect(xml).toMatch(/<w:hyperlink [^>]*w:anchor="_inke1_2">.*?\(2\)/);
 });
 
 test("a Word: títulos numerados por capítulo y en un apéndice (con letra)", async ({ page }) => {
@@ -936,4 +939,51 @@ test("a Word: la hoja horizontal lleva su encabezado y pie a su medida (ADR-0061
   expect(await footerOf(sections[0])).toBe("9026");
   expect(await footerOf(sections[1])).toBe("13958");
   expect(await footerOf(sections[2])).toBe("9026");
+});
+
+test("a Word: el índice es una tabla de contenido de Word, con vínculos y hojas (ADR-0062)", async ({
+  page,
+}) => {
+  await newDoc(page);
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGM0SNnCQApgIkn1qIYRpAEADFUBYJjaxWAAAAAASUVORK5CYII=";
+  await paste(
+    page,
+    "<p>Intro.</p>" +
+      '<div data-document-index="contents"></div><div data-document-index="figures"></div>' +
+      '<div data-chapter-start="" data-chapter-title="Uno"></div>' +
+      '<h1 data-heading-id="h-a">Energía</h1>' +
+      `<figure data-ink-figure data-image-id="f1"><img data-ink-image data-ink-width="50" src="${png}" alt="Viga"><figcaption>Viga</figcaption></figure>` +
+      '<p>Ver <span data-xref="f1"></span> y <span data-xref="h-a"></span>.</p>',
+  );
+  // La hoja ya muestra las páginas del índice.
+  await expect(
+    page.locator(".editor-slot.active .tiptap .document-index-list li").first(),
+  ).toContainText("Uno");
+  const path = await exportWord(page);
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const xml = await zip.file("word/document.xml")!.async("string");
+  // Tabla de contenido de Word: campo TOC con capítulo y títulos por estilo.
+  expect(xml).toMatch(/TOC \\h \\t &quot;Chapter,1,heading 1,2,heading 2,3,heading 3,4&quot;/);
+  expect(xml).toContain('<w:docPartGallery w:val="Table of Contents"/>');
+  // Los renglones llevan vínculo al marcador y la hoja como PAGEREF.
+  expect(xml).toMatch(/<w:hyperlink [^>]*w:anchor="_inkha">.*?Energía/);
+  expect(xml).toMatch(/PAGEREF _inkha \\h/);
+  expect(xml).toMatch(/<w:bookmarkStart w:name="_inkha" w:id="\d+"\/>/);
+  // Índice de figuras y referencias cruzadas: vínculos a su destino.
+  expect(xml).toMatch(/<w:hyperlink [^>]*w:anchor="_inkf1">.*?Figura 1\.1\. Viga/);
+  expect(xml).toMatch(/<w:pStyle w:val="TableofFigures"\/>.*?_inkf1/);
+  expect(xml).toMatch(/Ver <\/w:t><\/w:r><w:hyperlink [^>]*w:anchor="_inkf1"/);
+  // Lo que ve quien abre el archivo: las hojas ya escritas, sin actualizar.
+  const out = join(dir, `toc-${Date.now()}`);
+  execFileSync("soffice", [
+    "--headless",
+    "--convert-to",
+    "txt:Text (encoded):UTF8",
+    "--outdir",
+    out,
+    path,
+  ]);
+  const text = readFileSync(join(out, basename(path).replace(/\.docx$/, ".txt")), "utf8");
+  expect(text).toMatch(/Energía\s*\.*\s*\d+/);
 });

@@ -118,6 +118,7 @@ import FoldersIcon from "phosphor-svelte/lib/FoldersIcon";
 import FunctionIcon from "phosphor-svelte/lib/FunctionIcon";
 import ListBulletsIcon from "phosphor-svelte/lib/ListBulletsIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
+import TextAlignRightIcon from "phosphor-svelte/lib/TextAlignRightIcon";
 import TreeViewIcon from "phosphor-svelte/lib/TreeViewIcon";
 import RowsIcon from "phosphor-svelte/lib/RowsIcon";
 import EqualsIcon from "phosphor-svelte/lib/EqualsIcon";
@@ -214,6 +215,8 @@ export const iconRegistry = {
   keepNext: LinkSimpleIcon,
   equationNumber: ListNumbersIcon,
   figureGroup: SquaresFourIcon,
+  listStyle: ListNumbersIcon,
+  decimalAlign: TextAlignRightIcon,
   cellShading: PaintBucketIcon,
   pasteStyle: PaintBrushBroadIcon,
   saveStyle: BookmarksSimpleIcon,

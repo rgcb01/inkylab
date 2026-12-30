@@ -4,6 +4,12 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Índice y referencias de Word con campos (ADR-0062): el índice general es una tabla de contenido de Word («Actualizar tabla» funciona), con vínculo y número de hoja en cada renglón; los índices de figuras y tablas y las referencias cruzadas son vínculos a marcadores. Las hojas ya vienen escritas al abrir.
+- Estilos de numeración (ADR-0063, esquema 40): Inicio › Párrafo › Numeración: 1., 1), a), i), A., I. Las listas anidadas siguen 1. › a. › i., como Word. Word y LaTeX (`enumitem`).
+- «Tabla 3.1 (continuación)» (ADR-0064): una tabla numerada que cruza de hoja lo dice arriba de los títulos repetidos. LaTeX: `longtable`.
+- Alinear al punto decimal (ADR-0065, esquema 40): Herramientas de tabla › «Alinear al punto decimal», por columna. Word: tabulador decimal; LaTeX: `\phantom`.
+- Corregido (prueba): `textbook-boxes.spec` escribía antes de que el foco volviera al editor tras el menú «Caja» y perdía letras.
+- Corregido: en LaTeX las listas anidadas salían con «a)» en cursiva y «1)» en el tercer nivel.
 - Un número por renglón (ADR-0058, esquema 39): Herramientas de ecuación › Renglones › «Un número por renglón» (también en el Inspector). Cada renglón de una ecuación alineada lleva su número a su altura y se cita aparte. Word: un párrafo por renglón con tabuladores; LaTeX: `align` con una etiqueta por renglón.
 - Títulos numerados en Word con la numeración de Word (ADR-0059): una lista multinivel ligada a los estilos Título 1–3, así Word renumera si se mueve o se agrega una sección. Los apéndices van con letra (A.1).
 - Subfiguras (ADR-0060, esquema 39): Insertar › Imágenes › Subfiguras › «Agrupar en subfiguras» / «Separar subfiguras». Dos a cuatro figuras lado a lado bajo un solo número, cada una con su «(a) pie», citables como «Figura 3.2b». El pie del conjunto se edita en el Inspector. Word: tabla sin bordes; LaTeX: `subcaption`.

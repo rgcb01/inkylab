@@ -82,7 +82,7 @@ español).
 | Inicio (I) | Portapapeles (9) | Copiar, Cortar, Pegar, Copiar formato (brocha: un clic la usa una vez, doble clic la deja puesta hasta Esc; Ctrl+Mayús+C; marcado mientras está puesta; ADR-0049) |
 | | Deshacer (9) | Deshacer, Rehacer |
 | | Fuente (10) | Negrita, Cursiva, Subrayado, Tachado, Borrar formato |
-| | Párrafo (8) | Lista con viñetas, Lista numerada, Conservar con el siguiente (alterna en los párrafos seleccionados; ADR-0057). Formato de párrafo (menús, se pliega primero): Alineación, Interlineado, Sangrías, Espacio antes, Espacio después (0–24 pt o Predeterminado; ADR-0057) |
+| | Párrafo (8) | Lista con viñetas, Lista numerada, Numeración (menú: 1., 1), a), i), A., I.; ADR-0063), Conservar con el siguiente (alterna en los párrafos seleccionados; ADR-0057). Formato de párrafo (menús, se pliega primero): Alineación, Interlineado, Sangrías, Espacio antes, Espacio después (0–24 pt o Predeterminado; ADR-0057) |
 | | Estilos (7) | Galería: Párrafo, Título 1–3, Cita, cada uno escrito con su estilo |
 | | Edición (5) | Seleccionar todo |
 | Insertar (N) | Páginas (7) | Salto de página, Página nueva |
@@ -116,7 +116,7 @@ español).
 | | Apariencia (5) | Tema claro/oscuro |
 | **Tabla** (T, contextual) | Filas y columnas (10) | Insertar fila arriba/debajo, columna izquierda/derecha |
 | | Combinar (9) | Combinar celdas, Dividir celda |
-| | Estilo (7) | Estilo de tabla (Con renglones, Cuadrícula, De libro), Sombreado (Sin sombreado, Gris, Azul, Ámbar, Verde) (ADR-0055) |
+| | Estilo (7) | Estilo de tabla (Con renglones, Cuadrícula, De libro), Sombreado (Sin sombreado, Gris, Azul, Ámbar, Verde) (ADR-0055), Alinear al punto decimal (alterna la columna; ADR-0065) |
 | | Eliminar (8) | Desplegable: fila, columna, tabla |
 | **Ecuación** (E, contextual) | Presentación (10) | En línea, En bloque (alternan; convierten la ecuación actual) |
 | | Renglones (9) | Renglón nuevo (vuelve alineada la ecuación en bloque o le agrega un renglón; Ctrl+; dentro de la ecuación), Un solo renglón (ADR-0056), Un número por renglón (interruptor; numera la ecuación si no lo estaba; también en el Inspector, ADR-0058) |

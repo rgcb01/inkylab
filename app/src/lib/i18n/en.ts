@@ -173,6 +173,22 @@ export const en: Messages = {
     needsFigure: "Select an image or a diagram",
   },
 
+  decimalAlign: {
+    label: "Align on decimal point",
+    hint: "Aligns the numbers of the selected column on their decimal point (or comma), as in a results table. The header row is not changed.",
+    unavailable: "Put the cursor in a table cell.",
+  },
+  listStyle: {
+    menu: "Numbering style",
+    decimal: "Numbers",
+    decimalParen: "Numbers with parenthesis",
+    lowerAlpha: "Letters",
+    lowerRoman: "Roman numerals",
+    upperAlpha: "Capital letters",
+    upperRoman: "Capital Roman numerals",
+    hint: "How the list is numbered: 1., a), i)… Adds a list if there is none. A list inside another (Tab) has its own style.",
+    problemsUnavailable: "The Problems list is numbered by chapter.",
+  },
   figureGroup: {
     menu: "Subfigures",
     group: "Group as subfigures",
@@ -220,6 +236,7 @@ export const en: Messages = {
     },
   },
   numbering: {
+    continued: "continued",
     sectionWord: "Section",
     sectionNumbers: "Numbered headings",
     sectionNumbersHint:
