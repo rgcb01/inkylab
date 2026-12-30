@@ -209,7 +209,8 @@ test.describe("Vista Archivo (D04)", () => {
     ).toBeEnabled();
     // Imprimir y Exportar a PDF existen desde M05 (print.spec.ts), Word
     // desde ADR-0028 (word.spec.ts), LaTeX desde ADR-0030 (latex.spec.ts) y
-    // HTML desde ADR-0084 (html-export.spec.ts), también en el navegador;
+    // HTML y ePub desde ADR-0084 y ADR-0086 (html-export.spec.ts), también
+    // en el navegador;
     // otros formatos todavía no, y no se simulan.
     await expect(
       fileView(page).getByRole("button", { name: "Exportar a Word", exact: true }),
@@ -221,8 +222,9 @@ test.describe("Vista Archivo (D04)", () => {
       fileView(page).getByRole("button", { name: "Exportar a HTML", exact: true }),
     ).toBeEnabled();
     await expect(
-      fileView(page).getByRole("button", { name: /Exportar a (ODT|ePub)/ }),
-    ).toHaveCount(0);
+      fileView(page).getByRole("button", { name: "Exportar a ePub", exact: true }),
+    ).toBeEnabled();
+    await expect(fileView(page).getByRole("button", { name: /Exportar a ODT/ })).toHaveCount(0);
   });
 
   test("Cerrar desde Archivo con cambios sin guardar pide confirmación; Cancelar conserva", async ({

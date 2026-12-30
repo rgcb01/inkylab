@@ -4,6 +4,8 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Exportar a ePub (ADR-0086): Archivo › Exportar a ePub, libro electrónico EPUB 3 con un archivo por capítulo, índice, ecuaciones en MathML y figuras; pasa EPUBCheck sin errores.
+- Bibliografía autor-año de LaTeX en español (ADR-0086): `plainnat-es.bst` va en el paquete exportado.
 - Bibliografía de LaTeX en español (ADR-0082): con BibTeX numérico, `babelbib` escribe «edición», «En», «páginas».
 - Igualar tamaño al redimensionar formas (ADR-0083): el borde se pega al ancho o alto de otra forma, o a sus bordes y centro, con cotas; Alt, libre.
 - Exportar a HTML (ADR-0084): Archivo › Exportar a HTML, un solo archivo que se abre sin internet: índice, ecuaciones en MathML, diagramas en SVG, referencias y citas como vínculos, notas al final.

@@ -22,6 +22,7 @@ import { CELL_FILLS, FILL_HEX, columnWidths, validCellFill, validTableStyle } fr
 import { MARGIN_PRESETS, resolveFormat, sheetSizeMm, type PageFormat } from "../pageFormat";
 import { TEXT_COLORS } from "../TextFormatExtension";
 import { diagramSvg, svgToPng } from "../diagramExport";
+import plainnatEs from "./plainnat-es.bst?raw";
 import { base64Bytes, domLines, domText, rasterize } from "../docx/exportShared";
 import type { OpenDocument } from "../workspaceState.svelte";
 
@@ -324,8 +325,8 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     ...(ctx.usesIndex ? ["\\usepackage{makeidx}", "\\makeindex"] : []),
     ...(ctx.bibtexOnly && ctx.authorYear ? ["\\usepackage[round]{natbib}"] : []),
     // Bibliografía de BibTeX en el idioma del documento (ADR-0082):
-    // babelbib traduce «edición», «En», «páginas». No tiene estilo de
-    // autor-año para natbib: ese sigue en inglés.
+    // babelbib traduce «edición», «En», «páginas». Para autor-año, que
+    // babelbib no tiene, `plainnat-es.bst` (ADR-0086).
     ...(ctx.bibtexOnly && !ctx.authorYear
       ? ["\\usepackage{babelbib}", `\\selectbiblanguage{${es ? "spanish" : "english"}}`]
       : []),
@@ -912,10 +913,15 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
     case "bibliography": {
       // Todas vinieron de un `.bib` (ADR-0080): la arma BibTeX con
       // `references.bib`. Numérica: en el orden de la hoja (\\nocite{*}
-      // al principio y `babunsrt`, ADR-0082); autor-año: natbib, por apellido.
+      // al principio y `babunsrt`, ADR-0082); autor-año: natbib, por apellido
+      // (`plainnat-es` en español, ADR-0086).
       if (ctx.bibtexOnly) {
+        // Autor-año en español: `plainnat-es.bst` va en el paquete
+        // (ADR-0086).
+        if (ctx.authorYear && i18n.locale === "es")
+          ctx.files["plainnat-es.bst"] = strToU8(plainnatEs);
         return ctx.authorYear
-          ? "\\bibliographystyle{plainnat}\n\\bibliography{references}"
+          ? `\\bibliographystyle{${i18n.locale === "es" ? "plainnat-es" : "plainnat"}}\n\\bibliography{references}`
           : "\\bibliographystyle{babunsrt}\n\\bibliography{references}";
       }
       const items: string[] = [];

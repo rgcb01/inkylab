@@ -1724,6 +1724,38 @@ function registerWordCommands() {
     },
   });
   commandRegistry.register({
+    id: "file.exportEpub",
+    label: () => m.cmd.exportEpub,
+    icon: "exportEpub",
+    description: () => m.desc.exportEpub,
+    isEnabled: () => !!workspace.active && !!activeEditorState.editor && !busy,
+    disabledReason: () => m.common.noDocument,
+    execute: async () => {
+      const doc = workspace.active;
+      const editor = activeEditorState.editor;
+      if (!doc || !editor || busy) return;
+      busy = true;
+      try {
+        const [{ documentToEpub }, { saveBytes, safeFileName }] = await Promise.all([
+          import("./html/epubExport"),
+          import("./diagramExport"),
+        ]);
+        const bytes = documentToEpub(editor.view, doc);
+        const saved = await saveBytes(bytes, {
+          fileName: `${safeFileName(doc.title)}.epub`,
+          filterName: m.common.epubFilter,
+          extension: "epub",
+          mime: "application/epub+zip",
+        });
+        if (saved) notices.reportInfo(m.notice.epubExported(doc.title));
+      } catch (e) {
+        notices.reportError(m.notice.epubFailed(doc.title, describeError(e)));
+      } finally {
+        busy = false;
+      }
+    },
+  });
+  commandRegistry.register({
     id: "file.exportLatex",
     label: () => m.cmd.exportLatex,
     icon: "exportLatex",

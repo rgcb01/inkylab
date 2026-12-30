@@ -77,6 +77,7 @@ export const es = {
     docxFilter: "Documento de Word",
     latexFilter: "Proyecto LaTeX (zip)",
     htmlFilter: "Página web (HTML)",
+    epubFilter: "Libro electrónico (ePub)",
     /** Nombres de teclas para mostrar atajos ("Ctrl+Más"). */
     keyNames: { Más: "Más", Menos: "Menos" },
   },
@@ -898,6 +899,7 @@ export const es = {
     exportDocx: "Exportar a Word",
     exportLatex: "Exportar a LaTeX",
     exportHtml: "Exportar a HTML",
+    exportEpub: "Exportar a ePub",
     importDocx: "Importar de Word",
     header: "Encabezado",
     footer: "Pie de página",
@@ -920,6 +922,8 @@ export const es = {
   desc: {
     print: "Diálogo de impresión del sistema; también permite guardar como PDF.",
     exportPdf: "PDF vectorial con las hojas del documento, a su tamaño de papel.",
+    exportEpub:
+      "Libro electrónico .epub para Kindle, Apple Books, Kobo o Google Play Libros: un archivo por capítulo, índice, ecuaciones y figuras.",
     exportHtml:
       "Un solo archivo .html que se abre en cualquier navegador, sin internet: índice con vínculos, ecuaciones, figuras y referencias.",
     exportLatex:
@@ -996,6 +1000,8 @@ export const es = {
     latexFailed: (title: string, e: string) => `No se pudo exportar «${title}» a LaTeX: ${e}`,
     htmlExported: (title: string) => `«${title}» exportado a HTML.`,
     htmlFailed: (title: string, e: string) => `No se pudo exportar «${title}» a HTML: ${e}`,
+    epubExported: (title: string) => `«${title}» exportado a ePub.`,
+    epubFailed: (title: string, e: string) => `No se pudo exportar «${title}» a ePub: ${e}`,
     latexNotes: {
       textStyle: "el tamaño y el resaltado del texto no van",
       rowspan: "las celdas que ocupan varias filas van en una",
@@ -1963,6 +1969,7 @@ export const es = {
       exportDocx: "Exportar a Word",
       exportLatex: "Exportar a LaTeX",
       exportHtml: "Exportar a HTML",
+      exportEpub: "Exportar a ePub",
       importDocx: "Importar de Word",
       close: "Cerrar",
       recovery: "Recuperación",

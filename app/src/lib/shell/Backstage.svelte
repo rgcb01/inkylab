@@ -101,6 +101,12 @@
             label: m.backstage.nav.exportHtml,
             icon: "exportHtml",
           },
+          {
+            kind: "command",
+            commandId: "file.exportEpub",
+            label: m.backstage.nav.exportEpub,
+            icon: "exportEpub",
+          },
           { kind: "command", commandId: "doc.close", label: m.backstage.nav.close, icon: "close" },
         ] satisfies NavItem[])
       : []),

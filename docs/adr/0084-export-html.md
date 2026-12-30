@@ -36,4 +36,4 @@ otro programa.
   abierto en el navegador: capítulo, (1.1) y su vínculo, [1] a la
   referencia, Tabla 1.1, Teorema 1.1, nota con vuelta, índice).
   Revisión visual.
-- Pendiente: un archivo por capítulo; ePub.
+- ePub, un archivo por capítulo: hecho en ADR-0086.

@@ -154,7 +154,11 @@ test("a LaTeX: \\cite con la clave del .bib, references.bib y BibTeX en el orden
   tex = await zip.file("main.tex")!.async("string");
   expect(tex).toContain("\\usepackage[round]{natbib}");
   expect(tex).toContain("\\citep{carnot}");
-  expect(tex).toContain("\\bibliographystyle{plainnat}");
+  // En español, con su propio estilo dentro del paquete (ADR-0086).
+  expect(tex).toContain("\\bibliographystyle{plainnat-es}");
+  const bst = await zip.file("plainnat-es.bst")!.async("string");
+  expect(bst).toContain("Versión MODIFICADA");
+  expect(bst).toContain('"Tesis doctoral"');
 
   // Una escrita a mano: la lista la escribe el .tex, con la clave del .bib
   // en las que la tienen.
@@ -164,6 +168,9 @@ test("a LaTeX: \\cite con la clave del .bib, references.bib y BibTeX en el orden
   await page.keyboard.press("Enter");
   await page.keyboard.type("Apuntes del curso de termodinámica.");
   await expect(editor(page).locator(".bib-entry")).toHaveCount(4);
+  await expect(editor(page).locator(".bib-entry").last()).toHaveText(
+    "Apuntes del curso de termodinámica.",
+  );
   zip = await exportLatex(page);
   tex = await zip.file("main.tex")!.async("string");
   expect(tex).toContain("\\begin{thebibliography}");

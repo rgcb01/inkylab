@@ -195,6 +195,7 @@ export const iconRegistry = {
   exportDocx: FileDocIcon,
   exportLatex: FileCodeIcon,
   exportHtml: FileHtmlIcon,
+  exportEpub: BookOpenTextIcon,
   compare: GitDiffIcon,
   codeBlock: CodeBlockIcon,
   quantity: RulerIcon,

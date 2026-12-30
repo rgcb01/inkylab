@@ -73,6 +73,7 @@ export const en: Messages = {
     docxFilter: "Word document",
     latexFilter: "LaTeX project (zip)",
     htmlFilter: "Web page (HTML)",
+    epubFilter: "E-book (ePub)",
     keyNames: { Más: "Plus", Menos: "Minus" },
   },
 
@@ -891,6 +892,7 @@ export const en: Messages = {
     exportDocx: "Export to Word",
     exportLatex: "Export to LaTeX",
     exportHtml: "Export to HTML",
+    exportEpub: "Export to ePub",
     importDocx: "Import from Word",
     header: "Header",
     footer: "Footer",
@@ -913,6 +915,8 @@ export const en: Messages = {
   desc: {
     print: "System print dialog; it can also save as PDF.",
     exportPdf: "Vector PDF of the document's sheets, at their paper size.",
+    exportEpub:
+      "An .epub e-book for Kindle, Apple Books, Kobo or Google Play Books: one file per chapter, contents, equations and figures.",
     exportHtml:
       "A single .html file that opens in any browser, offline: linked contents, equations, figures and references.",
     exportLatex:
@@ -988,6 +992,8 @@ export const en: Messages = {
     latexFailed: (title: string, e: string) => `Could not export “${title}” to LaTeX: ${e}`,
     htmlExported: (title: string) => `“${title}” exported to HTML.`,
     htmlFailed: (title: string, e: string) => `Could not export “${title}” to HTML: ${e}`,
+    epubExported: (title: string) => `“${title}” exported to ePub.`,
+    epubFailed: (title: string, e: string) => `Could not export “${title}” to ePub: ${e}`,
     latexNotes: {
       textStyle: "text size and highlight are not kept",
       rowspan: "cells spanning several rows take one",
@@ -1937,6 +1943,7 @@ export const en: Messages = {
       exportDocx: "Export to Word",
       exportLatex: "Export to LaTeX",
       exportHtml: "Export to HTML",
+      exportEpub: "Export to ePub",
       importDocx: "Import from Word",
       close: "Close",
       recovery: "Recovery",

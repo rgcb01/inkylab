@@ -6,7 +6,29 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-30): bibliografía LaTeX en español, igualar
+**Última porción (2026-12-30): exportar a ePub y bibliografía autor-año
+en español (ADR-0086).**
+
+Dos de los pendientes de la porción anterior («Sigue»).
+
+- **ePub**: `shell/html/epubExport.ts` sobre `buildBook` (separado de
+  `documentToHtml`); comando `file.exportEpub`.
+- **Autor-año en español**: `plainnat-es.bst` (generado por
+  `scripts/make_plainnat_es.py`) en el zip de LaTeX.
+
+Verificado:
+- `html-export.spec.ts` (2), `bibtex.spec.ts` (3, con una espera nueva
+  en la parte de la entrada escrita a mano, que fallaba a veces),
+  `home-file.spec.ts` (20);
+- el `.epub` con EPUBCheck 5.1.0: 0 errores, 0 advertencias; un
+  capítulo abierto en el navegador como XHTML; `.tex` autor-año
+  compilado con BibTeX en español;
+- `svelte-check` sin errores.
+
+Pendiente: portada del ePub; marcar ecuaciones y figuras cambiadas al
+comparar.
+
+**Porción anterior (2026-12-30): bibliografía LaTeX en español, igualar
 tamaño al redimensionar, exportar a HTML y comparar dos versiones
 (ADR-0082 a ADR-0085; sin cambio de esquema).**
 

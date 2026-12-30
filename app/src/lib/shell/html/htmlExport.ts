@@ -90,7 +90,11 @@ export interface HtmlResult {
   html: string;
 }
 
-export function documentToHtml(view: EditorView, doc: OpenDocument): HtmlResult {
+/**
+ * El libro como HTML: el cuerpo (`main`) y las notas al pie, si hay.
+ * Lo usan la exportación a HTML y a ePub (ADR-0086).
+ */
+export function buildBook(view: EditorView): { main: HTMLElement; notes: HTMLElement | null } {
   const state = view.state;
   const schema = state.schema;
   const labels = labelsOf(view);
@@ -223,6 +227,7 @@ export function documentToHtml(view: EditorView, doc: OpenDocument): HtmlResult 
     figure.append(caption, table);
   }
 
+  let notes: HTMLElement | null = null;
   if (footnotes.length) {
     const section = document.createElement("section");
     section.className = "footnotes";
@@ -237,9 +242,14 @@ export function documentToHtml(view: EditorView, doc: OpenDocument): HtmlResult 
       ol.append(f.body);
     }
     section.append(document.createElement("hr"), ol);
-    body.append(section);
+    notes = section;
   }
+  return { main: body, notes };
+}
 
+export function documentToHtml(view: EditorView, doc: OpenDocument): HtmlResult {
+  const { main: body, notes } = buildBook(view);
+  if (notes) body.append(notes);
   const toc = tableOfContents(body);
   const lang = i18n.locale === "es" ? "es" : "en";
   const title = escapeHtml(doc.title);
@@ -278,12 +288,12 @@ function tableOfContents(body: HTMLElement): string {
   return `<nav aria-label="${label}"><h2>${label}</h2><ol>${items.join("")}</ol></nav>`;
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[c]};`);
 }
 
 /** Estilo del libro web: legible en pantalla y en el teléfono. */
-const STYLE = `
+export const STYLE = `
 :root { color-scheme: light; --ink: #1d2733; --muted: #5b6673; --accent: #2a5d8f; --rule: #d6dbe1; }
 body { margin: 0; color: var(--ink); background: #fff; font: 17px/1.6 "Source Serif 4", Georgia, "Times New Roman", serif; display: grid; grid-template-columns: minmax(14rem, 18rem) minmax(0, 46rem); gap: 3rem; justify-content: center; padding: 2rem 1.25rem 4rem; }
 nav { position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow: auto; font: 14px/1.4 system-ui, sans-serif; }

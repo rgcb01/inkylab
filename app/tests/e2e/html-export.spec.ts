@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import JSZip from "jszip";
 import { clickRibbonCommand, newDocument } from "./ribbonTestUtils";
 
 /**
@@ -99,5 +100,82 @@ test("exportar a HTML: índice, números, MathML, vínculos, notas y diagrama", 
   ]);
   if (process.env.OUT)
     await book.screenshot({ path: `${process.env.OUT}/html.png`, fullPage: true });
+  await book.close();
+});
+
+test("exportar a ePub: un archivo por capítulo, índice, notas y vínculos entre archivos", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGM0SNnCQApgIkn1qIYRpAEADFUBYJjaxWAAAAAASUVORK5CYII=";
+  // Un diagrama antes del primer capítulo: va en `inicio.xhtml`, en SVG.
+  await editor(page).click();
+  await clickRibbonCommand(page, "Diagrama", "Ilustraciones");
+  await page.keyboard.press("Escape");
+  await editor(page).press("Control+End");
+  await paste(
+    page,
+    BOOK +
+      `<div data-chapter-start data-chapter-title="Gases"></div><h1>Gas ideal</h1>` +
+      `<p>Como en <span data-xref="eq1"></span>.</p>` +
+      `<figure data-ink-figure><img data-ink-image src="${png}" alt="Pistón"><figcaption>Un pistón</figcaption></figure>`,
+  );
+  await page.waitForTimeout(800);
+
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await fileView(page).getByRole("button", { name: "Exportar a ePub", exact: true }).click();
+  const d = await download;
+  expect(d.suggestedFilename()).toMatch(/\.epub$/);
+  const path = join(dir, `${Date.now()}-${d.suggestedFilename()}`);
+  await d.saveAs(path);
+  const bytes = readFileSync(path);
+  // `mimetype` primero y sin comprimir.
+  expect(bytes.subarray(30, 38).toString()).toBe("mimetype");
+  expect(bytes.subarray(38, 58).toString()).toBe("application/epub+zip");
+  const zip = await JSZip.loadAsync(bytes);
+  const read = (f: string) => zip.file(f)!.async("string");
+
+  expect(await read("META-INF/container.xml")).toContain('full-path="OEBPS/content.opf"');
+  const opf = await read("OEBPS/content.opf");
+  expect(opf).toContain('properties="nav"');
+  expect(opf).toMatch(/href="capitulo-1\.xhtml"[^>]*properties="mathml"/);
+  expect(opf).toContain('media-type="image/png"');
+  expect(opf.match(/<itemref /g)).toHaveLength(4); // inicio, dos capítulos, notas
+  expect(opf).toMatch(/href="inicio\.xhtml"[^>]*properties="svg"/);
+
+  const ch1 = await read("OEBPS/capitulo-1.xhtml");
+  const ch2 = await read("OEBPS/capitulo-2.xhtml");
+  expect(ch1).toContain('<html xmlns="http://www.w3.org/1999/xhtml"');
+  expect(ch1).toContain("Primera ley");
+  expect(ch1).not.toContain("Gas ideal");
+  // La referencia del capítulo 2 a la ecuación del 1 va a su archivo.
+  expect(ch2).toContain('href="capitulo-1.xhtml#eq1"');
+  expect(ch1).toContain('href="notas.xhtml#nota-1"');
+  expect(await read("OEBPS/notas.xhtml")).toContain('href="capitulo-1.xhtml#ref-nota-1"');
+  expect(ch2).toMatch(/<img [^>]*src="img\/imagen-1\.png"/);
+  expect(zip.file("OEBPS/img/imagen-1.png")).not.toBeNull();
+  const nav = await read("OEBPS/nav.xhtml");
+  expect(nav).toContain('epub:type="toc"');
+  expect(nav).toContain('href="capitulo-2.xhtml#');
+
+  // Cada capítulo es XHTML que el navegador abre como XML.
+  const out = mkdtempSync(join(tmpdir(), "ink-epub-"));
+  for (const name of Object.keys(zip.files)) {
+    const f = zip.file(name);
+    if (!f) continue;
+    const target = join(out, name);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, await f.async("nodebuffer"));
+  }
+  const book = await page.context().newPage();
+  await book.goto(`file://${join(out, "OEBPS/capitulo-1.xhtml")}`);
+  await expect(book.locator("parsererror")).toHaveCount(0);
+  await expect(book.locator("h1.chapter")).toHaveText(/Capítulo 1\s*Energía/);
+  await expect(book.locator(".equation .eq-number")).toHaveText("(1.1)");
+  if (process.env.OUT)
+    await book.screenshot({ path: `${process.env.OUT}/epub.png`, fullPage: true });
   await book.close();
 });

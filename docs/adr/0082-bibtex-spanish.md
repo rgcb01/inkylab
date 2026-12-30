@@ -24,4 +24,4 @@ español.
 - Verificado: `bibtex.spec.ts` (`babunsrt` y `babelbib`) y el paquete
   exportado compilado con pdfLaTeX + BibTeX: «Çengel, Yunus A. y Michael
   A. Boles: Termodinámica. McGraw-Hill, México, 8a edición, 2015».
-- Pendiente: autor-año en español.
+- Autor-año en español: hecho en ADR-0086 (`plainnat-es.bst`).
