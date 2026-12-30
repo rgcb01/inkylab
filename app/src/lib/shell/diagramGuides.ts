@@ -67,3 +67,118 @@ export function alignToOthers(
   }
   return { dx, dy, guides };
 }
+
+/** Una distancia igual (ADR-0078): el hueco entre dos formas vecinas, de
+    `from` a `to` en el eje `axis`, dibujado en `at` del otro eje (todas
+    las de una fila a la misma altura, abajo de ella). */
+export type Gap = { axis: "x" | "y"; from: number; to: number; at: number };
+
+type Span = { lo: number; hi: number; cross: [number, number] };
+
+const spanOf = (b: Box, axis: "x" | "y"): Span =>
+  axis === "x"
+    ? { lo: b.x, hi: b.x + b.width, cross: [b.y, b.y + b.height] }
+    : { lo: b.y, hi: b.y + b.height, cross: [b.x, b.x + b.width] };
+
+/** Las otras formas en la misma fila (eje x) o columna (eje y) que
+    `moving`: las que se le cruzan en el otro eje. Ordenadas. */
+function rowOf(moving: Box, others: Box[], axis: "x" | "y"): Span[] {
+  const m = spanOf(moving, axis);
+  return others
+    .map((o) => spanOf(o, axis))
+    .filter((o) => o.cross[0] < m.cross[1] && o.cross[1] > m.cross[0])
+    .sort((a, b) => a.lo - b.lo);
+}
+
+/** Huecos entre vecinas consecutivas de una fila (sin encimarse). */
+function rowGaps(row: Span[]): { a: Span; b: Span; size: number }[] {
+  const out: { a: Span; b: Span; size: number }[] = [];
+  for (let i = 0; i + 1 < row.length; i++) {
+    const size = row[i + 1].lo - row[i].hi;
+    if (size > 0) out.push({ a: row[i], b: row[i + 1], size });
+  }
+  return out;
+}
+
+/** La cota va debajo (o a la derecha) de la fila, como una cota de
+    plano: a media altura se confundiría con un conector. */
+const GAP_OFFSET = 12;
+const belowRow = (row: Span[]) => Math.max(...row.map((o) => o.cross[1])) + GAP_OFFSET;
+
+/** Vecinas inmediatas de `m` en su fila: la de antes (termina antes de
+    que empiece) y la de después. */
+function neighbours(m: Span, row: Span[]): { before?: Span; after?: Span } {
+  let before: Span | undefined;
+  let after: Span | undefined;
+  for (const o of row) {
+    if (o.hi <= m.lo + 1e-6 && (!before || o.hi > before.hi)) before = o;
+    if (o.lo >= m.hi - 1e-6 && (!after || o.lo < after.lo)) after = o;
+  }
+  return { before, after };
+}
+
+/**
+ * Espaciado igual (ADR-0078), como en draw.io: cuánto correr `moving` en
+ * cada eje para que el hueco con su vecina sea igual a otro hueco de la
+ * misma fila, o para quedar centrada entre sus dos vecinas. Solo si está
+ * a menos de `radius`.
+ */
+export function spaceEvenly(
+  moving: Box,
+  others: Box[],
+  radius = GUIDE_RADIUS,
+): { dx?: number; dy?: number } {
+  const shift = (axis: "x" | "y") => {
+    const m = spanOf(moving, axis);
+    const size = m.hi - m.lo;
+    const row = rowOf(moving, others, axis);
+    const sizes = rowGaps(row).map((g) => g.size);
+    // Cada lugar posible para el principio de `moving`.
+    const candidates: number[] = [];
+    for (const o of row) {
+      for (const g of sizes) {
+        candidates.push(o.hi + g, o.lo - g - size);
+      }
+    }
+    for (let i = 0; i + 1 < row.length; i++) {
+      const free = row[i + 1].lo - row[i].hi;
+      if (free > size) candidates.push((row[i].hi + row[i + 1].lo - size) / 2);
+    }
+    let best: number | undefined;
+    for (const lo of candidates) {
+      const d = lo - m.lo;
+      if (Math.abs(d) > radius || (best !== undefined && Math.abs(d) >= Math.abs(best))) continue;
+      // Que quede entre vecinas, sin encimarse con ninguna de la fila.
+      const placed = { lo, hi: lo + size };
+      if (row.some((o) => o.lo < placed.hi - 1e-6 && o.hi > placed.lo + 1e-6)) continue;
+      best = d;
+    }
+    return best;
+  };
+  return { dx: shift("x"), dy: shift("y") };
+}
+
+/** Los huecos iguales que muestra `moving` ya colocada: los suyos con sus
+    vecinas y los de la fila que miden lo mismo (al menos dos). */
+export function equalGaps(moving: Box, others: Box[], tolerance = 0.5): Gap[] {
+  const out: Gap[] = [];
+  for (const axis of ["x", "y"] as const) {
+    const m = spanOf(moving, axis);
+    const row = rowOf(moving, others, axis);
+    const { before, after } = neighbours(m, row);
+    const own: { a: Span; b: Span; size: number }[] = [];
+    if (before) own.push({ a: before, b: m, size: m.lo - before.hi });
+    if (after) own.push({ a: m, b: after, size: after.lo - m.hi });
+    const all = [...own, ...rowGaps(row)];
+    const shown = new Set<{ a: Span; b: Span; size: number }>();
+    for (const g of own) {
+      if (g.size <= 0) continue;
+      const same = all.filter((h) => Math.abs(h.size - g.size) <= tolerance);
+      if (same.length < 2) continue;
+      for (const h of same) shown.add(h);
+    }
+    const at = belowRow([m, ...row]);
+    for (const h of shown) out.push({ axis, from: h.a.hi, to: h.b.lo, at });
+  }
+  return out;
+}

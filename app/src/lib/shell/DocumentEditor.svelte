@@ -557,7 +557,8 @@
     position: relative;
   }
   .editor-slot :global(.tiptap > [data-ink-wrap="top"]),
-  .editor-slot :global(.tiptap > [data-ink-wrap="bottom"]) {
+  .editor-slot :global(.tiptap > [data-ink-wrap="bottom"]),
+  .editor-slot :global(.tiptap > [data-ink-wrap="page"]) {
     position: absolute;
     top: var(--page-place-top, 0px);
     left: calc(var(--page-margin, var(--space-6)) + var(--page-gutter, 0mm));
@@ -571,6 +572,8 @@
   }
   .editor-slot :global(.tiptap > [data-ink-wrap="top"] .ink-image-frame),
   .editor-slot :global(.tiptap > [data-ink-wrap="bottom"] .ink-image-frame),
+  .editor-slot :global(.tiptap > [data-ink-wrap="page"] .ink-image-frame),
+  .editor-slot :global(.tiptap > [data-ink-wrap="page"] img[data-ink-image]),
   .editor-slot :global(.tiptap > [data-ink-wrap="top"] img[data-ink-image]),
   .editor-slot :global(.tiptap > [data-ink-wrap="bottom"] img[data-ink-image]) {
     margin-top: 0;
@@ -578,7 +581,8 @@
   }
   @media print {
     .editor-slot :global(.tiptap > [data-ink-wrap="top"]),
-    .editor-slot :global(.tiptap > [data-ink-wrap="bottom"]) {
+    .editor-slot :global(.tiptap > [data-ink-wrap="bottom"]),
+    .editor-slot :global(.tiptap > [data-ink-wrap="page"]) {
       top: var(--page-place-print-top, 0px);
     }
   }
@@ -2648,6 +2652,13 @@
     stroke: var(--document-accent);
     stroke-width: 1;
     stroke-dasharray: 4 3;
+    pointer-events: none;
+  }
+  /* Hueco igual al arrastrar (ADR-0078). */
+  .editor-slot :global(.diagram-gap) {
+    stroke: var(--document-accent);
+    stroke-width: 1.5;
+    fill: none;
     pointer-events: none;
   }
   /* Punto pegado (ADR-0016 §Pegado): de la forma seleccionada y, al

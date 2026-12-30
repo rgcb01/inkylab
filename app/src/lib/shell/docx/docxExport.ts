@@ -1098,6 +1098,16 @@ function textBoxTable(node: PMNode, blocks: Block[], ctx: Ctx): Table {
 function wrapFigure(node: PMNode, blocks: Block[], widthPx: number, textWidthPx: number): Block[] {
   const wrap = validWrap(node.attrs.wrap);
   if (wrap === "none" || !blocks.length) return blocks;
+  if (wrap === "page") {
+    // En página aparte (ADR-0081): Word no mueve figuras a la hoja
+    // siguiente; va sola en una hoja, con un salto antes y otro después,
+    // donde está su ancla.
+    return [
+      new Paragraph({ children: [new PageBreak()] }),
+      ...blocks,
+      new Paragraph({ children: [new PageBreak()] }),
+    ];
+  }
   const gap = Math.round(5 * TWIP_PER_MM);
   const none = { style: BorderStyle.NONE, size: 0, color: "auto" };
   if (wrap === "top" || wrap === "bottom") {

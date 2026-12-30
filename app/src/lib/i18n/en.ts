@@ -169,9 +169,10 @@ export const en: Messages = {
       right: "Figure on the right",
       top: "Top of the page",
       bottom: "Bottom of the page",
+      page: "On its own page",
     },
     description:
-      "The figure (image or diagram) floats to one side and the text runs beside it, or goes at the top or bottom of its page, as in a book",
+      "The figure (image or diagram) floats to one side and the text runs beside it, or goes at the top or bottom of its page, or on a page of its own, as in a book",
     needsFigure: "Select an image or a diagram",
   },
 
@@ -298,6 +299,12 @@ export const en: Messages = {
     down: "Move section down",
     hint: "Moves the heading and everything under it (subheadings, figures, tables) before the previous or after the next section of the same level.",
     unavailable: "Put the cursor in a heading that has a sibling section on that side.",
+  },
+  chapterMove: {
+    up: "Move chapter up",
+    down: "Move chapter down",
+    hint: "Moves the cursor's whole chapter (sections, figures, problems and notes) before the previous chapter or after the next one. Numbers update.",
+    unavailable: "Put the cursor in a chapter that has another one on that side.",
   },
   floatMove: {
     handle: "Move",
@@ -1798,6 +1805,7 @@ export const en: Messages = {
     chaptersEmpty: "No chapters yet. 'New chapter' (Insert) starts the first one.",
     outline: "Outline",
     emptyHeading: "(empty heading)",
+    chapterMoveHint: "Drag a chapter to move it whole, or press Alt+Shift+↑/↓ on it.",
     outlineMoveHint: "Drag a heading to move its whole section, or press Alt+Shift+↑/↓ on it.",
     outlineEmpty: "No headings yet. Headings (Heading 1–3) appear here as an outline.",
     openDocuments: "Open documents",

@@ -14,6 +14,7 @@ import { internalLinkTarget } from "../linkAddress";
 import { validListStyle, type ListStyle } from "../listStyle";
 import { alignedRows } from "../alignedMath";
 import { citationStyleOf } from "../references";
+import { bibtexKey } from "../bibtex";
 import { validWrap } from "../figureWrap";
 import { hasCrop, parseCrop } from "../portableImage";
 import { FIELD, cellsFor, gutterMm, type HeaderFooterCells } from "../headerFooter";
@@ -73,10 +74,50 @@ type Ctx = {
   /** Comentarios del párrafo en curso: van como `%` tras él. */
   pendingComments: Map<string, string>;
   warnings: Set<string>;
+  /** Claves BibTeX de las referencias que vinieron de un `.bib`
+      (ADR-0080), por id; `bibtexOnly`: todas tienen la suya, así que la
+      bibliografía la arma BibTeX. */
+  bibKeys: Map<string, string>;
+  bibtexOnly: boolean;
+  authorYear: boolean;
 };
+
+/** Claves BibTeX de las referencias y el `references.bib` (ADR-0080).
+    Una clave repetida entre dos entradas distintas lleva sufijo. */
+function bibtexOf(doc: PMNode): { keys: Map<string, string>; bib: string; all: boolean } {
+  const keys = new Map<string, string>();
+  const used = new Set<string>();
+  const records: string[] = [];
+  let total = 0;
+  doc.descendants((node) => {
+    if (node.type.name !== "bibEntry") return true;
+    total++;
+    const source = node.attrs.bibtex as string | null;
+    let key = bibtexKey(source);
+    if (!source || !key) return false;
+    let record = source;
+    if (used.has(key)) {
+      let n = 2;
+      while (used.has(`${key}-${n}`)) n++;
+      const unique = `${key}-${n}`;
+      record = source.replace(key, unique);
+      key = unique;
+    }
+    used.add(key);
+    keys.set(String(node.attrs.id ?? ""), key);
+    records.push(record);
+    return false;
+  });
+  return {
+    keys,
+    bib: records.join("\n\n") + (records.length ? "\n" : ""),
+    all: total > 0 && keys.size === total,
+  };
+}
 
 export async function documentToLatex(view: EditorView, doc: OpenDocument): Promise<LatexResult> {
   const state = view.state;
+  const bibtex = bibtexOf(state.doc);
   const ctx: Ctx = {
     view,
     numbers: numberingOf(state),
@@ -95,6 +136,9 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     usesLongtable: false,
     usesBooktabs: false,
     usesCellColor: false,
+    bibKeys: bibtex.keys,
+    bibtexOnly: bibtex.all,
+    authorYear: citationStyleOf(state.doc) !== "numeric",
     textWidthPx:
       (sheetSizeMm(doc.pageSize, doc.orientation).widthMm - 2 * MARGIN_PRESETS[doc.margins].mm) *
       (96 / 25.4),
@@ -150,10 +194,15 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     body.push(await block(k.node, k.pos, ctx));
   }
 
-  if (citationStyleOf(state.doc) !== "numeric") ctx.warnings.add("citations");
+  // Autor-año sin BibTeX: LaTeX las numera (aviso). Con BibTeX, natbib.
+  if (ctx.authorYear && !ctx.bibtexOnly) ctx.warnings.add("citations");
+  if (bibtex.bib) ctx.files["references.bib"] = strToU8(bibtex.bib);
   const tex =
     preamble(doc, ctx) +
     "\n\\begin{document}\n\n" +
+    // Todas las referencias, como en la hoja; las numéricas, en el orden
+    // de `references.bib`, que es el de la hoja (ADR-0080).
+    (ctx.bibtexOnly ? "\\nocite{*}\n\n" : "") +
     body.filter(Boolean).join("\n\n") +
     (ctx.usesIndex ? "\n\n\\printindex" : "") +
     "\n\n\\end{document}\n";
@@ -273,6 +322,7 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
       : []),
     ...(ctx.usesDropCap ? ["\\usepackage{lettrine}"] : []),
     ...(ctx.usesIndex ? ["\\usepackage{makeidx}", "\\makeindex"] : []),
+    ...(ctx.bibtexOnly && ctx.authorYear ? ["\\usepackage[round]{natbib}"] : []),
     ...(hasHf ? ["\\usepackage{fancyhdr}"] : []),
     ...(usesTotal ? ["\\usepackage{lastpage}"] : []),
     "\\usepackage[hidelinks]{hyperref}",
@@ -664,8 +714,11 @@ function inline(node: PMNode, pos: number, ctx: Ctx): string {
       }[target.kind];
       return `${word}~\\ref{${ref}}`;
     }
-    case "citation":
-      return `\\cite{${label("ref", node.attrs.target)}}`;
+    case "citation": {
+      const key = ctx.bibKeys.get(String(node.attrs.target ?? ""));
+      const ref = key ?? label("ref", node.attrs.target);
+      return ctx.bibtexOnly && ctx.authorYear ? `\\citep{${ref}}` : `\\cite{${ref}}`;
+    }
     case "problemAnswer":
       return "";
     default:
@@ -851,10 +904,19 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
       return "";
     }
     case "bibliography": {
+      // Todas vinieron de un `.bib` (ADR-0080): la arma BibTeX con
+      // `references.bib`. Numérica: en el orden de la hoja (\\nocite{*}
+      // al principio y `unsrt`); autor-año: natbib, por apellido.
+      if (ctx.bibtexOnly) {
+        return ctx.authorYear
+          ? "\\bibliographystyle{plainnat}\n\\bibliography{references}"
+          : "\\bibliographystyle{unsrt}\n\\bibliography{references}";
+      }
       const items: string[] = [];
       node.forEach((entry, offset) => {
+        const key = ctx.bibKeys.get(String(entry.attrs.id ?? ""));
         items.push(
-          `\\bibitem{${label("ref", entry.attrs.id)}} ${inlines(entry, pos + 1 + offset + 1, ctx)}`,
+          `\\bibitem{${key ?? label("ref", entry.attrs.id)}} ${inlines(entry, pos + 1 + offset + 1, ctx)}`,
         );
       });
       return `\\begin{thebibliography}{99}\n${items.join("\n")}\n\\end{thebibliography}`;
@@ -1129,7 +1191,8 @@ async function figureBlock(node: PMNode, pos: number, ctx: Ctx): Promise<string>
   }
   // Arriba o abajo de la página (ADR-0074): `[t]` o `[b]`; si no, donde
   // LaTeX vea mejor.
-  const where = wrap === "top" ? "t" : wrap === "bottom" ? "b" : "htbp";
+  // En página aparte (ADR-0081): `[p]`, una página de figuras.
+  const where = { top: "t", bottom: "b", page: "p" }[wrap as string] ?? "htbp";
   return [
     `\\begin{figure}[${where}]`,
     "\\centering",

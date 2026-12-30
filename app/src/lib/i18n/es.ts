@@ -179,9 +179,10 @@ export const es = {
       right: "Figura a la derecha",
       top: "Arriba de la página",
       bottom: "Abajo de la página",
+      page: "En página aparte",
     },
     description:
-      "La figura (imagen o diagrama) flota a un lado y el texto corre junto a ella, o va arriba o abajo de su página, como en un libro",
+      "La figura (imagen o diagrama) flota a un lado y el texto corre junto a ella, o va arriba o abajo de su página, o sola en una página, como en un libro",
     needsFigure: "Selecciona una imagen o un diagrama",
   },
 
@@ -308,6 +309,12 @@ export const es = {
     down: "Bajar sección",
     hint: "Mueve el título y todo su contenido (subtítulos, figuras, tablas) antes de la sección anterior o después de la siguiente del mismo nivel.",
     unavailable: "Pon el cursor en un título que tenga una sección hermana de ese lado.",
+  },
+  chapterMove: {
+    up: "Subir capítulo",
+    down: "Bajar capítulo",
+    hint: "Mueve el capítulo del cursor entero (secciones, figuras, problemas y notas) antes del capítulo anterior o después del siguiente. Los números se recalculan.",
+    unavailable: "Pon el cursor en un capítulo que tenga otro de ese lado.",
   },
   floatMove: {
     handle: "Mover",
@@ -1820,6 +1827,7 @@ export const es = {
     outline: "Esquema",
     emptyHeading: "(título vacío)",
     outlineEmpty: "Sin títulos todavía. Los títulos (Título 1–3) aparecen aquí como esquema.",
+    chapterMoveHint: "Arrastra un capítulo para moverlo entero; o Alt+Mayús+↑/↓ sobre él.",
     outlineMoveHint: "Arrastra un título para mover su sección entera; o Alt+Mayús+↑/↓ sobre él.",
     openDocuments: "Documentos abiertos",
     noDocuments: 'No hay documentos abiertos. Usa "Nuevo documento" para empezar.',

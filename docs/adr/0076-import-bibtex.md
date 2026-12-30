@@ -37,5 +37,5 @@ Bibliografía (ADR-0029) era lento y propenso a errores.
 
 - Verificado: `bibtex.spec.ts` (tres entradas con su texto exacto,
   cursivas, reimportar sin duplicar, cita [2] y autor-año).
-- Pendiente: guardar la clave BibTeX en la entrada para exportarla a
-  LaTeX como `\cite{clave}` con un `.bib`.
+- La clave BibTeX hasta LaTeX (`\cite{clave}` con un `.bib`): hecho en
+  ADR-0080.

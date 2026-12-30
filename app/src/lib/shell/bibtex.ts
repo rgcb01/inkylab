@@ -388,32 +388,59 @@ export function formatEntry(entry: BibEntry, words: BibWords): BibPiece[] {
 
 export const plainText = (pieces: BibPiece[]) => pieces.map((p) => p.text).join("");
 
+/** La entrada como texto BibTeX (ADR-0080): su tipo, su clave y sus
+    campos tal como venían (con su LaTeX), un campo por renglón. */
+export function serializeBibtex(entry: BibEntry): string {
+  const fields = [...entry.fields].map(([name, value]) => `  ${name} = {${value}},`);
+  return `@${entry.type}{${entry.key},\n${fields.join("\n")}\n}`;
+}
+
+/** La clave de una entrada BibTeX guardada (`@book{clave, …`). */
+export function bibtexKey(source: string | null | undefined): string | null {
+  const match = /^@\w+\s*[{(]\s*([^,\s]+)\s*,/.exec(source ?? "");
+  return match ? match[1] : null;
+}
+
 /** Agrega las referencias a la bibliografía del documento (la crea al
     final si no hay). Salta las que ya están escritas igual. */
 export function importBibTr(
   state: EditorState,
   entries: BibPiece[][],
+  sources: (string | null)[] = [],
 ): { tr: Transaction | null; added: number; skipped: number } {
   const schema: Schema = state.schema;
-  const existing = new Set(bibliographyEntries(state.doc).map((e) => e.text));
+  const written = bibliographyEntries(state.doc);
+  const existing = new Set(written.map((e) => e.text));
   const nodes: PMNode[] = [];
   let skipped = 0;
-  for (const pieces of entries) {
+  // Una ya escrita igual pero sin su entrada BibTeX (importada antes del
+  // esquema 44) la recibe ahora (ADR-0080).
+  const upgrades: { pos: number; bibtex: string }[] = [];
+  for (const [i, pieces] of entries.entries()) {
     const text = plainText(pieces);
     if (!text || existing.has(text)) {
       skipped++;
+      const old = written.find((w) => w.text === text);
+      const node = old ? state.doc.nodeAt(old.pos) : null;
+      if (old && node && !node.attrs.bibtex && sources[i])
+        upgrades.push({ pos: old.pos, bibtex: sources[i]! });
       continue;
     }
     existing.add(text);
     const italic = schema.marks.italic;
     nodes.push(
       schema.nodes.bibEntry.create(
-        { id: newId() },
+        { id: newId(), bibtex: sources[i] ?? null },
         pieces.map((p) => schema.text(p.text, p.italic && italic ? [italic.create()] : undefined)),
       ),
     );
   }
-  if (!nodes.length) return { tr: null, added: 0, skipped };
+  if (!nodes.length) {
+    if (!upgrades.length) return { tr: null, added: 0, skipped };
+    const tr = state.tr;
+    for (const u of upgrades) tr.setNodeAttribute(u.pos, "bibtex", u.bibtex);
+    return { tr, added: 0, skipped };
+  }
   let bib: { node: PMNode; pos: number } | null = null;
   state.doc.descendants((node, pos) => {
     if (bib) return false;
@@ -424,6 +451,7 @@ export function importBibTr(
     return true;
   });
   const tr = state.tr;
+  for (const u of upgrades) tr.setNodeAttribute(u.pos, "bibtex", u.bibtex);
   let first: number;
   if (bib) {
     const { node, pos } = bib as { node: PMNode; pos: number };

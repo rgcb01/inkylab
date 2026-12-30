@@ -1,7 +1,7 @@
 import { documentChapters } from "./ChapterStartExtension";
 import { m } from "$lib/i18n/index.svelte";
 import { dispatchQuietly } from "./quietDispatch";
-import { isFloatingFigure, pagePlacement } from "./figureWrap";
+import { isFloatingFigure, pagePlacement, type PagePlacement } from "./figureWrap";
 import { footnoteList } from "./footnote";
 import { marginNoteList } from "./marginNote";
 import { Extension } from "@tiptap/core";
@@ -300,6 +300,12 @@ export type PageBreak = {
       se dibuja (px sin zoom desde el borde de arriba de la hoja 1, en
       pantalla y al imprimir, donde las hojas van sin separación). */
   place?: { top: number; print: number };
+  /** Hojas de figura en página aparte (ADR-0081) antes de la que empieza
+      aquí: al imprimir, un salto de papel más por cada una. */
+  figurePages?: number;
+  /** Las mismas hojas, pero al final del documento (después del bloque de
+      primer nivel en `pos`). */
+  trailingFigurePages?: number;
 };
 
 /** Aire entre una figura arriba o abajo de la página y el texto (5 mm). */
@@ -421,9 +427,10 @@ export type LayoutUnit = {
   /** Figura flotante (ADR-0040): su corte es un espaciador antes de ella,
       que baja también el texto de al lado. */
   float?: boolean;
-  /** Figura arriba o abajo de la página (ADR-0074): fuera del flujo (va
-      en posición absoluta); `height` es su alto. */
-  place?: "top" | "bottom";
+  /** Figura arriba o abajo de la página (ADR-0074) o en página aparte
+      (ADR-0081): fuera del flujo (va en posición absoluta); `height` es
+      su alto. */
+  place?: PagePlacement;
 };
 
 export type PageLayout = { breaks: PageBreak[]; pageCount: number; sheets: SheetBox[] };
@@ -531,14 +538,16 @@ function layoutOnce(
   // hoja, y las que esperan hoja (abajo, si en la suya ya no cabían).
   const topReserve: number[] = [];
   const bottomReserve: number[] = [];
-  const figures: { index: number; page: number; where: "top" | "bottom" }[] = [];
+  const figures: { index: number; page: number; where: PagePlacement }[] = [];
   let pendingBottom: number[] = [];
+  // En página aparte (ADR-0081): esperan el siguiente salto de hoja.
+  let pendingPage: number[] = [];
   const wantTop: [number, number][] = [];
   for (const [i, p] of topAssign) {
     topReserve[p] = (topReserve[p] ?? 0) + units[i].height + PLACE_GAP_PX;
     figures.push({ index: i, page: p, where: "top" });
   }
-  const push = (sec: number) => {
+  const push = (sec: number, figurePage = false) => {
     const prev = sheets[sheets.length - 1];
     sheets.push(
       prev
@@ -546,11 +555,24 @@ function layoutOnce(
         : box(sec, 0, 0),
     );
     const p = sheets.length - 1;
+    if (figurePage) return;
     for (const i of pendingBottom) {
       bottomReserve[p] = (bottomReserve[p] ?? 0) + units[i].height + PLACE_GAP_PX;
       figures.push({ index: i, page: p, where: "bottom" });
     }
     pendingBottom = [];
+  };
+  /** Una hoja por cada figura en página aparte que espera, antes de la
+      hoja a la que pasa el texto. */
+  const flushPage = (sec: number): number => {
+    const count = pendingPage.length;
+    for (const index of pendingPage) {
+      push(sec, true);
+      figures.push({ index, page: sheets.length - 1, where: "page" });
+      pageOf[index] = sheets.length - 1;
+    }
+    pendingPage = [];
+    return count;
   };
   const contentTop = (p: number) => sheets[p].top + sheets[p].marginPx + (topReserve[p] ?? 0);
   // Alto de notas al pie ya asignado a cada hoja: se le resta al área de
@@ -586,6 +608,10 @@ function layoutOnce(
       // Fuera del flujo: no mueve nada; reserva su lugar en una hoja.
       pageOf[index] = page;
       firstOnPage[index] = false;
+      if (u.place === "page") {
+        pendingPage.push(index);
+        continue;
+      }
       const need = u.height + PLACE_GAP_PX;
       if (u.place === "top") {
         if (topAssign.has(index)) continue;
@@ -620,6 +646,10 @@ function layoutOnce(
     let pad = 0;
     let startsPage = false;
     let blank = false;
+    let figurePages = 0;
+    // Una hoja de figura solo antes de un bloque (no a media tabla ni a
+    // medio párrafo partido): al imprimir es un salto de papel antes de él.
+    const canFlush = !(u.line && u.line.index > 0) && u.tableHeaderPos === undefined && !u.sub;
     if (sec !== sheets[page].sec) {
       // Página conceptual nueva: siempre en hoja nueva con su formato,
       // salvo que la hoja actual siga vacía (p. ej. el documento empieza
@@ -627,6 +657,7 @@ function layoutOnce(
       if (placed === 0 && page === sheets.length - 1) {
         sheets[page] = box(sec, sheets[page].top, sheets[page].heightsBefore);
       } else {
+        figurePages = flushPage(sheets[page].sec);
         push(sec);
         page = sheets.length - 1;
         startsPage = true;
@@ -662,6 +693,7 @@ function layoutOnce(
       const inBottomArea = top > contentBottom(page, notesHere) - EPS;
       const keep = early.has(index) && placed > 0;
       if (u.forced || inBottomArea || (overflows && placed > 0) || keep) {
+        if (canFlush) figurePages = flushPage(sheets[page].sec);
         push(sheets[page].sec);
         page = sheets.length - 1;
         pad = contentTop(page) - top;
@@ -676,6 +708,7 @@ function layoutOnce(
         pad,
         startsPage,
         ...(blank ? { blank: true } : {}),
+        ...(figurePages ? { figurePages } : {}),
         ...(u.float ? { float: true } : {}),
         line: u.line,
         tableHeaderPos: u.tableHeaderPos,
@@ -728,6 +761,14 @@ function layoutOnce(
     push(sheets[last].sec);
   // Una figura de abajo que no cupo en la última hoja: una hoja más.
   if (pendingBottom.length) push(sheets[sheets.length - 1].sec);
+  // Las de página aparte que quedan: una hoja cada una, al final.
+  const trailing = flushPage(sheets[sheets.length - 1].sec);
+  if (trailing && units.length) {
+    // `pos`: una unidad cualquiera que existe (el corte sigue a su nodo);
+    // los saltos van al final del documento.
+    const pos = units[units.length - 1].pos;
+    breaks.push({ pos, pad: 0, startsPage: false, trailingFigurePages: trailing });
+  }
   // Dónde va cada figura arriba / abajo de su hoja, en el orden del
   // documento: las de arriba desde el margen, las de abajo hasta las notas.
   const printTops: number[] = [];
@@ -740,7 +781,11 @@ function layoutOnce(
     if (!s) continue;
     const key = `${f.page}:${f.where}`;
     let y = nextAt.get(key);
-    if (y === undefined) {
+    if (f.where === "page") {
+      // Sola en su hoja, centrada en el área de texto (`[p]` de LaTeX).
+      const free = s.heightPx - 2 * s.marginPx - units[f.index].height;
+      y = s.top + s.marginPx + Math.max(0, free / 2);
+    } else if (y === undefined) {
       if (f.where === "top") y = s.top + s.marginPx;
       else {
         const notes = noteHeight[f.page] ?? 0;
@@ -853,6 +898,8 @@ function sameBreaks(a: PageBreak[], b: PageBreak[]): boolean {
         x.sub === b[i].sub &&
         JSON.stringify(x.col) === JSON.stringify(b[i].col) &&
         x.startsPage === b[i].startsPage &&
+        (x.figurePages ?? 0) === (b[i].figurePages ?? 0) &&
+        (x.trailingFigurePages ?? 0) === (b[i].trailingFigurePages ?? 0) &&
         !!x.blank === !!b[i].blank &&
         !!x.float === !!b[i].float &&
         Math.abs(x.pad - b[i].pad) < EPS &&
@@ -944,6 +991,29 @@ function buildDecorations(doc: PMNode, breaks: PageBreak[], insets: NodeInset[])
     // un párrafo (sin `line`, o índice 0) es una unidad normal: el párrafo
     // entero pasa a la hoja siguiente, igual que un párrafo corto.
     if (b.line && b.line.index > 0) continue;
+    // Hojas de figura en página aparte (ADR-0081): al imprimir, un salto
+    // de papel por cada una (como la hoja en blanco de un capítulo).
+    const sheetWidgets = (pos: number, count: number, side: number, key: string) => {
+      for (let n = 0; n < count; n++) {
+        tableHeaderDecos.push(
+          Decoration.widget(
+            pos,
+            () => {
+              const el = document.createElement("div");
+              el.className = "page-blank-sheet page-figure-sheet";
+              el.setAttribute("aria-hidden", "true");
+              return el;
+            },
+            { side, key: `${key}-${pos}-${n}` },
+          ),
+        );
+      }
+    };
+    if (b.trailingFigurePages) {
+      sheetWidgets(doc.content.size, b.trailingFigurePages, 1, "page-fig-end");
+      continue;
+    }
+    if (b.figurePages) sheetWidgets(b.pos, b.figurePages, -2, "page-fig");
     if (b.place) {
       // Figura arriba o abajo de la página (ADR-0074): su lugar en la hoja.
       at(b.pos).style.push(
@@ -1110,8 +1180,8 @@ type Structure = {
     chapter?: boolean;
     /** Figura con el texto alrededor (ADR-0040). */
     float?: boolean;
-    /** Figura arriba o abajo de la página (ADR-0074). */
-    place?: "top" | "bottom";
+    /** Figura arriba / abajo de la página o en página aparte. */
+    place?: PagePlacement;
   }[];
   /** Índice del capítulo de cada sección (en orden del documento), o
       `null` antes del primero (ADR-0039). */

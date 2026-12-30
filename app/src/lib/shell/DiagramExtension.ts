@@ -15,7 +15,18 @@ import { Extension, Node, mergeAttributes, type NodeViewRendererProps } from "@t
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import { insertBlockAtom } from "./insertBlockAtom";
 import { diagramSvg, saveImage, svgToPng, type ImageFormat } from "./diagramExport";
-import { alignToOthers, type Box as GuideBox, type Guide } from "./diagramGuides";
+import {
+  alignToOthers,
+  equalGaps,
+  spaceEvenly,
+  type Box as GuideBox,
+  type Gap,
+  type Guide,
+} from "./diagramGuides";
+
+/** El corrimiento más chico de dos (alineación o espaciado, ADR-0078). */
+const nearer = (a?: number, b?: number) =>
+  a === undefined ? b : b === undefined ? a : Math.abs(b) < Math.abs(a) ? b : a;
 import { DIAGRAM_TEMPLATES } from "./diagramTemplates";
 import { diagramLibrary, type LibraryFigure } from "./diagramLibrary.svelte";
 import { figureStyles, styleOfShape, withStyle, type FigureStyle } from "./figureStyles.svelte";
@@ -1215,6 +1226,10 @@ function createDiagramNodeView() {
     let glueHint: GluePoint[] = [];
     /** Mientras se arrastra: las guías de alineación con otras formas. */
     let dragGuides: Guide[] = [];
+    /** Mientras se arrastra: los huecos iguales con otras formas (ADR-0078). */
+    let dragGaps: Gap[] = [];
+    /** Alt al arrastrar: sin guías, grilla ni enganche (ADR-0078). */
+    let freeDrag = false;
 
     const gridPatternId = `diagram-grid-${node.attrs.id}`;
     const arrowMarkerId = `diagram-arrow-${node.attrs.id}`;
@@ -1685,6 +1700,18 @@ function createDiagramNodeView() {
           line.setAttribute("class", "diagram-guide");
           svg.appendChild(line);
         }
+        // Huecos iguales (ADR-0078): una cota con topes en cada hueco.
+        for (const g of dragGaps) {
+          const mark = document.createElementNS(svgNS, "path");
+          const d =
+            g.axis === "x"
+              ? `M${g.from} ${g.at}H${g.to}M${g.from} ${g.at - 4}V${g.at + 4}M${g.to} ${g.at - 4}V${g.at + 4}`
+              : `M${g.at} ${g.from}V${g.to}M${g.at - 4} ${g.from}H${g.at + 4}M${g.at - 4} ${g.to}H${g.at + 4}`;
+          mark.setAttribute("d", d);
+          mark.setAttribute("class", "diagram-gap");
+          mark.setAttribute("data-gap", String(Math.round((g.to - g.from) * 100) / 100));
+          svg.appendChild(mark);
+        }
       }
 
       // Puntos pegados (ADR-0016 §Pegado): los de la forma seleccionada y,
@@ -1977,6 +2004,7 @@ function createDiagramNodeView() {
       dx: number,
       dy: number,
     ): RectShape | LineShape {
+      if (freeDrag) return translatedShape(original, Math.round(dx), Math.round(dy));
       if (original.kind === "rect") {
         // Un símbolo engancha por sus puntos de conexión: el más cercano
         // a un punto de otra forma gana, y todo el símbolo se traslada.
@@ -1990,7 +2018,7 @@ function createDiagramNodeView() {
       const corner = nearestTarget(ax + dx, ay + dy, original.id);
       if (corner) return translatedShape(original, corner.x - ax, corner.y - ay);
       const raw = translatedShape(original, dx, dy);
-      const aligned = alignToOthers(shapeBounds(raw), guideBoxes(new Set([original.id])));
+      const aligned = snapToOthers(shapeBounds(raw), new Set([original.id]));
       const tx = aligned.dx !== undefined ? dx + aligned.dx : snap(ax + dx) - ax;
       const ty = aligned.dy !== undefined ? dy + aligned.dy : snap(ay + dy) - ay;
       return translatedShape(original, tx, ty);
@@ -2004,9 +2032,25 @@ function createDiagramNodeView() {
       );
     }
 
-    /** Las guías que muestran con qué quedó alineada `box` (exacto). */
+    /** Alineación con otras formas o espaciado igual (ADR-0078): en cada
+        eje, el corrimiento más chico de los dos. */
+    function snapToOthers(box: GuideBox, moving: ReadonlySet<string>) {
+      const others = guideBoxes(moving);
+      const aligned = alignToOthers(box, others);
+      const spaced = spaceEvenly(box, others);
+      return { dx: nearer(aligned.dx, spaced.dx), dy: nearer(aligned.dy, spaced.dy) };
+    }
+
+    /** Las guías que muestran con qué quedó alineada `box` (exacto), y
+        los huecos iguales (ADR-0078). */
     function guidesFor(box: GuideBox, moving: ReadonlySet<string>): Guide[] {
-      return alignToOthers(box, guideBoxes(moving), 1e-6).guides;
+      if (freeDrag) {
+        dragGaps = [];
+        return [];
+      }
+      const others = guideBoxes(moving);
+      dragGaps = equalGaps(box, others);
+      return alignToOthers(box, others, 1e-6).guides;
     }
 
     /** Redimensiona un rectángulo arrastrando una manija (sexta porción,
@@ -2494,6 +2538,7 @@ function createDiagramNodeView() {
 
     const onMouseMove = (event: MouseEvent) => {
       if (!dragging) return;
+      freeDrag = event.altKey;
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
@@ -2522,9 +2567,11 @@ function createDiagramNodeView() {
       );
       glueHint = [];
       dragGuides = [];
+      dragGaps = [];
     };
     const onMouseUp = (event: MouseEvent) => {
       if (!dragging) return;
+      freeDrag = event.altKey;
       const point = clientToSvg(svg, event.clientX, event.clientY);
       const dx = point.x - dragging.start.x;
       const dy = point.y - dragging.start.y;
@@ -2779,6 +2826,7 @@ function createDiagramNodeView() {
 
     function groupMoved(event: MouseEvent): DiagramShape[] | undefined {
       const drag = groupDrag!;
+      freeDrag = event.altKey;
       const p = clientToSvg(svg, event.clientX, event.clientY);
       const dx = p.x - drag.start.x;
       const dy = p.y - drag.start.y;
@@ -2793,9 +2841,17 @@ function createDiagramNodeView() {
       // grilla según la forma tomada.
       const moving = new Set(drag.originals.map((s) => s.id));
       const box = unionBox(drag.originals.map((s) => shapeBounds(translatedShape(s, dx, dy))));
-      const aligned = alignToOthers(box, guideBoxes(moving));
-      const ddx = aligned.dx !== undefined ? dx + aligned.dx : snap(ax + dx) - ax;
-      const ddy = aligned.dy !== undefined ? dy + aligned.dy : snap(ay + dy) - ay;
+      const aligned: { dx?: number; dy?: number } = freeDrag ? {} : snapToOthers(box, moving);
+      const ddx = freeDrag
+        ? Math.round(dx)
+        : aligned.dx !== undefined
+          ? dx + aligned.dx
+          : snap(ax + dx) - ax;
+      const ddy = freeDrag
+        ? Math.round(dy)
+        : aligned.dy !== undefined
+          ? dy + aligned.dy
+          : snap(ay + dy) - ay;
       const byId = new Map(drag.originals.map((s) => [s.id, translatedShape(s, ddx, ddy)]));
       return shapes.map((s) => byId.get(s.id) ?? s);
     }
@@ -2812,6 +2868,7 @@ function createDiagramNodeView() {
       }
       renderShapes(moved ? previewGlued(moved, moving) : shapes);
       dragGuides = [];
+      dragGaps = [];
     };
 
     const onGroupUp = (event: MouseEvent) => {

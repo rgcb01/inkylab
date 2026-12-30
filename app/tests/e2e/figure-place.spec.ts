@@ -188,3 +188,75 @@ test("a Word: tabla flotante anclada al margen de arriba o de abajo; a LaTeX: [t
   expect(tex).toContain("\\begin{figure}[t]");
   expect(tex).toContain("\\begin{figure}[b]");
 });
+
+test("en página aparte: sola en la hoja que sigue a su ancla, centrada; el texto sigue después", async ({
+  page,
+}) => {
+  await start(page, paras(1, 3) + figure("Viga", "page") + paras(4, 12));
+  const layout = () =>
+    page.evaluate(() => {
+      const slot = document.querySelector(".editor-slot.active")!;
+      const sheets = [...slot.querySelectorAll(".page-sheet")].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      const sheetOf = (top: number) => sheets.findIndex((s) => top >= s.top && top <= s.bottom);
+      const fig = slot.querySelector<HTMLElement>(".tiptap > figure")!.getBoundingClientRect();
+      // Cada párrafo, por la hoja de su primer renglón (sin el relleno).
+      const paras = [...slot.querySelectorAll<HTMLElement>(".tiptap > p")]
+        .filter((p) => p.textContent?.trim())
+        .map((p) => sheetOf(p.getBoundingClientRect().bottom - 4));
+      const s = sheets[sheetOf(fig.top)];
+      return {
+        figure: sheetOf(fig.top),
+        paras,
+        // Centrada: lo mismo arriba que abajo (± margen distinto).
+        above: s ? fig.top - s.top : NaN,
+        below: s ? s.bottom - fig.bottom : NaN,
+      };
+    });
+  await expect.poll(async () => (await layout()).figure).toBe(1);
+  const l = await layout();
+  // Párrafos 1–3 y los que caben en la hoja 0; ninguno en la hoja 1.
+  expect(l.paras).not.toContain(1);
+  expect(l.paras[0]).toBe(0);
+  expect(l.paras[l.paras.length - 1]).toBeGreaterThanOrEqual(2);
+  expect(Math.abs(l.above - l.below)).toBeLessThan(4);
+  if (OUT) await page.screenshot({ path: `${OUT}/place-page.png` });
+
+  // Al imprimir: tres páginas, la figura en la segunda.
+  const pdfPages = async () =>
+    (
+      (await page.pdf({ preferCSSPageSize: true }))
+        .toString("latin1")
+        .match(/\/Type\s*\/Page[^s]/g) ?? []
+    ).length;
+  expect(await pdfPages()).toBe(3);
+  await page.emulateMedia({ media: "print" });
+  const printed = await page.evaluate(() => {
+    const top = (e: Element) => parseFloat(getComputedStyle(e).top);
+    const sheets = [...document.querySelectorAll(".editor-slot.active .page-sheet")].map((s) =>
+      parseFloat(getComputedStyle(s).getPropertyValue("--print-top")),
+    );
+    return { figure: top(document.querySelector(".editor-slot.active .tiptap > figure")!), sheets };
+  });
+  expect(printed.figure).toBeGreaterThan(printed.sheets[1]);
+  expect(printed.figure).toBeLessThan(printed.sheets[2]);
+  await page.emulateMedia({ media: null });
+
+  // A LaTeX: [p]. A Word: un salto antes y otro después.
+  const zip = await JSZip.loadAsync(readFileSync(await exportFile(page, "Exportar a LaTeX")));
+  expect(await zip.file("main.tex")!.async("string")).toContain("\\begin{figure}[p]");
+  const docx = await JSZip.loadAsync(readFileSync(await exportFile(page, "Exportar a Word")));
+  const xml = await docx.file("word/document.xml")!.async("string");
+  expect(xml.match(/<w:br w:type="page"\/>/g) ?? []).toHaveLength(2);
+});
+
+test("en página aparte al final del documento: una hoja más, también en papel", async ({
+  page,
+}) => {
+  await start(page, paras(1, 3) + figure("Viga", "page"));
+  await expect(page.locator(".editor-slot.active .page-sheet")).toHaveCount(2);
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  if (OUT) writeFileSync(join(OUT, "page-end.pdf"), pdf);
+  expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).toHaveLength(2);
+});

@@ -47,5 +47,5 @@ estaba su ancla, o a un lado con el texto alrededor (ADR-0040).
   las mismas hojas; Word `tblpPr`; LaTeX `[t]`/`[b]`), y
   `project.spec.ts` («esquema 43»). Revisión visual: hoja, PDF, Word en
   LibreOffice y LaTeX compilado.
-- Pendiente: «solo en página aparte» (LaTeX `[p]`) y que la figura vaya a
-  la hoja siguiente cuando su ancla queda al final de la hoja.
+- «En página aparte» (LaTeX `[p]`): hecho en ADR-0081. Pendiente: que la
+  figura vaya a la hoja siguiente cuando su ancla queda al final de la hoja.

@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 43;
+pub const FILE_SCHEMA_VERSION: u32 = 44;
 
 pub mod circuit;
 pub mod contract;
@@ -134,7 +134,11 @@ mod tests {
         // 42 → 43 (ADR-0074): `data-ink-wrap` admite `top` y `bottom`
         // (figura arriba o abajo de la página); un lector viejo los toma
         // como «en línea».
-        assert_eq!(FILE_SCHEMA_VERSION, 43);
+        // 43 → 44 (ADR-0080, ADR-0081): `data-bibtex` en la referencia
+        // (`p[data-ref-id]`), la entrada del `.bib` de donde vino (ausente,
+        // escrita a mano), y `data-ink-wrap="page"` (figura en página
+        // aparte; un lector viejo la deja en línea).
+        assert_eq!(FILE_SCHEMA_VERSION, 44);
     }
 
     #[test]

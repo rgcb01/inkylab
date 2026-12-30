@@ -26,7 +26,18 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 43, ADR-0074)
+### Esquema actual (versión 44, ADR-0080 y ADR-0081)
+
+- Referencia importada de BibTeX: `data-bibtex` en `p[data-ref-id]`, la
+  entrada tal como venía (`@book{clave, …}`). Ausente: escrita a mano.
+- Figura en página aparte: `data-ink-wrap="page"`.
+
+Una versión anterior ignora la entrada (la referencia queda igual) y
+deja la figura en línea. El espaciado igual en diagramas (ADR-0078) y
+mover capítulos (ADR-0079) no cambian el archivo. Probado en
+`project.spec.ts` («esquema 44»).
+
+### Esquema 43 (ADR-0074)
 
 - Figura arriba o abajo de la página: `data-ink-wrap="top"` o
   `"bottom"` en `figure[data-ink-figure]` y en el diagrama

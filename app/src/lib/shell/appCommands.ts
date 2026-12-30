@@ -1,6 +1,6 @@
 import { setNumberAttrs } from "./numbering";
 import { canBreakColumn } from "./columnBreak";
-import { canStepSection, stepSectionTr } from "./sectionMove";
+import { canStepChapter, canStepSection, stepChapterTr, stepSectionTr } from "./sectionMove";
 import { canStepFloat, stepFloatTr } from "./floatMove";
 import { TEXT_SYMBOLS } from "./textSymbols";
 import { autocorrectPref } from "./autocorrect.svelte";
@@ -134,7 +134,7 @@ import { readText as readClipboardText } from "@tauri-apps/plugin-clipboard-mana
 import { readRichClipboard } from "./clipboardFormatting";
 import { notices, describeError } from "./notices.svelte";
 import { spreadView } from "./spreadView.svelte";
-import { formatEntry, importBibTr, parseBibtex } from "./bibtex";
+import { formatEntry, importBibTr, parseBibtex, serializeBibtex } from "./bibtex";
 import { pickBibFile } from "./bibFile";
 
 /**
@@ -2653,8 +2653,13 @@ function registerRibbonRefinementCommands() {
       }
       const editor = activeEditorState.editor;
       if (text === null || !editor) return;
-      const entries = parseBibtex(text).map((e) => formatEntry(e, m.references.bibWords));
-      const { tr, added, skipped } = importBibTr(editor.state, entries);
+      const parsed = parseBibtex(text);
+      const entries = parsed.map((e) => formatEntry(e, m.references.bibWords));
+      const { tr, added, skipped } = importBibTr(
+        editor.state,
+        entries,
+        parsed.map(serializeBibtex),
+      );
       if (!tr) {
         notices.reportInfo(m.references.bibNothing);
         return;
@@ -2780,6 +2785,7 @@ function registerRibbonRefinementCommands() {
           right: "wrapRight",
           top: "alignTop",
           bottom: "alignBottom",
+          page: "pageBreak",
         } satisfies Record<FigureWrap, IconName>
       )[wrap],
       isEnabled: () => !!wrapTarget(),
@@ -2813,6 +2819,30 @@ function registerRibbonRefinementCommands() {
         const editor = activeEditorState.editor;
         if (!editor) return;
         const tr = stepSectionTr(editor.state, dir);
+        if (tr) editor.view.dispatch(tr);
+        editor.view.focus();
+      },
+    });
+  }
+
+  // Mover un capítulo entero (ADR-0079): el del cursor, antes del anterior
+  // o después del siguiente.
+  for (const dir of [-1, 1] as const) {
+    commandRegistry.register({
+      id: dir < 0 ? "chapter.moveUp" : "chapter.moveDown",
+      label: () => (dir < 0 ? m.chapterMove.up : m.chapterMove.down),
+      description: () => m.chapterMove.hint,
+      icon: dir < 0 ? "moveUp" : "moveDown",
+      isEnabled: () => {
+        void activeEditorState.version;
+        const editor = activeEditorState.editor;
+        return !!editor && canStepChapter(editor.state, dir);
+      },
+      disabledReason: () => m.chapterMove.unavailable,
+      execute: () => {
+        const editor = activeEditorState.editor;
+        if (!editor) return;
+        const tr = stepChapterTr(editor.state, dir);
         if (tr) editor.view.dispatch(tr);
         editor.view.focus();
       },

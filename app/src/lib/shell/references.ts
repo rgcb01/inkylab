@@ -156,7 +156,20 @@ export const BibEntry = Node.create({
   defining: true,
 
   addAttributes() {
-    return { id: idAttribute("ref-id") };
+    return {
+      id: idAttribute("ref-id"),
+      // La entrada BibTeX de donde vino (ADR-0080, esquema 44): su clave
+      // sale en `\cite{clave}` y la entrada en `references.bib` al
+      // exportar a LaTeX. Null: escrita a mano.
+      bibtex: {
+        default: null,
+        // Enter al final de una referencia empieza otra, escrita a mano.
+        keepOnSplit: false,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-bibtex") || null,
+        renderHTML: (attrs: { bibtex: string | null }) =>
+          attrs.bibtex ? { "data-bibtex": attrs.bibtex } : {},
+      },
+    };
   },
 
   parseHTML() {

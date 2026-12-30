@@ -12,7 +12,16 @@
   import RecentList from "./RecentList.svelte";
   import { getRecentFiles, clearRecentFiles, onRecentFilesChange } from "./recentFiles";
   import { onDestroy, tick } from "svelte";
-  import { headingIndexAt, moveSectionTr, sectionSpan, stepTarget } from "./sectionMove";
+  import {
+    chapterIndexAt,
+    chapterSpan,
+    chapterStepTarget,
+    headingIndexAt,
+    moveChapterTr,
+    moveSectionTr,
+    sectionSpan,
+    stepTarget,
+  } from "./sectionMove";
 
   const nodes = $derived<TreeNodeData[]>([
     {
@@ -166,6 +175,78 @@
     dom.querySelector<HTMLInputElement>(".chapter-title-input")?.focus();
   }
 
+  // Mover un capítulo entero (ADR-0079): arrastrar en la lista de
+  // Capítulos, o Alt+Mayús+↑/↓ sobre él.
+  let chapterList = $state<HTMLUListElement>();
+  let chapterDragging = $state<number | null>(null);
+  let chapterDropAt = $state<{ index: number; after: boolean } | null>(null);
+
+  /** Mueve el capítulo de `fromPos` antes del bloque `to` (índice) o
+      antes / después del capítulo de `target`. Devuelve dónde quedó. */
+  function moveChapter(
+    fromPos: number,
+    target: { pos: number; after: boolean } | number,
+  ): number | null {
+    const editor = activeEditorState.editor;
+    if (!editor) return null;
+    const { doc } = editor.state;
+    const index = chapterIndexAt(doc, fromPos);
+    if (index === null) return null;
+    let to: number | null;
+    if (typeof target === "number") to = target;
+    else {
+      const t = chapterIndexAt(doc, target.pos);
+      to = t === null ? null : target.after ? (chapterSpan(doc, t)?.[1] ?? null) : t;
+    }
+    if (to === null) return null;
+    const tr = moveChapterTr(editor.state, index, to);
+    if (!tr) return null;
+    editor.view.dispatch(tr);
+    return tr.selection.from;
+  }
+
+  function onChapterDragStart(e: DragEvent, pos: number, title: string) {
+    if (!e.dataTransfer) return;
+    chapterDragging = pos;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", title);
+  }
+  function onChapterDragOver(e: DragEvent, index: number) {
+    if (chapterDragging === null) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    chapterDropAt = { index, after: e.clientY > r.top + r.height / 2 };
+  }
+  function onChapterDrop(e: DragEvent) {
+    e.preventDefault();
+    if (chapterDragging !== null && chapterDropAt) {
+      const target = chapters[chapterDropAt.index];
+      moveChapter(chapterDragging, { pos: target.pos, after: chapterDropAt.after });
+    }
+    onChapterDragEnd();
+  }
+  function onChapterDragEnd() {
+    chapterDragging = null;
+    chapterDropAt = null;
+  }
+  async function onChapterKey(e: KeyboardEvent, pos: number) {
+    if (!e.altKey || !e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    const editor = activeEditorState.editor;
+    if (!editor) return;
+    e.preventDefault();
+    const index = chapterIndexAt(editor.state.doc, pos);
+    if (index === null) return;
+    const to = chapterStepTarget(editor.state.doc, index, e.key === "ArrowUp" ? -1 : 1);
+    if (to === null) return;
+    const at = moveChapter(pos, to);
+    if (at === null) return;
+    await tick();
+    chapterList
+      ?.querySelector<HTMLButtonElement>(`button[data-pos="${at}"]`)
+      ?.focus({ preventScroll: true });
+  }
+
   // Comentarios del documento activo (ADR-0027), en orden.
   const comments = $derived.by((): CommentInfo[] => {
     void activeEditorState.version;
@@ -202,19 +283,32 @@
   {#if workspace.active}
     <InspectorSection title={m.nav.chapters} bind:open={openChapters}>
       {#if chapters.length > 0}
-        <ul class="outline-list">
-          {#each chapters as chapter (chapter.id)}
-            <li>
+        <ul class="outline-list" bind:this={chapterList} aria-describedby="chapter-move-hint">
+          {#each chapters as chapter, i (chapter.id)}
+            <li
+              class:drop-before={chapterDropAt?.index === i && !chapterDropAt.after}
+              class:drop-after={chapterDropAt?.index === i && chapterDropAt.after}
+            >
               <button
                 type="button"
                 class="outline-item level-1"
+                class:dragging={chapterDragging === chapter.pos}
                 title={chapter.title || m.nav.untitledChapter}
+                data-pos={chapter.pos}
+                draggable="true"
+                ondragstart={(e) =>
+                  onChapterDragStart(e, chapter.pos, chapter.title || m.nav.untitledChapter)}
+                ondragover={(e) => onChapterDragOver(e, i)}
+                ondrop={onChapterDrop}
+                ondragend={onChapterDragEnd}
+                onkeydown={(e) => onChapterKey(e, chapter.pos)}
                 onclick={() => goToChapter(chapter.pos)}
                 >{chapter.title || m.nav.untitledChapter}</button
               >
             </li>
           {/each}
         </ul>
+        <p id="chapter-move-hint" class="nav-pane-hint">{m.nav.chapterMoveHint}</p>
       {:else}
         <p class="nav-pane-empty">{m.nav.chaptersEmpty}</p>
       {/if}

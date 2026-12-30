@@ -6,7 +6,44 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-30): figura arriba o abajo de la página,
+**Última porción (2026-12-30): espaciado igual en diagramas, mover
+capítulos, claves BibTeX hasta LaTeX y figura en página aparte (ADR-0078
+a ADR-0081; esquema 44).**
+
+Las cuatro que el usuario aceptó («Haz esas 4»). Al proponerlas dije que
+las guías de alineación no existían; sí existían (ADR-0016), así que la
+porción fue solo el espaciado igual y Alt para mover libre.
+
+- **Espaciado igual** (ADR-0078): `spaceEvenly` / `equalGaps` en
+  `diagramGuides.ts`; `snapToOthers` en `DiagramExtension.ts` elige el
+  corrimiento más chico entre alinear y espaciar; cotas `.diagram-gap`
+  debajo de la fila; `freeDrag` con Alt.
+- **Mover capítulos** (ADR-0079): `chapterSpan`, `moveChapterTr`,
+  `chapterStepTarget`, `stepChapterTr` en `sectionMove.ts`; arrastre y
+  teclas en la lista Capítulos de `NavigationPane.svelte`; comandos
+  `chapter.moveUp/Down`.
+- **Claves BibTeX** (ADR-0080): atributo `bibtex` de `bibEntry`
+  (`keepOnSplit: false`); `serializeBibtex`, `bibtexKey` en `bibtex.ts`;
+  `bibtexOf` en `latexExport.ts` (`references.bib`, `\cite{clave}`,
+  `unsrt` + `\nocite{*}` o natbib).
+- **Página aparte** (ADR-0081): `place: "page"` en `pagination.ts`
+  (`pendingPage`, `flushPage`); `figurePages` / `trailingFigurePages`
+  dan los saltos de papel (`page-blank-sheet`).
+
+Verificado:
+- `diagram-spacing.spec.ts` (3), `chapter-move.spec.ts` (2),
+  `bibtex.spec.ts` (3), `figure-place.spec.ts` (5), «esquema 44»;
+- revisión visual: cotas de espaciado; PDF impreso con la figura sola en
+  la página 2; `.tex` compilado con pdfLaTeX + BibTeX (numérico y
+  autor-año);
+- `cargo test`, `svelte-check` y ESLint sin errores;
+- suite completa: ver abajo.
+
+Pendiente: espaciado igual al cambiar el tamaño; estilo BibTeX en
+español; figura de arriba que pase a la hoja siguiente si su ancla queda
+al final; editar en la vista de dos páginas.
+
+**Porción anterior (2026-12-30): figura arriba o abajo de la página,
 reordenar secciones, importar BibTeX y vista de dos páginas (ADR-0074 a
 ADR-0077; esquema 43).**
 

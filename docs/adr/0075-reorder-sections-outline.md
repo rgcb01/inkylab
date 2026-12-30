@@ -31,4 +31,4 @@ arrastrando los títulos.
 - Verificado: `section-move.spec.ts` (arrastrar una sección con sus
   subsecciones, deshacer; Alt+Mayús+↑ en la hoja y en el Esquema, que
   conserva el foco).
-- Pendiente: mover capítulos enteros (hoy el capítulo es un límite).
+- Mover capítulos enteros: hecho en ADR-0079.

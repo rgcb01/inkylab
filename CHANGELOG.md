@@ -4,6 +4,10 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Espaciado igual en diagramas (ADR-0078): al arrastrar una forma, el hueco con su vecina se iguala al de otras de la misma fila, o se centra entre dos; una cota debajo de cada hueco igual lo muestra. Alt al arrastrar mueve libre (sin guías ni grilla).
+- Mover capítulos enteros (ADR-0079): en Navegación › Capítulos se arrastra un capítulo con todo lo suyo; Alt+Mayús+↑/↓ sobre él, y «Subir / Bajar capítulo» en la paleta de comandos. La bibliografía y los índices del final se quedan al final.
+- Claves BibTeX hasta LaTeX (ADR-0080, esquema 44): la referencia importada guarda su entrada del `.bib`. En LaTeX, `\cite{clave}` y `references.bib`; si todas vienen de BibTeX, la bibliografía la arma BibTeX (`unsrt` en el orden de la hoja, o natbib en autor-año).
+- Figura en página aparte (ADR-0081, esquema 44): «Texto alrededor» › «En página aparte». Sola y centrada en la hoja que sigue a su ancla; el texto sigue sin cortarse; igual al imprimir. LaTeX `figure[p]`; Word, sola entre dos saltos.
 - Figura arriba o abajo de la página (ADR-0074, esquema 43): «Texto alrededor» › «Arriba de la página» / «Abajo de la página», para imágenes y diagramas. La paginación le reserva el principio o el final del área de texto de la hoja de su ancla, a todo el ancho; igual al imprimir. Word: tabla flotante anclada al margen; LaTeX: `figure[t]` / `[b]`.
 - Reordenar secciones (ADR-0075): en Navegación › Esquema, arrastrar un título mueve su sección con sus subsecciones; Alt+Mayús+↑/↓ la cambia con su hermana (también en la hoja y en la paleta de comandos). Un paso de deshacer.
 - Importar BibTeX (ADR-0076): Referencias › Citas › «Importar BibTeX…» agrega las entradas de un `.bib` a la bibliografía, con formato de autor, cursivas, acentos de LaTeX y DOI; no repite las que ya están. Autor-año con «et al.».

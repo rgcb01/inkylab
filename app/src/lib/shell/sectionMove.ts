@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 
 /**
@@ -95,6 +95,106 @@ export function stepTarget(doc: PMNode, index: number, dir: -1 | 1): number | nu
   return null;
 }
 
+/* ---- Capítulos (ADR-0079) ---- */
+
+/** Lo que va al final del libro, después del último capítulo: no es de
+    ese capítulo y no viaja con él. */
+const BACK_MATTER = new Set(["bibliography", "answerList", "documentIndex", "termList"]);
+
+const isChapter = (node: PMNode) => node.type.name === "chapterStart";
+
+/** Índices [inicio, fin) del capítulo cuya marca es el bloque `index`:
+    hasta el siguiente capítulo o hasta lo de fin del libro. */
+export function chapterSpan(doc: PMNode, index: number): [number, number] | null {
+  if (index >= doc.childCount || !isChapter(doc.child(index))) return null;
+  let end = index + 1;
+  for (; end < doc.childCount; end++) {
+    const name = doc.child(end).type.name;
+    if (name === "chapterStart" || BACK_MATTER.has(name)) break;
+  }
+  return [index, end];
+}
+
+/** Índice de primer nivel del capítulo cuya marca está en `pos`. */
+export function chapterIndexAt(doc: PMNode, pos: number): number | null {
+  const $pos = doc.resolve(pos);
+  if ($pos.depth !== 0) return null;
+  const index = $pos.index(0);
+  return index < doc.childCount && isChapter(doc.child(index)) && offsetOf(doc, index) === pos
+    ? index
+    : null;
+}
+
+/** Mueve el capítulo `index` entero (secciones, figuras, problemas, notas)
+    antes del bloque `target`, que debe ser otra marca de capítulo o el
+    final de un capítulo. Selecciona la marca movida. */
+export function moveChapterTr(
+  state: EditorState,
+  index: number,
+  target: number,
+): Transaction | null {
+  const { doc } = state;
+  const span = chapterSpan(doc, index);
+  if (!span) return null;
+  const [start, end] = span;
+  if (target >= start && target <= end) return null;
+  const ends = new Set<number>();
+  doc.forEach((node, _o, i) => {
+    if (isChapter(node)) ends.add(i).add(chapterSpan(doc, i)![1]);
+  });
+  if (!ends.has(target)) return null;
+  const from = offsetOf(doc, start);
+  const to = offsetOf(doc, end);
+  const slice = doc.slice(from, to);
+  const tr = state.tr.delete(from, to);
+  const insertAt = tr.mapping.map(offsetOf(doc, target), -1);
+  tr.insert(insertAt, slice.content);
+  tr.setSelection(NodeSelection.create(tr.doc, insertAt));
+  return closeHistory(tr).scrollIntoView();
+}
+
+/** Destino de un paso: antes del capítulo anterior, o después del
+    siguiente. */
+export function chapterStepTarget(doc: PMNode, index: number, dir: -1 | 1): number | null {
+  const span = chapterSpan(doc, index);
+  if (!span) return null;
+  if (dir > 0) {
+    const next = chapterSpan(doc, span[1]);
+    return next ? next[1] : null;
+  }
+  for (let i = index - 1; i >= 0; i--) if (isChapter(doc.child(i))) return i;
+  return null;
+}
+
+/** Índice del capítulo del cursor: la marca seleccionada o la última antes
+    del cursor (en un bloque de primer nivel de ese capítulo). */
+export function cursorChapterIndex(state: EditorState): number | null {
+  const { doc, selection } = state;
+  if (selection instanceof NodeSelection && isChapter(selection.node)) {
+    return chapterIndexAt(doc, selection.from);
+  }
+  const at = doc.resolve(selection.from).index(0);
+  for (let i = Math.min(at, doc.childCount - 1); i >= 0; i--) {
+    if (isChapter(doc.child(i))) {
+      const span = chapterSpan(doc, i)!;
+      return at < span[1] ? i : null;
+    }
+  }
+  return null;
+}
+
+export function stepChapterTr(state: EditorState, dir: -1 | 1): Transaction | null {
+  const index = cursorChapterIndex(state);
+  if (index === null) return null;
+  const target = chapterStepTarget(state.doc, index, dir);
+  return target === null ? null : moveChapterTr(state, index, target);
+}
+
+export const canStepChapter = (state: EditorState, dir: -1 | 1) => {
+  const index = cursorChapterIndex(state);
+  return index !== null && chapterStepTarget(state.doc, index, dir) !== null;
+};
+
 /** Índice del título de primer nivel donde está el cursor. */
 export function cursorHeadingIndex(state: EditorState): number | null {
   const { $from, empty } = state.selection;
@@ -121,7 +221,10 @@ export const SectionMove = Extension.create({
   name: "sectionMove",
   addKeyboardShortcuts() {
     const step = (dir: -1 | 1) => () => {
-      const tr = stepSectionTr(this.editor.state, dir);
+      const { state } = this.editor;
+      // Con la marca de un capítulo seleccionada, el capítulo entero.
+      const chapter = state.selection instanceof NodeSelection && isChapter(state.selection.node);
+      const tr = chapter ? stepChapterTr(state, dir) : stepSectionTr(state, dir);
       if (!tr) return false;
       this.editor.view.dispatch(tr);
       return true;

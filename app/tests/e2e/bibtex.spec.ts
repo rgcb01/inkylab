@@ -1,4 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import JSZip from "jszip";
 import { newDocument } from "./ribbonTestUtils";
 
 /**
@@ -83,4 +87,109 @@ test("importa un .bib a la bibliografía, sin repetir, y las citas lo leen", asy
   await entries.first().click();
   await page.getByLabel("Estilo de citas").selectOption({ label: "Autor-año" });
   await expect(cite).toHaveCSS("--cite-label", '"(Carnot et al., 1824)"');
+});
+
+const dir = mkdtempSync(join(tmpdir(), "ink-bib-"));
+
+async function exportLatex(page: Page): Promise<JSZip> {
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("dialog", { name: "Archivo" })
+    .getByRole("button", { name: "Exportar a LaTeX", exact: true })
+    .click();
+  const d = await download;
+  const path = join(process.env.OUT ?? dir, `${Date.now()}-${d.suggestedFilename()}`);
+  await d.saveAs(path);
+  return JSZip.loadAsync(readFileSync(path));
+}
+
+async function citeSecond(page: Page) {
+  await editor(page).locator("p", { hasText: "Ver" }).click();
+  await page.keyboard.press("End");
+  await page.getByRole("button", { name: "Cita", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Referencia").selectOption({ index: 1 });
+  await dialog.getByRole("button", { name: "Insertar", exact: true }).click();
+}
+
+test("a LaTeX: \\cite con la clave del .bib, references.bib y BibTeX en el orden de la hoja", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await page.keyboard.type("Ver ");
+  await importBib(page, BIB);
+  await expect(editor(page).locator(".bib-entry")).toHaveCount(3);
+  // La entrada se guarda con la referencia (esquema 44).
+  await expect(editor(page).locator(".bib-entry").nth(1)).toHaveAttribute(
+    "data-bibtex",
+    /^@article\{carnot,/,
+  );
+  await citeSecond(page);
+
+  let zip = await exportLatex(page);
+  let tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\cite{carnot}");
+  expect(tex).toContain("\\nocite{*}");
+  expect(tex).toContain("\\bibliographystyle{unsrt}\n\\bibliography{references}");
+  expect(tex).not.toContain("thebibliography");
+  const bib = await zip.file("references.bib")!.async("string");
+  // Las tres, en el orden de la hoja, con su LaTeX; @string ya aplicada.
+  expect([...bib.matchAll(/^@(\w+)\{([^,]+),/gm)].map((x) => `${x[1]}:${x[2]}`)).toEqual([
+    "book:cengel2015",
+    "article:carnot",
+    "inproceedings:lopez",
+  ]);
+  expect(bib).toContain("author = {\\c{C}engel, Yunus A. and Michael A. Boles},");
+  expect(bib).toContain("publisher = {McGraw-Hill},");
+
+  // Autor-año: natbib y \\citep.
+  await editor(page).locator(".bib-entry").first().click();
+  await page.getByLabel("Estilo de citas").selectOption({ label: "Autor-año" });
+  zip = await exportLatex(page);
+  tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\usepackage[round]{natbib}");
+  expect(tex).toContain("\\citep{carnot}");
+  expect(tex).toContain("\\bibliographystyle{plainnat}");
+
+  // Una escrita a mano: la lista la escribe el .tex, con la clave del .bib
+  // en las que la tienen.
+  await page.getByLabel("Estilo de citas").selectOption({ label: "Numérico [1]" });
+  await editor(page).locator(".bib-entry").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Apuntes del curso de termodinámica.");
+  await expect(editor(page).locator(".bib-entry")).toHaveCount(4);
+  zip = await exportLatex(page);
+  tex = await zip.file("main.tex")!.async("string");
+  expect(tex).toContain("\\begin{thebibliography}");
+  expect(tex).toContain("\\bibitem{carnot}");
+  expect(tex).toContain("\\cite{carnot}");
+  expect(tex).not.toContain("\\nocite");
+  expect(zip.file("references.bib")).not.toBeNull();
+});
+
+test("reimportar le pone su entrada BibTeX a una referencia importada antes", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  // Como en un archivo del esquema 43: la referencia, sin su entrada.
+  await editor(page).evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData(
+      "text/html",
+      '<div data-bibliography><p data-ref-id="r1">Çengel, Y. A. y Boles, M. A. (2015). <em>Termodinámica</em> (8.ª ed.). McGraw-Hill, México.</p></div>',
+    );
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+    );
+  });
+  const entries = editor(page).locator(".bib-entry");
+  await expect(entries).toHaveCount(1);
+  await expect(entries.first()).not.toHaveAttribute("data-bibtex");
+  await importBib(page, BIB);
+  await expect(entries).toHaveCount(3);
+  await expect(entries.first()).toHaveAttribute("data-bibtex", /^@book\{cengel2015,/);
 });
