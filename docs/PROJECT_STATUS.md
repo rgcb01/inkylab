@@ -15,15 +15,18 @@ mejor q Word»).
 
 - **ADR-0087, libro grande**: banco `tests/perf/large-book.spec.ts`
   (`playwright.perf.config.ts`, fuera de la suite). En 276 páginas la
-  tecla al principio pasó de 8.4 s a ~110 ms. Se logró con:
+  tecla al principio pasó de 8.4 s a ~95 ms y abrir de 8.2 s a 3.1 s.
+  Se logró con:
   - renglones guardados por nodo;
   - repaginar en la pausa de escritura si medir es caro;
   - el contenido HTML solo al guardar (`currentContent`);
   - altos de notas al pie entre pasadas;
-  - ortografía incremental.
+  - ortografía incremental;
+  - medir en lote al abrir, con un solo `Range`.
 
-  Pendiente: abrir tarda 8–10 s, el reparto de viudas repite hasta 50
-  pasadas, y falta medir en la máquina de 4 GB.
+  Pendiente: el reparto de viudas repite hasta 50 pasadas (tras un Enter
+  repaginar tarda ~1.9 s, en la pausa) y falta medir en la máquina de
+  4 GB.
 - **ADR-0088, edición del alumno y del profesor**: bloque «Solución»
   dentro de un problema (esquema 45), oculto en la edición del alumno (en
   pantalla y al exportar), y un solucionario como documento nuevo.

@@ -4,7 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
-- Rendimiento con un libro grande (ADR-0087): banco nuevo (`tests/perf`). En un libro de 276 páginas, escribir al principio pasó de 8.4 s a ~110 ms por tecla: la paginación guarda los renglones de cada párrafo, repagina en la pausa de escritura, el libro ya no se serializa con cada tecla y la ortografía revisa solo lo nuevo.
+- Rendimiento con un libro grande (ADR-0087): banco nuevo (`tests/perf`). En un libro de 276 páginas, escribir al principio pasó de 8.4 s a ~95 ms por tecla y abrir de 8.2 s a 3.1 s: la paginación guarda los renglones de cada párrafo, repagina en la pausa de escritura, el libro ya no se serializa con cada tecla la ortografía revisa solo lo nuevo y al abrir los párrafos se miden en lote.
 - Edición del alumno y del profesor (ADR-0088, esquema 45): Referencias › Solución escribe la solución completa de un problema en la hoja; Revisar › Edición del profesor la muestra (hoja, impresión, Word, LaTeX, HTML, ePub) y apagada no sale. Revisar › Crear solucionario abre un documento con cada problema, su respuesta y su solución, por capítulo.
 - Revisar antes de publicar (ADR-0089): Revisar › Publicar lista referencias cruzadas y citas rotas, figuras y tablas sin título o sin citar, referencias sin cita, títulos y notas vacíos, cambios y comentarios pendientes; «Ir» lleva a cada uno.
 - Termodinámica (ADR-0090): tobera, difusor, cámara de mezcla, cámara de combustión, cámara de evaporación instantánea y ventilador en la galería, con sus puntos de conexión.

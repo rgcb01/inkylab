@@ -1419,6 +1419,172 @@ function lineSignature(el: HTMLElement, width: number, scale: number): string {
   ].join("|");
 }
 
+/** Renglones del clon de un párrafo (ya en el DOM): el carácter donde
+    empieza cada uno, su `top` desde el primero y su alto. `null`: menos de
+    tres renglones (no se parte). Solo lee el layout. */
+/** Un solo rango para medir todos los párrafos (ADR-0087): cada `Range`
+    vivo se actualiza con cada cambio del DOM hasta que lo recoge la
+    basura, y crear miles (uno por paso de la búsqueda binaria) volvía
+    lenta cualquier alta o baja de nodos después: abrir un libro de 300
+    páginas tardaba más de un segundo extra solo en eso. */
+let sharedRange: Range | null = null;
+
+function cloneLines(clone: HTMLElement, fullText: string): CachedLine[] | null {
+  const r = (sharedRange ??= document.createRange());
+  try {
+    return cloneLinesWith(r, clone, fullText);
+  } finally {
+    // Que no retenga el clon ya fuera del documento.
+    r.selectNodeContents(document.body);
+    r.collapse(true);
+  }
+}
+
+function cloneLinesWith(r: Range, clone: HTMLElement, fullText: string): CachedLine[] | null {
+  r.selectNodeContents(clone);
+  const lineRects = Array.from(r.getClientRects())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .sort((a, b) => a.top - b.top);
+  // Menos de 3 líneas: no se parte. Con exactamente 2, la única forma de
+  // partir es 1 línea de cada lado — la huérfana/viuda exacta que esto
+  // todavía no evita (fuera de esta porción, ver el comentario del
+  // módulo); con 3+ siempre hay al menos 2 juntas de un lado al menos.
+  // Defecto real encontrado así: con 2 líneas, una se queda en su hoja
+  // sin decoración y la otra se decora sola — esa única línea envuelta
+  // entre el borde del párrafo y nada más reflowaba distinto (mismo
+  // defecto de fondo que motivó medir con el clon, aquí en un caso que
+  // el clon no cubre: ya no hay "antes" en texto corrido que comparar).
+  if (lineRects.length < 3) return null;
+  const cloneText = clone.firstChild as Text;
+  /** `top` del renglón del carácter `k` del CLON (0-based): el último
+      rect de un `Range` desde su principio hasta justo después de él. */
+  const topAt = (k: number): number => {
+    r.setStart(cloneText, 0);
+    r.setEnd(cloneText, Math.min(k, cloneText.data.length));
+    const rects = r.getClientRects();
+    return rects.length ? rects[rects.length - 1].top : lineRects[0].top;
+  };
+  // Tope de cuánto se retrocede buscando un espacio: una "palabra" más
+  // larga que esto (sin espacios) se corta donde la encontró el
+  // binario, no en su inicio — no debería pasar en texto normal.
+  const MAX_WORD_SCAN = 200;
+  const baseTop = lineRects[0].top;
+  const out: CachedLine[] = [];
+  for (let i = 0; i < lineRects.length; i++) {
+    let posK = 0;
+    if (i > 0) {
+      let lo = 0;
+      let hi = fullText.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (topAt(mid + 1) + EPS >= lineRects[i].top) hi = mid;
+        else lo = mid + 1;
+      }
+      posK = lo;
+      // Ajustar al inicio de la palabra: partir a mitad de una (en vez
+      // de justo tras un espacio, donde el navegador ya ajustaba la
+      // línea por su cuenta) desalinearía la decoración del ajuste real.
+      let scanned = 0;
+      while (posK > 0 && !/\s/.test(fullText[posK - 1]) && scanned < MAX_WORD_SCAN) {
+        posK--;
+        scanned++;
+      }
+    }
+    out.push({
+      k: posK,
+      offsetTop: lineRects[i].top - baseTop,
+      height: lineRects[i].height,
+    });
+  }
+  return out;
+}
+
+/** El clon con el que se miden los renglones de `el` (ver el comentario de
+    `measureParagraphLines`). */
+function lineClone(text: string, width: number, el: HTMLElement): HTMLElement {
+  const clone = document.createElement("p");
+  clone.style.cssText =
+    "position:fixed;visibility:hidden;pointer-events:none;" +
+    `left:-99999px;top:0;margin:0;padding:0;border:0;width:${width}px;`;
+  // Lo que decide dónde corta cada renglón, copiado del párrafo: así el
+  // clon mide igual aunque no esté junto a él (ver `prefillLineCache`).
+  const cs = getComputedStyle(el);
+  for (const prop of LINE_PROPS) clone.style.setProperty(prop, cs.getPropertyValue(prop));
+  const lang = el.closest<HTMLElement>("[lang]")?.lang;
+  if (lang) clone.lang = lang;
+  clone.textContent = text;
+  return clone;
+}
+
+const LINE_PROPS = [
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "font-stretch",
+  "font-variant",
+  "font-feature-settings",
+  "font-kerning",
+  "line-height",
+  "letter-spacing",
+  "word-spacing",
+  "text-indent",
+  "text-transform",
+  "hyphens",
+  "white-space",
+  "word-break",
+  "overflow-wrap",
+  "tab-size",
+];
+
+/**
+ * Mide de una vez los párrafos que todavía no están en `lineCache`
+ * (ADR-0087): primero lee todo, luego mete todos los clones, mide y los
+ * saca. Medir uno por uno alternaba escribir y leer el DOM, y cada lectura
+ * recalculaba el layout del libro entero (abrir un libro de 300 páginas
+ * tardaba segundos solo en esto).
+ */
+function prefillLineCache(view: EditorView, units: Structure["units"], scale: number) {
+  const todo: { el: HTMLElement; node: PMNode; sig: string; width: number; text: string }[] = [];
+  for (const u of units) {
+    if (!u.paragraph) continue;
+    const el = view.nodeDOM(u.pos);
+    if (!(el instanceof HTMLElement)) continue;
+    const node = view.state.doc.nodeAt(u.pos);
+    if (!node) continue;
+    const text = el.textContent ?? "";
+    if (!text.trim()) continue;
+    const width = el.getBoundingClientRect().width / scale;
+    const sig = lineSignature(el, width, scale);
+    if (lineCache.get(node)?.sig === sig) continue;
+    todo.push({ el, node, sig, width, text });
+  }
+  if (todo.length < 2) return;
+  const observer = (view as unknown as { domObserver?: { stop(): void; start(): void } })
+    .domObserver;
+  observer?.stop();
+  // Todos en un solo contenedor: una alta y una baja. Una por clon
+  // recalculaba estilos del editor con cada una (selectores `:has`).
+  const box = document.createElement("div");
+  box.setAttribute("aria-hidden", "true");
+  box.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;left:-99999px;top:0;";
+  const clones = todo.map((t) => {
+    const clone = lineClone(t.text, t.width, t.el);
+    clone.style.position = "static";
+    box.appendChild(clone);
+    return clone;
+  });
+  view.dom.appendChild(box);
+  try {
+    todo.forEach((t, i) =>
+      lineCache.set(t.node, { sig: t.sig, lines: cloneLines(clones[i], t.text) }),
+    );
+  } finally {
+    box.remove();
+    observer?.start();
+  }
+}
+
 function measureParagraphLines(
   view: EditorView,
   el: HTMLElement,
@@ -1464,11 +1630,7 @@ function measureParagraphLines(
     if (node) lineCache.set(node, { sig, lines });
     return lines ? toPos(lines) : undefined;
   };
-  const clone = document.createElement("p");
-  clone.style.cssText =
-    "position:fixed;visibility:hidden;pointer-events:none;" +
-    `left:-99999px;top:0;margin:0;padding:0;border:0;width:${rect.width / scale}px;`;
-  clone.textContent = fullText;
+  const clone = lineClone(fullText, rect.width / scale, el);
   // El clon va junto al párrafo (hereda su CSS), dentro del DOM del
   // editor. Sin pausar el observador de ProseMirror, su alta y baja
   // quedarían como mutaciones pendientes; al leerlas junto con un cambio
@@ -1479,64 +1641,7 @@ function measureParagraphLines(
   observer?.stop();
   el.parentElement?.appendChild(clone);
   try {
-    const wholeClone = document.createRange();
-    wholeClone.selectNodeContents(clone);
-    const lineRects = Array.from(wholeClone.getClientRects())
-      .filter((r) => r.width > 0 && r.height > 0)
-      .sort((a, b) => a.top - b.top);
-    // Menos de 3 líneas: no se parte. Con exactamente 2, la única forma de
-    // partir es 1 línea de cada lado — la huérfana/viuda exacta que esto
-    // todavía no evita (fuera de esta porción, ver el comentario del
-    // módulo); con 3+ siempre hay al menos 2 juntas de un lado al menos.
-    // Defecto real encontrado así: con 2 líneas, una se queda en su hoja
-    // sin decoración y la otra se decora sola — esa única línea envuelta
-    // entre el borde del párrafo y nada más reflowaba distinto (mismo
-    // defecto de fondo que motivó medir con el clon, aquí en un caso que
-    // el clon no cubre: ya no hay "antes" en texto corrido que comparar).
-    if (lineRects.length < 3) return remember(null);
-    const cloneText = clone.firstChild as Text;
-    /** `top` del renglón del carácter `k` del CLON (0-based): el último
-        rect de un `Range` desde su principio hasta justo después de él. */
-    const topAt = (k: number): number => {
-      const r = document.createRange();
-      r.setStart(cloneText, 0);
-      r.setEnd(cloneText, Math.min(k, cloneText.data.length));
-      const rects = r.getClientRects();
-      return rects.length ? rects[rects.length - 1].top : lineRects[0].top;
-    };
-    // Tope de cuánto se retrocede buscando un espacio: una "palabra" más
-    // larga que esto (sin espacios) se corta donde la encontró el
-    // binario, no en su inicio — no debería pasar en texto normal.
-    const MAX_WORD_SCAN = 200;
-    const baseTop = lineRects[0].top;
-    const out: CachedLine[] = [];
-    for (let i = 0; i < lineRects.length; i++) {
-      let posK = 0;
-      if (i > 0) {
-        let lo = 0;
-        let hi = fullText.length;
-        while (lo < hi) {
-          const mid = (lo + hi) >> 1;
-          if (topAt(mid + 1) + EPS >= lineRects[i].top) hi = mid;
-          else lo = mid + 1;
-        }
-        posK = lo;
-        // Ajustar al inicio de la palabra: partir a mitad de una (en vez
-        // de justo tras un espacio, donde el navegador ya ajustaba la
-        // línea por su cuenta) desalinearía la decoración del ajuste real.
-        let scanned = 0;
-        while (posK > 0 && !/\s/.test(fullText[posK - 1]) && scanned < MAX_WORD_SCAN) {
-          posK--;
-          scanned++;
-        }
-      }
-      out.push({
-        k: posK,
-        offsetTop: lineRects[i].top - baseTop,
-        height: lineRects[i].height,
-      });
-    }
-    return remember(out);
+    return remember(cloneLines(clone, fullText));
   } finally {
     clone.remove();
     observer?.start();
@@ -1679,6 +1784,7 @@ function measureWith(
     return g.pageWidthPx - 2 * g.marginPx - book.gutterPx;
   };
   const marks = footnoteList(view.state.doc);
+  prefillLineCache(view, s.units, sc.scale);
   for (const u of s.units) {
     const el = view.nodeDOM(u.pos);
     if (!(el instanceof HTMLElement)) continue;
@@ -1896,7 +2002,7 @@ export function onLayoutChange(view: EditorView, listener: () => void): () => vo
 
 /** Medir más que esto se considera caro (un libro largo): se repagina en
     la pausa de escritura, no con cada tecla (ADR-0087). */
-const SLOW_MS = 40;
+const SLOW_MS = 16;
 const TYPING_PAUSE_MS = 400;
 
 export function requestRelayout(view: EditorView): void {

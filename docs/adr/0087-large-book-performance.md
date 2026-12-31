@@ -44,23 +44,32 @@ principio, en medio y al final, y repaginar tras Enter. Escribe
    nota en cada pasada).
 5. **Ortografía**: cada palabra nueva que llegaba del revisor rehacía las
    marcas de todo el libro; ahora solo los bloques que la contienen.
+6. **Medir en lote al abrir**: los párrafos que no están en la caché se
+   miden juntos (leer todo, meter todos los clones en un solo contenedor,
+   medir, sacarlo), no alternando escribir y leer el DOM. El clon copia
+   del párrafo los estilos que deciden dónde corta cada renglón (fuente,
+   interlineado, espaciado, sangría, guiones, idioma).
+7. **Un solo `Range`**: la búsqueda binaria de cada renglón creaba un
+   `Range` por paso; cada `Range` vivo se actualiza con cada cambio del
+   DOM hasta que lo recoge la basura, así que miles de ellos volvían lenta
+   cualquier alta o baja de nodos (crear las 276 hojas costaba 1.7 s).
+8. **Umbral de un cuadro**: se repagina en la pausa cuando medir tarda más
+   de 16 ms (antes 40 ms; con la medición más rápida, un libro de 69
+   páginas quedaba justo abajo y repaginaba con cada tecla).
 
 ## Resultados (Chromium de Playwright, Linux, contenedor de desarrollo)
 
-| Libro        | Páginas | Tecla al principio (mediana) | Antes              |
-| ------------ | ------- | ---------------------------- | ------------------ |
-| 1 capítulo   | 23      | —                            | 9 985 ms           |
-| 3 capítulos  | 69      | 33 ms                        | 19 836 ms          |
-| 12 capítulos | 276     | 109 ms (p95 139)             | 8 423 ms (en cola) |
+| Libro        | Páginas | Tecla al principio (mediana) | Antes              | Abrir  | Antes  |
+| ------------ | ------- | ---------------------------- | ------------------ | ------ | ------ |
+| 1 capítulo   | 23      | 52 ms                        | 9 985 ms           | 0.86 s | 1.08 s |
+| 3 capítulos  | 69      | 28 ms                        | 19 836 ms          | 1.18 s | 1.75 s |
+| 12 capítulos | 276     | 95 ms (p95 116)              | 8 423 ms (en cola) | 3.1 s  | 8.2 s  |
 
-276 páginas: tecla en medio 100 ms, al final 86 ms; abrir ~8–10 s;
-repaginar tras Enter ~1.9 s (en la pausa); montón de JS 35 MB (vacío
-15.5 MB).
+276 páginas: tecla en medio 93 ms, al final 77 ms; repaginar tras Enter
+~1.9 s (en la pausa); montón de JS 35 MB (vacío 15.6 MB).
 
 ## Pendiente
 
-- Abrir un libro de 276 páginas tarda 8–10 s: la primera paginación mide
-  todo (sin caché todavía).
 - `computePageLayout` repite el reparto hasta 50 veces (una por viuda o
   huérfana corregida): ~50 pasadas sobre 9 000 renglones. Hacerlo
   reanudable desde la corrección quitaría la mayor parte del costo de
