@@ -41,4 +41,12 @@ en inglés porque `babelbib` (ADR-0082) no tiene estilo para natbib.
   validado con **EPUBCheck 5.1.0: 0 errores, 0 advertencias**;
   `bibtex.spec.ts` y el `.tex` compilado: «(Carnot et al., 1824)»,
   «Çengel y Boles (2015)», «8.ª edición».
-- Pendiente: portada del ePub (imagen de la página de título).
+- Portada (2026-12-31): `epubCover.ts` dibuja en un lienzo de
+  1600×2400 la portada del documento (título, subtítulo, autor, líneas
+  del pie y su primera imagen) con la tipografía del libro y el filete
+  petróleo; va como `img/portada.png` (`properties="cover-image"`, y
+  `<meta name="cover">` para lectores viejos), en `portada.xhtml`
+  (`epub:type="cover"`) al inicio del orden de lectura, con puntos de
+  referencia portada e inicio. Sin portada en el documento, el título.
+  EPUBCheck 5.1.0: 0 errores, 0 advertencias. Prueba en
+  `html-export.spec.ts` y revisión visual de la imagen.

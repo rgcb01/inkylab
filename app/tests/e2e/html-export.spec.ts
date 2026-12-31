@@ -143,7 +143,17 @@ test("exportar a ePub: un archivo por capítulo, índice, notas y vínculos entr
   expect(opf).toContain('properties="nav"');
   expect(opf).toMatch(/href="capitulo-1\.xhtml"[^>]*properties="mathml"/);
   expect(opf).toContain('media-type="image/png"');
-  expect(opf.match(/<itemref /g)).toHaveLength(4); // inicio, dos capítulos, notas
+  expect(opf.match(/<itemref /g)).toHaveLength(5); // portada, inicio, dos capítulos, notas
+  // Portada (ADR-0086): la imagen que muestra la biblioteca del lector, en
+  // 1600 × 2400, y su página, la primera.
+  expect(opf).toContain(
+    '<item id="cover-image" href="img/portada.png" media-type="image/png" properties="cover-image"/>',
+  );
+  expect(opf).toMatch(/<spine>\s*<itemref idref="cover"\/>/);
+  const cover = await zip.file("OEBPS/img/portada.png")!.async("nodebuffer");
+  expect(cover.subarray(1, 4).toString()).toBe("PNG");
+  expect([cover.readUInt32BE(16), cover.readUInt32BE(20)]).toEqual([1600, 2400]);
+  expect(await read("OEBPS/portada.xhtml")).toContain('epub:type="cover"');
   expect(opf).toMatch(/href="inicio\.xhtml"[^>]*properties="svg"/);
 
   const ch1 = await read("OEBPS/capitulo-1.xhtml");
@@ -160,6 +170,8 @@ test("exportar a ePub: un archivo por capítulo, índice, notas y vínculos entr
   const nav = await read("OEBPS/nav.xhtml");
   expect(nav).toContain('epub:type="toc"');
   expect(nav).toContain('href="capitulo-2.xhtml#');
+  expect(nav).toContain('<a epub:type="cover" href="portada.xhtml">');
+  expect(nav).toMatch(/<a epub:type="bodymatter" href="[^"]+\.xhtml">/);
 
   // Cada capítulo es XHTML que el navegador abre como XML.
   const out = mkdtempSync(join(tmpdir(), "ink-epub-"));
@@ -178,4 +190,44 @@ test("exportar a ePub: un archivo por capítulo, índice, notas y vínculos entr
   if (process.env.OUT)
     await book.screenshot({ path: `${process.env.OUT}/epub.png`, fullPage: true });
   await book.close();
+});
+
+test("portada del ePub con los papeles de la portada del documento", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await paste(
+    page,
+    `<div data-title-page><p>Termodinámica para ingenieros</p><p>Primeros principios</p>` +
+      `<p>Ana Ruiz</p><p>Segunda edición</p><p>Editorial Ejemplo, 2026</p></div><p>Texto.</p>`,
+  );
+  await expect(editor(page).locator(".title-page p")).toHaveCount(5);
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await fileView(page).getByRole("button", { name: "Exportar a ePub", exact: true }).click();
+  const path = join(dir, `${Date.now()}-portada.epub`);
+  await (await download).saveAs(path);
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  expect(await zip.file("OEBPS/portada.xhtml")!.async("string")).toContain(
+    'alt="Portada: Termodinámica para ingenieros"',
+  );
+  const png = await zip.file("OEBPS/img/portada.png")!.async("base64");
+  if (process.env.OUT)
+    writeFileSync(`${process.env.OUT}/epub-cover.png`, Buffer.from(png, "base64"));
+  // La portada tiene texto dibujado: no es un cuadro de un solo color.
+  const inked = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = 400;
+    c.height = 600;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0, 400, 600);
+    const d = ctx.getImageData(0, 0, 400, 600).data;
+    let dark = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 100) dark++;
+    return dark;
+  }, png);
+  expect(inked).toBeGreaterThan(1000);
 });

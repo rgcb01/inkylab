@@ -1,6 +1,7 @@
 import { strToU8, zipSync, type Zippable } from "fflate";
 import type { EditorView } from "@tiptap/pm/view";
 import { buildBook, escapeHtml, STYLE } from "./htmlExport";
+import { coverText, renderCover } from "./epubCover";
 import type { OpenDocument } from "../workspaceState.svelte";
 import { i18n } from "../../i18n/index.svelte";
 
@@ -24,6 +25,8 @@ interface Part {
 const EPUB_STYLE = `${STYLE}
 body { display: block; max-width: none; padding: 0 .5rem; margin: 0; }
 h1.chapter { margin-top: 0; }
+body.cover { padding: 0; text-align: center; }
+body.cover img { max-width: 100%; max-height: 100vh; }
 `;
 
 function xhtmlDocument(title: string, lang: string, nodes: Node[]): string {
@@ -66,11 +69,28 @@ const MIME_EXT: Record<string, string> = {
   "image/webp": "webp",
 };
 
-export function documentToEpub(view: EditorView, doc: OpenDocument): Uint8Array {
+export async function documentToEpub(view: EditorView, doc: OpenDocument): Promise<Uint8Array> {
   const lang = i18n.locale === "es" ? "es" : "en";
   const { main, notes } = buildBook(view);
   const files: Zippable = {};
   const manifest: string[] = [];
+
+  // Portada: la imagen que los lectores muestran en su biblioteca, y una
+  // página con ella al principio.
+  const cover = coverText(view.state.doc, doc.title);
+  files["OEBPS/img/portada.png"] = await renderCover(cover);
+  manifest.push(
+    `<item id="cover-image" href="img/portada.png" media-type="image/png" properties="cover-image"/>`,
+    `<item id="cover" href="portada.xhtml" media-type="application/xhtml+xml"/>`,
+  );
+  const coverLabel = lang === "es" ? "Portada" : "Cover";
+  files["OEBPS/portada.xhtml"] = strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${lang}" xml:lang="${lang}">
+<head><meta charset="utf-8"/><title>${coverLabel}</title><link rel="stylesheet" href="style.css"/></head>
+<body class="cover" epub:type="cover"><img src="img/portada.png" alt="${escapeHtml(`${coverLabel}: ${cover.title}`)}"/></body>
+</html>
+`);
 
   // Imágenes: de `data:` a archivos del paquete.
   let images = 0;
@@ -147,7 +167,7 @@ export function documentToEpub(view: EditorView, doc: OpenDocument): Uint8Array 
     );
   }
 
-  const spine: string[] = [];
+  const spine: string[] = ['<itemref idref="cover"/>'];
   parts.forEach((part, i) => {
     const xhtml = xhtmlDocument(part.title, lang, part.nodes);
     files[`OEBPS/${part.file}`] = strToU8(xhtml);
@@ -162,11 +182,15 @@ export function documentToEpub(view: EditorView, doc: OpenDocument): Uint8Array 
   });
 
   const contents = lang === "es" ? "Contenido" : "Contents";
+  // Puntos de referencia: portada e inicio del texto (el índice no va:
+  // nav.xhtml no está en el orden de lectura y EPUBCheck lo rechaza).
+  const start = lang === "es" ? "Inicio" : "Start";
   files["OEBPS/nav.xhtml"] = strToU8(`<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${lang}" xml:lang="${lang}">
 <head><meta charset="utf-8"/><title>${contents}</title><link rel="stylesheet" href="style.css"/></head>
-<body><nav epub:type="toc" id="toc"><h1>${contents}</h1><ol>${toc.join("")}</ol></nav></body>
+<body><nav epub:type="toc" id="toc"><h1>${contents}</h1><ol>${toc.join("")}</ol></nav>
+<nav epub:type="landmarks" hidden=""><ol><li><a epub:type="cover" href="portada.xhtml">${coverLabel}</a></li>${parts.length ? `<li><a epub:type="bodymatter" href="${parts[0].file}">${start}</a></li>` : ""}</ol></nav></body>
 </html>
 `);
   files["OEBPS/style.css"] = strToU8(EPUB_STYLE);
@@ -179,6 +203,7 @@ export function documentToEpub(view: EditorView, doc: OpenDocument): Uint8Array 
 <dc:title>${escapeHtml(doc.title)}</dc:title>
 <dc:language>${lang}</dc:language>
 <meta property="dcterms:modified">${modified}</meta>
+<meta name="cover" content="cover-image"/>
 </metadata>
 <manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>

@@ -1742,7 +1742,7 @@ function registerWordCommands() {
           import("./html/epubExport"),
           import("./diagramExport"),
         ]);
-        const bytes = documentToEpub(editor.view, doc);
+        const bytes = await documentToEpub(editor.view, doc);
         const saved = await saveBytes(bytes, {
           fileName: `${safeFileName(doc.title)}.epub`,
           filterName: m.common.epubFilter,
