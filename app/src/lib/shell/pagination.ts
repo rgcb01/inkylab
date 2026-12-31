@@ -471,7 +471,10 @@ export function computePageLayout(
   const layout = resumableLayout(units, sections, gapPx, footnoteSepPx, chaptersOnRight);
   /** `from`: la primera unidad que cambia; lo de antes se retoma de lo ya
       repartido (ADR-0087). Sin ella, desde el principio. */
-  const run = (from = 0) => layout(early, topAssign, from);
+  // Viudas y huérfanas: cada corrección retoma solo desde su hoja, así
+  // que el tope es alto (antes, 50 repartos enteros: en un libro largo las
+  // de las últimas hojas quedaban sin corregir). Solo es de seguridad.
+  const run = (from = 0) => layout(early, topAssign, from, units.length);
   let result = run();
   // Cada vuelta adelanta al menos un corte; el tope es de seguridad.
   for (let pass = 0; pass < 50; pass++) {
@@ -526,7 +529,12 @@ function resumableLayout(
   gapPx: number,
   footnoteSepPx: number,
   chaptersOnRight = false,
-): (early: Set<number>, topAssign: ReadonlyMap<number, number>, from: number) => LayoutPass {
+): (
+  early: Set<number>,
+  topAssign: ReadonlyMap<number, number>,
+  from: number,
+  fixes?: number,
+) => LayoutPass {
   let early = new Set<number>();
   let pageOf: number[] = [];
   let overflowStart: boolean[] = [];
@@ -703,35 +711,77 @@ function resumableLayout(
     push(0);
   };
 
-  return (earlyNow, topAssignNow, from) => {
+  return (earlyNow, topAssignNow, from, fixes = 0) => {
     early = earlyNow;
     topAssign = topAssignNow;
     let start = 0;
-    // La última hoja que empezó en o antes de `from` (con las mismas
-    // figuras arriba de la página; si cambiaron, todo de nuevo).
-    let k = -1;
-    if (from > 0 && assigned === topAssign.size) {
-      for (let i = snaps.length - 1; i >= 0; i--)
-        if (snaps[i].index <= from) {
-          k = i;
-          break;
-        }
-    }
-    if (k >= 0) {
-      snaps = snaps.slice(0, k + 1);
-      restore(snaps[k]);
-      start = snaps[k].index;
-    } else {
-      snaps = [];
-      assigned = topAssign.size;
-      fresh();
-    }
-    let snapPage = k >= 0 ? page : -1;
+    let snapPage = -1;
+    let resumed = false;
+    /** Retoma desde la última hoja que empezó en o antes de `at` (con las
+        mismas figuras arriba de la página; si cambiaron, todo de nuevo). */
+    const resume = (at: number) => {
+      let k = -1;
+      if (at > 0 && assigned === topAssign.size) {
+        for (let i = snaps.length - 1; i >= 0; i--)
+          if (snaps[i].index <= at) {
+            k = i;
+            break;
+          }
+      }
+      resumed = k >= 0;
+      if (resumed) {
+        snaps = snaps.slice(0, k + 1);
+        restore(snaps[k]);
+        start = snaps[k].index;
+        snapPage = page;
+      } else {
+        snaps = [];
+        assigned = topAssign.size;
+        fresh();
+        start = 0;
+        snapPage = -1;
+      }
+    };
+    resume(from);
 
-    for (let index = start; index < units.length; index++) {
+    for (let index = start; index <= units.length; index++) {
+      // Viudas y huérfanas (ADR-0025) en el momento: si la unidad anterior
+      // empezó hoja por no caber y su cadena (`keepWithNext`) quedó partida,
+      // el principio de la cadena empieza hoja y se retoma desde la hoja
+      // donde estaba. Antes se repartía hasta el final del libro y se
+      // buscaba la primera, de a una (hasta 50 repartos enteros por
+      // pasada). `fixes`: cuántas se corrigen así; con figuras que piden
+      // otra vuelta (`wantTop`), las corrige `computePageLayout` después.
+      const prev = index - 1;
+      if (
+        fixes > 0 &&
+        !wantTop.length &&
+        index !== start &&
+        prev >= 1 &&
+        overflowStart[prev] &&
+        units[prev - 1].keepWithNext &&
+        pageOf[prev - 1] !== pageOf[prev]
+      ) {
+        let j = prev - 1;
+        while (
+          j > 0 &&
+          units[j - 1].keepWithNext &&
+          pageOf[j - 1] === pageOf[prev - 1] &&
+          !firstOnPage[j]
+        )
+          j -= 1;
+        if (!firstOnPage[j] && !early.has(j)) {
+          early.add(j);
+          fixes -= 1;
+          resume(j);
+          index = start - 1;
+          continue;
+        }
+      }
+      if (index === units.length) break;
       const u = units[index];
       if (page !== snapPage) {
-        if (index !== start || k < 0) snaps.push(take(index));
+        if (index !== start || !resumed) snaps.push(take(index));
         snapPage = page;
       }
       if (u.place) {
@@ -1774,10 +1824,47 @@ const LINE_PROPS = [
  * recalculaba el layout del libro entero (abrir un libro de 300 páginas
  * tardaba segundos solo en esto).
  */
+/** Nodo y DOM de un bloque, por posición. */
+type BlockLookup = { node(pos: number): PMNode | null; dom(pos: number): Node | null };
+
+/**
+ * Nodo y DOM de cada bloque de primer nivel, en una sola pasada (ADR-0087).
+ * `doc.nodeAt` y `view.nodeDOM` buscan el bloque recorriendo los hijos
+ * desde el principio: con 1,700 bloques y una llamada por bloque, cada
+ * pasada de paginación era cuadrática (~0.3 s por Enter en 277 páginas).
+ * Los hijos de `view.dom` se emparejan en orden con los del documento por
+ * `pmViewDesc` (el enlace del DOM a su vista que pone ProseMirror; no es
+ * API pública, por eso todo lo que no empareja sigue el camino normal).
+ * Lo anidado (filas, elementos de lista) también.
+ */
+function blockLookup(view: EditorView): BlockLookup {
+  const top = new Map<number, { node: PMNode; dom: Node | null }>();
+  const kids = view.dom.children;
+  let k = 0;
+  view.state.doc.forEach((node, offset) => {
+    let dom: Node | null = null;
+    for (; k < kids.length; k++) {
+      const desc = (kids[k] as { pmViewDesc?: { node?: PMNode; nodeDOM?: Node } }).pmViewDesc;
+      if (!desc?.node) continue; // widgets (cortes, encabezados repetidos)
+      if (desc.node === node) {
+        dom = desc.nodeDOM ?? kids[k];
+        k++;
+      }
+      break;
+    }
+    top.set(offset, { node, dom });
+  });
+  return {
+    node: (pos) => top.get(pos)?.node ?? view.state.doc.nodeAt(pos),
+    dom: (pos) => top.get(pos)?.dom ?? view.nodeDOM(pos),
+  };
+}
+
 function prefillLineCache(
   view: EditorView,
   units: Structure["units"],
   scale: number,
+  blocks: BlockLookup,
 ): Map<HTMLElement, string> {
   /** Firma de cada párrafo en esta pasada: `measureParagraphLines` no la
       vuelve a calcular (`getComputedStyle` por párrafo y pasada). */
@@ -1785,9 +1872,9 @@ function prefillLineCache(
   const todo: { el: HTMLElement; node: PMNode; sig: string; width: number; text: string }[] = [];
   for (const u of units) {
     if (!u.paragraph) continue;
-    const el = view.nodeDOM(u.pos);
+    const el = blocks.dom(u.pos);
     if (!(el instanceof HTMLElement)) continue;
-    const node = view.state.doc.nodeAt(u.pos);
+    const node = blocks.node(u.pos);
     if (!node) continue;
     const text = lineText(el);
     if (!text.trim()) continue;
@@ -2030,13 +2117,14 @@ function measureWith(
     return g.pageWidthPx - 2 * g.marginPx - book.gutterPx;
   };
   const marks = footnoteList(view.state.doc);
-  const sigs = prefillLineCache(view, s.units, sc.scale);
+  const blocks = blockLookup(view);
+  const sigs = prefillLineCache(view, s.units, sc.scale, blocks);
   for (const u of s.units) {
-    const el = view.nodeDOM(u.pos);
+    const el = blocks.dom(u.pos);
     if (!(el instanceof HTMLElement)) continue;
     const r = el.getBoundingClientRect();
     if (u.paragraph) {
-      const node = view.state.doc.nodeAt(u.pos);
+      const node = blocks.node(u.pos);
       const lines = measureParagraphLines(view, el, sc.scale, node, u.pos, sigs.get(el));
       if (lines) {
         const paraEnd = node ? u.pos + node.nodeSize - 1 : u.pos;
@@ -2090,7 +2178,7 @@ function measureWith(
     // Tramo a dos columnas: el alto natural de cada bloque (sin su relleno
     // de corte); `layoutColumns` los reparte.
     if (u.columns) {
-      const node = view.state.doc.nodeAt(u.pos);
+      const node = blocks.node(u.pos);
       const childPos: number[] = [];
       const heights: number[] = [];
       const starts: number[] = [];

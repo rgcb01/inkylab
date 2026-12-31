@@ -108,27 +108,49 @@ principio, en medio y al final, y repaginar tras Enter. Escribe
       número de capas;
     - la ortografía despachaba una transacción con cada respuesta del
       diccionario aunque no cambiara ninguna marca; ahora no.
+14. **Cada pasada de paginación, lineal.** El perfil de un Enter mostraba
+    dos costos cuadráticos:
+    - `doc.nodeAt(pos)` y `view.nodeDOM(pos)`, una vez por bloque,
+      buscan el bloque recorriendo los hijos desde el principio
+      (`Fragment.findIndex`, `ViewDesc.descAt`). Ahora `blockLookup`
+      empareja en una sola pasada los hijos del documento con los de
+      `view.dom` por `pmViewDesc` (el enlace del DOM a su vista que pone
+      ProseMirror; no es API pública, así que todo lo que no empareja
+      toma el camino normal). Se comprobó que da los mismos nodos y DOM
+      que `nodeAt`/`nodeDOM` en cada bloque.
+    - Viudas y huérfanas (punto 12): cada corrección repartía desde su
+      hoja hasta el final del libro y luego buscaba la siguiente en todas
+      las unidades, hasta 50 veces por pasada. Ahora el reparto la
+      detecta en el momento en que la unidad siguiente empieza hoja y
+      retoma solo desde la hoja de la cadena. Con el mismo tope de 50
+      da exactamente los mismos cortes (comparados uno por uno en el
+      libro de 277 páginas, antes y después de un Enter); como cada
+      corrección ya es barata, el tope sube y ya se corrigen también las
+      de las últimas hojas de un libro largo (antes, las 8 últimas hojas
+      del libro de prueba quedaban sin corregir).
 
 ## Resultados (Chromium de Playwright, Linux, contenedor de desarrollo)
 
 | Libro        | Páginas | Tecla al principio (mediana) | Antes              | Abrir  | Antes  |
 | ------------ | ------- | ---------------------------- | ------------------ | ------ | ------ |
-| 1 capítulo   | 23      | 13 ms                        | 9 985 ms           | 0.9 s  | 1.08 s |
-| 3 capítulos  | 70      | 19 ms                        | 19 836 ms          | 1.3 s  | 1.75 s |
-| 12 capítulos | 277     | 53 ms (p95 66)               | 8 423 ms (en cola) | 2.8 s  | 8.2 s  |
+| 1 capítulo   | 23      | 7 ms                         | 9 985 ms           | 0.7 s  | 1.08 s |
+| 3 capítulos  | 70      | 12 ms                        | 19 836 ms          | 1.0 s  | 1.75 s |
+| 12 capítulos | 277     | 33 ms (p95 48)               | 8 423 ms (en cola) | 2.2 s  | 8.2 s  |
 
-277 páginas: tecla en medio 62 ms, al final 46 ms (antes de la
-sección 13: 89, 85 y 73 ms); repaginar tras Enter 0.8–0.9 s (en la
-pausa; antes 1.8 s; 70 páginas: 0.5 s); montón de JS 34 MB
-(vacío 15.6 MB). Las cifras varían ±10 % entre corridas. (Con las
+277 páginas: tecla en medio 36 ms, al final 28 ms (antes de la
+sección 13: 89, 85 y 73 ms; antes de la 14: 53, 62 y 46 ms); repaginar
+tras Enter 0.6 s (antes de la 14: 0.9 s; antes de todo: 1.8 s), de los
+que 0.4 s son la pausa de escritura a propósito; 70 páginas: 0.5 s;
+montón de JS 34 MB (vacío 15.5 MB). Las cifras varían ±10 % entre corridas. (Con las
 ecuaciones del libro de prueba bien escritas hay una página más.)
 
 ## Pendiente
 
-- Repaginar tras un Enter en 277 páginas son 3 pasadas de ~170 ms a
-  ~350 ms: cada una mide el libro entero aunque solo cambie lo que
-  sigue al cursor.
-- ~55 ms por tecla en 277 páginas. Lo que queda: ProseMirror busca las
+- Repaginar tras un Enter en 277 páginas: la pausa de escritura
+  (0.4 s, a propósito: medir cuesta más de 16 ms) y 3 pasadas de
+  ~70 ms de JavaScript más el estilo y la distribución del navegador.
+  Cada pasada todavía lee la posición de cada bloque del libro.
+- ~35 ms por tecla en 277 páginas. Lo que queda: ProseMirror busca las
   decoraciones de cada bloque de primer nivel recorriendo la lista
   entera (`DecorationSet.forChild`, ~1 670 bloques × las decoraciones
   de nodo), y el estilo y la distribución del navegador sobre un DOM de

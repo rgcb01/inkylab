@@ -117,14 +117,17 @@ test("arriba y abajo de su página, sin encimarse con el texto; deshacer", async
   await page.keyboard.press("Control+z");
   await expect(editor(page).locator("figure").first()).toHaveAttribute("data-ink-wrap", "top");
   await chooseRibbonOption(page, "Imágenes", "Texto alrededor", "Abajo de la página");
+  // La hoja no cambia (la figura ya estaba en la 0): se espera también a
+  // que la paginación la lleve abajo.
   await expect
-    .poll(async () => (await geometry(page)).map((g) => [g.wrap, g.sheet]))
+    .poll(async () =>
+      (await geometry(page)).map((g) => [g.wrap, g.sheet, Math.abs(g.fromBottom) < 2]),
+    )
     .toEqual([
-      ["bottom", 0],
-      ["bottom", 1],
+      ["bottom", 0, true],
+      ["bottom", 1, true],
     ]);
   const [moved] = await geometry(page);
-  expect(Math.abs(moved.fromBottom)).toBeLessThan(2);
   expect(moved.overlaps).toBe(false);
 });
 
