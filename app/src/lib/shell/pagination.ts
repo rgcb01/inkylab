@@ -96,12 +96,13 @@ import {
  * dentro del viewport visible — defecto real encontrado con un párrafo de
  * varias páginas, casi toda fuera de vista en cada momento). El resto del
  * párrafo que no cabe se decora EN LÍNEA (`Decoration.inline`, clase
- * `page-start-line`, vuelta `display: block` para que el `padding-top`
- * tenga efecto): no hay nodo que cubra solo una parte de un párrafo.
+ * `page-start-line`, con el hueco del corte en su `::before` de bloque):
+ * no hay nodo que cubra solo una parte de un párrafo.
  *
- * Esa decoración mide siempre sobre un CLON oculto de solo texto plano del
- * párrafo (mismo ancho, hereda la tipografía por estar en el mismo
- * contenedor), nunca sobre el párrafo real ya decorado. Defecto real
+ * Esa decoración mide siempre sobre un CLON oculto del párrafo (mismo
+ * ancho y tipografía; texto y marcas, y cada elemento no editable como un
+ * hueco de su ancho, ver `copyLineContent`), nunca sobre el párrafo real
+ * ya decorado. Defecto real
  * encontrado y por eso evitado: envolver el resto de un párrafo en un
  * `<span>` cambia cuántas palabras caben en las líneas anteriores al
  * corte (confirmado con una reproducción aislada fuera de la app), así que
@@ -1545,6 +1546,11 @@ function lineSignature(el: HTMLElement, width: number, scale: number): string {
     cs.hyphens,
     cs.paddingLeft,
     cs.paddingRight,
+    // El ancho de citas, referencias y llamadas de nota: al renumerar
+    // cambia sin que cambie el nodo del párrafo.
+    ...Array.from(el.querySelectorAll<HTMLElement>('[contenteditable="false"]'), (a) =>
+      a.getBoundingClientRect().width.toFixed(1),
+    ),
   ].join("|");
 }
 
@@ -1569,11 +1575,59 @@ function cloneLines(clone: HTMLElement, fullText: string): CachedLine[] | null {
   }
 }
 
+/** Nodos de texto de `root` que cuentan para los renglones: fuera de los
+    elementos no editables (citas, referencias, notas, fórmulas en línea),
+    que el clon reemplaza por un hueco de su ancho. El mismo orden y largo
+    en el párrafo real y en su clon. */
+function lineTextNodes(root: HTMLElement): Text[] {
+  const out: Text[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) =>
+      n instanceof HTMLElement && n !== root && n.contentEditable === "false"
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT,
+  });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n instanceof Text) out.push(n);
+  return out;
+}
+
+/** El texto que cuenta para los renglones (ver `lineTextNodes`). */
+function lineText(el: HTMLElement): string {
+  return lineTextNodes(el)
+    .map((t) => t.data)
+    .join("");
+}
+
 function cloneLinesWith(r: Range, clone: HTMLElement, fullText: string): CachedLine[] | null {
-  r.selectNodeContents(clone);
-  const lineRects = Array.from(r.getClientRects())
-    .filter((r) => r.width > 0 && r.height > 0)
-    .sort((a, b) => a.top - b.top);
+  const texts = lineTextNodes(clone);
+  if (!texts.length) return null;
+  // Renglones: los rectángulos del texto agrupados por altura (dos que se
+  // enciman en vertical son el mismo renglón). Cada uno toma el `top` y el
+  // alto del más alto (el texto normal, no un superíndice).
+  type Line = { top: number; bottom: number; repTop: number; repHeight: number };
+  const lines: Line[] = [];
+  const rects: DOMRect[] = [];
+  for (const t of texts) {
+    if (!t.data) continue;
+    r.selectNodeContents(t);
+    for (const rc of r.getClientRects()) if (rc.width > 0 && rc.height > 0) rects.push(rc);
+  }
+  rects.sort((a, b) => a.top - b.top);
+  for (const rc of rects) {
+    const mid = rc.top + rc.height / 2;
+    const line = lines.find((l) => mid > l.top && mid < l.bottom);
+    if (!line) {
+      lines.push({ top: rc.top, bottom: rc.bottom, repTop: rc.top, repHeight: rc.height });
+      continue;
+    }
+    line.top = Math.min(line.top, rc.top);
+    line.bottom = Math.max(line.bottom, rc.bottom);
+    if (rc.height > line.repHeight) {
+      line.repTop = rc.top;
+      line.repHeight = rc.height;
+    }
+  }
+  lines.sort((a, b) => a.top - b.top);
   // Menos de 3 líneas: no se parte. Con exactamente 2, la única forma de
   // partir es 1 línea de cada lado — la huérfana/viuda exacta que esto
   // todavía no evita (fuera de esta porción, ver el comentario del
@@ -1583,30 +1637,44 @@ function cloneLinesWith(r: Range, clone: HTMLElement, fullText: string): CachedL
   // entre el borde del párrafo y nada más reflowaba distinto (mismo
   // defecto de fondo que motivó medir con el clon, aquí en un caso que
   // el clon no cubre: ya no hay "antes" en texto corrido que comparar).
-  if (lineRects.length < 3) return null;
-  const cloneText = clone.firstChild as Text;
-  /** `top` del renglón del carácter `k` del CLON (0-based): el último
-      rect de un `Range` desde su principio hasta justo después de él. */
-  const topAt = (k: number): number => {
-    r.setStart(cloneText, 0);
-    r.setEnd(cloneText, Math.min(k, cloneText.data.length));
-    const rects = r.getClientRects();
-    return rects.length ? rects[rects.length - 1].top : lineRects[0].top;
+  if (lines.length < 3) return null;
+  const lengths = texts.map((t) => t.data.length);
+  /** Renglón del carácter `c` (0-based, en `fullText`): el que contiene
+      el centro de su rectángulo. -1 si no se dibuja (un espacio que el
+      navegador colgó al final). */
+  const lineOf = (c: number): number => {
+    let rem = c;
+    let i = 0;
+    while (i < texts.length - 1 && rem >= lengths[i]) rem -= lengths[i++];
+    const t = texts[i];
+    r.setStart(t, Math.min(rem, t.data.length));
+    r.setEnd(t, Math.min(rem + 1, t.data.length));
+    const rs = r.getClientRects();
+    const rc = rs[rs.length - 1];
+    if (!rc) return -1;
+    const mid = rc.top + rc.height / 2;
+    const at = lines.findIndex((l) => mid >= l.top - EPS && mid <= l.bottom + EPS);
+    if (at >= 0) return at;
+    return mid < lines[0].top ? 0 : lines.length - 1;
   };
   // Tope de cuánto se retrocede buscando un espacio: una "palabra" más
   // larga que esto (sin espacios) se corta donde la encontró el
   // binario, no en su inicio — no debería pasar en texto normal.
   const MAX_WORD_SCAN = 200;
-  const baseTop = lineRects[0].top;
+  const baseTop = lines[0].repTop;
   const out: CachedLine[] = [];
-  for (let i = 0; i < lineRects.length; i++) {
+  for (let i = 0; i < lines.length; i++) {
     let posK = 0;
     if (i > 0) {
+      // El primer carácter cuyo renglón es `i` o uno posterior.
       let lo = 0;
       let hi = fullText.length;
       while (lo < hi) {
         const mid = (lo + hi) >> 1;
-        if (topAt(mid + 1) + EPS >= lineRects[i].top) hi = mid;
+        // Un espacio colgado cuenta con el carácter anterior.
+        let li = lineOf(mid);
+        for (let back = mid - 1; li < 0 && back >= 0; back--) li = lineOf(back);
+        if (li >= i) hi = mid;
         else lo = mid + 1;
       }
       posK = lo;
@@ -1621,8 +1689,8 @@ function cloneLinesWith(r: Range, clone: HTMLElement, fullText: string): CachedL
     }
     out.push({
       k: posK,
-      offsetTop: lineRects[i].top - baseTop,
-      height: lineRects[i].height,
+      offsetTop: lines[i].repTop - baseTop,
+      height: lines[i].repHeight,
     });
   }
   return out;
@@ -1630,7 +1698,7 @@ function cloneLinesWith(r: Range, clone: HTMLElement, fullText: string): CachedL
 
 /** El clon con el que se miden los renglones de `el` (ver el comentario de
     `measureParagraphLines`). */
-function lineClone(text: string, width: number, el: HTMLElement): HTMLElement {
+function lineClone(width: number, el: HTMLElement, scale: number): HTMLElement {
   const clone = document.createElement("p");
   clone.style.cssText =
     "position:fixed;visibility:hidden;pointer-events:none;" +
@@ -1641,8 +1709,40 @@ function lineClone(text: string, width: number, el: HTMLElement): HTMLElement {
   for (const prop of LINE_PROPS) clone.style.setProperty(prop, cs.getPropertyValue(prop));
   const lang = el.closest<HTMLElement>("[lang]")?.lang;
   if (lang) clone.lang = lang;
-  clone.textContent = text;
+  copyLineContent(el, clone, scale);
   return clone;
+}
+
+/**
+ * El contenido del párrafo, para el clon: texto y marcas (negrita, código,
+ * enlaces…) tal cual, sin las decoraciones de corte; cada elemento no
+ * editable (cita, referencia, llamada de nota, fórmula en línea) es un
+ * hueco de su ancho real. Medir solo el texto plano (antes) no contaba el
+ * ancho de «(3.2)» o «[1]», y los renglones del clon no eran los del
+ * párrafo (ADR-0087).
+ */
+function copyLineContent(from: Node, to: Node, scale: number) {
+  for (const n of Array.from(from.childNodes)) {
+    if (n instanceof Text) {
+      to.appendChild(document.createTextNode(n.data));
+    } else if (n instanceof HTMLElement) {
+      if (n.classList.contains("page-start-line")) {
+        copyLineContent(n, to, scale);
+      } else if (n.contentEditable === "false") {
+        const gap = document.createElement("span");
+        gap.style.cssText = `display:inline-block;height:0;width:${n.getBoundingClientRect().width / scale}px;`;
+        to.appendChild(gap);
+      } else if (
+        !n.classList.contains("ProseMirror-separator") &&
+        !n.classList.contains("ProseMirror-trailingBreak")
+      ) {
+        const copy = n.cloneNode(false) as HTMLElement;
+        copy.removeAttribute("id");
+        to.appendChild(copy);
+        copyLineContent(n, copy, scale);
+      }
+    }
+  }
 }
 
 const LINE_PROPS = [
@@ -1688,7 +1788,7 @@ function prefillLineCache(
     if (!(el instanceof HTMLElement)) continue;
     const node = view.state.doc.nodeAt(u.pos);
     if (!node) continue;
-    const text = el.textContent ?? "";
+    const text = lineText(el);
     if (!text.trim()) continue;
     const width = el.getBoundingClientRect().width / scale;
     const sig = lineSignature(el, width, scale);
@@ -1706,7 +1806,7 @@ function prefillLineCache(
   box.setAttribute("aria-hidden", "true");
   box.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;left:-99999px;top:0;";
   const clones = todo.map((t) => {
-    const clone = lineClone(t.text, t.width, t.el);
+    const clone = lineClone(t.width, t.el, scale);
     clone.style.position = "static";
     box.appendChild(clone);
     return clone;
@@ -1731,7 +1831,7 @@ function measureParagraphLines(
   paraPos = 0,
   knownSig?: string,
 ): { pos: number; offsetTop: number; height: number }[] | undefined {
-  const fullText = el.textContent ?? "";
+  const fullText = lineText(el);
   if (!fullText.trim()) return undefined;
 
   // Los nodos de texto solo hacen falta para convertir un renglón nuevo
@@ -1740,9 +1840,7 @@ function measureParagraphLines(
   let lengths: number[] = [];
   const textNodes = (): Text[] => {
     if (nodes) return nodes;
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    nodes = [];
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
+    nodes = lineTextNodes(el);
     lengths = nodes.map((n) => n.data.length);
     return nodes;
   };
@@ -1777,7 +1875,7 @@ function measureParagraphLines(
     if (node) lineCache.set(node, { sig, lines });
     return lines ? toPos(lines) : undefined;
   };
-  const clone = lineClone(fullText, rect.width / scale, el);
+  const clone = lineClone(rect.width / scale, el, scale);
   // El clon va junto al párrafo (hereda su CSS), dentro del DOM del
   // editor. Sin pausar el observador de ProseMirror, su alta y baja
   // quedarían como mutaciones pendientes; al leerlas junto con un cambio

@@ -341,23 +341,28 @@
   /* Resto de un párrafo que no cabe entero (M05, partir párrafos largos,
      pagination.ts): decoración EN LÍNEA (no hay nodo por línea — es solo
      ajuste visual) que envuelve desde la línea que sigue hasta la
-     siguiente o el final del párrafo. `display: block` para que el
-     `padding-top` tenga efecto (una decoración en línea, de por sí, sigue
-     siendo texto corrido); el ancho de columna es el mismo del párrafo
-     (hijo de ese bloque), así que el texto se ajusta igual, sin verse
-     distinto salvo por el hueco del corte. */
-  .editor-slot :global(.tiptap .page-start-line) {
+     siguiente o el final del párrafo. El hueco es un `::before` de bloque:
+     corta el renglón y baja el resto, pero la decoración sigue en línea,
+     así que lo que viene después en el párrafo (una llamada de nota, el
+     `<br>` final de ProseMirror) sigue en su mismo renglón. Con la
+     decoración entera en bloque (antes) eso formaba renglones de más y la
+     paginación no se estabilizaba (ADR-0087). */
+  .editor-slot :global(.tiptap .page-start-line::before) {
+    content: "";
     display: block;
-    padding-top: var(--page-break-pad) !important;
+    height: var(--page-break-pad);
   }
   /* Fila de tabla: una fila (`<tr>`) ignora su propio relleno (CSS2
      §17.6.1.1, comprobado). La decoración sigue en la fila; el relleno de
      corte se hereda (variable CSS) y se aplica a sus celdas, que sí lo
      respetan — el efecto visual es el mismo: el contenido de esa fila
-     baja hasta el margen superior de la hoja siguiente. */
+     baja hasta el margen superior de la hoja siguiente. El relleno de
+     corte se SUMA al propio de la celda: si lo reemplazara, la fila
+     mediría 2 px menos de alto natural al empezar hoja que en medio de
+     ella, y la paginación oscilaba entre dos filas (ADR-0087). */
   .editor-slot :global(.tiptap tr.page-start > td),
   .editor-slot :global(.tiptap tr.page-start > th) {
-    padding-top: var(--page-break-pad) !important;
+    padding-top: calc(var(--space-1) + var(--page-break-pad)) !important;
   }
   /* Encabezado de tabla repetido (M05, continuación, pagination.ts): clon
      visual de la fila de encabezado insertado como widget, no contenido
@@ -1899,6 +1904,17 @@
     width: fit-content;
     margin: 1em auto;
     font-size: 1.4em;
+  }
+  /* En el documento, el margen de arriba va en el contenedor de la
+     ecuación (el mismo: 1em de la ecuación es 1.4em del texto). Dentro de
+     él, el relleno de corte de página impedía que el margen del campo se
+     juntara con el del párrafo anterior, y la ecuación crecía más que el
+     relleno: la paginación no se estabilizaba (ADR-0087). */
+  .editor-slot :global(.tiptap .math-node-block) {
+    margin-top: 1.4em;
+  }
+  .editor-slot :global(.tiptap .math-node-block > .math-block-field) {
+    margin-top: 0;
   }
 
   .editor-slot :global(.math-live-controls) {

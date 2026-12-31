@@ -345,10 +345,11 @@ test("una tabla larga repite su fila de encabezado al empezar hoja nueva", async
       // de una celda hija, no del propio `getComputedStyle(rep)` (que para
       // el `<tr>` da "0px", la regla no lo toca a él). El borde superior
       // de la CAJA del clon no se mueve; es ese relleno el que la estira y
-      // lleva el CONTENIDO (el encabezado visible) hasta el margen.
-      const firstCell = rep.firstElementChild;
-      const cellPad = firstCell ? parseFloat(getComputedStyle(firstCell).paddingTop) : 0;
-      const visualTop = r.top + cellPad;
+      // lleva la fila (su borde de arriba y su relleno propio, como
+      // cualquier otra fila) hasta el margen. Solo cuenta el relleno de
+      // corte, no el de la celda, que se le suma (ADR-0087).
+      const breakPad = parseFloat(getComputedStyle(rep).getPropertyValue("--page-break-pad")) || 0;
+      const visualTop = r.top + breakPad * scale;
       const sheet = sheets.find((sh) => visualTop >= sh.top - 2 && visualTop <= sh.bottom + 2);
       const nearTop = sheet ? Math.abs(visualTop - (sheet.top + m)) <= 2 : false;
       const next = rep.nextElementSibling;

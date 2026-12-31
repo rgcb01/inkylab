@@ -66,7 +66,7 @@ export function largeBookHtml(shape: BookShape = LARGE_BOOK): string {
         const id = `c${c}s${s}p${p}`;
         if (p === 3)
           body.push(
-            `<div data-math-block data-numbered="true" data-math-id="e${id}" data-latex="\\\\dot{Q}_{${p}}-\\\\dot{W}=\\\\frac{dE}{dt}+\\\\sum \\\\dot{m}\\\\left(h+\\\\frac{V^2}{2}+gz\\\\right)"></div>`,
+            `<div data-math-block data-numbered="true" data-math-id="e${id}" data-latex="\\dot{Q}_{${p}}-\\dot{W}=\\frac{dE}{dt}+\\sum \\dot{m}\\left(h+\\frac{V^2}{2}+gz\\right)"></div>`,
           );
         if (p === 8)
           body.push(

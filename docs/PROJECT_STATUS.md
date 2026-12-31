@@ -26,11 +26,13 @@ mejor q Word»).
   - reparto que se retoma desde la hoja corregida (viudas y huérfanas),
     verificado contra el reparto completo.
 
-  Pendiente: tras un Enter en 276 páginas la medición no se estabiliza
-  antes del tope de 6 pasadas (~1.8 s, en la pausa; defecto anterior):
-  el bloque después de un párrafo partido, filas de tabla con encabezado
-  repetido y ecuaciones quedan distinto de lo predicho (ver ADR-0087).
-  Falta medir en la máquina de 4 GB.
+  Después, la paginación se estabiliza tras un Enter: 3 pasadas en vez
+  de 7 (1.1 s en vez de 1.8 s en la pausa). El clon de un párrafo partido
+  cuenta el ancho de citas, referencias y llamadas de nota; el resto del
+  párrafo en otra hoja ya no forma renglones de más; el relleno de corte
+  de una fila de tabla se suma al de la celda.
+  Pendiente: cada pasada mide el libro entero; falta medir en la máquina
+  de 4 GB.
 - **ADR-0088, edición del alumno y del profesor**: bloque «Solución»
   dentro de un problema (esquema 45), oculto en la edición del alumno (en
   pantalla y al exportar), y un solucionario como documento nuevo.

@@ -176,7 +176,9 @@ test("un título que caería al pie de la hoja pasa a la siguiente con su párra
     await page.keyboard.press("Delete");
     await pasteHtml(page, `${short(n)}<h2>Título al pie</h2><p>${SENTENCE.repeat(6)}</p>`);
     await expect(slot(page).locator(".tiptap > h2")).toHaveCount(1);
-    await page.waitForTimeout(250);
+    // Más que la pausa de escritura (400 ms): con la máquina cargada medir
+    // puede pasar de un cuadro y la paginación espera esa pausa (ADR-0087).
+    await page.waitForTimeout(700);
     const heading = slot(page).locator(".tiptap > h2");
     // El título empieza hoja aunque cabría: la regla lo movió.
     if (await heading.evaluate((h) => h.classList.contains("page-start-break"))) {

@@ -69,29 +69,45 @@ principio, en medio y al final, y repaginar tras Enter. Escribe
     caché) es barata aunque el ciclo entero no lo sea; tomar solo la
     última hacía que la tecla siguiente repaginara al momento (69 páginas:
     a veces 100 ms en vez de 26).
+12. **La paginación se estabiliza tras un Enter** (antes 7 pasadas, tope
+    de 6; ahora 3: la del cambio, una de ajuste y la que confirma). Se
+    comparó, bloque por bloque, el alto natural medido en cada pasada con
+    el de la anterior; tres causas:
+    - el clon de un párrafo partido era de solo texto: no contaba el
+      ancho de «(3.2)», «[1]» o una llamada de nota, y sus renglones no
+      eran los del párrafo. Ahora el clon lleva el contenido con sus
+      marcas, y cada elemento no editable es un hueco de su ancho real
+      (que entra en la firma de la caché);
+    - el resto del párrafo en otra hoja era un `span` en bloque: lo que
+      venía después (la llamada de nota, el `<br>` de ProseMirror)
+      formaba renglones de más. Ahora el hueco es su `::before` en
+      bloque y el `span` sigue en línea;
+    - el relleno de corte de una fila de tabla reemplazaba el relleno
+      propio de la celda (2 px) en lugar de sumarse: la fila medía
+      distinto al empezar hoja y el corte oscilaba entre dos filas.
+    De paso, el margen de arriba de una ecuación de bloque va en su
+    contenedor (dentro, el relleno de corte impedía que se juntara con
+    el del párrafo anterior), y el libro de prueba escribe sus
+    ecuaciones bien (llevaban `\\dot` con dos barras).
 
 ## Resultados (Chromium de Playwright, Linux, contenedor de desarrollo)
 
 | Libro        | Páginas | Tecla al principio (mediana) | Antes              | Abrir  | Antes  |
 | ------------ | ------- | ---------------------------- | ------------------ | ------ | ------ |
-| 1 capítulo   | 23      | 52 ms                        | 9 985 ms           | 0.86 s | 1.08 s |
-| 3 capítulos  | 69      | 28 ms                        | 19 836 ms          | 1.18 s | 1.75 s |
-| 12 capítulos | 276     | 95 ms (p95 116)              | 8 423 ms (en cola) | 3.1 s  | 8.2 s  |
+| 1 capítulo   | 23      | 15 ms                        | 9 985 ms           | 0.85 s | 1.08 s |
+| 3 capítulos  | 70      | 24 ms                        | 19 836 ms          | 1.16 s | 1.75 s |
+| 12 capítulos | 277     | 89 ms (p95 109)              | 8 423 ms (en cola) | 2.7 s  | 8.2 s  |
 
-276 páginas: tecla en medio 101 ms, al final 86 ms; repaginar tras Enter
-~1.8 s (en la pausa; 69 páginas: 0.5 s); montón de JS 35 MB (vacío
-15.6 MB). Las cifras varían ±10 % entre corridas.
+277 páginas: tecla en medio 85 ms, al final 73 ms; repaginar tras Enter
+1.1 s (en la pausa; antes 1.8 s; 70 páginas: 0.6 s); montón de JS 34 MB
+(vacío 15.6 MB). Las cifras varían ±10 % entre corridas. (Con las
+ecuaciones del libro de prueba bien escritas hay una página más.)
 
 ## Pendiente
 
-- Tras un Enter en 276 páginas hay 7 pasadas de medición (~170 ms cada
-  una) y no se estabiliza antes del tope de 6 (defecto anterior a esta
-  ADR). El diagnóstico (alto predicho contra alto medido) apunta a tres
-  sitios: el bloque que sigue a un párrafo partido entre hojas (queda
-  ~230 px arriba o 48 px abajo de lo predicho: el resto del párrafo no
-  reacomoda sus renglones como el clon), filas de tabla con encabezado
-  repetido (±2 px) y algunas ecuaciones. Corregir eso quitaría la mayor
-  parte del costo de repaginar.
+- Repaginar tras un Enter en 277 páginas son 3 pasadas de ~170 ms a
+  ~350 ms: cada una mide el libro entero aunque solo cambie lo que
+  sigue al cursor.
 - ~100 ms por tecla en 276 páginas: decoraciones de la paginación que
   ProseMirror recorre enteras, el conteo de palabras y efectos de Svelte.
 - Medir en la máquina base de 4 GB (estos números son de una máquina de
