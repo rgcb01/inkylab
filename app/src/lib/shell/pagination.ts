@@ -1,4 +1,5 @@
 import { documentChapters } from "./ChapterStartExtension";
+import { isPlainTextEdit } from "./editScope";
 import { m } from "$lib/i18n/index.svelte";
 import { dispatchQuietly } from "./quietDispatch";
 import { isFloatingFigure, pagePlacement, type PagePlacement } from "./figureWrap";
@@ -2304,15 +2305,34 @@ export const Pagination = Extension.create<PaginationOptions>({
               };
             }
             if (!tr.docChanged) return value;
-            // Hasta la próxima medición (un cuadro), cada corte y margen
-            // sigue a su nodo.
+            // Hasta la próxima medición, cada corte y margen sigue a su
+            // nodo. Las decoraciones se TRASLADAN, no se rehacen
+            // (ADR-0087): rehacerlas costaba recorrer el libro entero en
+            // cada tecla, y un conjunto nuevo obligaba a ProseMirror a
+            // compararlo bloque por bloque con el anterior.
+            const map = (pos: number) => tr.mapping.map(pos, 1);
+            // Escribir texto no borra nodos: no hace falta buscar cada uno
+            // (`nodeAt` recorre los bloques del libro).
+            const plain = isPlainTextEdit(tr);
             const breaks = value.breaks
-              .map((b) => ({ ...b, pos: tr.mapping.map(b.pos, 1) }))
-              .filter((b) => newState.doc.nodeAt(b.pos));
+              .map((b) => ({
+                ...b,
+                pos: map(b.pos),
+                ...(b.line
+                  ? {
+                      line: {
+                        ...b.line,
+                        paraPos: map(b.line.paraPos),
+                        paraEnd: tr.mapping.map(b.line.paraEnd, -1),
+                      },
+                    }
+                  : {}),
+              }))
+              .filter((b) => plain || newState.doc.nodeAt(b.pos));
             const insets = value.insets
-              .map((i) => ({ ...i, pos: tr.mapping.map(i.pos, 1) }))
-              .filter((i) => newState.doc.nodeAt(i.pos));
-            return { breaks, insets, decorations: buildDecorations(newState.doc, breaks, insets) };
+              .map((i) => ({ ...i, pos: map(i.pos) }))
+              .filter((i) => plain || newState.doc.nodeAt(i.pos));
+            return { breaks, insets, decorations: value.decorations.map(tr.mapping, tr.doc) };
           },
         },
         props: {

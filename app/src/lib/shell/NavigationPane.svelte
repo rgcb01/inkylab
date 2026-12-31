@@ -80,10 +80,7 @@
 
   // Reordenar secciones (ADR-0075): solo los títulos de primer nivel del
   // documento (no los de dentro de una caja) se arrastran.
-  const movable = (entry: OutlineEntry) => {
-    const editor = activeEditorState.editor;
-    return !!editor && headingIndexAt(editor.state.doc, entry.pos) !== null;
-  };
+  const movable = (entry: OutlineEntry) => entry.topLevel;
   let outlineList = $state<HTMLUListElement>();
   let dragging = $state<number | null>(null);
   /** Dónde caería: antes de la entrada `index` del esquema, o después de

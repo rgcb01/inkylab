@@ -1,4 +1,5 @@
 import { Node, mergeAttributes, type NodeViewRendererProps } from "@tiptap/core";
+import { cachedDecorations } from "./editScope";
 import { DOMParser as PMDOMParser, Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import {
   NodeSelection,
@@ -183,23 +184,19 @@ export const ProblemAnswer = Node.create({
   addProseMirrorPlugins() {
     return [
       uniqueIdPlugin(this.name),
-      new Plugin({
-        key: new PluginKey("problemAnswerLabels"),
-        props: {
-          decorations: (state) =>
-            DecorationSet.create(
-              state.doc,
-              answerInfos(state.doc).map((a) => {
-                const text = footnotePlainText(a.node);
-                return Decoration.node(a.pos, a.pos + a.node.nodeSize, {
-                  role: "note",
-                  "aria-label": m.answers.label(a.number, text || m.answers.empty),
-                  class: text ? "problem-answer-ok" : "problem-answer-empty",
-                });
-              }),
-            ),
-        },
-      }),
+      cachedDecorations("problemAnswerLabels", (state) =>
+        DecorationSet.create(
+          state.doc,
+          answerInfos(state.doc).map((a) => {
+            const text = footnotePlainText(a.node);
+            return Decoration.node(a.pos, a.pos + a.node.nodeSize, {
+              role: "note",
+              "aria-label": m.answers.label(a.number, text || m.answers.empty),
+              class: text ? "problem-answer-ok" : "problem-answer-empty",
+            });
+          }),
+        ),
+      ),
     ];
   },
 });

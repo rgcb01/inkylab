@@ -2756,7 +2756,8 @@ function registerRibbonRefinementCommands() {
       isEnabled: () => !!activeEditorState.editor,
       disabledReason: () => m.common.noDocument,
       execute: () => {
-        activeEditorState.editor
+        const editor = activeEditorState.editor;
+        editor
           ?.chain()
           .focus()
           .command(({ tr }) => {
@@ -2764,6 +2765,11 @@ function registerRibbonRefinementCommands() {
             return true;
           })
           .run();
+        // El foco, ya: `focus()` de Tiptap lo devuelve en el cuadro
+        // siguiente, y el panel de símbolos se cierra antes y lo deja en
+        // el cuerpo de la página (con la máquina cargada, la letra que se
+        // escribía enseguida se perdía).
+        editor?.view.focus();
       },
     });
   }

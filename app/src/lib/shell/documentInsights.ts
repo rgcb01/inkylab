@@ -98,28 +98,69 @@ export function describeSelection(editor: Editor): SelectionContext {
   return { kind: "paragraph" };
 }
 
-export type OutlineEntry = { level: number; text: string; pos: number };
+/** `topLevel`: título de primer nivel del documento (no dentro de una
+    caja), el único que se arrastra para mover su sección (ADR-0075). */
+export type OutlineEntry = { level: number; text: string; pos: number; topLevel: boolean };
+
+type BlockHeading = { level: number; text: string; offset: number };
 
 export function documentOutline(editor: Editor): OutlineEntry[] {
+  // Por bloque de primer nivel, recordado por nodo (ADR-0087): el esquema
+  // se pide en cada transacción y recorrer el libro entero costaba en cada
+  // tecla; al escribir solo cambia el bloque del cursor.
   const entries: OutlineEntry[] = [];
-  editor.state.doc.descendants((node, pos) => {
-    if (node.type.name === "heading") {
-      entries.push({
-        level: Number(node.attrs.level ?? 1),
-        text: node.textContent.trim() || m.nav.emptyHeading,
-        pos,
-      });
-      return false;
+  editor.state.doc.forEach((block, pos) => {
+    let found = blockHeadings.get(block);
+    if (!found) {
+      found = [];
+      const list = found;
+      const add = (node: PMNode, offset: number) =>
+        list.push({ level: Number(node.attrs.level ?? 1), text: node.textContent.trim(), offset });
+      if (block.type.name === "heading") add(block, 0);
+      else
+        block.descendants((node, p) => {
+          if (node.type.name !== "heading") return true;
+          add(node, p + 1);
+          return false;
+        });
+      blockHeadings.set(block, found);
     }
-    return true;
+    for (const h of found)
+      entries.push({
+        level: h.level,
+        text: h.text || m.nav.emptyHeading,
+        pos: pos + h.offset,
+        topLevel: h.offset === 0,
+      });
   });
   return entries;
 }
 
+const blockHeadings = new WeakMap<PMNode, BlockHeading[]>();
+
 /** Palabras del texto corrido (las ecuaciones y cálculos, átomos sin
     texto, no cuentan — igual que en un procesador de texto). */
 export function wordCount(editor: Editor): number {
-  const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " ");
-  const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu);
-  return words ? words.length : 0;
+  const doc = editor.state.doc;
+  const known = docWords.get(doc);
+  if (known !== undefined) return known;
+  // Por bloque de primer nivel, recordado por nodo (ADR-0087): al escribir
+  // solo cambia el bloque del cursor; los demás son los mismos nodos. Los
+  // bloques van separados por espacio, así que ninguna palabra cruza de uno
+  // a otro y la suma es la cuenta de todo el texto.
+  let total = 0;
+  doc.forEach((block) => {
+    let n = blockWords.get(block);
+    if (n === undefined) {
+      const text = block.isLeaf ? "" : block.textBetween(0, block.content.size, " ", " ");
+      n = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu)?.length ?? 0;
+      blockWords.set(block, n);
+    }
+    total += n;
+  });
+  docWords.set(doc, total);
+  return total;
 }
+
+const blockWords = new WeakMap<PMNode, number>();
+const docWords = new WeakMap<PMNode, number>();

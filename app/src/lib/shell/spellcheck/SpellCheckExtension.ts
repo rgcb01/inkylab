@@ -141,11 +141,22 @@ function rescanWords(set: DecorationSet, state: EditorState, words: string[]) {
   eachTextblock(state.doc, 0, state.doc.content.size, (node, pos) => {
     const text = node.textContent;
     if (!words.some((w, i) => text.includes(w) || text.includes(plain[i]))) return;
-    set = set
-      .remove(set.find(pos, pos + node.nodeSize))
-      .add(state.doc, blockDecorations(node, pos, head));
+    const before = set.find(pos, pos + node.nodeSize);
+    const after = blockDecorations(node, pos, head);
+    // Lo más común al escribir: la respuesta es de la palabra a medias del
+    // cursor y no cambia ninguna marca. El mismo conjunto deja saber que no
+    // hace falta una transacción (ADR-0087).
+    if (sameMarks(before, after)) return;
+    set = set.remove(before).add(state.doc, after);
   });
   return set;
+}
+
+function sameMarks(a: Decoration[], b: Decoration[]): boolean {
+  if (a.length !== b.length) return false;
+  const key = (d: Decoration) => `${d.from}:${d.to}:${(d.spec as { word?: string }).word}`;
+  const keys = new Set(a.map(key));
+  return b.every((d) => keys.has(key(d)));
 }
 
 /** Errores marcados ahora, en orden. */
@@ -252,6 +263,12 @@ export const SpellCheck = Extension.create({
               frame = 0;
               const these = words;
               words = new Set();
+              // Nada que marcar distinto: sin transacción (cada una vuelve
+              // a dibujar el editor; en un libro grande, una por tecla).
+              if (these && spellService.enabled) {
+                const set = spellCheckKey.getState(view.state);
+                if (set && rescanWords(set, view.state, [...these]) === set) return;
+              }
               dispatchQuietly(view, (state) =>
                 state.tr.setMeta(spellCheckKey, these ? { words: [...these] } : "refresh"),
               );

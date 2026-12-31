@@ -1,4 +1,5 @@
 import { problemInfos, stars } from "./problems";
+import { cachedDecorations } from "./editScope";
 import { hasPageRefs, idPositions, targetNodeId } from "./pageRefIds";
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import type { BoxKind } from "./textbookBox";
@@ -397,9 +398,9 @@ export const Numbering = Extension.create<{ sectionNumbers: () => boolean }>({
               ? computeNumbering(state.doc, { sections: this.options.sectionNumbers() })
               : value,
         },
-        props: {
-          decorations: (state) => decorations(state, numberingOf(state)),
-        },
+      }),
+      cachedDecorations("numberingLabels", (state) => decorations(state, numberingOf(state)), {
+        invalidate: (tr) => tr.getMeta(numberingKey) === "refresh",
       }),
     ];
   },

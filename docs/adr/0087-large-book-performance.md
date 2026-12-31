@@ -90,16 +90,36 @@ principio, en medio y al final, y repaginar tras Enter. Escribe
     el del párrafo anterior), y el libro de prueba escribe sus
     ecuaciones bien (llevaban `\\dot` con dos barras).
 
+13. **Cada tecla ya no recorre el libro entero.** El perfil mostraba
+    varios trabajos que repetían todo el documento con cada transacción:
+    - la paginación rehacía todas sus decoraciones; ahora las traslada
+      (`DecorationSet.map`) hasta la medición siguiente, y ProseMirror
+      ya no compara un conjunto nuevo bloque por bloque;
+    - numeración, citas y respuestas rehacían las suyas en cada redibujo;
+      ahora se arman al hacer falta y, tras una edición de solo texto
+      dentro de un párrafo (`isPlainTextEdit`), se trasladan
+      (`cachedDecorations`, `editScope.ts`). Escribir en la bibliografía
+      sí las rehace (las citas muestran autor y año);
+    - la revisión de ids repetidos no corre si solo se escribió texto;
+    - el conteo de palabras y el esquema de Navegación se guardan por
+      bloque de primer nivel (los nodos que no cambian son los mismos);
+    - la cinta entera se rehacía porque la lista de capas leía el
+      diagrama activo, que sigue cada transacción; ahora recibe solo el
+      número de capas;
+    - la ortografía despachaba una transacción con cada respuesta del
+      diccionario aunque no cambiara ninguna marca; ahora no.
+
 ## Resultados (Chromium de Playwright, Linux, contenedor de desarrollo)
 
 | Libro        | Páginas | Tecla al principio (mediana) | Antes              | Abrir  | Antes  |
 | ------------ | ------- | ---------------------------- | ------------------ | ------ | ------ |
-| 1 capítulo   | 23      | 15 ms                        | 9 985 ms           | 0.85 s | 1.08 s |
-| 3 capítulos  | 70      | 24 ms                        | 19 836 ms          | 1.16 s | 1.75 s |
-| 12 capítulos | 277     | 89 ms (p95 109)              | 8 423 ms (en cola) | 2.7 s  | 8.2 s  |
+| 1 capítulo   | 23      | 13 ms                        | 9 985 ms           | 0.9 s  | 1.08 s |
+| 3 capítulos  | 70      | 19 ms                        | 19 836 ms          | 1.3 s  | 1.75 s |
+| 12 capítulos | 277     | 53 ms (p95 66)               | 8 423 ms (en cola) | 2.8 s  | 8.2 s  |
 
-277 páginas: tecla en medio 85 ms, al final 73 ms; repaginar tras Enter
-1.1 s (en la pausa; antes 1.8 s; 70 páginas: 0.6 s); montón de JS 34 MB
+277 páginas: tecla en medio 62 ms, al final 46 ms (antes de la
+sección 13: 89, 85 y 73 ms); repaginar tras Enter 0.8–0.9 s (en la
+pausa; antes 1.8 s; 70 páginas: 0.5 s); montón de JS 34 MB
 (vacío 15.6 MB). Las cifras varían ±10 % entre corridas. (Con las
 ecuaciones del libro de prueba bien escritas hay una página más.)
 
@@ -108,7 +128,10 @@ ecuaciones del libro de prueba bien escritas hay una página más.)
 - Repaginar tras un Enter en 277 páginas son 3 pasadas de ~170 ms a
   ~350 ms: cada una mide el libro entero aunque solo cambie lo que
   sigue al cursor.
-- ~100 ms por tecla en 276 páginas: decoraciones de la paginación que
-  ProseMirror recorre enteras, el conteo de palabras y efectos de Svelte.
+- ~55 ms por tecla en 277 páginas. Lo que queda: ProseMirror busca las
+  decoraciones de cada bloque de primer nivel recorriendo la lista
+  entera (`DecorationSet.forChild`, ~1 670 bloques × las decoraciones
+  de nodo), y el estilo y la distribución del navegador sobre un DOM de
+  277 hojas.
 - Medir en la máquina base de 4 GB (estos números son de una máquina de
   desarrollo).

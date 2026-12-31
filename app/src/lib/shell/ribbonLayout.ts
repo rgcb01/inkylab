@@ -10,7 +10,7 @@ import { TEXT_SYMBOLS } from "./textSymbols";
 import { GREEK_LETTERS, MATH_STRUCTURES, OPERATORS } from "./mathTemplates";
 import { GUTTERS, PAGE_NUMBER_PRESETS, type Gutter } from "./headerFooter";
 import { m } from "../i18n/index.svelte";
-import { diagramContext, DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
+import { DIAGRAM_ALIGN_MODES, DIAGRAM_FIGURES } from "./diagramContext.svelte";
 import { LIBRARIES, SHAPE_EXTRA_ITEMS } from "./diagramSymbols";
 import { diagramLibrary } from "./diagramLibrary.svelte";
 import { BUILTIN_STYLES, figureStyles } from "./figureStyles.svelte";
@@ -121,7 +121,10 @@ const notationGroups = (): GroupSpec[] => [
 ];
 
 /** Configuración en el idioma actual: AppShell la recalcula al cambiarlo. */
-export function ribbonTabs(): TabSpec[] {
+/** `diagramLayers`: capas del diagrama activo. Llega como número y no se
+    lee aquí: `diagramContext.active` cambia con cada transacción, y leerlo
+    aquí rehacía la cinta entera en cada tecla (ADR-0087). */
+export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {}): TabSpec[] {
   return [
     {
       id: "home",
@@ -1067,8 +1070,11 @@ export function ribbonTabs(): TabSpec[] {
               icon: "layers",
               commands: [
                 "diagram.layer.new",
-                ...((diagramContext.active?.layers.length ?? 0) > 1
-                  ? diagramContext.active!.layers.map((_, i) => `diagram.layer.to.${i}`).reverse()
+                ...(diagramLayers > 1
+                  ? Array.from(
+                      { length: diagramLayers },
+                      (_, i) => `diagram.layer.to.${i}`,
+                    ).reverse()
                   : []),
                 "diagram.layer.showAll",
                 "diagram.layer.panel",

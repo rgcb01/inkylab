@@ -1,13 +1,7 @@
 import { Node, mergeAttributes } from "@tiptap/core";
+import { cachedDecorations } from "./editScope";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import {
-  NodeSelection,
-  Plugin,
-  PluginKey,
-  TextSelection,
-  type EditorState,
-  type Transaction,
-} from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { m } from "$lib/i18n/index.svelte";
 import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
@@ -298,14 +292,7 @@ export const Bibliography = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [
-      new Plugin({
-        key: new PluginKey("bibliographyNumbers"),
-        props: {
-          decorations: (state) => referenceDecorations(state),
-        },
-      }),
-    ];
+    return [cachedDecorations("bibliographyNumbers", referenceDecorations)];
   },
 });
 

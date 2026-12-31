@@ -54,14 +54,14 @@ páginas.
 
 | Medida | Antes | Después |
 |---|---|---|
-| Tecla al principio, mediana | 8 423 ms | 89 ms |
-| Tecla en medio / al final | 7 825 / 3 045 ms | 85 / 73 ms |
-| Abrir (pegar hasta asentarse) | 8.2 s | 2.7 s |
-| Repaginar tras Enter | — | 1.1 s (3 pasadas, en la pausa de escritura) |
-| Montón de JS con el libro | 34.7 MB | 34.3 MB |
+| Tecla al principio, mediana | 8 423 ms | 53 ms |
+| Tecla en medio / al final | 7 825 / 3 045 ms | 62 / 46 ms |
+| Abrir (pegar hasta asentarse) | 8.2 s | 2.8 s |
+| Repaginar tras Enter | — | 0.8–0.9 s (3 pasadas, en la pausa de escritura) |
+| Montón de JS con el libro | 34.7 MB | 33.6 MB |
 
-Libro de 70 páginas: tecla 24 ms (antes 19.8 s), abrir 1.2 s, Enter 0.6 s.
-Libro de 23 páginas: tecla 15 ms (antes 10 s).
+Libro de 70 páginas: tecla 19 ms (antes 19.8 s), abrir 1.3 s, Enter 0.5 s.
+Libro de 23 páginas: tecla 13 ms (antes 10 s).
 
 No cumple todavía el cuadro de 16.7 ms por tecla en 276 páginas; ver
 pendientes en ADR-0087.

@@ -31,8 +31,19 @@ mejor q Word»).
   cuenta el ancho de citas, referencias y llamadas de nota; el resto del
   párrafo en otra hoja ya no forma renglones de más; el relleno de corte
   de una fila de tabla se suma al de la celda.
-  Pendiente: cada pasada mide el libro entero; falta medir en la máquina
-  de 4 GB.
+  Luego, cada tecla dejó de recorrer el libro entero (traslado de
+  decoraciones de paginación, numeración, citas y respuestas; conteo de
+  palabras y esquema por bloque; la cinta ya no se rehace; la ortografía
+  no despacha si nada cambia): 277 páginas, 89 → 53 ms por tecla.
+  Pendiente: cada pasada de paginación mide el libro entero; ProseMirror
+  recorre las decoraciones por bloque; falta medir en la máquina de 4 GB.
+  Pruebas inestables con la máquina cargada, anteriores a este cambio
+  (fallan igual sin él): `bibtex.spec.ts` «a LaTeX: \cite… en el orden
+  de la hoja» (el Enter parte otra entrada), `chapter-move.spec.ts`
+  «Alt+Mayús+↑/↓… Subir capítulo en la paleta» (el capítulo no sube),
+  y en `references.spec.ts` las de notas y dos columnas con 8 procesos.
+  Corregida de paso: tras elegir un símbolo, el foco vuelve al texto en
+  el momento (con la máquina cargada se perdía la letra siguiente).
 - **ADR-0088, edición del alumno y del profesor**: bloque «Solución»
   dentro de un problema (esquema 45), oculto en la edición del alumno (en
   pantalla y al exportar), y un solucionario como documento nuevo.

@@ -1,3 +1,4 @@
+import { isPlainTextEdit } from "./editScope";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 
 /**
@@ -45,7 +46,9 @@ export function uniqueIdPlugin(nodeName: string) {
   return new Plugin({
     key: new PluginKey(`uniqueIds-${nodeName}`),
     appendTransaction(trs, _old, state) {
-      if (!trs.some((t) => t.docChanged)) return null;
+      // Escribir texto no crea ni copia nodos: nada que revisar (recorrer
+      // el libro entero en cada tecla costaba, ADR-0087).
+      if (trs.every((t) => !t.docChanged || isPlainTextEdit(t))) return null;
       const fix = duplicates(state, nodeName);
       return fix.length ? fixIds(state, fix) : null;
     },

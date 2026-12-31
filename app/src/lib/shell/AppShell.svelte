@@ -109,8 +109,10 @@
     diagram: () => inDiagram,
     freeBody: () => inFreeBody,
   };
+  // Solo el número: cambia rara vez, aunque `active` se lea en cada tecla.
+  const diagramLayers = $derived(diagramContext.active?.layers.length ?? 0);
   const ribbonTabs = $derived(
-    ribbonTabSpecs()
+    ribbonTabSpecs({ diagramLayers })
       .filter((t) => !t.contextLabel || contextualVisible[t.id]?.())
       .map((t) => ({
         id: t.id,
@@ -130,7 +132,10 @@
   // commandAdapters.ts), sin rehacer la cinta en cada tecla.
   const groupsByTab = $derived(
     Object.fromEntries(
-      ribbonTabSpecs().map((t) => [t.id, buildRibbonGroups(t, (id) => commandRegistry.get(id))]),
+      ribbonTabSpecs({ diagramLayers }).map((t) => [
+        t.id,
+        buildRibbonGroups(t, (id) => commandRegistry.get(id)),
+      ]),
     ) as Record<string, RibbonGroupDef[]>,
   );
 
