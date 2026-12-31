@@ -56,6 +56,19 @@ principio, en medio y al final, y repaginar tras Enter. Escribe
 8. **Umbral de un cuadro**: se repagina en la pausa cuando medir tarda más
    de 16 ms (antes 40 ms; con la medición más rápida, un libro de 69
    páginas quedaba justo abajo y repaginaba con cada tecla).
+9. **Reparto que se retoma**: corregir viudas y huérfanas repetía el
+   reparto entero hasta 50 veces. Ahora el estado se guarda al empezar
+   cada hoja y cada corrección retoma desde la hoja donde cae (lo anterior
+   no cambia). Se verificó contra el reparto completo en cada llamada
+   (502 repartos del libro de prueba y las suites de paginación: cero
+   diferencias) antes de quitar la comparación.
+10. **Una firma por párrafo y pasada**: la caché y la medición usaban cada
+    una su `getComputedStyle`; los nodos de texto solo se recorren si
+    hace falta convertir un renglón nuevo a posición.
+11. **Costo recordado que baja de a poco**: la pasada de control (todo en
+    caché) es barata aunque el ciclo entero no lo sea; tomar solo la
+    última hacía que la tecla siguiente repaginara al momento (69 páginas:
+    a veces 100 ms en vez de 26).
 
 ## Resultados (Chromium de Playwright, Linux, contenedor de desarrollo)
 
@@ -65,15 +78,20 @@ principio, en medio y al final, y repaginar tras Enter. Escribe
 | 3 capítulos  | 69      | 28 ms                        | 19 836 ms          | 1.18 s | 1.75 s |
 | 12 capítulos | 276     | 95 ms (p95 116)              | 8 423 ms (en cola) | 3.1 s  | 8.2 s  |
 
-276 páginas: tecla en medio 93 ms, al final 77 ms; repaginar tras Enter
-~1.9 s (en la pausa); montón de JS 35 MB (vacío 15.6 MB).
+276 páginas: tecla en medio 101 ms, al final 86 ms; repaginar tras Enter
+~1.8 s (en la pausa; 69 páginas: 0.5 s); montón de JS 35 MB (vacío
+15.6 MB). Las cifras varían ±10 % entre corridas.
 
 ## Pendiente
 
-- `computePageLayout` repite el reparto hasta 50 veces (una por viuda o
-  huérfana corregida): ~50 pasadas sobre 9 000 renglones. Hacerlo
-  reanudable desde la corrección quitaría la mayor parte del costo de
-  repaginar.
+- Tras un Enter en 276 páginas hay 7 pasadas de medición (~170 ms cada
+  una) y no se estabiliza antes del tope de 6 (defecto anterior a esta
+  ADR). El diagnóstico (alto predicho contra alto medido) apunta a tres
+  sitios: el bloque que sigue a un párrafo partido entre hojas (queda
+  ~230 px arriba o 48 px abajo de lo predicho: el resto del párrafo no
+  reacomoda sus renglones como el clon), filas de tabla con encabezado
+  repetido (±2 px) y algunas ecuaciones. Corregir eso quitaría la mayor
+  parte del costo de repaginar.
 - ~100 ms por tecla en 276 páginas: decoraciones de la paginación que
   ProseMirror recorre enteras, el conteo de palabras y efectos de Svelte.
 - Medir en la máquina base de 4 GB (estos números son de una máquina de

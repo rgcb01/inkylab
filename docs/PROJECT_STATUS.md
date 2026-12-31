@@ -22,11 +22,15 @@ mejor q Word»).
   - el contenido HTML solo al guardar (`currentContent`);
   - altos de notas al pie entre pasadas;
   - ortografía incremental;
-  - medir en lote al abrir, con un solo `Range`.
+  - medir en lote al abrir, con un solo `Range`;
+  - reparto que se retoma desde la hoja corregida (viudas y huérfanas),
+    verificado contra el reparto completo.
 
-  Pendiente: el reparto de viudas repite hasta 50 pasadas (tras un Enter
-  repaginar tarda ~1.9 s, en la pausa) y falta medir en la máquina de
-  4 GB.
+  Pendiente: tras un Enter en 276 páginas la medición no se estabiliza
+  antes del tope de 6 pasadas (~1.8 s, en la pausa; defecto anterior):
+  el bloque después de un párrafo partido, filas de tabla con encabezado
+  repetido y ecuaciones quedan distinto de lo predicho (ver ADR-0087).
+  Falta medir en la máquina de 4 GB.
 - **ADR-0088, edición del alumno y del profesor**: bloque «Solución»
   dentro de un problema (esquema 45), oculto en la edición del alumno (en
   pantalla y al exportar), y un solucionario como documento nuevo.
