@@ -37,13 +37,18 @@ mejor q Word»).
   no despacha si nada cambia): 277 páginas, 89 → 53 ms por tecla.
   Pendiente: cada pasada de paginación mide el libro entero; ProseMirror
   recorre las decoraciones por bloque; falta medir en la máquina de 4 GB.
-  Pruebas inestables con la máquina cargada, anteriores a este cambio
-  (fallan igual sin él): `bibtex.spec.ts` «a LaTeX: \cite… en el orden
-  de la hoja» (el Enter parte otra entrada), `chapter-move.spec.ts`
-  «Alt+Mayús+↑/↓… Subir capítulo en la paleta» (el capítulo no sube),
-  y en `references.spec.ts` las de notas y dos columnas con 8 procesos.
   Corregida de paso: tras elegir un símbolo, el foco vuelve al texto en
   el momento (con la máquina cargada se perdía la letra siguiente).
+- **Paleta de comandos: Enter ejecuta lo que se ve** (2026-12-31). Con el
+  puntero quieto sobre la lista, la fila que pasaba debajo al redibujar
+  quedaba activa; al filtrar desaparecía y Enter no hacía nada (por eso
+  fallaba «Subir capítulo en la paleta»). Ahora cada letra activa la
+  primera coincidencia y solo mover el puntero cambia la fila. Prueba en
+  `app-shell.spec.ts`, que falla sin el arreglo. La de BibTeX («el Enter
+  parte otra entrada») era la prueba: tecleaba antes del `selectionchange`
+  del clic; ahora espera a que la selección del editor sea la de la
+  página. Siguen inestables con 8 procesos, igual que antes: en
+  `references.spec.ts`, notas que reservan su alto y dos columnas.
 - **ADR-0088, edición del alumno y del profesor**: bloque «Solución»
   dentro de un problema (esquema 45), oculto en la edición del alumno (en
   pantalla y al exportar), y un solucionario como documento nuevo.

@@ -20,6 +20,14 @@
     commands.filter((c) => c.label.toLowerCase().includes(query.toLowerCase())),
   );
 
+  // Cada letra deja la primera coincidencia activa. Antes, si el puntero
+  // estaba quieto sobre la lista, el `mouseenter` de la fila que pasaba
+  // debajo al redibujar dejaba activa una fila que el filtro luego quitaba,
+  // y Enter no hacía nada.
+  function onInput() {
+    activeIndex = 0;
+  }
+
   function close() {
     open = false;
     query = "";
@@ -27,7 +35,7 @@
   }
 
   function runActive() {
-    const cmd = filtered[activeIndex];
+    const cmd = filtered[Math.min(activeIndex, filtered.length - 1)];
     if (cmd) {
       cmd.run();
       close();
@@ -68,10 +76,13 @@
           placeholder={m.palette.placeholder}
           bind:value={query}
           onkeydown={onKeydown}
+          oninput={onInput}
           role="combobox"
           aria-expanded="true"
           aria-controls="palette-listbox"
-          aria-activedescendant={filtered[activeIndex] ? `palette-opt-${activeIndex}` : undefined}
+          aria-activedescendant={filtered.length
+            ? `palette-opt-${Math.min(activeIndex, filtered.length - 1)}`
+            : undefined}
         />
       </div>
       <ul id="palette-listbox" class="palette-list" role="listbox">
@@ -81,10 +92,10 @@
           <li
             id="palette-opt-{index}"
             role="option"
-            aria-selected={index === activeIndex}
+            aria-selected={index === Math.min(activeIndex, filtered.length - 1)}
             class="palette-item"
-            class:active={index === activeIndex}
-            onmouseenter={() => (activeIndex = index)}
+            class:active={index === Math.min(activeIndex, filtered.length - 1)}
+            onmousemove={() => (activeIndex = index)}
             onclick={runActive}
           >
             {command.label}

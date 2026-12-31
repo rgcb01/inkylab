@@ -111,6 +111,24 @@ test.describe("Shell de la aplicación", () => {
     await expect(page.getByRole("button", { name: "Sin título 1", exact: true })).toBeVisible();
   });
 
+  test("con el puntero quieto sobre la lista, Enter ejecuta la coincidencia que queda", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForShell(page);
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Paleta de comandos" });
+    // El puntero se queda sobre una fila de abajo; al filtrar, esa fila
+    // desaparece. Antes la fila activa seguía siendo esa y Enter no hacía
+    // nada.
+    const box = (await dialog.getByRole("option").nth(5).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.keyboard.type("Nuevo documento");
+    await expect(dialog.getByRole("option")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Sin título 1", exact: true })).toBeVisible();
+  });
+
   test("panel de navegación: el árbol de documentos abiertos permite cambiar el documento activo", async ({
     page,
   }) => {

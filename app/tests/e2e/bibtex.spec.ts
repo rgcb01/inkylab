@@ -113,6 +113,24 @@ async function citeSecond(page: Page) {
   await dialog.getByRole("button", { name: "Insertar", exact: true }).click();
 }
 
+/** Espera a que la selección del editor sea la que muestra la página. */
+async function pmSelectionSettled(page: Page) {
+  await expect
+    .poll(() =>
+      editor(page).evaluate((el) => {
+        type View = {
+          state: { selection: { head: number } };
+          posAtDOM(node: Node, offset: number): number;
+        };
+        const view = (el as unknown as { editor: { view: View } }).editor.view;
+        const sel = window.getSelection();
+        if (!sel?.focusNode) return false;
+        return view.posAtDOM(sel.focusNode, sel.focusOffset) === view.state.selection.head;
+      }),
+    )
+    .toBe(true);
+}
+
 test("a LaTeX: \\cite con la clave del .bib, references.bib y BibTeX en el orden de la hoja", async ({
   page,
 }) => {
@@ -165,6 +183,10 @@ test("a LaTeX: \\cite con la clave del .bib, references.bib y BibTeX en el orden
   await page.getByLabel("Estilo de citas").selectOption({ label: "Numérico [1]" });
   await editor(page).locator(".bib-entry").last().click();
   await page.keyboard.press("End");
+  // El cursor que mueven el clic y Fin le llega al editor con el evento
+  // selectionchange, después de la tecla: con la máquina cargada, el Enter
+  // (que lee el estado, no el DOM) todavía lo veía en la primera entrada.
+  await pmSelectionSettled(page);
   await page.keyboard.press("Enter");
   await page.keyboard.type("Apuntes del curso de termodinámica.");
   await expect(editor(page).locator(".bib-entry")).toHaveCount(4);

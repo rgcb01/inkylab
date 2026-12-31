@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Corregido: en la paleta de comandos (Ctrl+K), con el puntero quieto sobre la lista, Enter a veces no hacía nada después de filtrar.
 - Escribir en un libro grande es más ágil: en 277 páginas, de ~89 a ~53 ms por tecla. Ya no se recalculan con cada tecla la numeración, las citas, las respuestas, el conteo de palabras, el esquema ni la cinta.
 - Corregido: tras un Enter en un libro grande la paginación tardaba en asentarse (7 pasadas, ahora 3; 276 páginas: 1.8 s → 1.1 s). Un párrafo partido entre hojas con citas, referencias a ecuaciones o llamadas de nota ya se mide con ellas; el resto del párrafo en la hoja siguiente no deja renglones de más; una fila de tabla que empieza hoja conserva su relleno.
 - Rendimiento con un libro grande (ADR-0087): banco nuevo (`tests/perf`). En un libro de 276 páginas, escribir al principio pasó de 8.4 s a ~95 ms por tecla y abrir de 8.2 s a 3.1 s: la paginación guarda los renglones de cada párrafo, repagina en la pausa de escritura, el libro ya no se serializa con cada tecla la ortografía revisa solo lo nuevo y al abrir los párrafos se miden en lote. Corregir viudas y huérfanas retoma el reparto desde la hoja que cambia en vez de repetirlo entero.
