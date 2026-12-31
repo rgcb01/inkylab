@@ -39,6 +39,34 @@ mejor q Word»).
   recorre las decoraciones por bloque; falta medir en la máquina de 4 GB.
   Corregida de paso: tras elegir un símbolo, el foco vuelve al texto en
   el momento (con la máquina cargada se perdía la letra siguiente).
+- **ADR-0091, comparar también ecuaciones, figuras y código**
+  (2026-12-31, esquema 46): al comparar, la ecuación en bloque, la
+  imagen (con su pie), el diagrama, el circuito, el cuerpo libre, la
+  gráfica, el cálculo y el código llevan un cambio de bloque (agregado,
+  quitado o cambiado, con el de antes guardado). Filete y rótulo en la
+  hoja; Revisar los lista, Cambio siguiente los selecciona y Aceptar o
+  Rechazar los resuelven (rechazar devuelve el de antes). Al exportar
+  cuentan como aceptados. Pruebas en `compare.spec.ts` (4 nuevas) y
+  `project.spec.ts` («esquema 46»).
+- **Portada del ePub** (ADR-0086, 2026-12-31): imagen de 1600×2400
+  hecha de la portada del documento (título, subtítulo, autor, pie y su
+  imagen), en la tipografía del libro; `portada.xhtml` al inicio, con
+  `cover-image` y puntos de referencia. EPUBCheck 5.1.0: 0 errores, 0
+  advertencias (el punto «índice» a `nav.xhtml` daba error RSC-011 y
+  ahora es «inicio» del texto).
+- **Suite completa** (2026-12-31, antes de la portada y ADR-0091): 953
+  pasaron; fallaron las 6 capturas de `gallery.spec.ts` (sin capturas
+  de Linux guardadas, como siempre), `section-move` y un Word con
+  LibreOffice, que pasan al repetirlos. Después, las afectadas (90 + 15
+  pruebas) pasan.
+- **ADR-0087 §14, cada pasada de paginación lineal** (2026-12-31):
+  `blockLookup` en vez de `nodeAt`/`nodeDOM` por bloque, y viudas y
+  huérfanas corregidas en el momento (retoma desde su hoja). Mismos
+  cortes que antes con el mismo tope (comparados en 277 páginas); el
+  tope sube. 277 páginas: tecla 33/36/28 ms, abrir 2.2 s, Enter 0.6 s
+  (0.4 s son la pausa de escritura). `figure-place.spec.ts` espera
+  también la posición final de la figura (la hoja no cambiaba y la
+  prueba leía antes de que la paginación la moviera).
 - **Paleta de comandos: Enter ejecuta lo que se ve** (2026-12-31). Con el
   puntero quieto sobre la lista, la fila que pasaba debajo al redibujar
   quedaba activa; al filtrar desaparecía y Enter no hacía nada (por eso
@@ -84,8 +112,8 @@ Verificado:
   compilado con BibTeX en español;
 - `svelte-check` sin errores.
 
-Pendiente: portada del ePub; marcar ecuaciones y figuras cambiadas al
-comparar.
+Pendiente: nada de esta porción (portada del ePub y comparar
+ecuaciones y figuras, hechos el 2026-12-31).
 
 **Porción anterior (2026-12-30): bibliografía LaTeX en español, igualar
 tamaño al redimensionar, exportar a HTML y comparar dos versiones

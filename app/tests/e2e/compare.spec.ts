@@ -106,7 +106,61 @@ test("comparar con la misma versión lo dice; con cambios pendientes, pide resol
   await expect(page.getByText(/Antes de comparar, acepta o rechaza/)).toBeVisible();
 });
 
-test("una ecuación en bloque que cambió se toma de la otra versión y se avisa", async ({
+test("ecuación cambiada, imagen agregada y código quitado: marcados como cambios de bloque", async ({
+  page,
+}) => {
+  // ADR-0091: lo que no es texto se marca entero y se acepta o rechaza.
+  await page.goto("/");
+  await newDocument(page);
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGM0SNnCQApgIkn1qIYRpAEADFUBYJjaxWAAAAAASUVORK5CYII=";
+  const eq = (latex: string) =>
+    `<div data-math-block data-math-id="e1" data-latex="${latex}"></div>`;
+  const code = "<pre><code>T = 25</code></pre>";
+  const img = `<figure data-ink-figure><img data-ink-image src="${png}" alt="Pistón"><figcaption>Pistón</figcaption></figure>`;
+  await paste(page, `<p>Antes.</p>${eq("E=mc^2")}<p>Medio.</p>${code}<p>Después.</p>`);
+  await compareWith(page, "Otra", `<p>Antes.</p>${eq("E=mc^3")}<p>Medio.</p>${img}<p>Después.</p>`);
+  await expect(page.getByText("Comparado con «Otra»: 3 cambios marcados.")).toBeVisible();
+  const mark = (kind: string) => editor(page).locator(`.block-change-${kind}`);
+  await expect(mark("replace")).toHaveAttribute("data-block-change-label", "Cambió");
+  await expect(mark("insertion").locator("img")).toBeVisible();
+  await expect(mark("deletion")).toContainText("T = 25");
+  const field = () =>
+    editor(page).evaluate(
+      (el) => (el.querySelector(".math-block-field") as HTMLElement & { value: string })?.value,
+    );
+  await expect.poll(field).toBe("E=mc^3");
+
+  // Final: sin lo quitado. Original: sin lo agregado.
+  const show = async (name: string) => {
+    await page.getByRole("tab", { name: "Revisar", exact: true }).click();
+    await page.getByRole("tabpanel").getByRole("button", { name: "Mostrar", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+  };
+  await show("Final");
+  await expect(mark("deletion")).toBeHidden();
+  await show("Original");
+  await expect(mark("insertion")).toBeHidden();
+  await expect(mark("deletion")).toBeVisible();
+  await show("Con marcas");
+
+  // Rechazar todos: vuelve la versión de antes, entera.
+  await review(page, "Rechazar todos");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
+  await expect.poll(field).toBe("E=mc^2");
+  await expect(editor(page).locator("img")).toHaveCount(0);
+  await expect(editor(page).locator("pre")).toContainText("T = 25");
+  // Un paso de deshacer; aceptar todos da la otra versión.
+  await page.keyboard.press("Control+z");
+  await expect(editor(page).locator(".block-change")).toHaveCount(3);
+  await review(page, "Aceptar todos");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
+  await expect.poll(field).toBe("E=mc^3");
+  await expect(editor(page).locator("img")).toHaveCount(1);
+  await expect(editor(page).locator("pre")).toHaveCount(0);
+});
+
+test("uno por uno: Cambio siguiente selecciona el bloque y Aceptar lo resuelve", async ({
   page,
 }) => {
   await page.goto("/");
@@ -115,14 +169,38 @@ test("una ecuación en bloque que cambió se toma de la otra versión y se avisa
     `<p>Antes.</p><div data-math-block data-math-id="e1" data-latex="${latex}"></div><p>Después.</p>`;
   await paste(page, eq("E=mc^2"));
   await compareWith(page, "Otra", eq("E=mc^3"));
-  await expect(
-    page.getByText(/1 ecuación, figura o tabla cambió y se tomó de la otra versión sin marca/),
-  ).toBeVisible();
+  await expect(editor(page).locator(".block-change-replace")).toHaveCount(1);
+  await editor(page).locator("p").first().click();
+  await review(page, "Cambio siguiente");
+  await expect(editor(page).locator(".block-change-replace")).toHaveClass(
+    /ProseMirror-selectednode/,
+  );
+  await review(page, "Rechazar");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
   await expect
     .poll(() =>
       editor(page).evaluate(
         (el) => (el.querySelector(".math-block-field") as HTMLElement & { value: string })?.value,
       ),
     )
-    .toBe("E=mc^3");
+    .toBe("E=mc^2");
+});
+
+test("un pie de figura que cambió marca la figura y rechazar devuelve el pie de antes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAF0lEQVR4nGM0SNnCQApgIkn1qIYRpAEADFUBYJjaxWAAAAAASUVORK5CYII=";
+  const fig = (caption: string) =>
+    `<p>Antes.</p><figure data-ink-figure><img data-ink-image src="${png}" alt="Pistón"><figcaption>${caption}</figcaption></figure><p>Después.</p>`;
+  await paste(page, fig("Pistón"));
+  await compareWith(page, "Otra", fig("Pistón y cilindro"));
+  await expect(page.getByText("Comparado con «Otra»: 1 cambio marcado.")).toBeVisible();
+  const figure = editor(page).locator(".block-change-replace");
+  await expect(figure).toContainText("Pistón y cilindro");
+  await review(page, "Rechazar todos");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
+  await expect(editor(page).locator("figcaption")).toHaveText(/Pistón$/);
 });

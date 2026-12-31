@@ -1,3 +1,4 @@
+import { blockChangeOf } from "../blockChanges";
 import { edition } from "../edition.svelte";
 import { TextWatermark } from "docx/watermarks";
 import { validWatermark } from "../workspaceState.svelte";
@@ -729,6 +730,8 @@ const PROBLEM_INDENT_TW = 964;
 
 /** Un bloque con las notas al margen de su texto delante (ADR-0044). */
 async function block(node: PMNode, pos: number, ctx: Ctx, opts: BlockOpts = {}): Promise<Block[]> {
+  // Cambio de bloque (ADR-0091), como aceptado: lo quitado no sale.
+  if (blockChangeOf(node)?.kind === "deletion") return [];
   const out = await blockBody(node, pos, ctx, opts);
   return ctx.marginNotes.length ? [...ctx.marginNotes.splice(0), ...out] : out;
 }

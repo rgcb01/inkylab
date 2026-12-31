@@ -26,7 +26,19 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 45, ADR-0088)
+### Esquema actual (versión 46, ADR-0091)
+
+- Cambio de bloque: `data-block-change` en la ecuación en bloque, la
+  imagen (`figure`), el diagrama, el circuito, el cuerpo libre, la
+  gráfica, el cálculo y el bloque de código (`pre`). Es JSON:
+  `{"kind":"insertion|deletion|replace","id","author","date","before"}`;
+  `before` (solo en `replace`) es el bloque de antes en el JSON de
+  ProseMirror, para rechazar el cambio. Lo pone Comparar (ADR-0085);
+  Revisar lo acepta o rechaza. Un JSON ilegible se lee como sin cambio.
+  Una versión anterior perdería la marca al guardar (avisa
+  `newerSchema`).
+
+### Esquema 45 (ADR-0088)
 
 - Solución de un problema: `div[data-problem-solution]` con
   `data-solution-id`, al final del `li` de una caja de Problemas. Su
@@ -34,8 +46,7 @@ exporta la biblioteca todavía. No cambia el esquema del documento.
 
 La edición (alumno o profesor) no va en el archivo: es un ajuste de la
 vista de este equipo. Una versión anterior perdería la solución al
-guardar (avisa `newerSchema`). Probado en `project.spec.ts` («esquema
-45»).
+guardar (avisa `newerSchema`).
 
 ### Esquema 44 (ADR-0080 y ADR-0081)
 

@@ -73,6 +73,7 @@
   import { SpellCheck } from "./spellcheck/SpellCheckExtension";
   import { Comment } from "./comments";
   import { Deletion, FormatChange, Insertion, TrackChanges } from "./trackChanges";
+  import { BlockChanges } from "./blockChanges";
   import { getCommentAuthor } from "./commentAuthor";
   import { Pagination, requestRelayout } from "./pagination";
   import { PAGE_GAP_PX, PX_PER_MM } from "./pageFormat";
@@ -175,6 +176,7 @@
         Insertion,
         Deletion,
         FormatChange,
+        BlockChanges,
         TrackChanges.configure({
           author: () => getCommentAuthor() || m.comments.defaultAuthor,
         }),

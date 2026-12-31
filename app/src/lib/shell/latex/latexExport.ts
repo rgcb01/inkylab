@@ -1,3 +1,4 @@
+import { blockChangeOf } from "../blockChanges";
 import { edition } from "../edition.svelte";
 import { validWatermark } from "../workspaceState.svelte";
 import { dropCapLetter, validDropCap } from "../dropCap";
@@ -755,6 +756,8 @@ async function children(node: PMNode, pos: number, ctx: Ctx, sep = "\n\n"): Prom
 }
 
 async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
+  // Cambio de bloque (ADR-0091), como aceptado: lo quitado no sale.
+  if (blockChangeOf(node)?.kind === "deletion") return "";
   const type = node.type.name;
   switch (type) {
     case "paragraph": {

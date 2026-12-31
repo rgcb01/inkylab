@@ -4,6 +4,9 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Comparar versiones también marca ecuaciones, figuras (y su pie), diagramas y código (ADR-0091, esquema 46): agregado, quitado o cambiado, con filete y rótulo; se recorren, aceptan y rechazan en Revisar como el texto, y rechazar devuelve el de antes.
+- Exportar a ePub lleva portada: la de la portada del documento, como imagen, con la tipografía del libro.
+- Repaginar es más rápido en un libro grande: en 277 páginas, Enter se asienta en 0.6 s (antes 0.9), abrir tarda 2.2 s (antes 2.8) y cada tecla ~33 ms (antes ~53). Viudas y huérfanas se corrigen en todo el libro (antes, después de 50 quedaban sin corregir).
 - Corregido: en la paleta de comandos (Ctrl+K), con el puntero quieto sobre la lista, Enter a veces no hacía nada después de filtrar.
 - Escribir en un libro grande es más ágil: en 277 páginas, de ~89 a ~53 ms por tecla. Ya no se recalculan con cada tecla la numeración, las citas, las respuestas, el conteo de palabras, el esquema ni la cinta.
 - Corregido: tras un Enter en un libro grande la paginación tardaba en asentarse (7 pasadas, ahora 3; 276 páginas: 1.8 s → 1.1 s). Un párrafo partido entre hojas con citas, referencias a ecuaciones o llamadas de nota ya se mide con ellas; el resto del párrafo en la hoja siguiente no deja renglones de más; una fila de tabla que empieza hoja conserva su relleno.

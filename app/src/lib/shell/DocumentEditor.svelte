@@ -2017,6 +2017,45 @@
   .editor-slot :global(.tiptap.changes-original .change-fmt) {
     border-bottom: none;
   }
+  /* Cambio de bloque (ADR-0091): un filete al costado, del color del
+     cambio, y un rótulo arriba («Agregado», «Quitado», «Cambió»); sin
+     atenuar, que el rótulo perdería contraste. Se imprime igual. Final y Original
+     esconden lo que no va en esa versión (de lo cambiado solo se tiene el
+     bloque nuevo: queda, sin marca). */
+  .editor-slot :global(.tiptap .block-change) {
+    position: relative;
+    box-shadow: -6px 0 0 -3px var(--block-change-fg);
+  }
+  .editor-slot :global(.tiptap .block-change::before) {
+    content: attr(data-block-change-label);
+    position: absolute;
+    top: -1.1em;
+    left: 0;
+    font: 600 0.7rem/1 var(--font-family-ui);
+    color: var(--block-change-fg);
+    pointer-events: none;
+  }
+  .editor-slot :global(.tiptap .block-change-insertion) {
+    --block-change-fg: var(--change-ins-fg);
+  }
+  .editor-slot :global(.tiptap .block-change-deletion) {
+    --block-change-fg: var(--change-del-fg);
+  }
+  .editor-slot :global(.tiptap .block-change-replace) {
+    --block-change-fg: var(--change-fmt-fg);
+  }
+  .editor-slot :global(.tiptap.changes-final .block-change-deletion),
+  .editor-slot :global(.tiptap.changes-original .block-change-insertion) {
+    display: none;
+  }
+  .editor-slot :global(.tiptap.changes-final .block-change),
+  .editor-slot :global(.tiptap.changes-original .block-change) {
+    box-shadow: none;
+  }
+  .editor-slot :global(.tiptap.changes-final .block-change::before),
+  .editor-slot :global(.tiptap.changes-original .block-change::before) {
+    content: none;
+  }
   /* Palabra que el diccionario no conoce (ADR-0025): ondulada roja, como
      en cualquier procesador de textos; de pantalla, no del libro. */
   .editor-slot :global(.tiptap .spell-error) {

@@ -1,6 +1,7 @@
 import { Extension, Mark, mergeAttributes } from "@tiptap/core";
 import { Fragment, Slice, type Mark as PMMark, type Node as PMNode } from "@tiptap/pm/model";
 import {
+  NodeSelection,
   Plugin,
   PluginKey,
   TextSelection,
@@ -11,6 +12,7 @@ import { AddMarkStep, Mapping, RemoveMarkStep, ReplaceStep } from "@tiptap/pm/tr
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import type { EditorView } from "@tiptap/pm/view";
 import { newId } from "./uniqueIds";
+import { blockChangeOf, blockLabel, withBlockChange } from "./blockChanges";
 import { m } from "../i18n/index.svelte";
 
 /**
@@ -31,7 +33,8 @@ import { m } from "../i18n/index.svelte";
  * bloque): esos se hacen sin marca.
  */
 
-export type ChangeKind = "insertion" | "deletion" | "format";
+/** `replace`: un bloque que cambió (ADR-0091). */
+export type ChangeKind = "insertion" | "deletion" | "format" | "replace";
 
 /** Cómo se ven los cambios: con marcas, como quedaría (final) o como
     estaba (original). Solo cambia la vista, no el documento. */
@@ -480,6 +483,24 @@ function neighbourAttrs(
 export function listChanges(doc: PMNode): ChangeInfo[] {
   const byId = new Map<string, ChangeInfo>();
   doc.descendants((node, pos) => {
+    // Cambio de bloque (ADR-0091): el bloque entero.
+    const block = blockChangeOf(node);
+    if (block) {
+      const key = `${block.kind}:${block.id}`;
+      const found = byId.get(key);
+      if (found) found.to = Math.max(found.to, pos + node.nodeSize);
+      else
+        byId.set(key, {
+          id: block.id,
+          kind: block.kind,
+          author: block.author,
+          date: block.date,
+          from: pos,
+          to: pos + node.nodeSize,
+          text: blockLabel(node),
+        });
+      return false;
+    }
     if (!node.isInline) return true;
     for (const mk of node.marks) {
       const kind = kindOf(mk);
@@ -515,7 +536,10 @@ export function changeAt(state: EditorState): ChangeInfo | null {
   // Atajo (en cada tecla): sin una marca de cambio junto al cursor no hace
   // falta recorrer el documento.
   const near = [...($from.nodeAfter?.marks ?? []), ...($from.nodeBefore?.marks ?? [])];
-  if (empty && !near.some(isChangeMark)) return null;
+  const inBlock =
+    blockChangeOf($from.nodeAfter) ||
+    Array.from({ length: $from.depth + 1 }, (_, d) => $from.node(d)).some(blockChangeOf);
+  if (empty && !inBlock && !near.some(isChangeMark)) return null;
   const all = listChanges(state.doc);
   return (
     all.find((c) => (from === to ? c.from <= from && from <= c.to : c.from < to && from < c.to)) ??
@@ -534,9 +558,17 @@ export function neighbourChange(state: EditorState, dir: 1 | -1): ChangeInfo | n
 
 /** Lleva el cursor al cambio (lo selecciona). */
 export function selectChange(view: EditorView, c: Pick<ChangeInfo, "from" | "to">) {
-  view.dispatch(
-    view.state.tr.setSelection(TextSelection.create(view.state.doc, c.from, c.to)).scrollIntoView(),
-  );
+  const { doc } = view.state;
+  // Un cambio de bloque (ADR-0091): el bloque seleccionado (el código, su
+  // texto).
+  const node = doc.nodeAt(c.from);
+  const block = node && blockChangeOf(node) && c.from + node.nodeSize === c.to ? node : null;
+  const sel = !block
+    ? TextSelection.create(doc, c.from, c.to)
+    : block.isTextblock
+      ? TextSelection.create(doc, c.from + 1, c.to - 1)
+      : NodeSelection.create(doc, c.from);
+  view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
 }
 
 /**
@@ -555,7 +587,26 @@ export function resolveChanges(
   const unmark: { from: number; to: number; mark: PMMark }[] = [];
   const restore: { from: number; to: number; before: string; mark: PMMark }[] = [];
   const ids = new Set<string>();
+  // Cambios de bloque (ADR-0091): quitar la marca, quitar el bloque o
+  // volver al de antes.
+  const blocks: { pos: number; node: PMNode; op: "unmark" | "remove" | "restore" }[] = [];
   state.doc.descendants((node, pos) => {
+    const block = blockChangeOf(node);
+    if (block) {
+      const key = `${block.kind}:${block.id}`;
+      if (wanted && !wanted.has(key)) return false;
+      ids.add(key);
+      const op =
+        block.kind === "replace"
+          ? accept
+            ? "unmark"
+            : "restore"
+          : (block.kind === "insertion") === accept
+            ? "unmark"
+            : "remove";
+      blocks.push({ pos, node, op });
+      return false;
+    }
     if (!node.isInline) return true;
     for (const mk of node.marks) {
       const kind = kindOf(mk);
@@ -592,6 +643,24 @@ export function resolveChanges(
   for (const r of joinAcrossBlocks(state.doc, removeText).sort((a, b) => b.from - a.from)) {
     const whole = wholeBlocks(state.doc, r.from, r.to);
     tr.delete(whole?.from ?? r.from, whole?.to ?? r.to);
+  }
+  for (const b of blocks.reverse()) {
+    const at = tr.mapping.mapResult(b.pos, 1);
+    if (at.deleted) continue;
+    const end = at.pos + b.node.nodeSize;
+    if (b.op === "unmark")
+      tr.setNodeMarkup(at.pos, undefined, { ...b.node.attrs, blockChange: null });
+    else if (b.op === "remove") tr.delete(at.pos, end);
+    else {
+      let before: PMNode | null;
+      try {
+        before = state.schema.nodeFromJSON(blockChangeOf(b.node)!.before);
+        before.check();
+      } catch {
+        before = null; // Ilegible: se queda el de ahora, sin marca.
+      }
+      tr.replaceWith(at.pos, end, before ?? withBlockChange(b.node, null));
+    }
   }
   view.dispatch(tr.scrollIntoView());
   return ids.size;

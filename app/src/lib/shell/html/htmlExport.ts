@@ -1,3 +1,4 @@
+import { BLOCK_CHANGE_TYPES, blockChangeOf } from "../blockChanges";
 import { edition } from "../edition.svelte";
 import { DOMSerializer, type Node as PMNode, type DOMOutputSpec } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
@@ -194,6 +195,13 @@ export function buildBook(view: EditorView): { main: HTMLElement; notes: HTMLEle
   for (const name of ["insertion", "formatChange", "comment"])
     if (marks[name]) marks[name] = () => ["span", 0];
 
+  // Cambios de bloque (ADR-0091), como aceptados: lo quitado no sale.
+  for (const name of BLOCK_CHANGE_TYPES) {
+    const render = nodes[name];
+    if (render)
+      nodes[name] = (node) =>
+        blockChangeOf(node)?.kind === "deletion" ? ["drop-x"] : render(node);
+  }
   const serializer = new DOMSerializer(nodes, marks);
   const body = document.createElement("main");
   body.append(serializer.serializeFragment(state.doc.content, { document }));

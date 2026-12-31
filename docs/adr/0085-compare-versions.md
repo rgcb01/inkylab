@@ -21,6 +21,8 @@ cambió pedía leer las dos lado a lado (Word: Revisar › Comparar).
    separado; el formato cuenta). Lo que sobra se marca entero.
 3. Lo que no admite marca (ecuación en bloque, diagrama, imagen, código):
    si cambió se toma el de la otra versión y el aviso dice cuántos.
+   Desde ADR-0091 llevan un cambio de bloque que se acepta o rechaza; el
+   aviso queda para lo que no admite ninguno.
 4. Si el documento tiene cambios marcados sin resolver, pide resolverlos
    antes. Los de la otra versión se toman como aceptados.
 5. Aceptar o rechazar todo el texto de párrafos enteros quita los

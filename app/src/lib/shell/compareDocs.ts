@@ -1,4 +1,5 @@
 import { Fragment, type Mark, type MarkType, type Node as PMNode } from "@tiptap/pm/model";
+import { blockChangeOf, canMarkBlock, withBlockChange, type BlockChangeKind } from "./blockChanges";
 
 /**
  * Comparar dos versiones (ADR-0085): el documento abierto es el original;
@@ -8,9 +9,11 @@ import { Fragment, type Mark, type MarkType, type Node as PMNode } from "@tiptap
  * versión; rechazarlos todos, la de antes.
  *
  * Texto palabra por palabra; los bloques (párrafos, títulos, listas,
- * tablas, cajas) se emparejan primero. Lo que no es texto (ecuación en
- * bloque, diagrama, imagen) no admite marca: si cambió, se toma el de la
- * otra versión y se cuenta en `untracked`.
+ * tablas, cajas) se emparejan primero. Una ecuación en bloque, una imagen,
+ * un diagrama o un bloque de código no admiten marca de texto: llevan un
+ * cambio de bloque (ADR-0091, blockChanges.ts). Lo que no admite ninguno
+ * de los dos, si cambió, se toma de la otra versión y se cuenta en
+ * `untracked`.
  */
 
 export interface CompareResult {
@@ -102,6 +105,18 @@ interface Ctx {
 
 const blockKey = (node: PMNode) => JSON.stringify(node.toJSON());
 
+/** El bloque con un cambio de bloque (ADR-0091). */
+function markBlock(ctx: Ctx, node: PMNode, kind: BlockChangeKind, before?: PMNode, id?: string) {
+  if (!id) ctx.changes++;
+  return withBlockChange(node, {
+    kind,
+    id: id ?? ctx.newId(),
+    author: ctx.author,
+    date: ctx.date,
+    ...(before ? { before: withBlockChange(before, null).toJSON() } : {}),
+  });
+}
+
 /** Lo que no son las marcas de cambio. */
 function plainMarks(marks: readonly Mark[]): readonly Mark[] {
   return marks.filter((mk) => !["insertion", "deletion", "formatChange"].includes(mk.type.name));
@@ -137,6 +152,8 @@ function markAll(ctx: Ctx, node: PMNode, kind: "insertion" | "deletion"): PMNode
   const walk = (n: PMNode): PMNode | null => {
     if (n.isInline) return n.mark(mark(ctx, type, id).addToSet(n.marks));
     if (n.isAtom || (n.isTextblock && !n.type.allowsMarkType(type))) {
+      // Cambio de bloque (ADR-0091), con el mismo id que el resto.
+      if (canMarkBlock(n) && !blockChangeOf(n)) return markBlock(ctx, n, kind, undefined, id);
       // Sin marca posible: si se agrega, entra; si se quita, sale.
       ctx.untracked++;
       return kind === "insertion" ? n : null;
@@ -154,6 +171,7 @@ function markAll(ctx: Ctx, node: PMNode, kind: "insertion" | "deletion"): PMNode
 /** Un párrafo (o título) contra su versión: palabra por palabra. */
 function diffInline(ctx: Ctx, a: PMNode, b: PMNode): PMNode {
   if (!b.type.allowsMarkType(ctx.insertion) || !a.type.allowsMarkType(ctx.deletion)) {
+    if (canMarkBlock(b)) return markBlock(ctx, b, "replace", a);
     ctx.untracked++;
     return b;
   }
@@ -195,6 +213,7 @@ function diffBlock(ctx: Ctx, a: PMNode, b: PMNode): PMNode {
   if (a.eq(b)) return a;
   if (a.isTextblock) return diffInline(ctx, a, b);
   if (a.isAtom || a.isLeaf) {
+    if (canMarkBlock(b)) return markBlock(ctx, b, "replace", a);
     ctx.untracked++;
     return b;
   }

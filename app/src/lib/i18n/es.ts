@@ -601,7 +601,7 @@ export const es = {
     done: (title: string, changes: number, untracked: number) =>
       `Comparado con «${title}»: ${changes} ${changes === 1 ? "cambio marcado" : "cambios marcados"}.` +
       (untracked
-        ? ` ${untracked} ${untracked === 1 ? "ecuación, figura o tabla cambió" : "ecuaciones, figuras o tablas cambiaron"} y se ${untracked === 1 ? "tomó" : "tomaron"} de la otra versión sin marca.`
+        ? ` ${untracked} ${untracked === 1 ? "bloque que no admite marca cambió" : "bloques que no admiten marca cambiaron"} y se ${untracked === 1 ? "tomó" : "tomaron"} de la otra versión.`
         : ""),
     failed: (name: string, e: string) => `No se pudo comparar con «${name}»: ${e}`,
   },
@@ -631,6 +631,20 @@ export const es = {
     deleted: (author: string, date: string) => `Eliminado por ${author}${date ? `, ${date}` : ""}`,
     formatted: (author: string, date: string) =>
       `Formato cambiado por ${author}${date ? `, ${date}` : ""}`,
+    replaced: (author: string, date: string) =>
+      `Cambiado por ${author}${date ? `, ${date}` : ""}; rechazar vuelve al de antes`,
+    blockBadge: { insertion: "Agregado", deletion: "Quitado", replace: "Cambió" },
+    blocks: {
+      mathBlock: "Ecuación",
+      portableImage: "Imagen",
+      diagram: "Diagrama",
+      circuit: "Circuito",
+      freeBody: "Diagrama de cuerpo libre",
+      plot: "Gráfica",
+      calculation: "Cálculo",
+      codeBlock: "Código",
+      other: "Bloque",
+    },
     show: "Mostrar",
     views: { markup: "Con marcas", final: "Final", original: "Original" },
     viewDescriptions: {

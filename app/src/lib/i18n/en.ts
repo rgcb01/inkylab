@@ -590,7 +590,7 @@ export const en: Messages = {
     done: (title: string, changes: number, untracked: number) =>
       `Compared with “${title}”: ${changes} tracked ${changes === 1 ? "change" : "changes"}.` +
       (untracked
-        ? ` ${untracked} ${untracked === 1 ? "equation, figure or table changed and was" : "equations, figures or tables changed and were"} taken from the other version without a mark.`
+        ? ` ${untracked} ${untracked === 1 ? "block that cannot be marked changed and was" : "blocks that cannot be marked changed and were"} taken from the other version.`
         : ""),
     failed: (name: string, e: string) => `Could not compare with “${name}”: ${e}`,
   },
@@ -620,6 +620,20 @@ export const en: Messages = {
     deleted: (author: string, date: string) => `Deleted by ${author}${date ? `, ${date}` : ""}`,
     formatted: (author: string, date: string) =>
       `Formatting changed by ${author}${date ? `, ${date}` : ""}`,
+    replaced: (author: string, date: string) =>
+      `Changed by ${author}${date ? `, ${date}` : ""}; rejecting restores the previous one`,
+    blockBadge: { insertion: "Added", deletion: "Removed", replace: "Changed" },
+    blocks: {
+      mathBlock: "Equation",
+      portableImage: "Image",
+      diagram: "Diagram",
+      circuit: "Circuit",
+      freeBody: "Free-body diagram",
+      plot: "Plot",
+      calculation: "Calculation",
+      codeBlock: "Code",
+      other: "Block",
+    },
     show: "Show",
     views: { markup: "All markup", final: "Final", original: "Original" },
     viewDescriptions: {
