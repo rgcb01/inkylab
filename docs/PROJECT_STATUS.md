@@ -6,7 +6,21 @@
 
 ## Milestone actual
 
-**Porción en curso (2027-01-01): las cinco de Word** («Haz las 5 de
+**Porción en curso (2027-01-01): dibujo de ingeniería, uno por uno**
+(«Dale uno por uno», tras «Ahora q sigue en ingeniería»): circuitos y
+electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
+
+- **ADR-0097, circuitos y electrónica**: 21 símbolos nuevos en la
+  galería Eléctrica:
+  - fuentes dependientes;
+  - potenciómetro, electrolítico, fusible, lámpara, LED, Zener, motor;
+  - transformador;
+  - transistores NPN, PNP y MOSFET N y P;
+  - compuertas AND, OR, NOT, NAND, NOR, XOR y flip-flop D.
+
+  Pruebas en `diagram-electrical.spec.ts` (11, con axe); revisión visual.
+
+**Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder
 comentarios, historial de versiones, control de cambios al editar
 ecuaciones y diagramas, sinónimos y fórmulas en tablas.

@@ -47,8 +47,9 @@ test("el panel muestra todas las fichas; un clic agrega el símbolo y lo cierra"
   await diagramTab(page);
   await more(page).click();
   await expect(more(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(panel(page).locator(".gallery-item")).toHaveCount(15);
-  await expect(panel(page).locator(".symbol-preview svg")).toHaveCount(15);
+  // Eléctrica: 15 de ADR-0016 y 21 de ADR-0097.
+  await expect(panel(page).locator(".gallery-item")).toHaveCount(36);
+  await expect(panel(page).locator(".symbol-preview svg")).toHaveCount(36);
   // El foco entra al panel.
   await expect(panel(page).locator(".gallery-item").first()).toBeFocused();
 

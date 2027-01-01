@@ -30,6 +30,27 @@ const ELECTRICAL = [
   "Amperímetro",
   "Voltímetro",
   "Amplificador operacional",
+  "Fuente de voltaje dependiente",
+  "Fuente de corriente dependiente",
+  "Potenciómetro",
+  "Capacitor electrolítico",
+  "Fusible",
+  "Lámpara",
+  "LED",
+  "Diodo Zener",
+  "Transformador",
+  "Motor",
+  "Transistor NPN",
+  "Transistor PNP",
+  "MOSFET de canal N",
+  "MOSFET de canal P",
+  "Compuerta AND",
+  "Compuerta OR",
+  "Compuerta NOT",
+  "Compuerta NAND",
+  "Compuerta NOR",
+  "Compuerta XOR",
+  "Flip-flop D",
   "Nodo (unión)",
   "Conductor",
 ];
@@ -62,10 +83,14 @@ test("la galería Eléctrica de la cinta ofrece los símbolos de circuitos", asy
     .getByRole("region", { name: "Cinta de opciones" })
     .getByRole("group", { name: "Eléctrica" })
     .first();
+  // Completa en la cinta o, si no cabe, compacta en "Más" (ADR-0037).
+  const more = gallery.getByRole("button", { name: "Más: Eléctrica" });
+  const where = (await more.isVisible()) ? page.locator(".gallery-panel") : gallery;
+  if (await more.isVisible()) await more.click();
   for (const name of ELECTRICAL) {
-    await expect(gallery.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  await expect(gallery.locator(".symbol-preview svg")).toHaveCount(ELECTRICAL.length);
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(ELECTRICAL.length);
 });
 
 test("una resistencia entra en horizontal con sus dos terminales y la etiqueta R", async ({
@@ -156,4 +181,110 @@ test("un diagrama eléctrico no tiene violaciones de accesibilidad", async ({ pa
     .include('[role="region"][aria-label="Cinta de opciones"]')
     .analyze();
   expect(results.violations).toEqual([]);
+});
+
+// --- Más de circuitos (ADR-0097) -------------------------------------
+
+test("fuentes dependientes: rombo con + y − o con flecha, y su etiqueta μv_x y βi_b", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  await clickRibbonCommand(page, "Fuente de voltaje dependiente", "Eléctrica");
+  await expect(symbol(page, "electrical.dependentVoltageSource")).toHaveCount(1);
+  await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(2);
+  await expect(field(page, "text")).toHaveValue("\\mu v_x");
+  await expect(blocks(page).locator(".diagram-label")).toContainText("μ");
+  await clickRibbonCommand(page, "Fuente de corriente dependiente", "Eléctrica");
+  await expect(blocks(page).locator(".diagram-label").nth(1)).toContainText("β");
+  // El rombo: un polígono de cuatro vértices.
+  const diamond = blocks(page).locator(".diagram-symbol").nth(1).locator("polygon").first();
+  const points = ((await diamond.getAttribute("points")) ?? "").trim().split(/\s+/);
+  expect(points).toHaveLength(4);
+});
+
+test("terminales: transistores y potenciómetro 3, transformador y flip-flop 4, compuertas 3 (NOT 2)", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  const ports: [string, string, number][] = [
+    ["Potenciómetro", "electrical.potentiometer", 3],
+    ["Transformador", "electrical.transformer", 4],
+    ["Transistor NPN", "electrical.npn", 3],
+    ["Transistor PNP", "electrical.pnp", 3],
+    ["MOSFET de canal N", "electrical.nmos", 3],
+    ["MOSFET de canal P", "electrical.pmos", 3],
+    ["Compuerta AND", "electrical.andGate", 3],
+    ["Compuerta OR", "electrical.orGate", 3],
+    ["Compuerta NOT", "electrical.notGate", 2],
+    ["Compuerta NAND", "electrical.nandGate", 3],
+    ["Compuerta NOR", "electrical.norGate", 3],
+    ["Compuerta XOR", "electrical.xorGate", 3],
+    ["Flip-flop D", "electrical.dFlipFlop", 4],
+    ["Fusible", "electrical.fuse", 2],
+    ["LED", "electrical.led", 2],
+    ["Motor", "electrical.motor", 2],
+  ];
+  for (const [name, id, count] of ports) {
+    await clickRibbonCommand(page, name, "Eléctrica");
+    await expect(symbol(page, id)).toHaveClass(/diagram-shape-selected/);
+    await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(
+      count,
+    );
+  }
+});
+
+test("un cable se engancha a la salida de una compuerta y a la base de un transistor", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  await clickRibbonCommand(page, "Compuerta NAND", "Eléctrica");
+  await place(page, { x: 40, y: 40 });
+  await clickRibbonCommand(page, "Transistor NPN", "Eléctrica");
+  await place(page, { x: 220, y: 20 });
+  // Del punto de salida de la compuerta (el tercero, en (120, 65)) a la
+  // base del transistor, en (220, 50).
+  await symbol(page, "electrical.nandGate").click({ force: true });
+  const h = (await blocks(page)
+    .locator('.diagram-connect-handle[data-connect-port="2"]')
+    .boundingBox())!;
+  const svg = (await blocks(page).locator(".diagram-canvas").boundingBox())!;
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(svg.x + (222 * svg.width) / 560, svg.y + (50 * svg.height) / 360, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  const connector = blocks(page).locator(".diagram-connector");
+  await expect(connector).toHaveCount(1);
+  const ends = await connector.evaluate((node) => {
+    if (node.tagName === "line") {
+      const n = (a: string) => Number(node.getAttribute(a));
+      return [n("x1"), n("y1"), n("x2"), n("y2")];
+    }
+    const pts = (node.getAttribute("points") ?? "")
+      .trim()
+      .split(/\s+/)
+      .map((p) => p.split(",").map(Number));
+    return [...pts[0], ...pts[pts.length - 1]];
+  });
+  expect(ends).toEqual([120, 65, 220, 50]);
+});
+
+test("la biblioteca de circuitos completa no tiene violaciones de accesibilidad", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  for (const name of ["Transistor NPN", "Compuerta XOR", "Flip-flop D", "Transformador"])
+    await clickRibbonCommand(page, name, "Eléctrica");
+  const results = await new AxeBuilder({ page })
+    .include(".editor-slot.active")
+    .include('[role="region"][aria-label="Cinta de opciones"]')
+    .analyze();
+  expect(results.violations).toEqual([]);
+  if (process.env.OUT) {
+    await page.keyboard.press("Escape");
+    await blocks(page)
+      .first()
+      .screenshot({ path: `${process.env.OUT}/electrical.png` });
+  }
 });
