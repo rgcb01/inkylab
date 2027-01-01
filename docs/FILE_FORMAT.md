@@ -769,6 +769,20 @@ a otro) y un aviso da la ruta completa. Si ni siquiera se puede mover, se
 deja donde está, se avisa y se reintenta al próximo arranque. La app no
 vuelve a leer `unreadable/`: el contenido queda para recuperarlo a mano.
 
+### Historial de versiones (ADR-0093)
+
+`app/src/lib/shell/versionHistory.ts`: cada guardado de un documento con
+archivo propio deja además una copia en
+`$APPLOCALDATA/history/<clave>/<fecha>.engnb` (carpeta privada de la
+app). `<clave>` son los primeros 16 bytes, en hexadecimal, del SHA-256 de
+la ruta del archivo (con `/` y en minúsculas): el `id` del documento
+cambia en cada sesión, la ruta no. `<fecha>` es la hora UTC del guardado
+(`2027-01-01T10-15-30-123Z`). La copia es el mismo JSON que se escribió
+en el archivo, sin cambios. Ctrl+S deja copia si la última tiene más de
+un minuto; el autoguardado, si tiene más de diez. Quedan las 50 más
+nuevas. Un fallo al dejar la copia no es un fallo al guardar (solo se
+avisa). No cambia el esquema del documento.
+
 ### Defectos reales encontrados y corregidos durante la verificación nativa
 
 La verificación contra el binario empaquetado (no solo Playwright contra

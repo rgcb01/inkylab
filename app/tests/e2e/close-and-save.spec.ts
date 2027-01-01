@@ -40,6 +40,7 @@ async function installTauriMock(page: Page) {
       holdWrites: boolean;
       held: Array<() => void>;
       writes: Array<{ path: string; data: string }>;
+      versionWrites: string[];
       renames: Array<{ oldPath: string; newPath: string }>;
       activeWrites: number;
       maxConcurrentWrites: number;
@@ -50,6 +51,7 @@ async function installTauriMock(page: Page) {
       holdWrites: false,
       held: [],
       writes: [],
+      versionWrites: [],
       renames: [],
       activeWrites: 0,
       maxConcurrentWrites: 0,
@@ -88,6 +90,13 @@ async function installTauriMock(page: Page) {
           case "plugin:fs|exists":
             return false;
           case "plugin:fs|write_text_file": {
+            // Las copias del historial de versiones (ADR-0093) van aparte:
+            // estas pruebas cuentan las escrituras del archivo.
+            const target = decodeURIComponent(options?.headers?.path ?? "");
+            if (target.startsWith("history/")) {
+              mock.versionWrites.push(target);
+              return null;
+            }
             mock.activeWrites++;
             mock.maxConcurrentWrites = Math.max(mock.maxConcurrentWrites, mock.activeWrites);
             try {
@@ -190,6 +199,10 @@ test.describe("Cerrar un documento con cambios sin guardar", () => {
     expect(writes).toHaveLength(1);
     expect(writes[0].path).toBe("C:/docs/Informe.engnb.tmp");
     expect(writes[0].data).toContain("contenido a guardar");
+    // Y una copia fechada en el historial de versiones (ADR-0093).
+    await expect
+      .poll(() => mockState(page, (m) => m.versionWrites as string[]))
+      .toEqual([expect.stringMatching(/^history\/[0-9a-f]{32}\/\d{4}-.*Z\.engnb$/)]);
   });
 
   test("si el guardado falla, el documento NO se cierra", async ({ page }) => {

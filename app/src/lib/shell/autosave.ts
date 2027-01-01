@@ -28,7 +28,7 @@ function autosaveTick(): void {
   for (const doc of workspace.documents) {
     if (!doc.dirty) continue;
     if (doc.filePath) {
-      void saveDocument(doc);
+      void saveDocument(doc, { auto: true });
     } else {
       saveRecoveryDraft(doc).catch((e: unknown) =>
         notices.reportError(m.notice.recoveryWriteFailed(doc.title, describeError(e))),

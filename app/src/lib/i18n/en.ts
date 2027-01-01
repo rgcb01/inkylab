@@ -1104,6 +1104,9 @@ export const en: Messages = {
       math: "an equation is plain text",
     },
     docxNotesLead: " In Word: ",
+    versionFailed: (title: string, e: string) =>
+      `“${title}” was saved, but its copy could not be kept in the version history: ${e}`,
+    versionOpenFailed: (e: string) => `Could not open the version: ${e}`,
     saveFailed: (title: string, path: string, e: string) =>
       `Could not save “${title}” to ${path}: ${e}`,
     saveDialogFailed: (e: string) => `Could not open the save dialog: ${e}`,
@@ -2045,6 +2048,20 @@ export const en: Messages = {
     browse: "Browse…",
     recentNote:
       "Pinned documents come first. Removing a document from the list does not delete the file.",
+    history: {
+      title: "Version history",
+      note: "Saving also keeps a dated copy in a private app folder (Ctrl+S, if the last one is over a minute old; autosave, every ten minutes). The 50 newest are kept.",
+      desktopOnly: "Version history only works in the desktop app.",
+      notSaved: "Save the document to start its history.",
+      empty: "No saved versions yet.",
+      open: "Open copy",
+      openLabel: (date: string) => `Open the version from ${date} as a copy`,
+      compare: "Compare",
+      compareLabel: (date: string) =>
+        `Compare with the version from ${date}: marks what changed since then`,
+      sinceVersion: (date: string) => `changes since the version from ${date}`,
+      copyTitle: (title: string, date: string) => `${title} (version from ${date})`,
+    },
     info: {
       title: "Title",
       location: "Location",

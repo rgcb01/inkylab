@@ -36,7 +36,8 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
       const dirs = new Set<string>();
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();
-      const parentOf = (p: string) => p.slice(0, p.lastIndexOf("\\"));
+      // Rutas de Windows y relativas a la carpeta de la app (`history/…`).
+      const parentOf = (p: string) => p.slice(0, Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/")));
       if (fixture) {
         const file = folder + "\\" + fixture.title + ".engnb";
         files.set(file, encoder.encode(JSON.stringify(fixture)));
@@ -120,6 +121,10 @@ async function installProjectMock(page: Page, folder: string, fixture?: Fixture)
             const data = files.get(p);
             if (!data) throw new Error(`no existe: ${p}`);
             return Array.from(data);
+          }
+          if (cmd === "plugin:fs|remove") {
+            files.delete((args as { path: string }).path);
+            return null;
           }
           if (cmd === "plugin:fs|rename") {
             const { oldPath, newPath } = args as { oldPath: string; newPath: string };
@@ -1910,4 +1915,92 @@ test("abre un documento con un diagrama cuyas formas tienen texto", async ({ pag
   await expect(editor.getByText("Antes.")).toBeVisible();
   await expect(editor.locator(".diagram-block")).toContainText("Caldera");
   expect(errors).toEqual([]);
+});
+
+test("historial de versiones: cada guardado deja una copia; abrir y comparar (ADR-0093)", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2027-01-01T10:00:00Z") });
+  const title = "Historial";
+  await installProjectMock(page, PROJECT_FOLDER, {
+    schemaVersion: 47,
+    id: "fixture-id",
+    title,
+    content: "<p>La energía se conserva.</p>",
+  } as Fixture);
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await page.locator(".recent-item:visible").filter({ hasText: title }).first().click();
+  const editor = page.locator(".editor-slot.active .tiptap");
+  await editor.getByText("La energía se conserva.").click();
+  await page.keyboard.press("End");
+
+  type FsDump = { files: string[]; contents: Record<string, string> };
+  const versions = async () =>
+    (await page.evaluate(() => (window as unknown as { __fsDump: () => FsDump }).__fsDump())).files
+      .filter((f) => f.startsWith("history/"))
+      .sort();
+
+  // Primer guardado: primera copia.
+  await page.keyboard.type(" Siempre.");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  await expect.poll(versions).toHaveLength(1);
+  expect((await versions())[0]).toMatch(
+    /^history\/[0-9a-f]{32}\/2027-01-01T10-00-\d\d-\d{3}Z\.engnb$/,
+  );
+  // Otro Ctrl+S antes de un minuto: sin copia nueva.
+  await editor.focus();
+  await page.keyboard.type(" Nunca se crea.");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  await page.clock.runFor(500);
+  expect(await versions()).toHaveLength(1);
+  // Pasado el minuto, sí.
+  await page.clock.fastForward(61_000);
+  await editor.focus();
+  await page.keyboard.type(" Ni se destruye.");
+  await clickRibbonCommand(page, "Guardar", "Guardado");
+  await expect.poll(versions).toHaveLength(2);
+
+  // Archivo › Información: las dos, la más nueva primero.
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  await page.getByRole("button", { name: "Información", exact: true }).click();
+  const history = page.getByRole("region", { name: "Historial de versiones" });
+  await expect(history.getByRole("listitem")).toHaveCount(2);
+  const compare = history.getByRole("button", { name: /^Comparar con la versión del / });
+  await expect(compare).toHaveCount(2);
+
+  // Comparar con la primera: lo escrito después queda marcado como
+  // insertado; rechazar todo vuelve a ella, deshacer lo recupera.
+  await compare.nth(1).click();
+  await expect(
+    page.getByText(/Comparado con «cambios desde la versión del .*»: 1 cambio marcado/),
+  ).toBeVisible();
+  await expect(editor.locator(".change-ins")).toHaveText(" Nunca se crea. Ni se destruye.");
+  await page.getByRole("tab", { name: "Revisar", exact: true }).click();
+  await page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: "Rechazar todos", exact: true })
+    .click();
+  await expect(editor).toHaveText("La energía se conserva. Siempre.");
+  await page.keyboard.press("Control+z");
+  await expect(editor.locator(".change-ins")).toHaveText(" Nunca se crea. Ni se destruye.");
+  await page.keyboard.press("Control+z");
+  await expect(editor.locator(".change-ins")).toHaveCount(0);
+  await expect(editor).toHaveText(
+    "La energía se conserva. Siempre. Nunca se crea. Ni se destruye.",
+  );
+
+  // Abrir copia: documento nuevo, sin guardar, con el texto de entonces.
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  await page.getByRole("button", { name: "Información", exact: true }).click();
+  await history
+    .getByRole("button", { name: /^Abrir como copia la versión del / })
+    .nth(1)
+    .click();
+  await expect(page.locator(".document-tab")).toHaveCount(2);
+  await expect(page.locator(".document-tab").nth(1)).toContainText(`${title} (versión del`);
+  // La primera copia es la del primer guardado (el segundo no dejó).
+  await expect(page.locator(".editor-slot.active .tiptap")).toHaveText(
+    "La energía se conserva. Siempre.",
+  );
 });

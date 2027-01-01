@@ -21,6 +21,11 @@ ecuaciones y diagramas, sinónimos y fórmulas en tablas.
   de deshacer, y Ctrl+Z borraba todo (la prueba de ADR-0091 fallaba 2 de
   10). Comparar y resolver cambios cierran su paso (`closeHistory`):
   15 de 15.
+- **ADR-0093, historial de versiones**: copia fechada en la carpeta de
+  la app al guardar (Ctrl+S cada minuto, autoguardado cada diez, 50 por
+  documento); Archivo › Información la lista con «Abrir copia» y
+  «Comparar» (rechazar todo restaura). Pruebas en `project.spec.ts` y
+  `close-and-save.spec.ts`; revisión visual.
 
 **Porción anterior (2026-12-30): rendimiento con un libro grande,
 edición del profesor, revisar antes de publicar y equipos de

@@ -20,6 +20,7 @@
   import RadioButton from "$lib/ui/RadioButton.svelte";
   import RecentList from "./RecentList.svelte";
   import TemplateGallery from "./TemplateGallery.svelte";
+  import VersionHistory from "./VersionHistory.svelte";
   import SaveTemplateForm from "./SaveTemplateForm.svelte";
   import { backstage, type BackstageSection } from "./backstageState.svelte";
   import { workspace } from "./workspaceState.svelte";
@@ -378,6 +379,7 @@
         {/if}
       </dl>
       {#key doc.id}
+        <VersionHistory {doc} />
         <SaveTemplateForm {doc} />
       {/key}
     {:else if section === "recovery"}

@@ -1112,6 +1112,9 @@ export const es = {
       math: "alguna ecuación va como texto",
     },
     docxNotesLead: " En Word: ",
+    versionFailed: (title: string, e: string) =>
+      `«${title}» se guardó, pero no se pudo dejar la copia en el historial de versiones: ${e}`,
+    versionOpenFailed: (e: string) => `No se pudo abrir la versión: ${e}`,
     saveFailed: (title: string, path: string, e: string) =>
       `No se pudo guardar «${title}» en ${path}: ${e}`,
     saveDialogFailed: (e: string) => `No se pudo abrir el diálogo de guardado: ${e}`,
@@ -2071,6 +2074,20 @@ export const es = {
     browse: "Examinar…",
     recentNote:
       "Los documentos fijados aparecen primero. Quitar un documento de la lista no borra el archivo.",
+    history: {
+      title: "Historial de versiones",
+      note: "Al guardar se deja una copia fechada en una carpeta privada de la aplicación (Ctrl+S, si la última tiene más de un minuto; el autoguardado, cada diez). Se conservan las 50 más nuevas.",
+      desktopOnly: "El historial solo funciona en la aplicación de escritorio.",
+      notSaved: "Guarda el documento para empezar su historial.",
+      empty: "Todavía no hay versiones guardadas.",
+      open: "Abrir copia",
+      openLabel: (date: string) => `Abrir como copia la versión del ${date}`,
+      compare: "Comparar",
+      compareLabel: (date: string) =>
+        `Comparar con la versión del ${date}: marca lo que cambió desde entonces`,
+      sinceVersion: (date: string) => `cambios desde la versión del ${date}`,
+      copyTitle: (title: string, date: string) => `${title} (versión del ${date})`,
+    },
     info: {
       title: "Título",
       location: "Ubicación",

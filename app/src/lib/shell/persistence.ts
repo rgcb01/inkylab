@@ -1,5 +1,6 @@
 import { save, open } from "@tauri-apps/plugin-dialog";
 import { writeTextFile, readTextFile, rename, exists } from "@tauri-apps/plugin-fs";
+import { recordVersion } from "./versionHistory";
 import { isTauri } from "@tauri-apps/api/core";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import { recordRecentFile } from "./recentFiles";
@@ -42,10 +43,12 @@ function basenameWithoutExtension(path: string): string {
 async function writeDocumentAtomically(path: string, doc: OpenDocument, title: string) {
   const payload = { ...(await buildDocumentPayload(doc)), title };
   const tmpPath = `${path}.tmp`;
-  await writeTextFile(tmpPath, JSON.stringify(payload, null, 2));
+  const text = JSON.stringify(payload, null, 2);
+  await writeTextFile(tmpPath, text);
   // Escritura atómica (ADR-0002): se escribe aparte y se renombra, nunca
   // se sobrescribe el archivo original directamente.
   await rename(tmpPath, path);
+  return text;
 }
 
 /**
@@ -73,10 +76,15 @@ function enqueueWrite<T>(docId: string, task: () => Promise<T>): Promise<T> {
  * mientras tanto, queda sucio y el siguiente guardado incluye esos
  * cambios — antes, `dirty = false` se aplicaba después y los ocultaba.
  */
-async function writeAndMarkClean(path: string, doc: OpenDocument, title: string) {
+async function writeAndMarkClean(path: string, doc: OpenDocument, title: string, auto = false) {
   const revisionAtStart = doc.revision;
-  await writeDocumentAtomically(path, doc, title);
+  const text = await writeDocumentAtomically(path, doc, title);
   if (doc.revision === revisionAtStart) doc.dirty = false;
+  // Historial de versiones (ADR-0093): si falla, el archivo ya quedó
+  // guardado; solo se avisa.
+  await recordVersion(path, text, auto).catch((e: unknown) =>
+    notices.reportError(m.notice.versionFailed(title, describeError(e))),
+  );
 }
 
 /**
@@ -85,12 +93,15 @@ async function writeAndMarkClean(path: string, doc: OpenDocument, title: string)
  * devuelve `false`, para que quien llama (p. ej. cerrar el documento) no
  * actúe como si estuviera guardado.
  */
-export async function saveDocument(doc: OpenDocument): Promise<boolean> {
+export async function saveDocument(
+  doc: OpenDocument,
+  opts: { auto?: boolean } = {},
+): Promise<boolean> {
   if (!isPersistenceAvailable()) return false;
   if (!doc.filePath) return saveDocumentAs(doc);
   const path = doc.filePath;
   try {
-    await enqueueWrite(doc.id, () => writeAndMarkClean(path, doc, doc.title));
+    await enqueueWrite(doc.id, () => writeAndMarkClean(path, doc, doc.title, opts.auto));
     return true;
   } catch (e) {
     notices.reportError(m.notice.saveFailed(doc.title, path, describeError(e)));

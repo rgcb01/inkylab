@@ -20,6 +20,7 @@ import { figureGroupAt, groupableFigures } from "./figureGroup";
 import { tick } from "svelte";
 import { ALIGNED_TEMPLATE, flattenAligned, isAligned, withNewRow } from "./alignedMath";
 import { closeHistory } from "@tiptap/pm/history";
+import { compareActiveWith } from "./compareRun";
 import { CELL_FILLS, TABLE_STYLES, tableAt, validTableStyle } from "./tableStyle";
 import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
@@ -2674,13 +2675,7 @@ function registerRibbonRefinementCommands() {
         notices.reportError(m.compare.pendingChanges);
         return;
       }
-      const [{ pickEngnb, parseVersion }, { compareDocs }, { SKIP_TRACKING }, { newId }] =
-        await Promise.all([
-          import("./compareFiles"),
-          import("./compareDocs"),
-          import("./trackChanges"),
-          import("./uniqueIds"),
-        ]);
+      const { pickEngnb } = await import("./compareFiles");
       let picked: Awaited<ReturnType<typeof pickEngnb>>;
       try {
         picked = await pickEngnb();
@@ -2691,32 +2686,9 @@ function registerRibbonRefinementCommands() {
       if (!picked) return;
       comparing = true;
       try {
-        const { state } = editor.view;
-        const other = parseVersion(picked.text, state.schema);
-        const result = compareDocs(state.doc, other.doc, {
-          author: other.title,
-          date: new Date().toISOString(),
-          newId,
-        });
-        if (!result.changes && !result.untracked) {
-          notices.reportInfo(m.compare.same(other.title));
-          return;
-        }
-        // Un paso de deshacer propio: sin `closeHistory`, pegar y comparar
-        // en menos de medio segundo se deshacían juntos.
-        editor.view.dispatch(
-          closeHistory(
-            state.tr
-              .replaceWith(0, state.doc.content.size, result.content)
-              .setMeta(SKIP_TRACKING, true),
-          ).scrollIntoView(),
-        );
-        notices.reportInfo(m.compare.done(other.title, result.changes, result.untracked));
-      } catch (e) {
-        notices.reportError(m.compare.failed(picked.name, describeError(e)));
+        await compareActiveWith(picked.text, picked.name);
       } finally {
         comparing = false;
-        editor.view.focus();
       }
     },
   });
