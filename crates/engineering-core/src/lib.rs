@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 46;
+pub const FILE_SCHEMA_VERSION: u32 = 47;
 
 pub mod circuit;
 pub mod contract;
@@ -146,7 +146,10 @@ mod tests {
         // bloque, la imagen, el diagrama, el circuito, el cuerpo libre, la
         // gráfica, el cálculo y el bloque de código; una versión anterior
         // perdería la marca al guardar.
-        assert_eq!(FILE_SCHEMA_VERSION, 46);
+        // 46 → 47 (ADR-0092): respuestas de un comentario
+        // (`data-comment-replies`, JSON con `id`, `text`, `author` y
+        // `date`); una versión anterior las perdería al guardar.
+        assert_eq!(FILE_SCHEMA_VERSION, 47);
     }
 
     #[test]

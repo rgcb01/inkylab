@@ -9,7 +9,7 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import { AddMarkStep, Mapping, RemoveMarkStep, ReplaceStep } from "@tiptap/pm/transform";
-import { isHistoryTransaction } from "@tiptap/pm/history";
+import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import type { EditorView } from "@tiptap/pm/view";
 import { newId } from "./uniqueIds";
 import { blockChangeOf, blockLabel, withBlockChange } from "./blockChanges";
@@ -662,7 +662,9 @@ export function resolveChanges(
       tr.replaceWith(at.pos, end, before ?? withBlockChange(b.node, null));
     }
   }
-  view.dispatch(tr.scrollIntoView());
+  // Un paso de deshacer propio (aceptar o rechazar justo después de
+  // comparar se deshacía junto con la comparación).
+  view.dispatch(closeHistory(tr).scrollIntoView());
   return ids.size;
 }
 

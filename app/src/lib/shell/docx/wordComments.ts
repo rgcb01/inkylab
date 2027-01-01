@@ -15,7 +15,14 @@ const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const W14_NS = "http://schemas.microsoft.com/office/word/2010/wordml";
 const W15_NS = "http://schemas.microsoft.com/office/word/2012/wordml";
 
-export type WordComment = { text: string; author: string; date: string; resolved: boolean };
+export type WordComment = {
+  text: string;
+  author: string;
+  date: string;
+  resolved: boolean;
+  /** Las respuestas del hilo (ADR-0092). */
+  replies: { id: string; text: string; author: string; date: string }[];
+};
 
 /** Fichas de comentario (C), inserción (I) y eliminación (D). */
 export const COMMENT_TOKEN = /⟦([CID])([SE]):(\d+)⟧/g;
@@ -75,18 +82,37 @@ export function readComments(
       author: wAttr(c, "author").slice(0, 200),
       date: date && !Number.isNaN(Date.parse(date)) ? new Date(date).toISOString() : "",
       resolved: done.has(lastPara),
+      replies: [],
     });
     if (lastPara) byPara.set(lastPara, id);
     const parentPara = parentOf.get(lastPara);
     if (parentPara) replies.push({ id, parentPara });
   }
-  // Respuestas: al final del comentario que responden.
+  // Respuestas (ADR-0092): en el hilo del comentario que responden (una
+  // respuesta a una respuesta va al mismo hilo).
+  const rootOf = (id: string): string => {
+    const seen = new Set<string>();
+    let at = id;
+    for (;;) {
+      const r = replies.find((x) => x.id === at);
+      const up = r ? byPara.get(r.parentPara) : undefined;
+      if (!up || seen.has(up)) return at;
+      seen.add(at);
+      at = up;
+    }
+  };
   for (const r of replies) {
-    const parentId = byPara.get(r.parentPara);
-    const parent = parentId ? out.get(parentId) : undefined;
+    const rootId = rootOf(r.id);
+    const root = out.get(rootId);
     const reply = out.get(r.id);
-    if (!parent || !reply) continue;
-    parent.text = `${parent.text}\n— ${reply.author || "?"}: ${reply.text}`.slice(0, MAX_TEXT);
+    if (rootId === r.id || !root || !reply) continue;
+    root.replies.push({
+      id: crypto.randomUUID(),
+      text: reply.text.slice(0, MAX_TEXT),
+      author: reply.author,
+      date: reply.date,
+    });
+    if (reply.resolved) root.resolved = true;
     out.delete(r.id);
   }
   for (const c of out.values()) c.text = c.text.slice(0, MAX_TEXT);
@@ -224,6 +250,8 @@ export function applyCommentTokens(
           if (c.author) span.setAttribute("data-comment-author", c.author);
           if (c.date) span.setAttribute("data-comment-date", c.date);
           if (c.resolved) span.setAttribute("data-comment-resolved", "true");
+          if (c.replies.length)
+            span.setAttribute("data-comment-replies", JSON.stringify(c.replies));
           span.appendChild(node);
           node = span;
         } else {

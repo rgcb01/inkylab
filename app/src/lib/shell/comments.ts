@@ -15,7 +15,13 @@ import { newId } from "./uniqueIds";
  * comentado se resalta en pantalla, nunca al imprimir. El comentario se
  * escribe en el Inspector y la lista entera está en el panel de
  * navegación: nada se pone en la hoja.
+ *
+ * Respuestas (ADR-0092): la marca lleva también la lista de respuestas
+ * (`data-comment-replies`, JSON), cada una con su autor y fecha, como
+ * los hilos de Word. Resolver el comentario resuelve el hilo.
  */
+
+export type CommentReply = { id: string; text: string; author: string; date: string };
 
 export type CommentAttrs = {
   id: string;
@@ -23,6 +29,7 @@ export type CommentAttrs = {
   author: string;
   date: string;
   resolved: boolean;
+  replies: CommentReply[];
 };
 
 export type CommentInfo = CommentAttrs & {
@@ -33,6 +40,30 @@ export type CommentInfo = CommentAttrs & {
 };
 
 const MAX_TEXT = 4000;
+const MAX_REPLIES = 100;
+
+/** Las respuestas leídas del archivo: solo las bien formadas. */
+export function parseReplies(raw: unknown): CommentReply[] {
+  let list: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
+    .filter((r) => typeof r.id === "string" && r.id)
+    .slice(0, MAX_REPLIES)
+    .map((r) => ({
+      id: String(r.id).slice(0, 100),
+      text: String(r.text ?? "").slice(0, MAX_TEXT),
+      author: String(r.author ?? "").slice(0, 200),
+      date: String(r.date ?? "").slice(0, 40),
+    }));
+}
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -73,6 +104,14 @@ export const Comment = Mark.create({
         renderHTML: (attrs: Record<string, unknown>) =>
           attrs.resolved ? { "data-comment-resolved": "true" } : {},
       },
+      replies: {
+        default: [],
+        parseHTML: (el: HTMLElement) => parseReplies(el.getAttribute("data-comment-replies")),
+        renderHTML: (attrs: Record<string, unknown>) => {
+          const list = parseReplies(attrs.replies);
+          return list.length ? { "data-comment-replies": JSON.stringify(list) } : {};
+        },
+      },
     };
   },
 
@@ -105,6 +144,7 @@ export const Comment = Mark.create({
             author,
             date: new Date().toISOString(),
             resolved: false,
+            replies: [],
           });
           tr.addMark(range.from, range.to, mark);
           tr.setSelection(TextSelection.create(tr.doc, range.from, range.to));
@@ -165,6 +205,7 @@ export function listComments(doc: PMNode): CommentInfo[] {
           author: String(mk.attrs.author ?? ""),
           date: String(mk.attrs.date ?? ""),
           resolved: !!mk.attrs.resolved,
+          replies: parseReplies(mk.attrs.replies),
           from: pos,
           to: end,
           quote: node.text ?? "",
@@ -208,6 +249,31 @@ export function updateComment(view: EditorView, id: string, patch: Partial<Comme
     return true;
   });
   if (tr.docChanged) view.dispatch(tr);
+}
+
+/** Agrega una respuesta al comentario `id`; da el id de la respuesta. */
+export function addReply(view: EditorView, id: string, author: string, text: string): string {
+  const c = listComments(view.state.doc).find((x) => x.id === id);
+  if (!c) return "";
+  const reply = {
+    id: newId(),
+    text: text.slice(0, MAX_TEXT),
+    author,
+    date: new Date().toISOString(),
+  };
+  updateComment(view, id, { replies: [...c.replies, reply].slice(-MAX_REPLIES) });
+  return reply.id;
+}
+
+/** Cambia el texto de una respuesta (o la quita, con `null`). */
+export function updateReply(view: EditorView, id: string, replyId: string, text: string | null) {
+  const c = listComments(view.state.doc).find((x) => x.id === id);
+  if (!c) return;
+  const replies =
+    text === null
+      ? c.replies.filter((r) => r.id !== replyId)
+      : c.replies.map((r) => (r.id === replyId ? { ...r, text: text.slice(0, MAX_TEXT) } : r));
+  updateComment(view, id, { replies });
 }
 
 /** Quita el comentario `id`; el texto comentado queda. */

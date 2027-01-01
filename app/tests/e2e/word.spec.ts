@@ -421,17 +421,59 @@ test("importar de Word trae los comentarios: rango, autor, fecha, resuelto y res
   await expect(editor(page).locator(".comment-resolved")).toHaveText(["del rango", "que sigue"]);
   const list = page.locator(".comment-list li");
   await expect(list).toHaveCount(2);
-  // La respuesta queda dentro del comentario que responde.
-  await expect(list.first().locator(".comment-text")).toHaveText(
-    "¿Definir antes? — Luis: Sí, en el capítulo 1",
-  );
-  await expect(list.first().locator(".comment-author")).toHaveText("Ana");
+  // La respuesta queda como respuesta del comentario (ADR-0092).
+  await expect(list.first().locator(".comment-text")).toHaveText("¿Definir antes?");
+  await expect(list.first().locator(".comment-author")).toHaveText("Ana · 1 respuesta");
+  const replies = await editor(page)
+    .locator(".comment-mark")
+    .first()
+    .evaluate((el) => JSON.parse(el.getAttribute("data-comment-replies") ?? "[]"));
+  expect(replies).toMatchObject([
+    { author: "Luis", text: "Sí, en el capítulo 1", date: "2026-12-22T10:00:00.000Z" },
+  ]);
   await expect(list.nth(1).locator(".comment-author")).toHaveText("Luis · Resuelto");
   // El texto queda igual (sin fichas).
   await expect(editor(page).locator("p").first()).toHaveText(
     "La entalpía importa. Inicio del rango",
   );
   await expect(editor(page)).not.toContainText("⟦");
+});
+
+test("respuestas de comentarios: salen como hilo de Word y vuelven como respuestas (ADR-0092)", async ({
+  page,
+}) => {
+  await newDoc(page);
+  const replies = JSON.stringify([
+    { id: "r1", text: "Sí, en el capítulo 1", author: "Luis", date: "2026-12-22T10:00:00.000Z" },
+    { id: "r2", text: "De acuerdo", author: "Ana", date: "2026-12-23T10:00:00.000Z" },
+  ]).replace(/"/g, "&quot;");
+  await paste(
+    page,
+    `<p>La <span data-comment-id="c1" data-comment-text="¿Definir antes?" data-comment-author="Ana" data-comment-date="2026-12-20T10:00:00.000Z" data-comment-replies="${replies}">entalpía</span> importa.</p>`,
+  );
+  await expect(editor(page).locator(".comment-mark")).toHaveCount(1);
+  const path = await exportWord(page);
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const comments = await zip.file("word/comments.xml")!.async("string");
+  expect(comments).toContain("Sí, en el capítulo 1");
+  expect(comments).toContain("De acuerdo");
+  const extended = await zip.file("word/commentsExtended.xml")!.async("string");
+  expect((extended.match(/paraIdParent=/g) ?? []).length).toBe(2);
+  const xml = await zip.file("word/document.xml")!.async("string");
+  expect((xml.match(/<w:commentReference /g) ?? []).length).toBe(3);
+
+  // De vuelta: un comentario con sus dos respuestas, en orden.
+  await importWord(page, path);
+  await expect(page.getByText(/Un comentario \(panel de navegación\)/)).toBeVisible();
+  const back = await editor(page)
+    .locator(".comment-mark")
+    .first()
+    .evaluate((el) => JSON.parse(el.getAttribute("data-comment-replies") ?? "[]"));
+  expect(back).toMatchObject([
+    { author: "Luis", text: "Sí, en el capítulo 1" },
+    { author: "Ana", text: "De acuerdo" },
+  ]);
+  await expect(page.locator(".comment-list .comment-author")).toHaveText("Ana · 2 respuestas");
 });
 
 test("control de cambios: sale como el de Word y vuelve como cambios marcados", async ({

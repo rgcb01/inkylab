@@ -359,9 +359,9 @@
                 <span class="comment-quote">«{c.quote}»</span>
                 <span class="comment-text">{c.text || m.comments.emptyText}</span>
                 <span class="comment-author"
-                  >{c.author || m.comments.defaultAuthor}{c.resolved
-                    ? ` · ${m.comments.resolved}`
-                    : ""}</span
+                  >{c.author || m.comments.defaultAuthor}{c.replies.length
+                    ? ` · ${m.comments.repliesCount(c.replies.length)}`
+                    : ""}{c.resolved ? ` · ${m.comments.resolved}` : ""}</span
                 >
               </button>
             </li>

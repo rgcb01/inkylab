@@ -4,6 +4,8 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Corregido: aceptar o rechazar cambios justo después de comparar se deshacía junto con la comparación (y lo pegado antes).
+- Responder comentarios (ADR-0092, esquema 47): Revisar › Responder escribe en el Inspector una respuesta con tu nombre y la fecha; la lista dice cuántas respuestas hay. Salen y vuelven de Word como hilo.
 - Comparar versiones también marca ecuaciones, figuras (y su pie), diagramas y código (ADR-0091, esquema 46): agregado, quitado o cambiado, con filete y rótulo; se recorren, aceptan y rechazan en Revisar como el texto, y rechazar devuelve el de antes.
 - Exportar a ePub lleva portada: la de la portada del documento, como imagen, con la tipografía del libro.
 - Repaginar es más rápido en un libro grande: en 277 páginas, Enter se asienta en 0.6 s (antes 0.9), abrir tarda 2.2 s (antes 2.8) y cada tecla ~33 ms (antes ~53). Viudas y huérfanas se corrigen en todo el libro (antes, después de 50 quedaban sin corregir).

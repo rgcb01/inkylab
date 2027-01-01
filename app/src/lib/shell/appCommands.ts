@@ -2545,6 +2545,22 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
+  // Responder (ADR-0092): la respuesta se escribe en el Inspector.
+  commandRegistry.register({
+    id: "review.replyComment",
+    label: () => m.comments.replyCommand,
+    icon: "commentReply",
+    description: () => m.comments.replyDescription,
+    isEnabled: () => {
+      void activeEditorState.version;
+      const editor = activeEditorState.editor;
+      return !!editor && !!commentAt(editor.state);
+    },
+    disabledReason: () => m.comments.notInComment,
+    execute: () => {
+      void tick().then(() => document.getElementById("inspector-comment-reply")?.focus());
+    },
+  });
   commandRegistry.register({
     id: "review.removeComment",
     label: () => m.comments.remove,
@@ -2686,11 +2702,14 @@ function registerRibbonRefinementCommands() {
           notices.reportInfo(m.compare.same(other.title));
           return;
         }
+        // Un paso de deshacer propio: sin `closeHistory`, pegar y comparar
+        // en menos de medio segundo se deshacían juntos.
         editor.view.dispatch(
-          state.tr
-            .replaceWith(0, state.doc.content.size, result.content)
-            .setMeta(SKIP_TRACKING, true)
-            .scrollIntoView(),
+          closeHistory(
+            state.tr
+              .replaceWith(0, state.doc.content.size, result.content)
+              .setMeta(SKIP_TRACKING, true),
+          ).scrollIntoView(),
         );
         notices.reportInfo(m.compare.done(other.title, result.changes, result.untracked));
       } catch (e) {

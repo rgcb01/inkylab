@@ -26,7 +26,16 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 46, ADR-0091)
+### Esquema actual (versión 47, ADR-0092)
+
+- Respuestas de un comentario: `data-comment-replies` en
+  `span[data-comment-id]`, JSON: lista de
+  `{"id","text","author","date"}` en orden (hasta 100). Va igual en
+  todos los tramos del comentario. Entradas mal formadas se descartan.
+  Una versión anterior perdería las respuestas al guardar (avisa
+  `newerSchema`).
+
+### Esquema 46 (ADR-0091)
 
 - Cambio de bloque: `data-block-change` en la ecuación en bloque, la
   imagen (`figure`), el diagrama, el circuito, el cuerpo libre, la

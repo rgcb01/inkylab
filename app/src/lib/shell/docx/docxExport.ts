@@ -120,7 +120,10 @@ type Ctx = {
   view: EditorView;
   numbers: Map<string, Numbered>;
   citations: ReturnType<typeof citationLabels>;
-  comments: Map<string, CommentInfo & { wordId: number; started: boolean; ended: boolean }>;
+  comments: Map<
+    string,
+    CommentInfo & { wordId: number; replyIds: number[]; started: boolean; ended: boolean }
+  >;
   footnotes: Record<number, { children: Paragraph[] }>;
   nextFootnote: number;
   /** Notas al margen (ADR-0044) del párrafo en curso: cada una, un
@@ -232,11 +235,15 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
   const size = sheetSizeMm(doc.pageSize, doc.orientation);
   const marginMm = MARGIN_PRESETS[doc.margins].mm;
   const state = view.state;
+  // Cada respuesta (ADR-0092) es otro comentario de Word con `parentId`,
+  // sobre el mismo texto: Word arma el hilo.
+  let nextWordId = 0;
   const comments = new Map(
-    listComments(state.doc).map((c, i) => [
-      c.id,
-      { ...c, wordId: i, started: false, ended: false },
-    ]),
+    listComments(state.doc).map((c) => {
+      const wordId = nextWordId++;
+      const replyIds = c.replies.map(() => nextWordId++);
+      return [c.id, { ...c, wordId, replyIds, started: false, ended: false }];
+    }),
   );
   const ctx: Ctx = {
     view,
@@ -373,13 +380,24 @@ export async function documentToDocx(view: EditorView, doc: OpenDocument): Promi
   for (const part of parts) if (!part.children.length) part.children.push(new Paragraph(""));
   if (!parts[0].children.length) parts[0].children.push(new Paragraph(""));
 
-  const commentList: ICommentOptions[] = [...comments.values()].map((c) => ({
-    id: c.wordId,
-    author: c.author || undefined,
-    date: c.date && !Number.isNaN(Date.parse(c.date)) ? new Date(c.date) : undefined,
-    resolved: c.resolved || undefined,
-    children: (c.text || " ").split("\n").map((line) => new Paragraph(line)),
-  }));
+  const wordDate = (d: string) => (d && !Number.isNaN(Date.parse(d)) ? new Date(d) : undefined);
+  const commentList: ICommentOptions[] = [...comments.values()].flatMap((c) => [
+    {
+      id: c.wordId,
+      author: c.author || undefined,
+      date: wordDate(c.date),
+      resolved: c.resolved || undefined,
+      children: (c.text || " ").split("\n").map((line) => new Paragraph(line)),
+    },
+    ...c.replies.map((r, i) => ({
+      id: c.replyIds[i],
+      parentId: c.wordId,
+      author: r.author || undefined,
+      date: wordDate(r.date),
+      resolved: c.resolved || undefined,
+      children: (r.text || " ").split("\n").map((line) => new Paragraph(line)),
+    })),
+  ]);
 
   const hf = doc.headerFooter;
   const gutter = gutterMm(hf);
@@ -1672,7 +1690,7 @@ function inlines(parent: PMNode, start: number, ctx: Ctx): ParagraphChild[] {
       const c = ctx.comments.get(String(mk.attrs.id));
       if (c && !c.started) {
         c.started = true;
-        out.push(new CommentRangeStart(c.wordId));
+        for (const id of [c.wordId, ...c.replyIds]) out.push(new CommentRangeStart(id));
       }
     }
     out.push(...inline(node, pos, ctx));
@@ -1682,7 +1700,8 @@ function inlines(parent: PMNode, start: number, ctx: Ctx): ParagraphChild[] {
       const c = ctx.comments.get(String(mk.attrs.id));
       if (c && c.started && !c.ended && end >= c.to) {
         c.ended = true;
-        out.push(new CommentRangeEnd(c.wordId), commentRef(c.wordId));
+        for (const id of [c.wordId, ...c.replyIds])
+          out.push(new CommentRangeEnd(id), commentRef(id));
       }
     }
   });

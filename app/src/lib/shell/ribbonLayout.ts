@@ -676,6 +676,7 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
           priority: 9,
           items: [
             { command: "review.addComment", size: "large" },
+            { command: "review.replyComment", size: "large" },
             { command: "review.previousComment", size: "large" },
             { command: "review.nextComment", size: "large" },
             { command: "review.removeComment", size: "large" },

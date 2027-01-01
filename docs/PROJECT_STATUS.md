@@ -6,7 +6,23 @@
 
 ## Milestone actual
 
-**Última porción (2026-12-30): rendimiento con un libro grande,
+**Porción en curso (2027-01-01): las cinco de Word** («Haz las 5 de
+Word», tras «Que le falta de Word y de ingeniería»): responder
+comentarios, historial de versiones, control de cambios al editar
+ecuaciones y diagramas, sinónimos y fórmulas en tablas.
+
+- **ADR-0092, responder comentarios** (esquema 47): hilo de respuestas
+  en el Inspector (Revisar › Responder, Ctrl+Enter), conteo en la lista,
+  hilo de Word de ida y vuelta. Corregido de paso: Ctrl+Enter en el
+  cuadro insertaba un salto de página en el documento. Pruebas en
+  `comments.spec.ts` y `word.spec.ts`; revisión visual.
+- **Corregido: deshacer tras comparar** (ADR-0085): pegar, comparar y
+  aceptar o rechazar en menos de medio segundo quedaban en un solo paso
+  de deshacer, y Ctrl+Z borraba todo (la prueba de ADR-0091 fallaba 2 de
+  10). Comparar y resolver cambios cierran su paso (`closeHistory`):
+  15 de 15.
+
+**Porción anterior (2026-12-30): rendimiento con un libro grande,
 edición del profesor, revisar antes de publicar y equipos de
 termodinámica (ADR-0087 a ADR-0090).**
 

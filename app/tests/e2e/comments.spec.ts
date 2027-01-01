@@ -196,3 +196,59 @@ test("accesibilidad: resaltado, Inspector y lista sin violaciones", async ({ pag
     .analyze();
   expect(results.violations).toEqual([]);
 });
+
+test("responder un comentario: hilo en el Inspector, conteo en la lista, deshacer (ADR-0092)", async ({
+  page,
+}) => {
+  await newDoc(page);
+  await paste(
+    page,
+    '<p>La <span data-comment-id="c1" data-comment-text="¿Definir antes?" data-comment-author="Ana" data-comment-date="2026-12-20T10:00:00.000Z">entalpía</span> importa.</p>',
+  );
+  await caretIn(page, "entalpía");
+  await review(page, "Responder");
+  const replyBox = inspector(page).locator("#inspector-comment-reply");
+  await expect(replyBox).toBeFocused();
+  await page.keyboard.type("Sí, en el capítulo 1");
+  await page.keyboard.press("Control+Enter");
+  await expect(replyBox).toHaveValue("");
+  // Ctrl+Enter en el cuadro no es salto de página en el documento.
+  await expect(editor(page).locator(".page-break")).toHaveCount(0);
+  const reply = inspector(page).getByRole("textbox", { name: /^Respuesta 1, de / });
+  await expect(reply).toHaveValue("Sí, en el capítulo 1");
+  await expect(navList(page).locator(".comment-author")).toHaveText("Ana · 1 respuesta");
+
+  // Otra respuesta con el botón; editar la primera al salir del campo.
+  await replyBox.fill("Gracias");
+  await inspector(page).getByRole("button", { name: "Responder", exact: true }).click();
+  await expect(navList(page).locator(".comment-author")).toHaveText("Ana · 2 respuestas");
+  await reply.fill("Sí, en la sección 1.2");
+  await replyBox.focus();
+  const saved = () =>
+    marks(page)
+      .first()
+      .evaluate((el) =>
+        (JSON.parse(el.getAttribute("data-comment-replies") ?? "[]") as { text: string }[]).map(
+          (r) => r.text,
+        ),
+      );
+  await expect.poll(saved).toEqual(["Sí, en la sección 1.2", "Gracias"]);
+
+  expect(
+    (await new AxeBuilder({ page }).include('[aria-label="Propiedades del documento"]').analyze())
+      .violations,
+  ).toEqual([]);
+
+  // Borrar una respuesta; deshacer la devuelve.
+  await inspector(page).getByRole("button", { name: "Borrar respuesta" }).nth(1).click();
+  await expect.poll(saved).toEqual(["Sí, en la sección 1.2"]);
+  await editor(page).focus();
+  await page.keyboard.press("Control+z");
+  await expect.poll(saved).toEqual(["Sí, en la sección 1.2", "Gracias"]);
+  // Resolver el comentario resuelve el hilo.
+  await caretIn(page, "entalpía");
+  await inspector(page).getByRole("checkbox", { name: "Resuelto" }).check();
+  await expect(navList(page).locator(".comment-author")).toHaveText(
+    "Ana · 2 respuestas · Resuelto",
+  );
+});

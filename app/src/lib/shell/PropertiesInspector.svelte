@@ -83,7 +83,15 @@
   import { selectedQuantity, setQuantityAttr } from "./quantity";
   import { problemAt, validDifficulty } from "./problems";
   import FootnoteEditor from "./FootnoteEditor.svelte";
-  import { commentAt, listComments, removeComment, updateComment } from "./comments";
+  import {
+    addReply,
+    commentAt,
+    listComments,
+    removeComment,
+    updateComment,
+    updateReply,
+  } from "./comments";
+  import { getCommentAuthor } from "./commentAuthor";
   import type { JSONContent } from "@tiptap/core";
   import { columnsAt, unwrapColumns } from "./columns";
   import { freeBodyContext, type FreeBodyField } from "./freeBodyContext.svelte";
@@ -321,6 +329,24 @@
   function scheduleCommentText(id: string, text: string) {
     if (commentTimer) clearTimeout(commentTimer);
     commentTimer = setTimeout(() => commitCommentText(id, text), 500);
+  }
+  // Respuestas (ADR-0092): el texto de una respuesta se guarda al salir
+  // del campo; la nueva, con «Responder» o Ctrl+Enter.
+  let replyDraft = $state("");
+  function commitReplyText(id: string, replyId: string, text: string) {
+    const editor = activeEditorState.editor;
+    if (!editor) return;
+    const reply = listComments(editor.state.doc)
+      .find((x) => x.id === id)
+      ?.replies.find((r) => r.id === replyId);
+    if (reply && reply.text !== text) updateReply(editor.view, id, replyId, text);
+  }
+  function sendReply(id: string) {
+    const editor = activeEditorState.editor;
+    const text = replyDraft.trim();
+    if (!editor || !text) return;
+    addReply(editor.view, id, getCommentAuthor() || m.comments.defaultAuthor, text);
+    replyDraft = "";
   }
   const commentDate = (iso: string) => {
     const d = new Date(iso);
@@ -1152,6 +1178,56 @@
               oninput={(e) => scheduleCommentText(c.id, e.currentTarget.value)}
               onblur={(e) => commitCommentText(c.id, e.currentTarget.value)}></textarea>
           {/key}
+        </div>
+        {#if c.replies.length}
+          <ol class="comment-replies" aria-label={m.comments.replies}>
+            {#each c.replies as r, i (r.id)}
+              <li class="comment-reply">
+                <p class="inspector-hint comment-byline">
+                  {m.comments.byline(r.author || m.comments.defaultAuthor, commentDate(r.date))}
+                </p>
+                <textarea
+                  class="inspector-textarea"
+                  rows="2"
+                  aria-label={m.comments.replyN(i + 1, r.author || m.comments.defaultAuthor)}
+                  value={r.text}
+                  onblur={(e) => commitReplyText(c.id, r.id, e.currentTarget.value)}></textarea>
+                <Button
+                  size="sm"
+                  onclick={() => {
+                    const editor = activeEditorState.editor;
+                    if (editor) updateReply(editor.view, c.id, r.id, null);
+                  }}>{m.comments.removeReply}</Button
+                >
+              </li>
+            {/each}
+          </ol>
+        {/if}
+        <div class="inspector-stacked">
+          <label class="inspector-stacked-label" for="inspector-comment-reply"
+            >{m.comments.replyLabel}</label
+          >
+          {#key c.id}
+            <textarea
+              id="inspector-comment-reply"
+              class="inspector-textarea"
+              rows="2"
+              bind:value={replyDraft}
+              onkeydown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                  // Sin que llegue al atajo de la ventana (Ctrl+Enter es
+                  // salto de página y partiría el texto comentado).
+                  e.preventDefault();
+                  e.stopPropagation();
+                  sendReply(c.id);
+                }
+              }}></textarea>
+          {/key}
+          <div class="inspector-actions">
+            <Button size="sm" disabled={!replyDraft.trim()} onclick={() => sendReply(c.id)}
+              >{m.comments.reply}</Button
+            >
+          </div>
         </div>
         <Checkbox
           label={m.comments.resolved}
@@ -2053,6 +2129,24 @@
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-1) 0 var(--space-2);
+  }
+  .comment-replies {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 var(--space-3);
+    border-left: 2px solid var(--comment-mark-border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .comment-reply {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .comment-reply .inspector-textarea {
+    width: 100%;
   }
   .inspector-textarea {
     width: 100%;
