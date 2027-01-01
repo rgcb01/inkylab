@@ -140,6 +140,16 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Tubo aislado": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
   "Capa límite de convección": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
   "Radiación de una superficie": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  // Dibujo técnico, en la galería Dinámica (ADR-0108).
+  "Vistas ortogonales": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  Corte: { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Plano de corte": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Cota con tolerancia": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Cota de diámetro": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Línea de centro": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Círculo con ejes": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Acabado superficial": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Soldadura de filete": { tab: DIAGRAM_TAB, group: "Dinámica" },
   // Resistencia de materiales, en la galería Estática (ADR-0100).
   "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
   "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },

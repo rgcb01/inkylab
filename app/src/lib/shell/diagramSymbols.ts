@@ -37,6 +37,7 @@ import { PHASORS_ITEMS, PHASORS_SYMBOLS } from "./diagramLibraries/phasors";
 import { TRUSSES_ITEMS, TRUSSES_SYMBOLS } from "./diagramLibraries/trusses";
 import { SIGNALS_ITEMS, SIGNALS_SYMBOLS } from "./diagramLibraries/signals";
 import { HEAT_ITEMS, HEAT_SYMBOLS } from "./diagramLibraries/heat";
+import { TECHDRAW_ITEMS, TECHDRAW_SYMBOLS } from "./diagramLibraries/techdraw";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -60,8 +61,9 @@ export const LIBRARIES: {
     id: "statics",
     items: [...STATICS_ITEMS, ...MATERIALS_ITEMS, ...VECTORS3D_ITEMS, ...TRUSSES_ITEMS],
   },
-  // Con máquinas y mecanismos al final (ADR-0102).
-  { id: "dynamics", items: [...DYNAMICS_ITEMS, ...MECHANISMS_ITEMS] },
+  // Con máquinas y mecanismos al final (ADR-0102), y el dibujo técnico
+  // de esas piezas (ADR-0108).
+  { id: "dynamics", items: [...DYNAMICS_ITEMS, ...MECHANISMS_ITEMS, ...TECHDRAW_ITEMS] },
   // Con fasores y potencia al final (ADR-0104).
   { id: "electrical", items: [...ELECTRICAL_ITEMS, ...PHASORS_ITEMS] },
   // Con señales y respuesta al final (ADR-0106).
@@ -90,6 +92,7 @@ const SYMBOLS = new Map(
     ...TRUSSES_SYMBOLS,
     ...SIGNALS_SYMBOLS,
     ...HEAT_SYMBOLS,
+    ...TECHDRAW_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );
@@ -284,8 +287,10 @@ const GREEK: Record<string, string> = {
   Phi: "Φ",
   Psi: "Ψ",
   Omega: "Ω",
-  // No es griega, pero los libros de calor la usan en T_∞ (ADR-0107).
+  // No son griegas, pero los libros las usan: T_∞ (ADR-0107) y la
+  // tolerancia 50 ± 0.1 (ADR-0108).
   infty: "∞",
+  pm: "±",
 };
 
 /** Una etiqueta como texto plano (griegas resueltas, sin sub/sup), para
@@ -416,13 +421,14 @@ export function primitiveElements(
     } else {
       el.style.stroke = p.style === "fill" ? "none" : "currentColor";
       if (p.style === "dash") el.style.strokeDasharray = "4 3";
+      if (p.style === "center") el.style.strokeDasharray = "12 3 2 3";
       el.style.fill =
         p.style === "fill"
           ? "currentColor"
           : p.style === "solid"
             ? "var(--document-page-bg)"
             : "none";
-      el.style.strokeWidth = p.style === "hatch" ? "0.75" : "1.25";
+      el.style.strokeWidth = p.style === "hatch" || p.style === "center" ? "0.75" : "1.25";
       if (p.tag === "text") el.style.fontFamily = "var(--font-family-document)";
       el.setAttribute("vector-effect", "non-scaling-stroke");
     }

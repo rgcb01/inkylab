@@ -136,6 +136,21 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   `\infty`. Pruebas en `diagram-heat.spec.ts` (8, con axe); se ajustaron 3
   pruebas que contaban la galería o buscaban «Resistencia». Suites:
   342/342. Revisión visual.
+- **ADR-0108, dibujo técnico**:
+  - estilo de trazo nuevo `center` (raya y punto, ISO 128), en el lienzo
+    y en el SVG exportado;
+  - rayado de corte compartido (`hatch45`);
+  - 9 figuras al final de la galería Dinámica: vistas ortogonales en
+    tercer ángulo que se corresponden, corte A–A, plano de corte, cota con
+    tolerancia (`\pm`), cota de diámetro, línea de centro, círculo con
+    ejes, acabado superficial (ISO 1302) y soldadura de filete (AWS).
+
+  Pruebas en `diagram-techdraw.spec.ts` (9, con axe). Suites: 351/351;
+  Word, LaTeX, HTML, ePub e impresión: 54/54. Revisión visual.
+
+**Próxima tarea sugerida**: diagramas de procesos químicos (columna de
+destilación, reactor, tanque agitado), si se aprueba; o el estilo raya y
+punto en las líneas que dibuja el usuario.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

@@ -26,8 +26,10 @@ export type SymbolPrimitive =
           visible debe estar en el nombre del botón, WCAG 2.5.3). */
       canvasOnly?: boolean;
     };
-/** "dash": trazo punteado sin relleno (la frontera de un sistema). */
-export type SymbolStyle = "ink" | "solid" | "fill" | "hatch" | "dash";
+/** "dash": trazo punteado sin relleno (la frontera de un sistema; en
+    dibujo técnico, la arista oculta). "center": raya y punto, fino (la
+    línea de centro y de eje del dibujo técnico, ADR-0108). */
+export type SymbolStyle = "ink" | "solid" | "fill" | "hatch" | "dash" | "center";
 
 export type LabelSlot = {
   x: number;
@@ -92,6 +94,23 @@ export function hatchBelow(x0: number, x1: number, y0: number, depth: number): S
   const out: SymbolPrimitive[] = [];
   for (let x = x0 + depth; x <= x1 + 1e-9; x += HATCH) {
     out.push({ tag: "line", x1: x, y1: y0, x2: x - depth, y2: y0 + depth, style: "hatch" });
+  }
+  return out;
+}
+
+/** Rayado de corte a 45° dentro de un rectángulo. Las rayas son de una
+    sola familia en todo el símbolo (x + y constante cada HATCH), así dos
+    rectángulos juntos se ven como un solo corte (ADR-0108). */
+export function hatch45(x: number, y: number, w: number, h: number): SymbolPrimitive[] {
+  const out: SymbolPrimitive[] = [];
+  const first = Math.ceil((x + y) / HATCH);
+  const last = Math.floor((x + w + y + h) / HATCH);
+  for (let k = first; k <= last; k++) {
+    const c = k * HATCH;
+    const xa = Math.max(x, c - (y + h));
+    const xb = Math.min(x + w, c - y);
+    if (xb - xa < 0.5) continue;
+    out.push({ tag: "line", x1: xa, y1: c - xa, x2: xb, y2: c - xb, style: "hatch" });
   }
   return out;
 }

@@ -96,7 +96,8 @@ for (const [group, names] of [
     }
     // Dinámica lleva al final las 7 de máquinas y mecanismos (ADR-0102).
     // Control, las 9 de señales y respuesta (ADR-0106).
-    const extra = group === "Dinámica" ? 7 : 9;
+    // Dinámica, las 9 de dibujo técnico (ADR-0108).
+    const extra = group === "Dinámica" ? 7 + 9 : 9;
     await expect(where.locator(".symbol-preview svg")).toHaveCount(names.length + extra);
   });
 }

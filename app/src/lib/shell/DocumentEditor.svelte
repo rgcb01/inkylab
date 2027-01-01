@@ -2534,6 +2534,14 @@
     stroke-width: 1.25;
     stroke-dasharray: 6 4;
   }
+  /* Línea de centro del dibujo técnico (ADR-0108): raya y punto, fina,
+     como pide ISO 128. */
+  .editor-slot :global(.diagram-sym-center) {
+    fill: none;
+    stroke: var(--document-text);
+    stroke-width: 0.9;
+    stroke-dasharray: 12 3 2 3;
+  }
   .editor-slot :global(.diagram-sym-hatch) {
     fill: none;
     stroke: var(--document-text);

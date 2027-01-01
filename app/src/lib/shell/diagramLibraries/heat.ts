@@ -11,7 +11,14 @@
  *
  * Es trazo: ningún valor se le muestra al lector como resultado.
  */
-import { arrowHead, hatchBelow, HATCH, type SymbolDef, type SymbolPrimitive } from "./primitives";
+import {
+  arrowHead,
+  hatch45,
+  hatchBelow,
+  HATCH,
+  type SymbolDef,
+  type SymbolPrimitive,
+} from "./primitives";
 
 type Pt = { x: number; y: number };
 
@@ -35,25 +42,6 @@ function arrow(a: Pt, b: Pt, size = 6): SymbolPrimitive[] {
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
   const back = { x: b.x - Math.cos(angle) * size, y: b.y - Math.sin(angle) * size };
   return [line(a.x, a.y, back.x, back.y), arrowHead(b.x, b.y, angle, size)];
-}
-
-/** Rayado a 45° dentro de un rectángulo (el corte de un material). */
-function hatchRect(x: number, y: number, w: number, h: number): SymbolPrimitive[] {
-  const out: SymbolPrimitive[] = [];
-  for (let c = -h + HATCH; c < w; c += HATCH) {
-    const t0 = Math.max(0, -c);
-    const t1 = Math.min(h, w - c);
-    if (t1 - t0 < 1) continue;
-    out.push({
-      tag: "line",
-      x1: x + c + t0,
-      y1: y + h - t0,
-      x2: x + c + t1,
-      y2: y + h - t1,
-      style: "hatch",
-    });
-  }
-  return out;
 }
 
 /** Rayado a la izquierda de una pared vertical en `x`. */
@@ -155,7 +143,7 @@ export const HEAT_SYMBOLS: SymbolDef[] = [
         });
       }
       // El aislante (la capa de en medio), rayado.
-      out.push(...hatchRect(X[1], top, X[2] - X[1], bottom - top));
+      out.push(...hatch45(X[1], top, X[2] - X[1], bottom - top));
       out.push(
         ...X.map((x, i): SymbolPrimitive => ({
           tag: "circle",
