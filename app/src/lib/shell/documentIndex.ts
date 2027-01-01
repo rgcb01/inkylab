@@ -18,7 +18,8 @@ import { chapterCaption, documentChapters } from "./ChapterStartExtension";
 
 /**
  * Índices automáticos (ADR-0019): **Contenido** (capítulos y títulos),
- * **Índice de figuras** e **Índice de tablas**, con el número de hoja de
+ * **Índice de figuras**, **Índice de tablas** e **Índice de ejemplos**
+ * (ADR-0101: los ejemplos resueltos, con su título), con el número de hoja de
  * cada entrada. **Índice alfabético** (ADR-0023): los términos marcados en
  * el texto (`indexTerm.ts`), por letra y en orden alfabético, cada uno con
  * las hojas donde aparece; cada número lleva a esa aparición. Como los números de figura, no se guarda lo que muestran:
@@ -26,8 +27,14 @@ import { chapterCaption, documentChapters } from "./ChapterStartExtension";
  * la paginación, y cada entrada lleva a su lugar con un clic.
  */
 
-export type IndexKind = "contents" | "figures" | "tables" | "terms";
-const KINDS: IndexKind[] = ["contents", "figures", "tables", "terms"];
+export type IndexKind = "contents" | "figures" | "tables" | "examples" | "terms";
+export const INDEX_KINDS: IndexKind[] = ["contents", "figures", "tables", "examples", "terms"];
+const KINDS = INDEX_KINDS;
+
+/** El título de un índice, como sale en la hoja y al exportar. */
+export function indexTitle(kind: IndexKind): string {
+  return m.documentIndex[kind];
+}
 
 export type IndexEntry = {
   pos: number;
@@ -70,9 +77,10 @@ export function indexEntries(state: EditorState, kind: IndexKind): IndexEntry[] 
     });
     return out;
   }
-  const wanted = kind === "figures" ? "figure" : "table";
+  const wanted = kind === "figures" ? "figure" : kind === "examples" ? "example" : "table";
   for (const n of numberingOf(state).values())
-    // Las subfiguras (ADR-0060) no van en el índice, como en LaTeX.
+    // Las subfiguras (ADR-0060) no van en el índice, como en LaTeX. Un
+    // ejemplo sin título va con su número solo (ADR-0101).
     if (n.kind === wanted && !n.sub)
       out.push({ pos: n.pos, level: 0, label: referenceLabel(n), text: n.caption });
   return out.sort((a, b) => a.pos - b.pos);
@@ -344,12 +352,7 @@ function createIndexView({
     const sheets = sheetLabels(view);
     if (kind === "terms") return refreshTerms(sheets);
     const pages = entries.map((e) => pageOf(view, e.pos, sheets));
-    const titleText =
-      kind === "contents"
-        ? m.documentIndex.contents
-        : kind === "figures"
-          ? m.documentIndex.figures
-          : m.documentIndex.tables;
+    const titleText = indexTitle(kind);
     const next = JSON.stringify([titleText, entries, pages]);
     if (next === signature) return;
     signature = next;

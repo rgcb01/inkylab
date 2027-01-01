@@ -78,7 +78,7 @@ import { decimalColumns, decimalParts } from "../decimalAlign";
 import { validBoxWidth, validSide } from "../textBox";
 import { internalLinkTarget } from "../linkAddress";
 import { LIST_STYLES, LIST_STYLE_PARTS, validListStyle } from "../listStyle";
-import { indexEntries, pageOf, sheetLabels, type IndexKind } from "../documentIndex";
+import { indexEntries, indexTitle, pageOf, sheetLabels, type IndexKind } from "../documentIndex";
 import { m } from "$lib/i18n/index.svelte";
 import { listComments, type CommentInfo } from "../comments";
 import { validWrap } from "../figureWrap";
@@ -1424,12 +1424,7 @@ function indexBlock(node: PMNode, pos: number, ctx: Ctx): Block[] {
     spacing: { after: 120 },
     children: [
       new TextRun({
-        text:
-          kind === "contents"
-            ? m.documentIndex.contents
-            : kind === "figures"
-              ? m.documentIndex.figures
-              : m.documentIndex.tables,
+        text: indexTitle(kind),
         bold: true,
         size: 28,
       }),

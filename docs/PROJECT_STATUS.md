@@ -52,6 +52,17 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   Pruebas en `diagram-materials.spec.ts` (6, con axe; el centroide de
   la T se compara con el cálculo a mano). Suites de diagrama, cinta,
   figuras y accesibilidad: 302/302. Revisión visual.
+- **ADR-0101, Índice de ejemplos** (esquema 49). Los ejemplos resueltos
+  ya existían (ADR-0018: caja numerada con Solución, citable). Faltaba
+  su índice, junto a los de figuras y tablas:
+  - lista cada Ejemplo con su número, su título y su hoja; lleva a él
+    con un clic;
+  - Word: lista con referencia a la hoja;
+  - LaTeX: `\listofexamples`, con el núcleo de LaTeX (archivo `.loe`).
+    Se compiló con pdfLaTeX.
+
+  Pruebas en `document-index.spec.ts`; Rust 249/249; proyecto, Word y
+  LaTeX 118/118.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

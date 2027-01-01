@@ -66,7 +66,7 @@ async function mockCore(page: Page) {
       },
       unregisterCallback() {},
       async invoke(cmd: string, args: Record<string, unknown>) {
-        if (cmd === "file_schema_version") return 48;
+        if (cmd === "file_schema_version") return 49;
         if (cmd === "plugin:event|listen") return next++;
         if (cmd === "plugin:fs|read_dir") return [];
         if (cmd === "evaluate_table_formulas") {

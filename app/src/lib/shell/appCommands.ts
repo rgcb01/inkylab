@@ -26,7 +26,7 @@ import { commandRegistry } from "../commands/commandRegistry.svelte";
 import { workspace, type OpenDocument } from "./workspaceState.svelte";
 import { edition } from "./edition.svelte";
 import { problemInfos } from "./problems";
-import { refreshDocumentIndexes } from "./documentIndex";
+import { INDEX_KINDS, refreshDocumentIndexes } from "./documentIndex";
 import { shellLayout } from "./shellLayoutState.svelte";
 import { setZoom, toggleFitWidth, zoomStep, effectiveZoom } from "./zoomState.svelte";
 import { ZOOM_MAX, ZOOM_MIN } from "./zoom";
@@ -2339,8 +2339,9 @@ function registerRibbonRefinementCommands() {
       },
     });
   }
-  // Índices automáticos (ADR-0019): contenido, figuras, tablas.
-  for (const kind of ["contents", "figures", "tables", "terms"] as const) {
+  // Índices automáticos (ADR-0019): contenido, figuras, tablas, ejemplos
+  // (ADR-0101) y alfabético.
+  for (const kind of INDEX_KINDS) {
     commandRegistry.register({
       id: `insert.index.${kind}`,
       label: () => m.documentIndex[kind],

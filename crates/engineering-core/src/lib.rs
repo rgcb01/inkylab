@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 48;
+pub const FILE_SCHEMA_VERSION: u32 = 49;
 
 pub mod circuit;
 pub mod contract;
@@ -154,7 +154,10 @@ mod tests {
         // con sus decimales, su último resultado, su diagnóstico y su
         // código de campo de Word); una versión anterior las perdería al
         // guardar.
-        assert_eq!(FILE_SCHEMA_VERSION, 48);
+        // 48 → 49 (ADR-0101): Índice de ejemplos
+        // (`data-document-index="examples"`); una versión anterior lo
+        // leería como Contenido.
+        assert_eq!(FILE_SCHEMA_VERSION, 49);
     }
 
     #[test]

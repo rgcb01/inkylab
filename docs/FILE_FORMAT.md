@@ -26,7 +26,14 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 48, ADR-0096)
+### Esquema actual (versión 49, ADR-0101)
+
+- Índice de ejemplos: `div[data-document-index="examples"]`, vacío como
+  los demás índices (lo que muestra se rehace al abrir). Lista las cajas
+  de Ejemplo (`data-textbook-box="example"`) con su número y su título.
+- Una versión anterior lo leería como Contenido (avisa `newerSchema`).
+
+### Esquema 48 (ADR-0096)
 
 - Fórmula de tabla: `span[data-table-formula]`, un nodo en línea dentro
   de una celda. Lleva:

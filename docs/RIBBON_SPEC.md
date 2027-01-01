@@ -97,7 +97,7 @@ español).
 | | Saltos (8) | Salto de página, Página nueva, Capítulo nuevo, Apéndice nuevo (con letra: A, B, C…; ADR-0024) |
 | | Libro (7) | Portada (al principio, sola en su hoja y sin encabezado ni pie; una por documento; ADR-0024) |
 | | Columnas (6) | Dos columnas (pone a dos columnas lo seleccionado o un tramo nuevo; deshabilitado adentro de otro; sigue en la hoja siguiente si no cabe; ADR-0020, ADR-0021), Salto de columna (Ctrl+Mayús+Enter, solo dentro de dos columnas; ADR-0067) |
-| Referencias (R) | Índices (9) | Índices (menú: Contenido, Índice de figuras, Índice de tablas, Índice alfabético; ADR-0019, ADR-0023) · Marcar entrada (pone lo seleccionado en el índice alfabético; ADR-0023) |
+| Referencias (R) | Índices (9) | Índices (menú: Contenido, Índice de figuras, Índice de tablas, Índice de ejemplos, Índice alfabético; ADR-0019, ADR-0023, ADR-0101) · Marcar entrada (pone lo seleccionado en el índice alfabético; ADR-0023) |
 | | Problemas (8) | Respuesta (en el problema del cursor; se edita en el Inspector), Solución (en el problema del cursor, se escribe en la hoja; solo en la edición del profesor; ADR-0088), Respuestas (bloque «Respuestas a problemas seleccionados»; uno por documento; ADR-0024) |
 | | Notas al pie (10) | Nota al pie (la inserta seleccionada y enfoca su texto en el Inspector, con formato y ecuaciones; ADR-0020, ADR-0021) · Nota al margen (ancla en el texto, texto en el Inspector; en el margen exterior de la hoja; ADR-0044) · Notas al final (bloque «Notas» del capítulo; uno por capítulo; ADR-0022) |
 | | Glosario (9) | Nomenclatura, Glosario (listas que se escriben en la hoja; una de cada una; se ordenan desde el Inspector; ADR-0023) |

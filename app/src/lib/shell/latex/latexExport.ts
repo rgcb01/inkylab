@@ -50,6 +50,9 @@ type Ctx = {
   figures: number;
   hasChapters: boolean;
   usesIndex: boolean;
+  /** Hay un Índice de ejemplos (ADR-0101): cada ejemplo se anota en el
+      archivo `.loe` y el preámbulo define `\listofexamples`. */
+  exampleList: boolean;
   usesColor: boolean;
   /** Hay código con colores (ADR-0047): fancyvrb y xcolor. */
   usesCode: boolean;
@@ -118,6 +121,17 @@ function bibtexOf(doc: PMNode): { keys: Map<string, string>; bib: string; all: b
   };
 }
 
+/** ¿El documento tiene un Índice de ejemplos (ADR-0101)? */
+function hasExampleList(doc: EditorView["state"]["doc"]): boolean {
+  let found = false;
+  doc.descendants((node) => {
+    if (found) return false;
+    if (node.type.name === "documentIndex" && node.attrs.kind === "examples") found = true;
+    return !found;
+  });
+  return found;
+}
+
 export async function documentToLatex(view: EditorView, doc: OpenDocument): Promise<LatexResult> {
   const state = view.state;
   const bibtex = bibtexOf(state.doc);
@@ -129,6 +143,7 @@ export async function documentToLatex(view: EditorView, doc: OpenDocument): Prom
     figures: 0,
     hasChapters: false,
     usesIndex: false,
+    exampleList: hasExampleList(state.doc),
     usesColor: false,
     usesCode: false,
     usesDropCap: false,
@@ -349,6 +364,17 @@ function preamble(doc: OpenDocument, ctx: Ctx): string {
     `\\newtheorem{definicion}{${m.numbering.definition}}${within}`,
     "\\theoremstyle{plain}",
     `\\newtheorem{teorema}{${m.numbering.theorem}}${within}`,
+    // Índice de ejemplos (ADR-0101), como \\listoffigures: cada ejemplo
+    // se anota en el archivo `.loe` y la lista lo lee, con el núcleo de
+    // LaTeX (sin paquetes).
+    ...(ctx.exampleList
+      ? [
+          "\\makeatletter",
+          `\\newcommand\\listofexamples{\\${ctx.hasChapters ? "chapter" : "section"}*{${escapeText(m.documentIndex.examples)}}\\@starttoc{loe}}`,
+          "\\newcommand*\\l@example{\\@dottedtocline{1}{0em}{2.3em}}",
+          "\\makeatother",
+        ]
+      : []),
   ];
   if (hasHf) {
     const cell = (t: string) => fieldTex(t, doc.title, ctx.hasChapters);
@@ -899,7 +925,12 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
       const env =
         { example: "ejemplo", definition: "definicion", theorem: "teorema" }[kind] ?? "ejemplo";
       const prefix = { example: "ej", definition: "def", theorem: "teo" }[kind] ?? "ej";
-      return `\\begin{${env}}${title ? `[${title}]` : ""}\\label{${label(prefix, node.attrs.id)}}\n${inner}\n\\end{${env}}`;
+      // En el Índice de ejemplos (ADR-0101): número y título.
+      const listed =
+        kind === "example" && ctx.exampleList
+          ? `\\addcontentsline{loe}{example}{\\protect\\numberline{\\theejemplo}${title}}\n`
+          : "";
+      return `\\begin{${env}}${title ? `[${title}]` : ""}\\label{${label(prefix, node.attrs.id)}}\n${listed}${inner}\n\\end{${env}}`;
     }
     case "table":
       return tableBlock(node, pos, ctx);
@@ -916,6 +947,7 @@ async function block(node: PMNode, pos: number, ctx: Ctx): Promise<string> {
       if (kind === "contents") return "\\tableofcontents";
       if (kind === "figures") return "\\listoffigures";
       if (kind === "tables") return "\\listoftables";
+      if (kind === "examples") return "\\listofexamples";
       // El índice alfabético va al final (\printindex), con las entradas
       // de las palabras marcadas.
       ctx.usesIndex = true;

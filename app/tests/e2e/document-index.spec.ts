@@ -1,10 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import JSZip from "jszip";
 import { newDocument } from "./ribbonTestUtils";
 
 /**
  * Índices automáticos (ADR-0019): Contenido, Índice de figuras e Índice
  * de tablas, con número de hoja, que se rehacen solos y llevan a su lugar.
+ * Índice de ejemplos (ADR-0101): los ejemplos resueltos con su título.
  */
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -30,6 +35,13 @@ async function insert(page: Page, name: string) {
   const tab = ["Referencia cruzada", "Índices"].includes(name) ? "Referencias" : "Insertar";
   await page.getByRole("tab", { name: tab, exact: true }).click();
   await page.getByRole("tabpanel").getByRole("button", { name, exact: true }).click();
+}
+
+/** Una caja de libro, del menú «Caja» (ADR-0026). */
+async function insertBox(page: Page, name: string) {
+  await page.getByRole("tab", { name: "Insertar", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Caja", exact: true }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
 }
 
 async function insertIndex(page: Page, name: string) {
@@ -115,6 +127,58 @@ test("los índices de figuras y tablas listan lo numerado", async ({ page }) => 
   expect(table!.y).toBeGreaterThan(sheet2);
   // Para el lector de pantalla, la hoja se nombra.
   await expect(entries(page, 0)).toHaveAccessibleName("Figura 1 Ciclo de Carnot , página 1");
+});
+
+test("el Índice de ejemplos lista los ejemplos con su título y su hoja", async ({ page }) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await insertIndex(page, "Índice de ejemplos");
+  const index = editor(page).locator('.document-index[data-document-index="examples"]');
+  await expect(index.locator(".document-index-title")).toHaveText("Índice de ejemplos");
+  await expect(index.locator(".document-index-empty")).toHaveText("Sin ejemplos todavía.");
+
+  await chapter(page, "Primera ley");
+  await toEnd(page);
+  await insertBox(page, "Ejemplo");
+  await inspector(page).locator("#inspector-box-title").fill("Expansión isotérmica");
+  await toEnd(page);
+  await insertBox(page, "Ejemplo"); // sin título: con su número solo
+  // Una Definición no es un ejemplo.
+  await toEnd(page);
+  await insertBox(page, "Definición");
+  await expect
+    .poll(() => shown(page))
+    .toEqual(["Ejemplo 1.1|Expansión isotérmica|2", "Ejemplo 1.2||2"]);
+  await expect(index.locator(".document-index-empty")).toBeHidden();
+
+  // Clic en una entrada: el cursor va a ese ejemplo (el Inspector muestra
+  // su caja).
+  await editor(page).locator(":scope > p").last().click();
+  await entries(page).filter({ hasText: "Expansión isotérmica" }).click();
+  await expect(inspector(page).locator("#inspector-box-title")).toHaveValue("Expansión isotérmica");
+  expect((await new AxeBuilder({ page }).include(".document-index").analyze()).violations).toEqual(
+    [],
+  );
+
+  // LaTeX: \listofexamples, y cada ejemplo se anota en el archivo .loe.
+  const fileView = page.getByRole("dialog", { name: "Archivo" });
+  await page.getByRole("button", { name: "Archivo", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await fileView.getByRole("button", { name: "Exportar a LaTeX", exact: true }).click();
+  const d = await download;
+  const path = join(mkdtempSync(join(tmpdir(), "ink-examples-")), d.suggestedFilename());
+  await d.saveAs(path);
+  const tex = await (await JSZip.loadAsync(readFileSync(path))).file("main.tex")!.async("string");
+  expect(tex).toContain("\\listofexamples");
+  expect(tex).toContain(
+    "\\newcommand\\listofexamples{\\chapter*{Índice de ejemplos}\\@starttoc{loe}}",
+  );
+  expect(tex).toContain(
+    "\\addcontentsline{loe}{example}{\\protect\\numberline{\\theejemplo}Expansión isotérmica}",
+  );
+  // La Definición no se anota.
+  expect(tex.match(/addcontentsline\{loe\}/g)).toHaveLength(2);
 });
 
 test("la raya de un capítulo empieza con él en su hoja nueva", async ({ page }) => {

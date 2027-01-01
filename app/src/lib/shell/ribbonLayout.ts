@@ -568,6 +568,7 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
                 "insert.index.contents",
                 "insert.index.figures",
                 "insert.index.tables",
+                "insert.index.examples",
                 "insert.index.terms",
               ],
             },
