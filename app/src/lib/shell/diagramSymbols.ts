@@ -35,6 +35,7 @@ import { MECHANISMS_ITEMS, MECHANISMS_SYMBOLS } from "./diagramLibraries/mechani
 import { VECTORS3D_ITEMS, VECTORS3D_SYMBOLS } from "./diagramLibraries/vectors3d";
 import { PHASORS_ITEMS, PHASORS_SYMBOLS } from "./diagramLibraries/phasors";
 import { TRUSSES_ITEMS, TRUSSES_SYMBOLS } from "./diagramLibraries/trusses";
+import { SIGNALS_ITEMS, SIGNALS_SYMBOLS } from "./diagramLibraries/signals";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -62,7 +63,8 @@ export const LIBRARIES: {
   { id: "dynamics", items: [...DYNAMICS_ITEMS, ...MECHANISMS_ITEMS] },
   // Con fasores y potencia al final (ADR-0104).
   { id: "electrical", items: [...ELECTRICAL_ITEMS, ...PHASORS_ITEMS] },
-  { id: "control", items: CONTROL_ITEMS },
+  // Con señales y respuesta al final (ADR-0106).
+  { id: "control", items: [...CONTROL_ITEMS, ...SIGNALS_ITEMS] },
   // Térmica y fluidos (ADR-0099): una sola galería, como en los libros de
   // ciencias térmicas; la pestaña Diagrama no tiene ancho para otra.
   { id: "thermo", items: [...THERMO_ITEMS, ...GRAPHS_THERMO_ITEMS, ...FLUIDS_ITEMS] },
@@ -81,6 +83,7 @@ const SYMBOLS = new Map(
     ...VECTORS3D_SYMBOLS,
     ...PHASORS_SYMBOLS,
     ...TRUSSES_SYMBOLS,
+    ...SIGNALS_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );

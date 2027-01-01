@@ -109,6 +109,19 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   lado (arriba, abajo, izquierda, derecha), que gira con la figura.
   Pruebas en `diagram-trusses.spec.ts` (7, con axe). Suites: 327/327.
   Revisión visual.
+- **ADR-0106, señales y respuesta**: 9 gráficas a mano, cada una con
+  sus ejes, al final de la galería Control:
+  - escalón, impulso y rampa;
+  - senoide con su periodo T, ondas cuadrada y triangular;
+  - decaimiento exponencial con τ y 0.368;
+  - respuesta al escalón subamortiguada con M_p, t_p, t_s y la banda
+    del 2 %;
+  - Bode de un polo, con sus asíntotas.
+
+  Las curvas salen de su fórmula y las pruebas lo miden: el sobrepaso de
+  ζ = 0.3, 1/e en τ con su tangente, −3 dB en ω_c y −20 dB/década
+  (`diagram-signals.spec.ts`, 7 con axe). Suites: 334/334. Revisión
+  visual.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

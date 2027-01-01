@@ -95,7 +95,8 @@ for (const [group, names] of [
       await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
     }
     // Dinámica lleva al final las 7 de máquinas y mecanismos (ADR-0102).
-    const extra = group === "Dinámica" ? 7 : 0;
+    // Control, las 9 de señales y respuesta (ADR-0106).
+    const extra = group === "Dinámica" ? 7 : 9;
     await expect(where.locator(".symbol-preview svg")).toHaveCount(names.length + extra);
   });
 }

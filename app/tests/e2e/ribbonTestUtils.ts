@@ -123,6 +123,16 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Armadura de techo": { tab: DIAGRAM_TAB, group: "Estática" },
   "Marco en A": { tab: DIAGRAM_TAB, group: "Estática" },
   "Cable con cargas": { tab: DIAGRAM_TAB, group: "Estática" },
+  // Señales y respuesta, en la galería Control (ADR-0106).
+  Escalón: { tab: DIAGRAM_TAB, group: "Control" },
+  Impulso: { tab: DIAGRAM_TAB, group: "Control" },
+  Rampa: { tab: DIAGRAM_TAB, group: "Control" },
+  Senoide: { tab: DIAGRAM_TAB, group: "Control" },
+  "Onda cuadrada": { tab: DIAGRAM_TAB, group: "Control" },
+  "Onda triangular": { tab: DIAGRAM_TAB, group: "Control" },
+  "Decaimiento exponencial": { tab: DIAGRAM_TAB, group: "Control" },
+  "Respuesta al escalón": { tab: DIAGRAM_TAB, group: "Control" },
+  "Diagrama de Bode": { tab: DIAGRAM_TAB, group: "Control" },
   // Resistencia de materiales, en la galería Estática (ADR-0100).
   "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
   "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },
