@@ -31,6 +31,11 @@ ecuaciones y diagramas, sinónimos y fórmulas en tablas.
   «Cambió» (rechazar vuelve al de antes). Borrarlo lo deja tachado;
   insertarlo lo marca agregado. Arreglado de paso: borrar texto de un
   bloque de código con el control activo. Pruebas en `track-changes.spec.ts`.
+- **ADR-0095, sinónimos**: Revisar › Sinónimos (Mayús+F7) con el
+  diccionario de sinónimos en español de LibreOffice (OpenThesaurus-es,
+  LGPL-2.1, 22 664 entradas), incluido en la app y cargado solo al
+  usarlo. Elegir uno reemplaza la palabra con sus mayúsculas. Pruebas en
+  `synonyms.spec.ts` (con axe); revisión visual.
 
 **Porción anterior (2026-12-30): rendimiento con un libro grande,
 edición del profesor, revisar antes de publicar y equipos de

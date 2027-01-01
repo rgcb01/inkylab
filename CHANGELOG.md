@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Sinónimos (ADR-0095): Revisar › Sinónimos o Mayús+F7 muestra los sinónimos de la palabra del cursor, de un diccionario en español incluido en la app (sin red); elegir uno la reemplaza.
 - Control de cambios en ecuaciones, diagramas, figuras y código (ADR-0094): editarlos los marca «Cambió», borrarlos los deja tachados e insertarlos los marca agregados; se aceptan o rechazan como el texto.
 - Historial de versiones (ADR-0093): al guardar queda una copia fechada en el equipo (50 por documento). Archivo › Información las lista: «Abrir copia» la abre aparte y «Comparar» marca lo que cambió desde entonces; rechazar todo vuelve a esa versión.
 - Corregido: aceptar o rechazar cambios justo después de comparar se deshacía junto con la comparación (y lo pegado antes).

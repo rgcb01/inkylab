@@ -44,6 +44,8 @@ import {
   selectChange,
 } from "./trackChanges";
 import { spellService } from "./spellcheck/spellService.svelte";
+import { synonymMenu } from "./thesaurus/synonymMenu.svelte";
+import { wordAt } from "./thesaurus/wordAt";
 import { BOX_KINDS } from "./textbookBox";
 import {
   commentAt,
@@ -2794,6 +2796,37 @@ function registerRibbonRefinementCommands() {
       const editor = activeEditorState.editor;
       if (!editor) return;
       if (!editor.commands.nextSpellingError()) notices.reportInfo(m.spelling.none);
+    },
+  });
+  // Sinónimos (ADR-0095).
+  commandRegistry.register({
+    id: "review.synonyms",
+    label: () => m.synonyms.command,
+    icon: "synonyms",
+    shortcut: "Shift+F7",
+    description: () => m.synonyms.description,
+    isEnabled: () => !!activeEditorState.editor,
+    disabledReason: () => m.common.noDocument,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor) return;
+      const view = editor.view;
+      const found = wordAt(view.state);
+      if (!found) {
+        notices.reportInfo(m.synonyms.noWord);
+        return;
+      }
+      view.dispatch(
+        view.state.tr
+          .setSelection(TextSelection.create(view.state.doc, found.from, found.to))
+          .scrollIntoView(),
+      );
+      // Las coordenadas, ya con la selección y el desplazamiento hechos.
+      requestAnimationFrame(() => {
+        if (view.isDestroyed) return;
+        const c = view.coordsAtPos(found.from);
+        synonymMenu.open({ view, ...found, x: c.left, y: c.bottom + 2 });
+      });
     },
   });
   // Notas al final del capítulo (ADR-0022).

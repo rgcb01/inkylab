@@ -679,6 +679,17 @@ export const en: Messages = {
     authorLabel: "Name you sign with",
     authorNote: "Stored on this computer. Without a name, comments are signed «Author».",
   },
+  synonyms: {
+    command: "Synonyms",
+    description:
+      "Synonyms of the word at the cursor, from the Spanish thesaurus on this computer; picking one replaces it (Shift+F7)",
+    noWord: "Put the cursor on a word to see its synonyms.",
+    searching: "Looking up synonyms…",
+    none: (word: string) => `No synonyms for “${word}”`,
+    of: (word: string) => `Synonyms of “${word}”`,
+    meaning: (word: string) => `As in “${word}”`,
+    failed: "Could not load the thesaurus.",
+  },
   spelling: {
     toggle: "Spelling",
     toggleDescription: "Underlines words that are not in the dictionary (Mexican Spanish)",

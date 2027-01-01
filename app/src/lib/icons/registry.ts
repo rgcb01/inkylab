@@ -59,6 +59,7 @@ import CodeBlockIcon from "phosphor-svelte/lib/CodeBlockIcon";
 import FileArrowUpIcon from "phosphor-svelte/lib/FileArrowUpIcon";
 import ChatCircleSlashIcon from "phosphor-svelte/lib/ChatCircleSlashIcon";
 import ChatsCircleIcon from "phosphor-svelte/lib/ChatsCircleIcon";
+import SwapIcon from "phosphor-svelte/lib/SwapIcon";
 import ArrowUpIcon from "phosphor-svelte/lib/ArrowUpIcon";
 import ArrowDownIcon from "phosphor-svelte/lib/ArrowDownIcon";
 import StackIcon from "phosphor-svelte/lib/StackIcon";
@@ -271,6 +272,7 @@ export const iconRegistry = {
   commentAdd: ChatCircleTextIcon,
   commentRemove: ChatCircleSlashIcon,
   commentReply: ChatsCircleIcon,
+  synonyms: SwapIcon,
   commentPrevious: ArrowUpIcon,
   commentNext: ArrowDownIcon,
   trackChanges: PencilSimpleLineIcon,

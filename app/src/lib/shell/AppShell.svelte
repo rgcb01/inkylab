@@ -38,6 +38,7 @@
   import PublishCheckDialog from "./PublishCheckDialog.svelte";
   import { publishCheckDialog } from "./publishCheckState.svelte";
   import SpellMenu from "./spellcheck/SpellMenu.svelte";
+  import SynonymMenu from "./thesaurus/SynonymMenu.svelte";
   import { crossRefDialog } from "./crossRefDialogState.svelte";
   import CitationDialog from "./CitationDialog.svelte";
   import { citationDialog } from "./citationDialogState.svelte";
@@ -438,6 +439,7 @@
   <CrossRefDialog />
 {/if}
 <SpellMenu />
+<SynonymMenu />
 {#if citationDialog.editor}
   <CitationDialog />
 {/if}

@@ -109,7 +109,7 @@ español).
 | | Álgebra lineal (7) | Vector, Matriz 2 × 2, Determinante 2 × 2, Vector columna |
 | | Símbolos (6) | Letras griegas (18), Operadores (14): desplegables |
 | | Cómputo (5) | Cálculo (matemática de cómputo, separada de la de presentación) |
-| Revisar (S) | Revisión (10) | Ortografía (alterna; ADR-0025), Siguiente error (F7), Autocorrección (alterna; -> →, +- ±, <= ≤…; ADR-0070) |
+| Revisar (S) | Revisión (10) | Ortografía (alterna; ADR-0025), Siguiente error (F7), Sinónimos (Mayús+F7; ADR-0095), Autocorrección (alterna; -> →, +- ±, <= ≤…; ADR-0070) |
 | | Comentarios (9) | Nuevo comentario (Ctrl+Alt+M), Responder (ADR-0092), Anterior, Siguiente, Eliminar comentario (ADR-0027) |
 | | Control de cambios (8) | Control de cambios (alterna, Ctrl+Mayús+E), Mostrar (Con marcas, Final, Original; ADR-0032), Aceptar, Rechazar, Aceptar todos, Rechazar todos, Cambio anterior, Cambio siguiente (ADR-0031), Comparar (ADR-0085) |
 | | Publicar (3) | Revisar antes de publicar (ADR-0089), Edición del profesor (alterna; ADR-0088), Crear solucionario (ADR-0088) |

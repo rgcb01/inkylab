@@ -665,6 +665,7 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
           items: [
             { command: "review.toggleSpelling", size: "large" },
             { command: "review.nextSpellingError", size: "large" },
+            { command: "review.synonyms", size: "large" },
             { command: "review.toggleAutocorrect", size: "large" },
           ],
         },

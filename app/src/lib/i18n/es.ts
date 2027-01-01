@@ -690,6 +690,17 @@ export const es = {
     authorLabel: "Nombre con el que firmas",
     authorNote: "Se guarda en este equipo. Sin nombre, los comentarios se firman «Autor».",
   },
+  synonyms: {
+    command: "Sinónimos",
+    description:
+      "Sinónimos de la palabra del cursor, del diccionario de sinónimos en español del equipo; elegir uno la reemplaza (Mayús+F7)",
+    noWord: "Pon el cursor en una palabra para ver sus sinónimos.",
+    searching: "Buscando sinónimos…",
+    none: (word: string) => `Sin sinónimos para «${word}»`,
+    of: (word: string) => `Sinónimos de «${word}»`,
+    meaning: (word: string) => `Como «${word}»`,
+    failed: "No se pudo cargar el diccionario de sinónimos.",
+  },
   spelling: {
     toggle: "Ortografía",
     toggleDescription: "Subraya las palabras que no están en el diccionario (español de México)",
