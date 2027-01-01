@@ -2536,6 +2536,10 @@
   }
   /* Línea de centro del dibujo técnico (ADR-0108): raya y punto, fina,
      como pide ISO 128. */
+  /* Molécula (ADR-0112): cada clic dibuja un enlace. */
+  .editor-slot :global(.diagram-canvas.diagram-bond-mode) {
+    cursor: crosshair;
+  }
   .editor-slot :global(.diagram-sym-center) {
     fill: none;
     stroke: var(--document-text);

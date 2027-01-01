@@ -1007,10 +1007,13 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
           label: m.ribbon.groups.editing,
           priority: 10,
           items: [
+            // Los dos modos y Eliminar, grandes y con su nombre; girar,
+            // voltear y duplicar, chicos (ADR-0112: así cabe Molécula).
             { command: "diagram.toggleConnect", size: "large" },
-            { command: "diagram.rotate", size: "large" },
-            { command: "diagram.flip", size: "large" },
-            { command: "diagram.duplicate", size: "large" },
+            { command: "diagram.toggleBonds", size: "large" },
+            { command: "diagram.rotate", size: "small" },
+            { command: "diagram.flip", size: "small" },
+            { command: "diagram.duplicate", size: "small" },
             { command: "diagram.delete", size: "large" },
           ],
         },

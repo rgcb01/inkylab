@@ -90,6 +90,7 @@ import ArrowsOutLineHorizontalIcon from "phosphor-svelte/lib/ArrowsOutLineHorizo
 import FileIcon from "phosphor-svelte/lib/FileIcon";
 import ImageIcon from "phosphor-svelte/lib/ImageIcon";
 import LinkIcon from "phosphor-svelte/lib/LinkIcon";
+import HexagonIcon from "phosphor-svelte/lib/HexagonIcon";
 import FilesIcon from "phosphor-svelte/lib/FilesIcon";
 import DeviceRotateIcon from "phosphor-svelte/lib/DeviceRotateIcon";
 import ArrowLineDownIcon from "phosphor-svelte/lib/ArrowLineDownIcon";
@@ -380,6 +381,7 @@ export const iconRegistry = {
   addRect: SquareIcon,
   addLine: MinusIcon,
   connect: LinkIcon,
+  drawBonds: HexagonIcon,
   rotate: DeviceRotateIcon,
   flip: FlipHorizontalIcon,
   // Vista / shell

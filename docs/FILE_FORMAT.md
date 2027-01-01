@@ -26,7 +26,17 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 49, ADR-0101)
+### Esquema actual (versión 50, ADR-0112)
+
+- Enlace de una molécula: una línea de `data-shapes` con `"bond"`: 1
+  (sencillo), 2 (doble) o 3 (triple). Sus extremos son los átomos; el
+  símbolo de un átomo es un texto suelto (`"figure": "text"`) centrado en
+  él.
+- Una versión anterior conserva el campo al guardar, porque las formas
+  son JSON opaco, pero dibuja una sola raya. Probado en `project.spec.ts`
+  («esquema 50»).
+
+### Esquema 49 (ADR-0101)
 
 - Índice de ejemplos: `div[data-document-index="examples"]`, vacío como
   los demás índices (lo que muestra se rehace al abrir). Lista las cajas

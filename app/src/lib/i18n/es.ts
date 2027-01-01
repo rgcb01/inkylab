@@ -1378,6 +1378,9 @@ export const es = {
   diagram: {
     name: "Diagrama",
     connect: "Conectar",
+    bonds: "Molécula",
+    bondsDescription:
+      "Dibuja una molécula enlace por enlace. Clic: un enlace a 120° de los que ya tiene el átomo; arrastrar: hacia donde apuntes, de a 30°. Clic en un enlace: doble, triple, sencillo. Doble clic en un átomo: su símbolo (O, N, OH). Escape termina.",
     delete: "Eliminar forma",
     noSelection:
       "Selecciona una forma para editar sus valores. Doble clic en una forma para escribir en ella.",

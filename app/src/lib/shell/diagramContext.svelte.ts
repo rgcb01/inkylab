@@ -176,6 +176,9 @@ export type DiagramHandle = {
   flipSelected(): void;
   readonly connectMode: boolean;
   toggleConnectMode(): void;
+  /** Molécula (ADR-0112): cada clic o arrastre dibuja un enlace. */
+  readonly bondMode: boolean;
+  toggleBondMode(): void;
   readonly canDelete: boolean;
   deleteSelected(): void;
   /** Hay figuras, símbolos o líneas seleccionados (se pueden duplicar). */

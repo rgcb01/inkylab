@@ -1189,6 +1189,19 @@ export function registerAppCommands() {
     execute: () => diagramContext.active?.toggleConnectMode(),
   });
 
+  // Molécula (ADR-0112): dibujar enlace por enlace, como ChemDraw.
+  commandRegistry.register({
+    id: "diagram.toggleBonds",
+    label: () => m.diagram.bonds,
+    description: () => m.diagram.bondsDescription,
+    icon: "drawBonds",
+    isAvailable: () => !!diagramContext.active,
+    isEnabled: () => !!diagramContext.active,
+    disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
+    checked: () => diagramContext.active?.bondMode ?? false,
+    execute: () => diagramContext.active?.toggleBondMode(),
+  });
+
   commandRegistry.register({
     id: "diagram.delete",
     label: () => m.diagram.delete,

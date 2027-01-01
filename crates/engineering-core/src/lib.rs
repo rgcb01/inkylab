@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 49;
+pub const FILE_SCHEMA_VERSION: u32 = 50;
 
 pub mod circuit;
 pub mod contract;
@@ -157,7 +157,10 @@ mod tests {
         // 48 → 49 (ADR-0101): Índice de ejemplos
         // (`data-document-index="examples"`); una versión anterior lo
         // leería como Contenido.
-        assert_eq!(FILE_SCHEMA_VERSION, 49);
+        // 49 → 50 (ADR-0112): orden de un enlace de molécula (`"bond"`:
+        // 1, 2 o 3 en una línea de `data-shapes`); una versión anterior
+        // lo conserva pero lo dibuja como una línea sencilla.
+        assert_eq!(FILE_SCHEMA_VERSION, 50);
     }
 
     #[test]

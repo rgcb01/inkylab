@@ -1367,6 +1367,9 @@ export const en: Messages = {
   diagram: {
     name: "Diagram",
     connect: "Connect",
+    bonds: "Molecule",
+    bondsDescription:
+      "Draw a molecule bond by bond. Click: a bond at 120° from the atom's bonds; drag: where you point, in 30° steps. Click a bond: double, triple, single. Double-click an atom: its symbol (O, N, OH). Escape ends.",
     delete: "Delete shape",
     noSelection: "Select a shape to edit its values. Double-click a shape to type in it.",
     connectorSelected: "Connector between two shapes",

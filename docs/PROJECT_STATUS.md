@@ -187,8 +187,27 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   un grupo con nombre. Pruebas en `ribbon-gallery-sections.spec.ts` (4,
   con axe). Suites: 373/373. Revisión visual a 1366 × 900.
 
+- **ADR-0112, Molécula**: botón en el grupo Edición de la pestaña
+  Diagrama que prende un modo de dibujo enlace por enlace, como ChemDraw:
+  - clic: un enlace de 30 unidades a 120° de los del átomo (la cadena en
+    zigzag, el tercer enlace por el hueco);
+  - arrastre: de a 30°;
+  - el final se une a un átomo cercano (cierra anillos);
+  - clic en un enlace: doble, triple, sencillo. El doble de anillo lleva
+    su raya por dentro; el de cadena, centrado;
+  - doble clic en un átomo: su símbolo (O, OH), y el enlace se recorta
+    para no tacharlo;
+  - Escape termina; cada enlace es un paso de deshacer.
+
+  Geometría en `moleculeBonds.ts`, probada sola. **Esquema 50** (`"bond"`
+  en la línea). Pruebas en `diagram-molecule.spec.ts` (8, con axe) y
+  «esquema 50» en `project.spec.ts`. Suites: 490/490 (diagramas, cinta,
+  proyecto, exportaciones). Revisión visual: benceno de Kekulé
+  dibujado a mano, cadena con C=O y OH, triple enlace.
+
 **Próxima tarea sugerida**:
-- dibujar moléculas enlace por enlace (en curso);
+- enlaces en cuña desde el modo Molécula, y anillos que se pegan a un
+  enlace;
 - el estilo raya y punto en las líneas que dibuja el usuario.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
