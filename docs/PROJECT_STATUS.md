@@ -88,6 +88,16 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   Pruebas en `diagram-vectors3d.spec.ts` (6, con axe): las componentes
   caen en los planos y cada arco sale de su eje. Suites: 314/314.
   Revisión visual.
+- **ADR-0104, fasores y potencia**: 6 figuras al final de la galería
+  Eléctrica:
+  - diagrama fasorial (I atrasada φ);
+  - triángulos de potencias y de impedancias (rectos);
+  - fasores trifásicos (iguales y a 120°);
+  - conexiones en estrella y en delta.
+
+  Los rótulos aceptan `\varphi`, `\varepsilon` y `\vartheta`. Pruebas
+  en `diagram-phasors.spec.ts` (6, con axe), que miden los ángulos.
+  Suites: 320/320. Revisión visual.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

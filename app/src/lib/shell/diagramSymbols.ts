@@ -33,6 +33,7 @@ import { FLUIDS_ITEMS, FLUIDS_SYMBOLS } from "./diagramLibraries/fluids";
 import { MATERIALS_ITEMS, MATERIALS_SYMBOLS } from "./diagramLibraries/materials";
 import { MECHANISMS_ITEMS, MECHANISMS_SYMBOLS } from "./diagramLibraries/mechanisms";
 import { VECTORS3D_ITEMS, VECTORS3D_SYMBOLS } from "./diagramLibraries/vectors3d";
+import { PHASORS_ITEMS, PHASORS_SYMBOLS } from "./diagramLibraries/phasors";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -54,7 +55,8 @@ export const LIBRARIES: {
   { id: "statics", items: [...STATICS_ITEMS, ...MATERIALS_ITEMS, ...VECTORS3D_ITEMS] },
   // Con máquinas y mecanismos al final (ADR-0102).
   { id: "dynamics", items: [...DYNAMICS_ITEMS, ...MECHANISMS_ITEMS] },
-  { id: "electrical", items: ELECTRICAL_ITEMS },
+  // Con fasores y potencia al final (ADR-0104).
+  { id: "electrical", items: [...ELECTRICAL_ITEMS, ...PHASORS_ITEMS] },
   { id: "control", items: CONTROL_ITEMS },
   // Térmica y fluidos (ADR-0099): una sola galería, como en los libros de
   // ciencias térmicas; la pestaña Diagrama no tiene ancho para otra.
@@ -72,6 +74,7 @@ const SYMBOLS = new Map(
     ...MATERIALS_SYMBOLS,
     ...MECHANISMS_SYMBOLS,
     ...VECTORS3D_SYMBOLS,
+    ...PHASORS_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );
@@ -234,6 +237,11 @@ const GREEK: Record<string, string> = {
   tau: "τ",
   upsilon: "υ",
   phi: "φ",
+  // Las variantes de LaTeX que traen los libros (φ del factor de
+  // potencia, ADR-0104).
+  varphi: "φ",
+  varepsilon: "ε",
+  vartheta: "ϑ",
   chi: "χ",
   psi: "ψ",
   omega: "ω",

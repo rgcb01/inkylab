@@ -90,7 +90,8 @@ test("la galería Eléctrica de la cinta ofrece los símbolos de circuitos", asy
   for (const name of ELECTRICAL) {
     await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  await expect(where.locator(".symbol-preview svg")).toHaveCount(ELECTRICAL.length);
+  // Con los 6 de fasores y potencia al final (ADR-0104).
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(ELECTRICAL.length + 6);
 });
 
 test("una resistencia entra en horizontal con sus dos terminales y la etiqueta R", async ({

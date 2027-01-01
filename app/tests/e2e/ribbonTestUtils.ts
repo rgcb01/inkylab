@@ -109,6 +109,13 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Vectores unitarios i, j, k": { tab: DIAGRAM_TAB, group: "Estática" },
   "Fuerza en la diagonal de una caja": { tab: DIAGRAM_TAB, group: "Estática" },
   "Producto cruz": { tab: DIAGRAM_TAB, group: "Estática" },
+  // Fasores y potencia, en la galería Eléctrica (ADR-0104).
+  "Diagrama fasorial": { tab: DIAGRAM_TAB, group: "Eléctrica" },
+  "Triángulo de potencias": { tab: DIAGRAM_TAB, group: "Eléctrica" },
+  "Triángulo de impedancias": { tab: DIAGRAM_TAB, group: "Eléctrica" },
+  "Fasores trifásicos": { tab: DIAGRAM_TAB, group: "Eléctrica" },
+  "Conexión en estrella": { tab: DIAGRAM_TAB, group: "Eléctrica" },
+  "Conexión en delta": { tab: DIAGRAM_TAB, group: "Eléctrica" },
   // Resistencia de materiales, en la galería Estática (ADR-0100).
   "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
   "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },

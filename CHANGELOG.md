@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Fasores y potencia (ADR-0104), en la galería Eléctrica: diagrama fasorial, triángulos de potencias y de impedancias, fasores trifásicos y conexiones en estrella y en delta. Los rótulos de los dibujos aceptan `\varphi`, `\varepsilon` y `\vartheta`.
 - Vectores en el espacio (ADR-0103), en la galería Estática: ejes x, y, z, vector con sus componentes, ángulos directores, vectores unitarios i, j, k, fuerza en la diagonal de una caja y producto cruz.
 - Máquinas y mecanismos en el dibujo (ADR-0102), en la galería Dinámica: biela-manivela, cuatro barras, engranes, disco que rueda, bloque con fricción, transmisión por banda, leva y seguidor.
 - Índice de ejemplos (ADR-0101, esquema 49): en Referencias › Índices, junto a los de figuras y tablas; lista cada ejemplo resuelto con su título y su hoja, y sale en Word y en LaTeX (`\listofexamples`).
