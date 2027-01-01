@@ -94,6 +94,15 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   // Galería "Estática" de la pestaña Diagrama (ADR-0016).
   Viga: { tab: DIAGRAM_TAB, group: "Estática" },
   "Apoyo articulado": { tab: DIAGRAM_TAB, group: "Estática" },
+  // Resistencia de materiales, en la galería Estática (ADR-0100).
+  "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Sección T": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Sección canal (C)": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Sección circular hueca": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Elemento de esfuerzos": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Círculo de Mohr": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Viga deformada": { tab: DIAGRAM_TAB, group: "Estática" },
   "Apoyo de rodillo": { tab: DIAGRAM_TAB, group: "Estática" },
   "Apoyo empotrado": { tab: DIAGRAM_TAB, group: "Estática" },
   Suelo: { tab: DIAGRAM_TAB, group: "Estática" },

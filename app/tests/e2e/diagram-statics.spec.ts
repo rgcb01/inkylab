@@ -99,7 +99,8 @@ test("la galería Estática de la cinta ofrece los símbolos de libro", async ({
     await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
   // Cada muestra es el mismo dibujo del lienzo, no un icono genérico.
-  await expect(where.locator(".symbol-preview svg")).toHaveCount(STATICS.length);
+  // Con las 8 de resistencia de materiales al final (ADR-0100).
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(STATICS.length + 8);
 });
 
 test("un clic en Viga agrega el símbolo seleccionado, con su tamaño y su nombre", async ({

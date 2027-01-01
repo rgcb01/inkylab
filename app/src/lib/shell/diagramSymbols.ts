@@ -30,6 +30,7 @@ import { DYNAMICS_ITEMS, DYNAMICS_LINES, DYNAMICS_SYMBOLS } from "./diagramLibra
 import { CONTROL_ITEMS, CONTROL_LINES, CONTROL_SYMBOLS } from "./diagramLibraries/control";
 import { THERMO_ITEMS, THERMO_LINES, THERMO_SYMBOLS } from "./diagramLibraries/thermo";
 import { FLUIDS_ITEMS, FLUIDS_SYMBOLS } from "./diagramLibraries/fluids";
+import { MATERIALS_ITEMS, MATERIALS_SYMBOLS } from "./diagramLibraries/materials";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -46,7 +47,8 @@ export const LIBRARIES: {
   id: "statics" | "electrical" | "dynamics" | "control" | "thermo";
   items: string[];
 }[] = [
-  { id: "statics", items: STATICS_ITEMS },
+  // Con resistencia de materiales al final (ADR-0100), como en los libros.
+  { id: "statics", items: [...STATICS_ITEMS, ...MATERIALS_ITEMS] },
   { id: "dynamics", items: DYNAMICS_ITEMS },
   { id: "electrical", items: ELECTRICAL_ITEMS },
   { id: "control", items: CONTROL_ITEMS },
@@ -63,6 +65,7 @@ const SYMBOLS = new Map(
     ...CONTROL_SYMBOLS,
     ...THERMO_SYMBOLS,
     ...FLUIDS_SYMBOLS,
+    ...MATERIALS_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );

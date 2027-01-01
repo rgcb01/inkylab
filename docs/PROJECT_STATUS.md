@@ -40,6 +40,18 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   una más, a 1024 y a 1600 px se plegaban las de siempre. El buscador
   encuentra por disciplina («termo», «fluidos»). Pruebas en
   `diagram-fluids.spec.ts` (6, con axe); revisión visual.
+- **ADR-0100, resistencia de materiales**: 8 figuras al final de la
+  galería Estática:
+  - secciones rectangular, I, T, canal y circular hueca, con ejes
+    centroidales punteados y el centroide donde de verdad cae (la T
+    arriba, la canal hacia el alma);
+  - elemento de esfuerzos con σx, σy y τxy;
+  - círculo de Mohr con C, X y Y;
+  - viga deformada con la elástica y δmáx.
+
+  Pruebas en `diagram-materials.spec.ts` (6, con axe; el centroide de
+  la T se compara con el cálculo a mano). Suites de diagrama, cinta,
+  figuras y accesibilidad: 302/302. Revisión visual.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

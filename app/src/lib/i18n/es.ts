@@ -1636,6 +1636,8 @@ export const es = {
     disciplines: {
       thermo: "Termodinámica",
       fluids: "Fluidos",
+      statics: "Estática",
+      materials: "Resistencia de materiales",
     },
     libraries: {
       statics: "Estática",
@@ -1657,6 +1659,14 @@ export const es = {
       "statics.triangular": "Carga triangular",
       "statics.dimension": "Cota",
       "statics.angle": "Cota angular",
+      "materials.sectionRect": "Sección rectangular",
+      "materials.sectionI": "Sección I",
+      "materials.sectionT": "Sección T",
+      "materials.sectionChannel": "Sección canal (C)",
+      "materials.sectionHollowCircle": "Sección circular hueca",
+      "materials.stressElement": "Elemento de esfuerzos",
+      "materials.mohrCircle": "Círculo de Mohr",
+      "materials.deflectedBeam": "Viga deformada",
       "dynamics.mass": "Masa",
       "dynamics.spring": "Resorte",
       "dynamics.damper": "Amortiguador",

@@ -1623,6 +1623,8 @@ export const en: Messages = {
     disciplines: {
       thermo: "Thermodynamics",
       fluids: "Fluids",
+      statics: "Statics",
+      materials: "Mechanics of materials",
     },
     libraries: {
       statics: "Statics",
@@ -1644,6 +1646,14 @@ export const en: Messages = {
       "statics.triangular": "Triangular load",
       "statics.dimension": "Dimension",
       "statics.angle": "Angular dimension",
+      "materials.sectionRect": "Rectangular section",
+      "materials.sectionI": "I section",
+      "materials.sectionT": "T section",
+      "materials.sectionChannel": "Channel section (C)",
+      "materials.sectionHollowCircle": "Hollow circular section",
+      "materials.stressElement": "Stress element",
+      "materials.mohrCircle": "Mohr's circle",
+      "materials.deflectedBeam": "Deflected beam",
       "dynamics.mass": "Mass",
       "dynamics.spring": "Spring",
       "dynamics.damper": "Damper",
