@@ -102,6 +102,13 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Bloque con fricción": { tab: DIAGRAM_TAB, group: "Dinámica" },
   "Transmisión por banda": { tab: DIAGRAM_TAB, group: "Dinámica" },
   "Leva y seguidor": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  // Vectores en el espacio, en la galería Estática (ADR-0103).
+  "Ejes x, y, z": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Vector en el espacio": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Ángulos directores": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Vectores unitarios i, j, k": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Fuerza en la diagonal de una caja": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Producto cruz": { tab: DIAGRAM_TAB, group: "Estática" },
   // Resistencia de materiales, en la galería Estática (ADR-0100).
   "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
   "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },

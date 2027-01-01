@@ -75,6 +75,19 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   (`diagram-mechanisms.spec.ts`, 7 con axe). Suites de diagrama, cinta,
   figuras y accesibilidad: 308/308. Revisión visual, también de los
   engranes ampliados.
+- **ADR-0103, vectores en el espacio**: 6 figuras al final de la galería
+  Estática, todas en la misma proyección oblicua de los libros (z arriba,
+  y a la derecha, x hacia el lector):
+  - ejes x, y, z;
+  - vector con sus componentes punteadas;
+  - ángulos directores, como arcos 3D proyectados;
+  - i, j, k en negrita;
+  - fuerza en la diagonal de una caja;
+  - producto cruz.
+
+  Pruebas en `diagram-vectors3d.spec.ts` (6, con axe): las componentes
+  caen en los planos y cada arco sale de su eje. Suites: 314/314.
+  Revisión visual.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

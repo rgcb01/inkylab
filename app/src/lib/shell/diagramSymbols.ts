@@ -32,6 +32,7 @@ import { THERMO_ITEMS, THERMO_LINES, THERMO_SYMBOLS } from "./diagramLibraries/t
 import { FLUIDS_ITEMS, FLUIDS_SYMBOLS } from "./diagramLibraries/fluids";
 import { MATERIALS_ITEMS, MATERIALS_SYMBOLS } from "./diagramLibraries/materials";
 import { MECHANISMS_ITEMS, MECHANISMS_SYMBOLS } from "./diagramLibraries/mechanisms";
+import { VECTORS3D_ITEMS, VECTORS3D_SYMBOLS } from "./diagramLibraries/vectors3d";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -49,7 +50,8 @@ export const LIBRARIES: {
   items: string[];
 }[] = [
   // Con resistencia de materiales al final (ADR-0100), como en los libros.
-  { id: "statics", items: [...STATICS_ITEMS, ...MATERIALS_ITEMS] },
+  // Y los vectores en el espacio (ADR-0103).
+  { id: "statics", items: [...STATICS_ITEMS, ...MATERIALS_ITEMS, ...VECTORS3D_ITEMS] },
   // Con máquinas y mecanismos al final (ADR-0102).
   { id: "dynamics", items: [...DYNAMICS_ITEMS, ...MECHANISMS_ITEMS] },
   { id: "electrical", items: ELECTRICAL_ITEMS },
@@ -69,6 +71,7 @@ const SYMBOLS = new Map(
     ...FLUIDS_SYMBOLS,
     ...MATERIALS_SYMBOLS,
     ...MECHANISMS_SYMBOLS,
+    ...VECTORS3D_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );
