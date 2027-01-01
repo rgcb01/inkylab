@@ -53,8 +53,13 @@ test("Formas ofrece curva, ejes y punto; Termodinámica, curva de proceso y camp
     await expect(shapes.getByRole("button", { name, exact: true })).toBeVisible();
   }
   const thermo = ribbon.getByRole("group", { name: "Térmica y fluidos" }).first();
+  // Completa en la cinta o, si no cabe, compacta en "Más" (ADR-0037): con
+  // las figuras de calor (ADR-0107) ya no cabe ni a 2560 px.
+  const more = thermo.getByRole("button", { name: "Más: Térmica y fluidos" });
+  const where = (await more.isVisible()) ? page.locator(".gallery-panel") : thermo;
+  if (await more.isVisible()) await more.click();
   for (const name of ["Curva de proceso", "Campana de saturación"]) {
-    await expect(thermo.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
 });
 

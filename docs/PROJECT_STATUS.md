@@ -122,6 +122,20 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   ζ = 0.3, 1/e en τ con su tangente, −3 dB en ω_c y −20 dB/década
   (`diagram-signals.spec.ts`, 7 con axe). Suites: 334/334. Revisión
   visual.
+- **ADR-0107, transferencia de calor**: 6 figuras al final de la galería
+  Térmica y fluidos:
+  - pared compuesta con su perfil de temperatura;
+  - red de resistencias térmicas;
+  - aleta con su perfil θ/θ_b;
+  - tubo aislado en corte;
+  - capa límite de convección;
+  - radiación de una superficie.
+
+  El trazo sale de la física: el mismo k·dT/dx en cada capa,
+  cosh m(L − x)/cosh mL y el perfil cúbico. Los rótulos entienden
+  `\infty`. Pruebas en `diagram-heat.spec.ts` (8, con axe); se ajustaron 3
+  pruebas que contaban la galería o buscaban «Resistencia». Suites:
+  342/342. Revisión visual.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

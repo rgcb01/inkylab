@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Transferencia de calor (ADR-0107), en la galería Térmica y fluidos: pared compuesta con su perfil de temperatura, red de resistencias térmicas, aleta con su perfil, tubo aislado, capa límite de convección y radiación de una superficie.
 - Señales y respuesta (ADR-0106), en la galería Control: escalón, impulso, rampa, senoide, ondas cuadrada y triangular, decaimiento exponencial, respuesta al escalón y diagrama de Bode, trazadas con su fórmula.
 - Armaduras y marcos (ADR-0105), en la galería Estática: Pratt, Howe, Warren y de techo con sus apoyos y la letra de cada nudo, marco en A y cable con cargas.
 - Fasores y potencia (ADR-0104), en la galería Eléctrica: diagrama fasorial, triángulos de potencias y de impedancias, fasores trifásicos y conexiones en estrella y en delta. Los rótulos de los dibujos aceptan `\varphi`, `\varepsilon` y `\vartheta`.

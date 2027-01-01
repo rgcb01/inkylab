@@ -168,7 +168,8 @@ test("Buscar figura encuentra por nombre en español o inglés y agrega la elegi
   // Las flechas recorren y Enter (en el campo) agrega la primera.
   await input.fill("resistencia");
   await input.press("ArrowDown");
-  await expect(find.getByRole("button", { name: "Resistencia" })).toBeFocused();
+  // «Red de resistencias térmicas» (ADR-0107) también coincide.
+  await expect(find.getByRole("button", { name: "Resistencia", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(input).toBeFocused();
   await input.press("Enter");

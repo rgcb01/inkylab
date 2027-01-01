@@ -36,6 +36,7 @@ import { VECTORS3D_ITEMS, VECTORS3D_SYMBOLS } from "./diagramLibraries/vectors3d
 import { PHASORS_ITEMS, PHASORS_SYMBOLS } from "./diagramLibraries/phasors";
 import { TRUSSES_ITEMS, TRUSSES_SYMBOLS } from "./diagramLibraries/trusses";
 import { SIGNALS_ITEMS, SIGNALS_SYMBOLS } from "./diagramLibraries/signals";
+import { HEAT_ITEMS, HEAT_SYMBOLS } from "./diagramLibraries/heat";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -67,7 +68,11 @@ export const LIBRARIES: {
   { id: "control", items: [...CONTROL_ITEMS, ...SIGNALS_ITEMS] },
   // Térmica y fluidos (ADR-0099): una sola galería, como en los libros de
   // ciencias térmicas; la pestaña Diagrama no tiene ancho para otra.
-  { id: "thermo", items: [...THERMO_ITEMS, ...GRAPHS_THERMO_ITEMS, ...FLUIDS_ITEMS] },
+  // Con transferencia de calor al final (ADR-0107).
+  {
+    id: "thermo",
+    items: [...THERMO_ITEMS, ...GRAPHS_THERMO_ITEMS, ...FLUIDS_ITEMS, ...HEAT_ITEMS],
+  },
 ];
 
 const SYMBOLS = new Map(
@@ -84,6 +89,7 @@ const SYMBOLS = new Map(
     ...PHASORS_SYMBOLS,
     ...TRUSSES_SYMBOLS,
     ...SIGNALS_SYMBOLS,
+    ...HEAT_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );
@@ -278,6 +284,8 @@ const GREEK: Record<string, string> = {
   Phi: "Φ",
   Psi: "Ψ",
   Omega: "Ω",
+  // No es griega, pero los libros de calor la usan en T_∞ (ADR-0107).
+  infty: "∞",
 };
 
 /** Una etiqueta como texto plano (griegas resueltas, sin sub/sup), para

@@ -56,8 +56,9 @@ test("la galería Térmica y fluidos de la cinta ofrece las figuras de fluidos",
   for (const [name] of FLUIDS) {
     await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  // Van al final de la galería, después de los 22 de termodinámica.
-  await expect(where.locator(".symbol-preview svg")).toHaveCount(22 + FLUIDS.length);
+  // Van después de los 22 de termodinámica; al final, las 6 de calor
+  // (ADR-0107).
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(22 + FLUIDS.length + 6);
 });
 
 test("cada figura entra con sus puntos de conexión", async ({ page }) => {

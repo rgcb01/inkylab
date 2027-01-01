@@ -133,6 +133,13 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Decaimiento exponencial": { tab: DIAGRAM_TAB, group: "Control" },
   "Respuesta al escalón": { tab: DIAGRAM_TAB, group: "Control" },
   "Diagrama de Bode": { tab: DIAGRAM_TAB, group: "Control" },
+  // Transferencia de calor, en Térmica y fluidos (ADR-0107).
+  "Pared compuesta": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Red de resistencias térmicas": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  Aleta: { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Tubo aislado": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Capa límite de convección": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Radiación de una superficie": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
   // Resistencia de materiales, en la galería Estática (ADR-0100).
   "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
   "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },
