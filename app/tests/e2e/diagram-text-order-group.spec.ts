@@ -84,7 +84,7 @@ test("la etiqueta de un símbolo va en cursiva y se puede poner derecha y grande
   page,
 }) => {
   await emptyDiagram(page);
-  await place(page, "Turbina", "Termodinámica", 200, 100);
+  await place(page, "Turbina", "Térmica y fluidos", 200, 100);
   await field(page, "text").fill("Turbina");
   const label = blocks(page).locator(".diagram-label");
   await expect(label).toHaveCSS("font-style", "italic");

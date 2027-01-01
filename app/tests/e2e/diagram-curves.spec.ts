@@ -52,7 +52,7 @@ test("Formas ofrece curva, ejes y punto; Termodinámica, curva de proceso y camp
   for (const name of ["Curva", "Ejes", "Punto"]) {
     await expect(shapes.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  const thermo = ribbon.getByRole("group", { name: "Termodinámica" }).first();
+  const thermo = ribbon.getByRole("group", { name: "Térmica y fluidos" }).first();
   for (const name of ["Curva de proceso", "Campana de saturación"]) {
     await expect(thermo.getByRole("button", { name, exact: true })).toBeVisible();
   }
@@ -60,7 +60,7 @@ test("Formas ofrece curva, ejes y punto; Termodinámica, curva de proceso y camp
 
 test("la curva de proceso se dobla arrastrando su punto del medio", async ({ page }) => {
   await emptyDiagram(page);
-  await clickRibbonCommand(page, "Curva de proceso", "Termodinámica");
+  await clickRibbonCommand(page, "Curva de proceso", "Térmica y fluidos");
   // De (100, 200) a (300, 200): la normal apunta hacia arriba.
   await place(page, { x1: 100, y1: 200, x2: 300, y2: 200, bend: 20 });
   await expect(curve(page)).toHaveAttribute("d", "M 100 200 Q 200 160 300 200");
@@ -127,7 +127,7 @@ test("Sombrear debajo llena el área entre la curva y el eje de los Ejes", async
   await clickRibbonCommand(page, "Ejes", "Formas");
   // El eje horizontal queda en y = 60 + 180 = 240.
   await place(page, { x: 60, y: 60 });
-  await clickRibbonCommand(page, "Curva de proceso", "Termodinámica");
+  await clickRibbonCommand(page, "Curva de proceso", "Térmica y fluidos");
   await place(page, { x1: 100, y1: 100, x2: 300, y2: 160, bend: 0 });
   const shade = blocks(page).locator("path.diagram-shade");
   await expect(shade).toHaveCount(0);
@@ -145,7 +145,7 @@ test("Sombrear debajo llena el área entre la curva y el eje de los Ejes", async
 
 test("Área bajo la curva llega sombreada y su sombra se mueve con ella", async ({ page }) => {
   await emptyDiagram(page);
-  await clickRibbonCommand(page, "Área bajo la curva", "Termodinámica");
+  await clickRibbonCommand(page, "Área bajo la curva", "Térmica y fluidos");
   const shade = blocks(page).locator("path.diagram-shade");
   await expect(shade).toHaveCount(1);
   // Sin Ejes debajo: 40 más abajo que su punto más bajo.
@@ -232,8 +232,8 @@ test("el área del ciclo se quita desde el Inspector", async ({ page }) => {
 test("una gráfica de libro no tiene violaciones de accesibilidad", async ({ page }) => {
   await emptyDiagram(page);
   await clickRibbonCommand(page, "Ejes", "Formas");
-  await clickRibbonCommand(page, "Campana de saturación", "Termodinámica");
-  await clickRibbonCommand(page, "Curva de proceso", "Termodinámica");
+  await clickRibbonCommand(page, "Campana de saturación", "Térmica y fluidos");
+  await clickRibbonCommand(page, "Curva de proceso", "Térmica y fluidos");
   await inspector(page).getByRole("checkbox", { name: "Sombrear debajo" }).check();
   const results = await new AxeBuilder({ page })
     .include(".editor-slot.active")

@@ -56,22 +56,23 @@ test("la galería Termodinámica de la cinta ofrece sus equipos y flechas", asyn
   await emptyDiagram(page);
   const gallery = page
     .getByRole("region", { name: "Cinta de opciones" })
-    .getByRole("group", { name: "Termodinámica" })
+    .getByRole("group", { name: "Térmica y fluidos" })
     .first();
   // Completa en la cinta o, si no cabe (ADR-0037: a 1920 px la galería
   // Estilos le quitó el ancho), compacta con el resto en "Más".
-  const more = gallery.getByRole("button", { name: "Más: Termodinámica" });
+  const more = gallery.getByRole("button", { name: "Más: Térmica y fluidos" });
   const where = (await more.isVisible()) ? page.locator(".gallery-panel") : gallery;
   if (await more.isVisible()) await more.click();
   for (const name of THERMO) {
     await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  await expect(where.locator(".symbol-preview svg")).toHaveCount(THERMO.length);
+  // Con las 11 de fluidos, que van en la misma galería (ADR-0099).
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(THERMO.length + 11);
 });
 
 test("la frontera del sistema es un rectángulo punteado", async ({ page }) => {
   await emptyDiagram(page);
-  await clickRibbonCommand(page, "Frontera del sistema", "Termodinámica");
+  await clickRibbonCommand(page, "Frontera del sistema", "Térmica y fluidos");
   const outline = blocks(page).locator(".diagram-symbol .diagram-sym-dash");
   await expect(outline).toHaveCount(1);
   const dash = await outline.evaluate((el) => getComputedStyle(el).strokeDasharray);
@@ -80,23 +81,23 @@ test("la frontera del sistema es un rectángulo punteado", async ({ page }) => {
 
 test("las flechas de calor, trabajo y flujo llevan Q̇, Ẇ y ṁ con su punto", async ({ page }) => {
   await emptyDiagram(page);
-  await clickRibbonCommand(page, "Calor Q̇", "Termodinámica");
+  await clickRibbonCommand(page, "Calor Q̇", "Térmica y fluidos");
   await expect(blocks(page).locator("line.diagram-line")).toHaveAttribute(
     "marker-end",
     /url\(#diagram-arrow-/,
   );
   await expect(field(page, "text")).toHaveValue("\\dot{Q}");
   await expect(blocks(page).locator(".diagram-label")).toHaveText("Q\u0307");
-  await clickRibbonCommand(page, "Trabajo Ẇ", "Termodinámica");
+  await clickRibbonCommand(page, "Trabajo Ẇ", "Térmica y fluidos");
   // Precompuesta (U+1E86): en cursiva se ve mejor que W + punto.
   await expect(blocks(page).locator(".diagram-label").nth(1)).toHaveText("\u1E86");
-  await clickRibbonCommand(page, "Flujo másico ṁ", "Termodinámica");
+  await clickRibbonCommand(page, "Flujo másico ṁ", "Térmica y fluidos");
   await expect(blocks(page).locator(".diagram-label").nth(2)).toHaveText("\u1E41");
 });
 
 test("el depósito térmico y la máquina llevan T_H y MT adentro", async ({ page }) => {
   await emptyDiagram(page);
-  await clickRibbonCommand(page, "Depósito térmico", "Termodinámica");
+  await clickRibbonCommand(page, "Depósito térmico", "Térmica y fluidos");
   const label = blocks(page).locator(".diagram-label");
   await expect(label).toHaveText("TH");
   await expect(label.locator("sub")).toHaveText("H");
@@ -107,7 +108,7 @@ test("el depósito térmico y la máquina llevan T_H y MT adentro", async ({ pag
   expect(cy).toBeGreaterThan(box.y);
   expect(cy).toBeLessThan(box.y + box.height);
 
-  await clickRibbonCommand(page, "Máquina térmica", "Termodinámica");
+  await clickRibbonCommand(page, "Máquina térmica", "Térmica y fluidos");
   await expect(blocks(page).locator(".diagram-label").nth(1)).toHaveText("MT");
 });
 
@@ -115,15 +116,15 @@ test("una turbina tiene entrada, salida y eje de trabajo como puntos de conexió
   page,
 }) => {
   await emptyDiagram(page);
-  await clickRibbonCommand(page, "Turbina", "Termodinámica");
+  await clickRibbonCommand(page, "Turbina", "Térmica y fluidos");
   await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(4);
 });
 
 test("un ciclo de termodinámica no tiene violaciones de accesibilidad", async ({ page }) => {
   await emptyDiagram(page);
-  await clickRibbonCommand(page, "Turbina", "Termodinámica");
-  await clickRibbonCommand(page, "Depósito térmico", "Termodinámica");
-  await clickRibbonCommand(page, "Calor Q̇", "Termodinámica");
+  await clickRibbonCommand(page, "Turbina", "Térmica y fluidos");
+  await clickRibbonCommand(page, "Depósito térmico", "Térmica y fluidos");
+  await clickRibbonCommand(page, "Calor Q̇", "Térmica y fluidos");
   const results = await new AxeBuilder({ page })
     .include(".editor-slot.active")
     .include('[role="region"][aria-label="Cinta de opciones"]')
@@ -143,7 +144,7 @@ test("tobera, difusor, cámaras y ventilador: equipos de flujo estable con sus c
     "Cámara de evaporación instantánea": 4,
     Ventilador: 4,
   };
-  for (const name of Object.keys(ports)) await clickRibbonCommand(page, name, "Termodinámica");
+  for (const name of Object.keys(ports)) await clickRibbonCommand(page, name, "Térmica y fluidos");
   const ids = [
     "thermo.nozzle",
     "thermo.diffuser",
@@ -155,7 +156,7 @@ test("tobera, difusor, cámaras y ventilador: equipos de flujo estable con sus c
   for (const id of ids) await expect(symbol(page, id)).toHaveCount(1);
   // La última (el ventilador) queda seleccionada con sus cuatro puntos.
   await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(4);
-  await clickRibbonCommand(page, "Tobera", "Termodinámica");
+  await clickRibbonCommand(page, "Tobera", "Térmica y fluidos");
   await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(2);
   if (process.env.OUT) {
     await blocks(page).locator("[data-figure]").first().click({ force: true });

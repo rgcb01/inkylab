@@ -34,7 +34,14 @@ test("a 1024 px, Eléctrica muestra cuatro fichas y un botón Más", async ({ pa
   await expect(more(page)).toHaveAttribute("aria-expanded", "false");
   // A este ancho todas las galerías se compactan y todas siguen a la
   // vista, cada una con su botón "Más" (nada queda recortado).
-  for (const name of ["Formas", "Estática", "Dinámica", "Eléctrica", "Control", "Termodinámica"]) {
+  for (const name of [
+    "Formas",
+    "Estática",
+    "Dinámica",
+    "Eléctrica",
+    "Control",
+    "Térmica y fluidos",
+  ]) {
     await expect(page.getByRole("button", { name: `Más: ${name}`, exact: true })).toBeInViewport({
       ratio: 1,
     });

@@ -154,6 +154,11 @@ test("Buscar figura encuentra por nombre en español o inglés y agrega la elegi
   await input.fill("Termo");
   await expect(find.getByRole("status")).toHaveText(/\d+ resultados/);
   await expect(find.getByRole("button", { name: "Turbina" })).toBeVisible();
+  // Por disciplina, aunque compartan la galería «Térmica y fluidos»
+  // (ADR-0099).
+  await expect(find.getByRole("button", { name: "Manómetro en U" })).toHaveCount(0);
+  await input.fill("fluidos");
+  await expect(find.getByRole("button", { name: "Manómetro en U" })).toBeVisible();
   // Mis figuras también.
   await input.fill("rc prop");
   await expect(find.getByRole("button", { name: "RC propio" })).toBeVisible();

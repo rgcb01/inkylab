@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Figuras de mecánica de fluidos (ADR-0099): depósito abierto con su ▽, manómetro en U, piezómetro, tubo de Pitot, tubo de Venturi, compuerta sumergida con la presión hidrostática, tubería, codo, te y reducción. La galería «Termodinámica» pasa a llamarse «Térmica y fluidos».
 - Más bloques de control (ADR-0098): función de transferencia escrita como fracción, controlador PID, controlador, planta, sensor, derivador, retardo, saturación, zona muerta, muestreador, retenedor de orden cero y sumador (+ +). Una fracción `\dfrac` en una etiqueta sale a tamaño completo.
 - Más símbolos de circuitos (ADR-0097): fuentes dependientes, potenciómetro, capacitor electrolítico, fusible, lámpara, LED, Zener, transformador, motor, transistores NPN/PNP y MOSFET N/P, compuertas lógicas y flip-flop D, en la galería Eléctrica del diagrama.
 - Fórmulas en tablas (ADR-0096, esquema 48): Herramientas de tabla › Datos › Fórmula pone en la celda un campo como el de Word (`=SUMA(ARRIBA)`, `=A2*B2`, `=PROMEDIO(B2:B5)`), calculado en el núcleo y actualizado solo en la app de escritorio; el Inspector cambia la fórmula y los decimales; sale a Word como campo que F9 actualiza.

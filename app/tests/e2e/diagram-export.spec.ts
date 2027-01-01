@@ -223,7 +223,7 @@ test("el relleno, el grosor y la sombra bajo una curva salen en el SVG", async (
   await blocks(page).locator("rect.diagram-shape").first().click();
   await inspector(page).locator("#inspector-diagram-fill").selectOption("blue");
   await inspector(page).locator("#inspector-diagram-stroke").selectOption("thick");
-  await clickRibbonCommand(page, "Área bajo la curva", "Termodinámica");
+  await clickRibbonCommand(page, "Área bajo la curva", "Térmica y fluidos");
   const { text } = await download(page, "Exportar como SVG");
   const found = await page.evaluate((svgText) => {
     const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");

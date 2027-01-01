@@ -29,6 +29,7 @@ export type { LinePreset, SymbolDef, SymbolPrimitive } from "./diagramLibraries/
 import { DYNAMICS_ITEMS, DYNAMICS_LINES, DYNAMICS_SYMBOLS } from "./diagramLibraries/dynamics";
 import { CONTROL_ITEMS, CONTROL_LINES, CONTROL_SYMBOLS } from "./diagramLibraries/control";
 import { THERMO_ITEMS, THERMO_LINES, THERMO_SYMBOLS } from "./diagramLibraries/thermo";
+import { FLUIDS_ITEMS, FLUIDS_SYMBOLS } from "./diagramLibraries/fluids";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -49,7 +50,9 @@ export const LIBRARIES: {
   { id: "dynamics", items: DYNAMICS_ITEMS },
   { id: "electrical", items: ELECTRICAL_ITEMS },
   { id: "control", items: CONTROL_ITEMS },
-  { id: "thermo", items: [...THERMO_ITEMS, ...GRAPHS_THERMO_ITEMS] },
+  // Térmica y fluidos (ADR-0099): una sola galería, como en los libros de
+  // ciencias térmicas; la pestaña Diagrama no tiene ancho para otra.
+  { id: "thermo", items: [...THERMO_ITEMS, ...GRAPHS_THERMO_ITEMS, ...FLUIDS_ITEMS] },
 ];
 
 const SYMBOLS = new Map(
@@ -59,6 +62,7 @@ const SYMBOLS = new Map(
     ...ELECTRICAL_SYMBOLS,
     ...CONTROL_SYMBOLS,
     ...THERMO_SYMBOLS,
+    ...FLUIDS_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );

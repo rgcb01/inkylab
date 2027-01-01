@@ -73,6 +73,8 @@ export function figureCandidates(): FigureCandidate[] {
           dicts.flatMap((d) => [
             d.diagram.symbols[item as keyof Dict["diagram"]["symbols"]],
             d.diagram.libraries[library.id],
+            // La disciplina (por el prefijo del id), si comparte galería.
+            d.diagram.disciplines[item.split(".")[0] as keyof Dict["diagram"]["disciplines"]] ?? "",
           ]),
         ),
       );

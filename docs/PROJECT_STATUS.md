@@ -29,6 +29,17 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   De paso, `\dfrac` en una etiqueta ahora sale a tamaño completo.
   Pruebas en `diagram-dynamics-control.spec.ts` (14, con axe); revisión
   visual.
+- **ADR-0099, fluidos**: 11 figuras de libro:
+  - depósito abierto y superficie libre ▽;
+  - manómetro en U, piezómetro, Pitot y Venturi (con sus tomas);
+  - compuerta sumergida con la distribución de presión;
+  - tubería, codo, te y reducción.
+
+  Van en la galería de termodinámica, que ahora se llama «Térmica y
+  fluidos». La pestaña Diagrama no tenía ancho para otra galería: con
+  una más, a 1024 y a 1600 px se plegaban las de siempre. El buscador
+  encuentra por disciplina («termo», «fluidos»). Pruebas en
+  `diagram-fluids.spec.ts` (6, con axe); revisión visual.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

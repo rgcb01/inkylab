@@ -1617,12 +1617,19 @@ export const en: Messages = {
     kinds: { rect: "Rectangle", line: "Line", connector: "Connector" },
     palette: "Shapes",
     statics: "Statics",
+    /** Disciplina de una figura para el buscador, cuando comparte galería
+        con otra (ADR-0099): «termo» encuentra la turbina y «fluidos» el
+        manómetro, aunque los dos estén en «Térmica y fluidos». */
+    disciplines: {
+      thermo: "Thermodynamics",
+      fluids: "Fluids",
+    },
     libraries: {
       statics: "Statics",
       dynamics: "Dynamics",
       electrical: "Electrical",
       control: "Control",
-      thermo: "Thermodynamics",
+      thermo: "Thermal and fluids",
     },
     symbols: {
       "statics.beam": "Beam",
@@ -1684,6 +1691,17 @@ export const en: Messages = {
       "thermo.reservoir": "Thermal reservoir",
       "thermo.engine": "Heat engine",
       "thermo.heat": "Heat Q̇",
+      "fluids.openTank": "Open tank",
+      "fluids.freeSurface": "Free surface",
+      "fluids.uManometer": "U-tube manometer",
+      "fluids.piezometer": "Piezometer",
+      "fluids.pitot": "Pitot tube",
+      "fluids.venturi": "Venturi tube",
+      "fluids.submergedGate": "Submerged gate",
+      "fluids.pipe": "Pipe",
+      "fluids.elbow": "Elbow",
+      "fluids.tee": "Tee",
+      "fluids.reducer": "Reducer",
       "graphs.axes": "Axes",
       "graphs.point": "Point",
       "graphs.curve": "Curve",
