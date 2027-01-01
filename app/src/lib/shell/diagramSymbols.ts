@@ -38,6 +38,7 @@ import { TRUSSES_ITEMS, TRUSSES_SYMBOLS } from "./diagramLibraries/trusses";
 import { SIGNALS_ITEMS, SIGNALS_SYMBOLS } from "./diagramLibraries/signals";
 import { HEAT_ITEMS, HEAT_SYMBOLS } from "./diagramLibraries/heat";
 import { TECHDRAW_ITEMS, TECHDRAW_SYMBOLS } from "./diagramLibraries/techdraw";
+import { PROCESS_ITEMS, PROCESS_SYMBOLS } from "./diagramLibraries/process";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -73,7 +74,14 @@ export const LIBRARIES: {
   // Con transferencia de calor al final (ADR-0107).
   {
     id: "thermo",
-    items: [...THERMO_ITEMS, ...GRAPHS_THERMO_ITEMS, ...FLUIDS_ITEMS, ...HEAT_ITEMS],
+    // Y los equipos de procesos químicos (ADR-0109).
+    items: [
+      ...THERMO_ITEMS,
+      ...GRAPHS_THERMO_ITEMS,
+      ...FLUIDS_ITEMS,
+      ...HEAT_ITEMS,
+      ...PROCESS_ITEMS,
+    ],
   },
 ];
 
@@ -93,6 +101,7 @@ const SYMBOLS = new Map(
     ...SIGNALS_SYMBOLS,
     ...HEAT_SYMBOLS,
     ...TECHDRAW_SYMBOLS,
+    ...PROCESS_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );

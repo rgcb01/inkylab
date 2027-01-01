@@ -52,7 +52,7 @@ no se puede dibujar un eje ni el centro de un agujero como se debe.
 
 ## Consecuencias
 
-- La galería Dinámica pasa a 30 figuras; se compacta en «Más».
+- La galería Dinámica pasa a 28 figuras; se compacta en «Más».
 - Pruebas en `diagram-techdraw.spec.ts`:
   - la galería;
   - la correspondencia entre vistas, en unidades de la pieza;

@@ -67,7 +67,7 @@ test("la galería Termodinámica de la cinta ofrece sus equipos y flechas", asyn
     await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
   // Con las 11 de fluidos, que van en la misma galería (ADR-0099).
-  await expect(where.locator(".symbol-preview svg")).toHaveCount(THERMO.length + 11 + 6);
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(THERMO.length + 11 + 6 + 11);
 });
 
 test("la frontera del sistema es un rectángulo punteado", async ({ page }) => {

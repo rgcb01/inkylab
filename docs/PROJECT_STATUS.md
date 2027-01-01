@@ -148,9 +148,23 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   Pruebas en `diagram-techdraw.spec.ts` (9, con axe). Suites: 351/351;
   Word, LaTeX, HTML, ePub e impresión: 54/54. Revisión visual.
 
-**Próxima tarea sugerida**: diagramas de procesos químicos (columna de
-destilación, reactor, tanque agitado), si se aprueba; o el estilo raya y
-punto en las líneas que dibuja el usuario.
+- **ADR-0109, procesos químicos**: 11 equipos al final de la galería
+  Térmica y fluidos:
+  - columna de destilación completa: condensador, tanque de reflujo,
+    rehervidor, y las corrientes F, D y B;
+  - columnas de platos (bajante alternado) y empacada (relleno con rayado
+    cruzado);
+  - reactores agitado, con chaqueta y tubular (con ΔV);
+  - tambor separador, intercambiador de tubos y coraza, ciclón;
+  - instrumentos de ISA-5.1, en campo y en tablero, con letras y número
+    dentro.
+
+  Recipientes con cabezas elípticas 2:1. Pruebas en
+  `diagram-process.spec.ts` (7, con axe). Suites: 358/358. Revisión
+  visual.
+
+**Próxima tarea sugerida**: el estilo raya y punto en las líneas que
+dibuja el usuario.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

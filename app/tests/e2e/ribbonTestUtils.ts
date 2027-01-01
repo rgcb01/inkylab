@@ -150,6 +150,18 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Círculo con ejes": { tab: DIAGRAM_TAB, group: "Dinámica" },
   "Acabado superficial": { tab: DIAGRAM_TAB, group: "Dinámica" },
   "Soldadura de filete": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  // Procesos químicos, en Térmica y fluidos (ADR-0109).
+  "Columna de destilación": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Columna de platos": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Columna empacada": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Reactor agitado": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Reactor con chaqueta": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Reactor tubular": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Tambor separador": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Intercambiador de tubos y coraza": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  Ciclón: { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Instrumento en campo": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
+  "Instrumento en tablero": { tab: DIAGRAM_TAB, group: "Térmica y fluidos" },
   // Resistencia de materiales, en la galería Estática (ADR-0100).
   "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
   "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },
