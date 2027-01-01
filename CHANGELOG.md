@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Química orgánica (ADR-0110), en la galería Térmica y fluidos: anillos (benceno de Kekulé y aromático, ciclohexano, ciclopentano, naftaleno, silla), cadena en zigzag, enlaces doble, triple y en cuña, carbonilo, proyecciones de Fischer y de Newman, y flechas de reacción, equilibrio, retrosíntesis y mecanismo.
 - Procesos químicos (ADR-0109), en la galería Térmica y fluidos: columna de destilación con condensador, reflujo y rehervidor; columnas de platos y empacada; reactores agitado, con chaqueta y tubular; tambor separador; intercambiador de tubos y coraza; ciclón, e instrumentos de ISA-5.1 en campo y en tablero.
 - Dibujo técnico (ADR-0108), en la galería Dinámica: vistas ortogonales que se corresponden, corte rayado, plano de corte, cotas con tolerancia y de diámetro, línea de centro (raya y punto, nueva), círculo con ejes, acabado superficial y soldadura de filete.
 - Transferencia de calor (ADR-0107), en la galería Térmica y fluidos: pared compuesta con su perfil de temperatura, red de resistencias térmicas, aleta con su perfil, tubo aislado, capa límite de convección y radiación de una superficie.

@@ -57,8 +57,9 @@ test("la galería Térmica y fluidos de la cinta ofrece las figuras de fluidos",
     await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
   }
   // Van después de los 22 de termodinámica; al final, las 6 de calor
-  // (ADR-0107) y las 11 de procesos químicos (ADR-0109).
-  await expect(where.locator(".symbol-preview svg")).toHaveCount(22 + FLUIDS.length + 6 + 11);
+  // (ADR-0107), las 11 de procesos químicos (ADR-0109) y las 19 de
+  // química orgánica (ADR-0110).
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(22 + FLUIDS.length + 6 + 11 + 19);
 });
 
 test("cada figura entra con sus puntos de conexión", async ({ page }) => {

@@ -163,8 +163,26 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   `diagram-process.spec.ts` (7, con axe). Suites: 358/358. Revisión
   visual.
 
-**Próxima tarea sugerida**: el estilo raya y punto en las líneas que
-dibuja el usuario.
+- **ADR-0110, química orgánica**: 19 figuras al final de la galería
+  Térmica y fluidos, con las convenciones de la ACS:
+  - anillos: benceno (Kekulé y aromático), ciclohexano, ciclopentano,
+    naftaleno y la silla del ciclohexano (proyección de la geometría 3D);
+  - cadena en zigzag a 120°;
+  - enlaces doble, triple, en cuña y en cuña punteada, que se giran a
+    cualquier ángulo;
+  - grupo carbonilo y proyecciones de Fischer y de Newman (escalonada);
+  - flechas de reacción (reactivo y condiciones), de equilibrio
+    (arpones), retrosintética, curva de par de electrones y de anzuelo.
+
+  Cada átomo de un anillo o una cadena es un punto de conexión. Pruebas
+  en `diagram-organic.spec.ts` (11, con axe): anillos regulares, Kekulé
+  válido, 120°, la silla con lados opuestos paralelos, Newman a 60°.
+  Suites: 369/369. Revisión visual.
+
+**Próxima tarea sugerida**:
+- ordenar la galería Térmica y fluidos (ya trae 69 figuras): encabezados
+  por disciplina dentro de su panel «Más»;
+- el estilo raya y punto en las líneas que dibuja el usuario.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

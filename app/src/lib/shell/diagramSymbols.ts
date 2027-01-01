@@ -39,6 +39,7 @@ import { SIGNALS_ITEMS, SIGNALS_SYMBOLS } from "./diagramLibraries/signals";
 import { HEAT_ITEMS, HEAT_SYMBOLS } from "./diagramLibraries/heat";
 import { TECHDRAW_ITEMS, TECHDRAW_SYMBOLS } from "./diagramLibraries/techdraw";
 import { PROCESS_ITEMS, PROCESS_SYMBOLS } from "./diagramLibraries/process";
+import { ORGANIC_ITEMS, ORGANIC_SYMBOLS } from "./diagramLibraries/organic";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -81,6 +82,8 @@ export const LIBRARIES: {
       ...FLUIDS_ITEMS,
       ...HEAT_ITEMS,
       ...PROCESS_ITEMS,
+      // Y la química orgánica (ADR-0110).
+      ...ORGANIC_ITEMS,
     ],
   },
 ];
@@ -102,6 +105,7 @@ const SYMBOLS = new Map(
     ...HEAT_SYMBOLS,
     ...TECHDRAW_SYMBOLS,
     ...PROCESS_SYMBOLS,
+    ...ORGANIC_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );
