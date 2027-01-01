@@ -116,6 +116,13 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   "Fasores trifásicos": { tab: DIAGRAM_TAB, group: "Eléctrica" },
   "Conexión en estrella": { tab: DIAGRAM_TAB, group: "Eléctrica" },
   "Conexión en delta": { tab: DIAGRAM_TAB, group: "Eléctrica" },
+  // Armaduras y marcos, en la galería Estática (ADR-0105).
+  "Armadura Pratt": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Armadura Howe": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Armadura Warren": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Armadura de techo": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Marco en A": { tab: DIAGRAM_TAB, group: "Estática" },
+  "Cable con cargas": { tab: DIAGRAM_TAB, group: "Estática" },
   // Resistencia de materiales, en la galería Estática (ADR-0100).
   "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
   "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },

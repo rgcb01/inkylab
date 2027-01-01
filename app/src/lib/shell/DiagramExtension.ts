@@ -81,6 +81,7 @@ import {
   type LinePreset,
   parseLabel,
   placedPoint,
+  sideDirection,
   angleOf,
   rotateAround,
   splitAngle,
@@ -1828,7 +1829,7 @@ function createDiagramNodeView() {
     function labelBox(
       shape: RectShape | LineShape,
       scale = textScale(shape),
-      slot?: { x: number; y: number },
+      slot?: { x: number; y: number; side?: "above" | "below" | "left" | "right" },
     ): LabelBox {
       const w = LABEL_W * scale;
       const h = LABEL_H * scale;
@@ -1869,6 +1870,9 @@ function createDiagramNodeView() {
         const cy = shape.y + shape.height / 2;
         const len = Math.hypot(anchor.x - cx, anchor.y - cy);
         dir = len < 1e-9 ? { x: 1, y: -1 } : { x: (anchor.x - cx) / len, y: (anchor.y - cy) / len };
+        // Un lado fijo (ADR-0105), en la hoja: con el símbolo girado o
+        // volteado, el lado de la figura gira con él.
+        if (slot?.side) dir = sideDirection(slot.side, shape);
       }
       const gap = 6;
       const px = anchor.x + dir.x * gap;

@@ -98,6 +98,17 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   Los rótulos aceptan `\varphi`, `\varepsilon` y `\vartheta`. Pruebas
   en `diagram-phasors.spec.ts` (6, con axe), que miden los ángulos.
   Suites: 320/320. Revisión visual.
+- **ADR-0105, armaduras y marcos**: 6 figuras al final de la galería
+  Estática:
+  - armaduras Pratt, Howe, Warren y de techo, con sus apoyos;
+  - marco en A;
+  - cable con cargas.
+
+  Cada armadura es simple y determinada (m = 2j − 3). Cada nudo lleva su
+  letra y es un punto de conexión. Los rótulos por punto pueden fijar su
+  lado (arriba, abajo, izquierda, derecha), que gira con la figura.
+  Pruebas en `diagram-trusses.spec.ts` (7, con axe). Suites: 327/327.
+  Revisión visual.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder

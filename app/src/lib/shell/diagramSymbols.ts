@@ -34,6 +34,7 @@ import { MATERIALS_ITEMS, MATERIALS_SYMBOLS } from "./diagramLibraries/materials
 import { MECHANISMS_ITEMS, MECHANISMS_SYMBOLS } from "./diagramLibraries/mechanisms";
 import { VECTORS3D_ITEMS, VECTORS3D_SYMBOLS } from "./diagramLibraries/vectors3d";
 import { PHASORS_ITEMS, PHASORS_SYMBOLS } from "./diagramLibraries/phasors";
+import { TRUSSES_ITEMS, TRUSSES_SYMBOLS } from "./diagramLibraries/trusses";
 import {
   GRAPHS_LINES,
   GRAPHS_SHAPE_ITEMS,
@@ -52,7 +53,11 @@ export const LIBRARIES: {
 }[] = [
   // Con resistencia de materiales al final (ADR-0100), como en los libros.
   // Y los vectores en el espacio (ADR-0103).
-  { id: "statics", items: [...STATICS_ITEMS, ...MATERIALS_ITEMS, ...VECTORS3D_ITEMS] },
+  // Y armaduras y marcos (ADR-0105).
+  {
+    id: "statics",
+    items: [...STATICS_ITEMS, ...MATERIALS_ITEMS, ...VECTORS3D_ITEMS, ...TRUSSES_ITEMS],
+  },
   // Con máquinas y mecanismos al final (ADR-0102).
   { id: "dynamics", items: [...DYNAMICS_ITEMS, ...MECHANISMS_ITEMS] },
   // Con fasores y potencia al final (ADR-0104).
@@ -75,6 +80,7 @@ const SYMBOLS = new Map(
     ...MECHANISMS_SYMBOLS,
     ...VECTORS3D_SYMBOLS,
     ...PHASORS_SYMBOLS,
+    ...TRUSSES_SYMBOLS,
     ...GRAPHS_SYMBOLS,
   ].map((s) => [s.id, s] as const),
 );
@@ -207,6 +213,20 @@ export function placedPoint(box: PlacedBox, fx: number, fy: number): { x: number
   // puntos que coinciden sigan coincidiendo.
   const p = rotateAround({ x: c.x + px, y: c.y + py }, c, box.tilt);
   return { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 };
+}
+
+/** Un lado del marco natural ("above": hacia y menor) como dirección en
+    el diagrama, con el giro y el volteo del símbolo (ADR-0105). */
+export function sideDirection(
+  side: "above" | "below" | "left" | "right",
+  box: PlacedBox,
+): { x: number; y: number } {
+  const [dx, dy] = { above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0] }[side];
+  const c = placedPoint(box, 0.5, 0.5);
+  const { w, h } = naturalSize(box);
+  const p = placedPoint(box, 0.5 + dx / w, 0.5 + dy / h);
+  const len = Math.hypot(p.x - c.x, p.y - c.y) || 1;
+  return { x: (p.x - c.x) / len, y: (p.y - c.y) / len };
 }
 
 /** Puntos de conexión de un símbolo colocado, en el diagrama. */

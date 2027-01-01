@@ -100,8 +100,8 @@ test("la galería Estática de la cinta ofrece los símbolos de libro", async ({
   }
   // Cada muestra es el mismo dibujo del lienzo, no un icono genérico.
   // Con las 8 de resistencia de materiales (ADR-0100) y las 6 de vectores
-  // en el espacio (ADR-0103) al final.
-  await expect(where.locator(".symbol-preview svg")).toHaveCount(STATICS.length + 8 + 6);
+  // en el espacio (ADR-0103) y las 6 de armaduras (ADR-0105) al final.
+  await expect(where.locator(".symbol-preview svg")).toHaveCount(STATICS.length + 8 + 6 + 6);
 });
 
 test("un clic en Viga agrega el símbolo seleccionado, con su tamaño y su nombre", async ({

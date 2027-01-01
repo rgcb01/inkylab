@@ -29,6 +29,12 @@ export type SymbolPrimitive =
 /** "dash": trazo punteado sin relleno (la frontera de un sistema). */
 export type SymbolStyle = "ink" | "solid" | "fill" | "hatch" | "dash";
 
+export type LabelSlot = {
+  x: number;
+  y: number;
+  side?: "above" | "below" | "left" | "right";
+};
+
 export type SymbolDef = {
   id: string;
   /** Tamaño con el que entra (unidades del diagrama, orientación natural). */
@@ -42,8 +48,10 @@ export type SymbolDef = {
       etiqueta se aleja del centro en esa dirección y nunca gira. */
   labelAt: { x: number; y: number };
   /** Varias etiquetas: el texto se separa por comas y cada parte va en
-      su punto (los nombres de los ejes "P, v"). */
-  labelSlots?: { x: number; y: number }[];
+      su punto (los nombres de los ejes "P, v"). `side` fija de qué lado
+      del punto va (la letra de un nudo, arriba o abajo de él, ADR-0105);
+      si falta, el lado que se aleja del centro del símbolo. */
+  labelSlots?: LabelSlot[];
   defaultLabel?: string;
   /** La etiqueta va adentro, centrada en `labelAt` (la "m" de una masa,
       la "G(s)" de un bloque), en vez de afuera. */
