@@ -67,7 +67,8 @@ export function blockChangeOf(node: PMNode | null | undefined): BlockChange | nu
 }
 
 /** El tipo del bloque admite el atributo. */
-export const canMarkBlock = (node: PMNode) => "blockChange" in node.type.spec.attrs!;
+export const canMarkBlock = (node: PMNode) =>
+  !node.isInline && "blockChange" in (node.type.spec.attrs ?? {});
 
 /** El bloque con el cambio puesto (o quitado, con `null`). */
 export function withBlockChange(node: PMNode, change: BlockChange | null): PMNode {

@@ -3,16 +3,31 @@ import { Fragment, Slice, type Mark as PMMark, type Node as PMNode } from "@tipt
 import {
   NodeSelection,
   Plugin,
+  Selection,
   PluginKey,
   TextSelection,
   type EditorState,
   type Transaction,
 } from "@tiptap/pm/state";
-import { AddMarkStep, Mapping, RemoveMarkStep, ReplaceStep } from "@tiptap/pm/transform";
+import {
+  AddMarkStep,
+  AttrStep,
+  Mapping,
+  RemoveMarkStep,
+  ReplaceAroundStep,
+  ReplaceStep,
+  type Step,
+} from "@tiptap/pm/transform";
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import type { EditorView } from "@tiptap/pm/view";
 import { newId } from "./uniqueIds";
-import { blockChangeOf, blockLabel, withBlockChange } from "./blockChanges";
+import {
+  blockChangeOf,
+  blockLabel,
+  canMarkBlock,
+  withBlockChange,
+  type BlockChange,
+} from "./blockChanges";
 import { m } from "../i18n/index.svelte";
 
 /**
@@ -289,8 +304,11 @@ function track(
   let formatTouched = false;
   const atr = newState.tr;
   const date = new Date().toISOString();
-  let caret: { pos: number; end: number; backward: boolean } | null = null;
+  let caret: { pos: number; end: number; backward: boolean; text: boolean } | null = null;
   const before = oldState.selection;
+  // Bloques que cambiaron por dentro (ADR-0094): dónde quedan al final y
+  // cómo eran antes del paso.
+  const edited: { at: (assoc: number) => number; before: PMNode }[] = [];
 
   trs.forEach((tr, k) => {
     if (
@@ -305,7 +323,18 @@ function track(
     const rest = new Mapping();
     for (const later of trs.slice(k + 1)) rest.appendMapping(later.mapping);
     const replaceSteps = tr.steps.filter((s) => s instanceof ReplaceStep).length;
+    // Lo automático (ids, datos en caché) no entra en el historial de
+    // deshacer y no es un cambio de nadie.
+    const byUser = tr.getMeta("addToHistory") !== false;
     tr.steps.forEach((step, i) => {
+      const toFinalPos = (pos: number, assoc: number) =>
+        atr.mapping.map(rest.map(tr.mapping.slice(i + 1).map(pos, assoc), assoc), assoc);
+      const inside = blockEditedBy(step, tr.docs[i]);
+      if (inside) {
+        if (byUser)
+          edited.push({ at: (assoc) => toFinalPos(inside.pos, assoc), before: inside.node });
+        return;
+      }
       if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
         if (!isFormatMark(step.mark)) return;
         const id = newId();
@@ -329,8 +358,7 @@ function track(
       if (!(step instanceof ReplaceStep)) return;
       const { from, to } = step as unknown as { from: number; to: number };
       const inserted = step.slice.size;
-      const toFinal = (pos: number, assoc: number) =>
-        atr.mapping.map(rest.map(tr.mapping.slice(i + 1).map(pos, assoc), assoc), assoc);
+      const toFinal = toFinalPos;
 
       // Lo insertado: con la marca (siguiendo el cambio de al lado si es
       // del mismo autor, para que escribir una palabra sea un cambio).
@@ -345,13 +373,21 @@ function track(
           };
           atr.addMark(a, b, insertion.create(attrs));
         }
+        // Una ecuación, figura o bloque de código nuevo: agregado.
+        if (b > a) markBlocks(atr, a, b, null, { kind: "insertion", id: newId(), author, date });
       }
 
       // Lo borrado vuelve, tachado (menos lo que uno mismo insertó).
       if (to > from) {
         const removed = tr.docs[i].slice(from, to);
-        const kept = keepDeleted(removed.content, insertion, deletion);
-        if (!kept || !fragmentHasInline(kept)) return;
+        const kept = keepDeleted(
+          removed.content,
+          insertion,
+          deletion,
+          removed.openStart,
+          removed.openEnd,
+        );
+        if (!kept || !fragmentHasKept(kept)) return;
         const slice = new Slice(kept, removed.openStart, removed.openEnd);
         const at = toFinal(from, -1);
         const sizeBefore = atr.doc.content.size;
@@ -373,12 +409,25 @@ function track(
           }
           return false;
         });
+        // Los bloques borrados se quedan, tachados, con el mismo cambio.
+        markBlocks(atr, at, end, PENDING_BLOCK.id, { kind: "deletion", ...attrs });
         if (inserted === 0 && replaceSteps === 1 && trs.length === 1) {
-          caret = { pos: at, end, backward: before.empty && before.head === to };
+          caret = {
+            pos: at,
+            end,
+            text: fragmentHasInline(kept),
+            // Texto: Retroceso desde el final de lo borrado. Bloque: el
+            // cursor estaba después (o el bloque seleccionado).
+            backward: fragmentHasInline(kept)
+              ? before.empty && before.head === to
+              : before.head >= to,
+          };
         }
       }
     });
   });
+
+  for (const e of edited) markEdited(atr, e.at, e.before, author, date);
 
   // Un formato que volvió a ser el de antes ya no es un cambio.
   if (formatTouched) {
@@ -392,9 +441,15 @@ function track(
   }
   if (!atr.docChanged) return null;
   if (caret) {
-    const c = caret as { pos: number; end: number; backward: boolean };
-    // Retroceso: el cursor queda antes de lo tachado; Supr: después.
-    atr.setSelection(TextSelection.create(atr.doc, c.backward ? c.pos : c.end));
+    const c = caret as { pos: number; end: number; backward: boolean; text: boolean };
+    // Retroceso: el cursor queda antes de lo tachado; Supr: después. Junto
+    // a un bloque tachado, en el texto más cercano de ese lado.
+    const at = c.backward ? c.pos : c.end;
+    atr.setSelection(
+      c.text
+        ? TextSelection.create(atr.doc, at)
+        : Selection.near(atr.doc.resolve(at), c.backward ? -1 : 1),
+    );
   }
   return atr;
 }
@@ -417,26 +472,183 @@ function sameFormat(marks: readonly PMMark[], before: string): boolean {
     la marca con autor e id). */
 const PENDING = { id: "", author: "", date: "", pending: true };
 
-/** El contenido borrado que vuelve: sin lo insertado (se va de verdad) y
-    sin bloques enteros sin texto (diagramas, tablas: se borran). */
+/** Marca provisional de un bloque borrado en este paso. */
+const PENDING_BLOCK: BlockChange = { kind: "deletion", id: "", author: "", date: "" };
+
+/** El contenido borrado que vuelve: sin lo insertado (se va de verdad).
+    Las ecuaciones, figuras y bloques de código borrados enteros vuelven
+    con la marca de bloque (ADR-0094); los demás bloques sin texto
+    (tablas, saltos) se borran. */
 function keepDeleted(
   fragment: Fragment,
   insertion: PMMark["type"],
   deletion: PMMark["type"],
+  openStart = 0,
+  openEnd = 0,
 ): Fragment | null {
   const out: PMNode[] = [];
-  fragment.forEach((node) => {
+  fragment.forEach((node, _offset, index) => {
     if (node.isInline) {
       if (node.marks.some((mk) => mk.type === insertion)) return;
       if (node.marks.some((mk) => mk.type === deletion)) out.push(node);
       else out.push(node.mark(deletion.create(PENDING).addToSet(node.marks)));
       return;
     }
+    const open =
+      (index === 0 ? openStart : 0) > 0 || (index === fragment.childCount - 1 ? openEnd : 0) > 0;
+    if (canMarkBlock(node)) {
+      const change = blockChangeOf(node);
+      // Entero: vuelve tachado (uno agregado se va de verdad). Un bloque de
+      // código cortado no admite marcas de texto: su parte borrada se va.
+      if (!open) {
+        if (change?.kind === "insertion") return;
+        out.push(change?.kind === "deletion" ? node : withBlockChange(node, PENDING_BLOCK));
+      } else out.push(node.copy(Fragment.empty));
+      return;
+    }
     if (node.isLeaf || (node.isAtom && !node.isTextblock)) return;
-    const inner = keepDeleted(node.content, insertion, deletion);
+    const inner = keepDeleted(
+      node.content,
+      insertion,
+      deletion,
+      index === 0 ? Math.max(0, openStart - 1) : 0,
+      index === fragment.childCount - 1 ? Math.max(0, openEnd - 1) : 0,
+    );
     out.push(node.copy(inner ?? Fragment.empty));
   });
   return Fragment.from(out);
+}
+
+/** Queda algo que mostrar tachado: texto o un bloque marcado. */
+function fragmentHasKept(fragment: Fragment): boolean {
+  let found = false;
+  fragment.descendants((node) => {
+    if (found) return false;
+    if (node.isInline || blockChangeOf(node)?.kind === "deletion") found = true;
+    return !found;
+  });
+  return found;
+}
+
+/**
+ * Si el paso cambia un bloque marcable por dentro (el texto de un bloque
+ * de código, los datos de una ecuación o un diagrama), ese bloque y su
+ * posición antes del paso: se marca cambiado (ADR-0094), no como texto
+ * borrado e insertado.
+ */
+function blockEditedBy(step: Step, doc: PMNode): { pos: number; node: PMNode } | null {
+  const at = (pos: number) => {
+    const node = doc.nodeAt(pos);
+    return node && canMarkBlock(node) ? { pos, node } : null;
+  };
+  if (step instanceof AttrStep) return at(step.pos);
+  const { from, to } = step as unknown as { from: number; to: number };
+  if (step instanceof ReplaceAroundStep) {
+    // Como lo deja `setNodeMarkup` (no al envolver el bloque en otro).
+    const hit = at(from);
+    const { gapFrom, insert } = step as unknown as { gapFrom: number; insert: number };
+    return hit && from + hit.node.nodeSize === to && gapFrom === from + 1 && insert === 1
+      ? hit
+      : null;
+  }
+  if (!(step instanceof ReplaceStep)) return null;
+  // El bloque entero cambiado por otro del mismo tipo.
+  const hit = at(from);
+  const slice = step.slice;
+  if (
+    hit &&
+    from + hit.node.nodeSize === to &&
+    slice.openStart === 0 &&
+    slice.openEnd === 0 &&
+    slice.content.childCount === 1 &&
+    slice.content.firstChild!.type === hit.node.type
+  )
+    return hit;
+  // Texto dentro de un bloque de código.
+  const $from = doc.resolve(from);
+  const $to = doc.resolve(to);
+  if ($from.parent.isTextblock && $from.sameParent($to) && canMarkBlock($from.parent)) {
+    const d = $from.depth;
+    return { pos: $from.before(d), node: $from.parent };
+  }
+  return null;
+}
+
+/** Dos versiones del mismo bloque iguales salvo por la marca de cambio. */
+function sameBlock(a: PMNode, b: PMNode): boolean {
+  return withBlockChange(a, null).eq(withBlockChange(b, null));
+}
+
+/** El bloque editado queda «cambiado», con el de antes para rechazarlo. */
+function markEdited(
+  atr: Transaction,
+  at: (assoc: number) => number,
+  before: PMNode,
+  author: string,
+  date: string,
+) {
+  const pos = at(1);
+  const node = atr.doc.nodeAt(pos);
+  if (!node || node.type !== before.type) return;
+  const own = blockChangeOf(node);
+  // Una vista de bloque que guarda con atributos viejos puede traer el
+  // bloque sin la marca que ya tenía: se conserva la de antes del paso.
+  const change = own ?? blockChangeOf(before);
+  const put = (c: BlockChange | null) =>
+    atr.setNodeMarkup(pos, undefined, { ...node.attrs, blockChange: c });
+  // Agregado o quitado: sigue siéndolo.
+  if (change && change.kind !== "replace") {
+    if (!own) put(change);
+    return;
+  }
+  // Ya cambiado: se queda con el de antes de todo. Si volvió a ser ese,
+  // ya no es un cambio.
+  const original = change ? nodeFromJSON(atr.doc, change.before) : withBlockChange(before, null);
+  if (!original) return;
+  if (sameBlock(node, original)) {
+    if (own) put(null);
+    return;
+  }
+  if (change) {
+    if (!own) put(change);
+    return;
+  }
+  put({
+    kind: "replace",
+    id: newId(),
+    author,
+    date,
+    before: original.toJSON() as Record<string, unknown>,
+  });
+}
+
+function nodeFromJSON(doc: PMNode, json: unknown): PMNode | null {
+  try {
+    return doc.type.schema.nodeFromJSON(json);
+  } catch {
+    return null;
+  }
+}
+
+/** Pone la marca a los bloques marcables de [from, to]: a los que no
+    tienen (`only` null) o a los de la marca provisional (`only` su id). */
+function markBlocks(
+  atr: Transaction,
+  from: number,
+  to: number,
+  only: string | null,
+  change: BlockChange,
+) {
+  const found: { pos: number; node: PMNode }[] = [];
+  atr.doc.nodesBetween(from, to, (node, pos) => {
+    if (!canMarkBlock(node)) return !node.isInline;
+    if (pos < from || pos + node.nodeSize > to) return false;
+    const current = blockChangeOf(node);
+    if (only === null ? !current : current?.id === only) found.push({ pos, node });
+    return false;
+  });
+  for (const f of found)
+    atr.setNodeMarkup(f.pos, undefined, { ...f.node.attrs, blockChange: { ...change } });
 }
 
 function fragmentHasInline(fragment: Fragment): boolean {
@@ -723,7 +935,13 @@ export function stripChangeMarks(slice: Slice): Slice {
             ),
           ),
         );
-      } else out.push(node.copy(strip(node.content)));
+      } else {
+        const change = blockChangeOf(node);
+        // Un bloque tachado no se pega; uno marcado pierde la marca.
+        if (change?.kind === "deletion") return;
+        const inner = node.copy(strip(node.content));
+        out.push(change ? withBlockChange(inner, null) : inner);
+      }
     });
     return Fragment.from(out);
   };

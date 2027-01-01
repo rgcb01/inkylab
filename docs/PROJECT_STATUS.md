@@ -26,6 +26,11 @@ ecuaciones y diagramas, sinónimos y fórmulas en tablas.
   documento); Archivo › Información la lista con «Abrir copia» y
   «Comparar» (rechazar todo restaura). Pruebas en `project.spec.ts` y
   `close-and-save.spec.ts`; revisión visual.
+- **ADR-0094, control de cambios en bloques**: con el control activo,
+  editar una ecuación, diagrama, figura o bloque de código lo marca
+  «Cambió» (rechazar vuelve al de antes). Borrarlo lo deja tachado;
+  insertarlo lo marca agregado. Arreglado de paso: borrar texto de un
+  bloque de código con el control activo. Pruebas en `track-changes.spec.ts`.
 
 **Porción anterior (2026-12-30): rendimiento con un libro grande,
 edición del profesor, revisar antes de publicar y equipos de

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { newDocument } from "./ribbonTestUtils";
+import { newDocument, clickRibbonCommand } from "./ribbonTestUtils";
 
 /**
  * Control de cambios (ADR-0031): Revisar › Control de cambios. Con el
@@ -303,4 +303,149 @@ test("Mostrar: con marcas, final y original (solo la vista)", async ({ page }) =
   // El documento no cambió.
   await expect(ins(page)).toHaveCount(1);
   await expect(del(page)).toHaveCount(1);
+});
+
+// ─── Bloques: ecuaciones, figuras, código (ADR-0094) ─────────────────────
+
+const mathValue = (page: Page) =>
+  editor(page).evaluate(
+    (el) => (el.querySelector(".math-block-field") as HTMLElement & { value: string })?.value,
+  );
+const blockMark = (page: Page, kind: string) => editor(page).locator(`.block-change-${kind}`);
+/** Escribe en el campo de la ecuación como lo hace MathLive al teclear. */
+const setLatex = (page: Page, latex: string) =>
+  editor(page)
+    .locator("math-field.math-block-field")
+    .first()
+    .evaluate((el, value) => {
+      (el as unknown as { value: string }).value = value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, latex);
+
+test("editar una ecuación o un bloque de código con el control activo los marca «Cambió»", async ({
+  page,
+}) => {
+  await newDoc(
+    page,
+    `<p>Antes.</p><div data-math-block data-math-id="e1" data-latex="E=mc^2"></div>` +
+      `<p>Medio.</p><pre><code>T = 25</code></pre><p>Después.</p>`,
+  );
+  await trackOn(page);
+  // La ecuación: escribir en su campo.
+  await setLatex(page, "E=mc^2+1");
+  await expect.poll(() => mathValue(page)).toBe("E=mc^2+1");
+  await expect(blockMark(page, "replace")).toHaveCount(1);
+  await expect(blockMark(page, "replace")).toHaveAttribute("data-block-change-label", "Cambió");
+  // Seguir escribiendo no hace otro cambio.
+  await setLatex(page, "E=mc^2+10");
+  await expect.poll(() => mathValue(page)).toBe("E=mc^2+10");
+  await expect(blockMark(page, "replace")).toHaveCount(1);
+
+  // El código: el texto no admite marcas; el bloque entero queda cambiado.
+  await caretAfter(page, "T = 25");
+  await page.keyboard.type("0");
+  await expect(blockMark(page, "replace")).toHaveCount(2);
+  await expect(editor(page).locator("pre")).toHaveText("T = 250");
+  // Volver a como estaba ya no es un cambio.
+  await page.keyboard.press("Backspace");
+  await expect(editor(page).locator("pre")).toHaveText("T = 25");
+  await expect(blockMark(page, "replace")).toHaveCount(1);
+  await page.keyboard.press("Backspace");
+  await expect(editor(page).locator("pre")).toHaveText("T = 2");
+  await expect(blockMark(page, "replace")).toHaveCount(2);
+
+  // Rechazar todos: la ecuación y el código de antes.
+  await review(page, "Rechazar todos");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
+  await expect.poll(() => mathValue(page)).toBe("E=mc^2");
+  await expect(editor(page).locator("pre")).toHaveText("T = 25");
+  // Deshacer y aceptar: se quedan los nuevos.
+  await page.keyboard.press("Control+z");
+  await expect(editor(page).locator(".block-change")).toHaveCount(2);
+  await review(page, "Aceptar todos");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
+  await expect.poll(() => mathValue(page)).toBe("E=mc^2+10");
+  await expect(editor(page).locator("pre")).toHaveText("T = 2");
+});
+
+test("borrar una ecuación la deja tachada; una pegada queda agregada", async ({ page }) => {
+  const eq = (id: string, latex: string) =>
+    `<div data-math-block data-math-id="${id}" data-latex="${latex}"></div>`;
+  await newDoc(page, `<p>Antes.</p>${eq("e1", "E=mc^2")}<p>Después.</p>`);
+  await trackOn(page);
+  // Retroceso al principio de «Después.»: la ecuación queda tachada y el
+  // cursor pasa antes de ella, como con el texto.
+  await caretAfter(page, "Después", false);
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Backspace");
+  await expect(blockMark(page, "deletion")).toHaveCount(1);
+  await page.keyboard.type("!");
+  await expect(editor(page).locator("p").first()).toHaveText("Antes.!");
+  await page.keyboard.press("Backspace");
+  await expect(blockMark(page, "deletion")).toHaveAttribute("data-block-change-label", /Quitad/);
+  await expect.poll(() => mathValue(page)).toBe("E=mc^2");
+  await expect(editor(page).locator("p")).toHaveText(["Antes.", "Después."]);
+
+  // Pegar otra ecuación: agregada.
+  await caretAfter(page, "Después.");
+  await editor(page).evaluate(
+    (el, h) => {
+      const dt = new DataTransfer();
+      dt.setData("text/html", h);
+      el.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }),
+      );
+    },
+    eq("e2", "F=ma"),
+  );
+  await expect(blockMark(page, "insertion")).toHaveCount(1);
+
+  // En Revisar salen los dos; aceptar todos: se va la borrada, se queda la nueva.
+  await review(page, "Aceptar todos");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
+  await expect(editor(page).locator(".math-block-field")).toHaveCount(1);
+  await expect.poll(() => mathValue(page)).toBe("F=ma");
+});
+
+test("mover una forma de un diagrama con el control activo marca el diagrama; rechazar lo devuelve", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready]")).toBeVisible();
+  await newDocument(page);
+  await editor(page).click();
+  await clickRibbonCommand(page, "Diagrama", "Contenido científico");
+  const shape = editor(page).locator(".diagram-block rect.diagram-shape").first();
+  await shape.click();
+  const x = page
+    .getByRole("complementary", { name: "Propiedades del documento" })
+    .locator("#inspector-diagram-x");
+  const x0 = await x.inputValue();
+  await trackOn(page);
+  await shape.click();
+
+  // Dos cambios seguidos en el Inspector: un solo cambio de bloque.
+  await x.fill(String(Number(x0) + 40));
+  await x.press("Tab");
+  await expect(blockMark(page, "replace")).toHaveCount(1);
+  await x.fill(String(Number(x0) + 80));
+  await x.press("Tab");
+  await expect(blockMark(page, "replace")).toHaveCount(1);
+  // Devolverla a su lugar: ya no hay cambio.
+  await x.fill(x0);
+  await x.press("Tab");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
+
+  // Arrastrarla (muchos pasos): cambiado; rechazar la devuelve.
+  const box = (await shape.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 30, { steps: 8 });
+  await page.mouse.up();
+  await expect(blockMark(page, "replace")).toHaveCount(1);
+  await expect(blockMark(page, "replace")).toHaveAttribute("title", /^Cambiado por Autor, /);
+  await review(page, "Rechazar todos");
+  await expect(editor(page).locator(".block-change")).toHaveCount(0);
+  await shape.click();
+  await expect(x).toHaveValue(x0);
 });
