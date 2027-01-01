@@ -179,9 +179,16 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   válido, 120°, la silla con lados opuestos paralelos, Newman a 60°.
   Suites: 369/369. Revisión visual.
 
+- **ADR-0111, encabezados en el panel «Más»**: una galería de símbolos
+  que junta varias disciplinas muestra cada una bajo su nombre (la
+  disciplina sale del prefijo del símbolo): Térmica y fluidos en cinco
+  secciones, Estática en cuatro, Dinámica, Eléctrica y Control en dos o
+  tres. Ocho fichas por fila y desplazamiento si no cabe. Cada sección es
+  un grupo con nombre. Pruebas en `ribbon-gallery-sections.spec.ts` (4,
+  con axe). Suites: 373/373. Revisión visual a 1366 × 900.
+
 **Próxima tarea sugerida**:
-- ordenar la galería Térmica y fluidos (ya trae 69 figuras): encabezados
-  por disciplina dentro de su panel «Más»;
+- dibujar moléculas enlace por enlace (en curso);
 - el estilo raya y punto en las líneas que dibuja el usuario.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de

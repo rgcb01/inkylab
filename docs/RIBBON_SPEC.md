@@ -209,6 +209,13 @@ desplegable con su primera muestra como icono, galería de estilos como
 desplegable. Plegado: un botón con el menú del grupo entero (los
 desplegables y galerías pasan a submenús).
 
+Galería de símbolos de diagrama compacta: sus primeras fichas y «Más»,
+que abre un panel con todas. Si la galería junta varias disciplinas
+(Térmica y fluidos junta seis), el panel las muestra bajo su nombre, en
+el orden de la galería, a ocho fichas por fila, y se desplaza si no cabe
+en la ventana (ADR-0111). Cada sección es un grupo con nombre para el
+lector de pantalla.
+
 **Ningún comando desaparece** (`ribbon-responsive.spec.ts`): verificado en
 800 × 480 (ventana mínima), 1024 × 600, 1280 × 720, 1366 × 768,
 1920 × 1080 y 2560 × 1440, en todas las pestañas, sin recorte ni

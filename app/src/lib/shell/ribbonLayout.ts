@@ -48,7 +48,7 @@ type ItemSpec =
       /** Solo "panel" (ADR-0034): texto sin fichas y botones al pie. */
       emptyText?: string;
       actions?: string[];
-      items: { command: string; preview: string }[];
+      items: { command: string; preview: string; section?: string }[];
     };
 
 type GroupSpec = {
@@ -124,6 +124,15 @@ const notationGroups = (): GroupSpec[] => [
 /** `diagramLayers`: capas del diagrama activo. Llega como número y no se
     lee aquí: `diagramContext.active` cambia con cada transacción, y leerlo
     aquí rehacía la cinta entera en cada tecla (ADR-0087). */
+/** Encabezado de un símbolo en el panel «Más» de su galería (ADR-0111):
+    su disciplina, por el prefijo del id; las gráficas de termodinámica
+    van con la termodinámica, y lo propio de la galería, con su nombre. */
+function librarySection(item: string, library: (typeof LIBRARIES)[number]["id"]): string {
+  const prefix = item.split(".")[0];
+  const key = (prefix === "graphs" ? "thermo" : prefix) as keyof typeof m.diagram.disciplines;
+  return m.diagram.disciplines[key] ?? m.diagram.libraries[library];
+}
+
 export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {}): TabSpec[] {
   return [
     {
@@ -987,6 +996,8 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
               items: library.items.map((item) => ({
                 command: `diagram.symbol.${item}`,
                 preview: `symbol:${item}`,
+                // Encabezados del panel «Más» por disciplina (ADR-0111).
+                section: librarySection(item, library.id),
               })),
             },
           ],
@@ -1174,7 +1185,11 @@ export function buildRibbonGroups(
           description: item.description,
           emptyText: item.emptyText,
         },
-        item.items.map((i) => ({ command: need(i.command), preview: i.preview })),
+        item.items.map((i) => ({
+          command: need(i.command),
+          preview: i.preview,
+          section: i.section,
+        })),
         (item.actions ?? []).map(need),
       );
     }),

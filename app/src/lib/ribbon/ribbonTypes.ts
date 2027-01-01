@@ -59,6 +59,9 @@ export type RibbonGalleryItem = {
   onSelect: () => void;
   /** Ver `Command.dragStart`. */
   onDragStart?: (event: MouseEvent) => void;
+  /** Encabezado bajo el que va en el panel «Más» (ADR-0111): la
+      disciplina de un símbolo en una galería que junta varias. */
+  section?: string;
 };
 
 export type RibbonGalleryCommand = RibbonCommandBase & {

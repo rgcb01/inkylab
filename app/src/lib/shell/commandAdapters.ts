@@ -117,7 +117,7 @@ export function toRibbonGallery(
     description?: string;
     emptyText?: string;
   },
-  items: { command: Command; preview: string }[],
+  items: { command: Command; preview: string; section?: string }[],
   actions: Command[] = [],
 ): RibbonGalleryCommand {
   return {
@@ -130,8 +130,9 @@ export function toRibbonGallery(
           ),
         }
       : {}),
-    items: items.map(({ command, preview }): RibbonGalleryItem => ({
+    items: items.map(({ command, preview, section }): RibbonGalleryItem => ({
       id: command.id,
+      section,
       label: command.label,
       preview,
       description: command.description,

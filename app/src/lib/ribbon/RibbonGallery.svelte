@@ -40,6 +40,23 @@
   const COMPACT_VISIBLE = 4;
   /** Columnas del panel desplegado. */
   const PANEL_COLUMNS = 6;
+  /** Con encabezados, más ancho: menos alto con muchas fichas. */
+  const SECTION_COLUMNS = 8;
+
+  /** Las fichas por encabezado (ADR-0111), en su orden: una galería que
+      junta varias disciplinas muestra cada una bajo su nombre en el
+      panel «Más». Con una sola, sin encabezados. */
+  const sections = $derived.by(() => {
+    const out: { label: string; items: RibbonGalleryItem[] }[] = [];
+    for (const item of gallery.items) {
+      const label = item.section ?? "";
+      const last = out.at(-1);
+      if (last && last.label === label) last.items.push(item);
+      else out.push({ label, items: [item] });
+    }
+    return out;
+  });
+  const sectioned = $derived(!asPanel && sections.length > 1 && sections.every((x) => x.label));
 
   const shown = $derived(compact ? gallery.items.slice(0, COMPACT_VISIBLE) : gallery.items);
   const columns = $derived(gallery.layout === "tile" ? Math.ceil(shown.length / 2) : shown.length);
@@ -199,7 +216,8 @@
     aria-label={gallery.label}
     style:left="{panelPos.left}px"
     style:top="{panelPos.top}px"
-    style:grid-template-columns={asPanel
+    class:sectioned
+    style:grid-template-columns={asPanel || sectioned
       ? undefined
       : `repeat(${Math.min(PANEL_COLUMNS, gallery.items.length)}, auto)`}
   >
@@ -235,6 +253,20 @@
           {/each}
         </div>
       {/if}
+    {:else if sectioned}
+      {#each sections as section (section.label)}
+        <div class="gallery-section" role="group" aria-label={section.label}>
+          <div class="gallery-section-title" aria-hidden="true">{section.label}</div>
+          <div
+            class="gallery-panel-tiles"
+            style:grid-template-columns="repeat({SECTION_COLUMNS}, auto)"
+          >
+            {#each section.items as item (item.id)}
+              {@render tile(item, true)}
+            {/each}
+          </div>
+        </div>
+      {/each}
     {:else}
       {#each gallery.items as item (item.id)}
         {@render tile(item, true)}
@@ -310,6 +342,23 @@
   .gallery-dropdown-caret {
     display: flex;
     color: var(--text-secondary);
+  }
+  /* Panel con encabezados (ADR-0111): una columna de secciones, con su
+     nombre arriba, como los grupos de la galería de formas de Word. */
+  .gallery-panel.sectioned {
+    max-height: calc(100vh - 160px);
+    overflow-y: auto;
+  }
+  .gallery-section + .gallery-section {
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .gallery-section-title {
+    padding: 0 2px 2px;
+    color: var(--text-secondary);
+    font-family: var(--font-family-ui);
+    font-size: var(--font-size-xs, 11px);
+    font-weight: 600;
   }
   .gallery-panel-tiles {
     display: grid;
