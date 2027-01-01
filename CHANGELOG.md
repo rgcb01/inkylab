@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Máquinas y mecanismos en el dibujo (ADR-0102), en la galería Dinámica: biela-manivela, cuatro barras, engranes, disco que rueda, bloque con fricción, transmisión por banda, leva y seguidor.
 - Índice de ejemplos (ADR-0101, esquema 49): en Referencias › Índices, junto a los de figuras y tablas; lista cada ejemplo resuelto con su título y su hoja, y sale en Word y en LaTeX (`\listofexamples`).
 - Figuras de resistencia de materiales (ADR-0100), en la galería Estática: secciones rectangular, I, T, canal y circular hueca con su centroide y ejes centroidales, elemento de esfuerzos, círculo de Mohr y viga deformada.
 - Figuras de mecánica de fluidos (ADR-0099): depósito abierto con su ▽, manómetro en U, piezómetro, tubo de Pitot, tubo de Venturi, compuerta sumergida con la presión hidrostática, tubería, codo, te y reducción. La galería «Termodinámica» pasa a llamarse «Térmica y fluidos».

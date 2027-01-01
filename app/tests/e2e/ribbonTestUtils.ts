@@ -94,6 +94,14 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   // Galería "Estática" de la pestaña Diagrama (ADR-0016).
   Viga: { tab: DIAGRAM_TAB, group: "Estática" },
   "Apoyo articulado": { tab: DIAGRAM_TAB, group: "Estática" },
+  // Máquinas y mecanismos, en la galería Dinámica (ADR-0102).
+  "Biela-manivela": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Mecanismo de cuatro barras": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  Engranes: { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Disco que rueda": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Bloque con fricción": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Transmisión por banda": { tab: DIAGRAM_TAB, group: "Dinámica" },
+  "Leva y seguidor": { tab: DIAGRAM_TAB, group: "Dinámica" },
   // Resistencia de materiales, en la galería Estática (ADR-0100).
   "Sección rectangular": { tab: DIAGRAM_TAB, group: "Estática" },
   "Sección I": { tab: DIAGRAM_TAB, group: "Estática" },

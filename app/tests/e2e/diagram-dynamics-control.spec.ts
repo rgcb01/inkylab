@@ -94,7 +94,9 @@ for (const [group, names] of [
     for (const name of names) {
       await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
     }
-    await expect(where.locator(".symbol-preview svg")).toHaveCount(names.length);
+    // Dinámica lleva al final las 7 de máquinas y mecanismos (ADR-0102).
+    const extra = group === "Dinámica" ? 7 : 0;
+    await expect(where.locator(".symbol-preview svg")).toHaveCount(names.length + extra);
   });
 }
 

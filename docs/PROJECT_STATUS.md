@@ -63,6 +63,18 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
 
   Pruebas en `document-index.spec.ts`; Rust 249/249; proyecto, Word y
   LaTeX 118/118.
+- **ADR-0102, máquinas y mecanismos**: 7 figuras al final de la galería
+  Dinámica:
+  - biela-manivela y mecanismo de cuatro barras;
+  - engranes y transmisión por banda;
+  - disco que rueda, bloque con fricción, y leva con seguidor.
+
+  La geometría es la de un mecanismo real: la biela mide siempre lo
+  mismo, el cuatro barras cierra, la banda es tangente y los engranes se
+  tocan en sus círculos primitivos. Las pruebas lo comprueban
+  (`diagram-mechanisms.spec.ts`, 7 con axe). Suites de diagrama, cinta,
+  figuras y accesibilidad: 308/308. Revisión visual, también de los
+  engranes ampliados.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder
