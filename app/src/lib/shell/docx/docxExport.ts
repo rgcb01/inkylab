@@ -1433,7 +1433,12 @@ function indexBlock(node: PMNode, pos: number, ctx: Ctx): Block[] {
   const rows = entries.map((e) =>
     line(
       kind === "contents" ? (hasChapters ? e.level + 1 : Math.max(e.level, 1)) : 1,
-      kind === "contents" ? [e.label, e.text].filter(Boolean).join("  ") : `${e.label}. ${e.text}`,
+      kind === "contents"
+        ? [e.label, e.text].filter(Boolean).join("  ")
+        : // Un ejemplo sin título (ADR-0101): su número solo.
+          e.text
+          ? `${e.label}. ${e.text}`
+          : e.label,
       anchorOf(e.pos),
     ),
   );
