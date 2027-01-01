@@ -1092,6 +1092,26 @@
     outline: 1px solid var(--document-accent);
   }
 
+  /* Fórmula de tabla (ADR-0096): el resultado, como un campo de Word. */
+  .editor-slot :global(.tiptap .table-formula) {
+    white-space: nowrap;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--document-accent) 8%, transparent);
+    border-radius: 2px;
+  }
+  .editor-slot :global(.tiptap .table-formula.table-formula-pending) {
+    color: var(--document-text-secondary);
+    font-style: italic;
+  }
+  .editor-slot :global(.tiptap .table-formula.table-formula-error) {
+    color: var(--document-error-text);
+    font-weight: 600;
+  }
+  .editor-slot :global(.tiptap .table-formula.ProseMirror-selectednode) {
+    outline: 1px solid var(--document-accent);
+  }
+
   /* Bloques de código con colores (ADR-0047). Las clases las pone
      lowlight (decoraciones); los colores son los de CODE_COLORS en
      codeBlock.ts, que usan también Word y LaTeX. */

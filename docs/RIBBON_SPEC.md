@@ -119,7 +119,7 @@ español).
 | | Apariencia (5) | Tema claro/oscuro |
 | **Tabla** (T, contextual) | Filas y columnas (10) | Insertar fila arriba/debajo, columna izquierda/derecha |
 | | Combinar (9) | Combinar celdas, Dividir celda |
-| | Datos (6) | Ordenar (menú: Ascendente, Descendente, por la columna del cursor; el título se queda arriba; ADR-0068) |
+| | Datos (6) | Ordenar (menú: Ascendente, Descendente, por la columna del cursor; el título se queda arriba; ADR-0068) · Fórmula (campo `=` de Word en la celda, `=SUMA(ARRIBA)`; se edita en el Inspector; ADR-0096) |
 | | Estilo (7) | Estilo de tabla (Con renglones, Cuadrícula, De libro), Sombreado (Sin sombreado, Gris, Azul, Ámbar, Verde) (ADR-0055), Alinear al punto decimal (alterna la columna; ADR-0065) |
 | | Eliminar (8) | Desplegable: fila, columna, tabla |
 | **Ecuación** (E, contextual) | Presentación (10) | En línea, En bloque (alternan; convierten la ecuación actual) |

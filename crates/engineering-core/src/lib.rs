@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 47;
+pub const FILE_SCHEMA_VERSION: u32 = 48;
 
 pub mod circuit;
 pub mod contract;
@@ -20,6 +20,7 @@ pub mod math_latex;
 pub mod plot;
 pub mod sheet;
 pub mod statics;
+pub mod table_formula;
 pub mod units;
 
 /// Identidad estable de un bloque del documento (ver docs/DOCUMENT_MODEL.md).
@@ -149,7 +150,11 @@ mod tests {
         // 46 → 47 (ADR-0092): respuestas de un comentario
         // (`data-comment-replies`, JSON con `id`, `text`, `author` y
         // `date`); una versión anterior las perdería al guardar.
-        assert_eq!(FILE_SCHEMA_VERSION, 47);
+        // 47 → 48 (ADR-0096): fórmulas en tablas (`data-table-formula`,
+        // con sus decimales, su último resultado, su diagnóstico y su
+        // código de campo de Word); una versión anterior las perdería al
+        // guardar.
+        assert_eq!(FILE_SCHEMA_VERSION, 48);
     }
 
     #[test]

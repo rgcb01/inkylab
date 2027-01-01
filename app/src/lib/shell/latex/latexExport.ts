@@ -693,6 +693,9 @@ function inline(node: PMNode, pos: number, ctx: Ctx): string {
       return `$${mathLatex(String(node.attrs.latex ?? ""))}$`;
     case "footnote":
       return `\\footnote{${inlines(node, pos + 1, ctx)}}`;
+    // Fórmula de tabla (ADR-0096): su último resultado (con error, nada).
+    case "tableFormula":
+      return node.attrs.error ? "" : escapeText(String(node.attrs.result ?? ""));
     case "quantity":
       return quantityTex(String(node.attrs.value), String(node.attrs.unit));
     // Nota al margen (ADR-0044): a doble cara, LaTeX la pone en el

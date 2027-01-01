@@ -48,6 +48,7 @@
   import { MarginNote } from "./marginNote";
   import { CodeBlock } from "./codeBlock";
   import { Quantity } from "./quantity";
+  import { TableFormula } from "./tableFormula";
   import { FormatPainterExtension } from "./formatPainter.svelte";
   import { DropCap } from "./dropCap";
   import { ProblemDifficulty } from "./problems";
@@ -146,6 +147,7 @@
         Footnote,
         MarginNote,
         Quantity,
+        TableFormula,
         FormatPainterExtension,
         DropCap,
         ProblemDifficulty,

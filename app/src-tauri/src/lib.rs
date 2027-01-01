@@ -6,6 +6,103 @@ fn file_schema_version() -> u32 {
     engineering_core::FILE_SCHEMA_VERSION
 }
 
+// ADR-0096: fórmulas en tablas (`=SUMA(ARRIBA)`). El frontend manda cada
+// tabla como cuadrícula (una celda combinada repite su `key`) y sus
+// fórmulas; el core de Rust (`table_formula.rs`) las entiende, las evalúa
+// en orden de dependencias y da el valor como se muestra, el diagnóstico
+// en el idioma de la interfaz y el código de campo de Word.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TableCellDto {
+    key: u32,
+    /// El texto de la celda, si no es una fórmula.
+    #[serde(default)]
+    text: Option<String>,
+    /// Índice de la fórmula de la celda, si lo es.
+    #[serde(default)]
+    formula: Option<usize>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TableFormulaDto {
+    id: String,
+    row: usize,
+    col: usize,
+    source: String,
+    #[serde(default)]
+    decimals: Option<u8>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TableRequestDto {
+    cells: Vec<Vec<TableCellDto>>,
+    formulas: Vec<TableFormulaDto>,
+}
+
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct TableFormulaResultDto {
+    id: String,
+    shown: Option<String>,
+    error: Option<String>,
+    word_code: Option<String>,
+}
+
+#[tauri::command]
+fn evaluate_table_formulas(
+    tables: Vec<TableRequestDto>,
+    locale: Option<String>,
+) -> Vec<TableFormulaResultDto> {
+    use engineering_core::expression::Lang;
+    use engineering_core::table_formula::{CellInput, GridCell, TableFormula, evaluate_table};
+    let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
+    let mut out = Vec::new();
+    for table in tables {
+        let count = table.formulas.len();
+        let grid: Vec<Vec<GridCell>> = table
+            .cells
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|c| GridCell {
+                        key: c.key,
+                        content: match c.formula {
+                            // Un índice que no existe es texto vacío, nunca un pánico.
+                            Some(i) if i < count => CellInput::Formula(i),
+                            _ => CellInput::Text(c.text.unwrap_or_default()),
+                        },
+                    })
+                    .collect()
+            })
+            .collect();
+        let formulas: Vec<TableFormula> = table
+            .formulas
+            .iter()
+            .map(|f| TableFormula {
+                row: f.row,
+                col: f.col,
+                source: f.source.clone(),
+                decimals: f.decimals,
+            })
+            .collect();
+        for (f, r) in table
+            .formulas
+            .into_iter()
+            .zip(evaluate_table(&grid, &formulas))
+        {
+            out.push(TableFormulaResultDto {
+                id: f.id,
+                shown: r.shown,
+                error: r.value.err().map(|e| e.message(lang)),
+                word_code: r.word_code,
+            });
+        }
+    }
+    out
+}
+
 // M08 + ADR-0007: cálculo vivo del documento. El frontend manda todos los
 // bloques de cálculo (id estable y texto) y recibe un resultado por bloque;
 // definiciones, dependencias, orden y diagnósticos se resuelven en el core
@@ -426,8 +523,8 @@ fn solve_circuits(
     locale: Option<String>,
 ) -> Vec<CircuitResultDto> {
     use engineering_core::circuit::{
-        CircuitError, CircuitSolution, ComponentKind, NodalSolution, PhasorQuantity, SeriesComponent,
-        SeriesWire, Terminal2, solve_nodal, solve_series, solve_series_ac,
+        CircuitError, CircuitSolution, ComponentKind, NodalSolution, PhasorQuantity,
+        SeriesComponent, SeriesWire, Terminal2, solve_nodal, solve_series, solve_series_ac,
         solve_series_dc_steady_state,
     };
     use engineering_core::expression::Lang;
@@ -518,16 +615,24 @@ fn solve_circuits(
                     // (décima-segunda porción) — `None` para cualquier
                     // otro `kind`, nunca un valor inferido.
                     let frequency = match (kind, &c.freq_value_id) {
-                        (ComponentKind::AcSource, Some(freq_id)) => Some(match by_id.get(freq_id.as_str()) {
-                            Some(r) => r.value.clone().map_err(|e| e.message(lang)),
-                            None => Err(CircuitError::UndefinedComponent.message(lang)),
-                        }),
+                        (ComponentKind::AcSource, Some(freq_id)) => {
+                            Some(match by_id.get(freq_id.as_str()) {
+                                Some(r) => r.value.clone().map_err(|e| e.message(lang)),
+                                None => Err(CircuitError::UndefinedComponent.message(lang)),
+                            })
+                        }
                         (ComponentKind::AcSource, None) => {
                             Some(Err(CircuitError::UndefinedComponent.message(lang)))
                         }
                         _ => None,
                     };
-                    SeriesComponent { id: c.id.clone(), kind, value, label, frequency }
+                    SeriesComponent {
+                        id: c.id.clone(),
+                        kind,
+                        value,
+                        label,
+                        frequency,
+                    }
                 })
                 .collect();
             let wires: Vec<SeriesWire> = req
@@ -583,14 +688,18 @@ fn solve_circuits(
                             .into_iter()
                             .map(|(id, c)| {
                                 let (c_val, c_disp, c_unit, c_phase) = phasor(c.current);
-                                let (voltage_drop, voltage_drop_display, voltage_drop_unit, voltage_drop_phase_deg) =
-                                    match c.voltage_drop {
-                                        Some(v) => {
-                                            let (val, disp, unit, phase) = phasor(v);
-                                            (Some(val), Some(disp), Some(unit), Some(phase))
-                                        }
-                                        None => (None, None, None, None),
-                                    };
+                                let (
+                                    voltage_drop,
+                                    voltage_drop_display,
+                                    voltage_drop_unit,
+                                    voltage_drop_phase_deg,
+                                ) = match c.voltage_drop {
+                                    Some(v) => {
+                                        let (val, disp, unit, phase) = phasor(v);
+                                        (Some(val), Some(disp), Some(unit), Some(phase))
+                                    }
+                                    None => (None, None, None, None),
+                                };
                                 ComponentSolutionDto {
                                     id,
                                     current: c_val,
@@ -617,8 +726,14 @@ fn solve_circuits(
                     Err(e) => Err(e),
                 }
             } else {
-                let solve: fn(&[SeriesComponent], &[SeriesWire]) -> Result<CircuitSolution, CircuitError> =
-                    if is_reactive_dc { solve_series_dc_steady_state } else { solve_series };
+                let solve: fn(
+                    &[SeriesComponent],
+                    &[SeriesWire],
+                ) -> Result<CircuitSolution, CircuitError> = if is_reactive_dc {
+                    solve_series_dc_steady_state
+                } else {
+                    solve_series
+                };
                 match solve(&components, &wires) {
                     Ok(sol) => {
                         let (current_display, current_unit) = format(sol.current);
@@ -728,14 +843,18 @@ fn solve_circuits(
                             .into_iter()
                             .map(|(id, c)| {
                                 let (c_val, c_disp, c_unit, c_phase) = phasor(c.current);
-                                let (voltage_drop, voltage_drop_display, voltage_drop_unit, voltage_drop_phase_deg) =
-                                    match c.voltage_drop {
-                                        Some(v) => {
-                                            let (val, disp, unit, phase) = phasor(v);
-                                            (Some(val), Some(disp), Some(unit), Some(phase))
-                                        }
-                                        None => (None, None, None, None),
-                                    };
+                                let (
+                                    voltage_drop,
+                                    voltage_drop_display,
+                                    voltage_drop_unit,
+                                    voltage_drop_phase_deg,
+                                ) = match c.voltage_drop {
+                                    Some(v) => {
+                                        let (val, disp, unit, phase) = phasor(v);
+                                        (Some(val), Some(disp), Some(unit), Some(phase))
+                                    }
+                                    None => (None, None, None, None),
+                                };
                                 ComponentSolutionDto {
                                     id,
                                     current: c_val,
@@ -932,9 +1051,9 @@ fn solve_free_bodies(
     use engineering_core::expression::Lang;
     use engineering_core::sheet::evaluate_sheet;
     use engineering_core::statics::{
-        solve_rigid_bar, Evaluated, Load, LoadKind, RigidBar, Support, SupportKind,
+        Evaluated, Load, LoadKind, RigidBar, Support, SupportKind, solve_rigid_bar,
     };
-    use engineering_core::units::{format, format_line_load, format_moment, Quantity};
+    use engineering_core::units::{Quantity, format, format_line_load, format_moment};
     use std::collections::HashMap;
 
     let lang = locale.as_deref().map(Lang::from_tag).unwrap_or_default();
@@ -953,11 +1072,19 @@ fn solve_free_bodies(
     };
     let shown = |q: Quantity| {
         let (display_value, unit) = format_moment(q).unwrap_or_else(|| format(q));
-        ShownQuantityDto { value: q.value, display_value, unit }
+        ShownQuantityDto {
+            value: q.value,
+            display_value,
+            unit,
+        }
     };
     let shown_force = |q: Quantity| {
         let (display_value, unit) = format(q);
-        ShownQuantityDto { value: q.value, display_value, unit }
+        ShownQuantityDto {
+            value: q.value,
+            display_value,
+            unit,
+        }
     };
 
     bodies
@@ -978,11 +1105,15 @@ fn solve_free_bodies(
                 .iter()
                 .map(|l| {
                     let kind = match l.kind.as_str() {
-                        "couple" => LoadKind::Couple { moment: value_of(&l.value_id) },
+                        "couple" => LoadKind::Couple {
+                            moment: value_of(&l.value_id),
+                        },
                         "distributed" => LoadKind::Distributed {
                             start_intensity: value_of(&l.value_id),
                             // Sin intensidad final: uniforme.
-                            end_intensity: value_of(l.end_value_id.as_deref().unwrap_or(&l.value_id)),
+                            end_intensity: value_of(
+                                l.end_value_id.as_deref().unwrap_or(&l.value_id),
+                            ),
                             end_position: l
                                 .end_position_id
                                 .as_deref()
@@ -990,14 +1121,24 @@ fn solve_free_bodies(
                                 .unwrap_or_else(|| Err(undefined.to_string())),
                             angle_deg: l.angle,
                         },
-                        _ => LoadKind::Force { magnitude: value_of(&l.value_id), angle_deg: l.angle },
+                        _ => LoadKind::Force {
+                            magnitude: value_of(&l.value_id),
+                            angle_deg: l.angle,
+                        },
                     };
                     let label = match l.kind.as_str() {
                         "couple" => fallback_label(&l.name, "par", "couple"),
-                        "distributed" => fallback_label(&l.name, "carga distribuida", "distributed load"),
+                        "distributed" => {
+                            fallback_label(&l.name, "carga distribuida", "distributed load")
+                        }
                         _ => fallback_label(&l.name, "fuerza", "force"),
                     };
-                    Load { id: l.id.clone(), label, position: value_of(&l.position_id), kind }
+                    Load {
+                        id: l.id.clone(),
+                        label,
+                        position: value_of(&l.position_id),
+                        kind,
+                    }
                 })
                 .collect();
             let supports = req
@@ -1029,12 +1170,20 @@ fn solve_free_bodies(
                             let pair = match l.kind.as_str() {
                                 "couple" => format_moment(q),
                                 "distributed" => format_line_load(q),
-                                _ if q.dim == engineering_core::units::unit("N").expect("N registrada").dim => {
+                                _ if q.dim
+                                    == engineering_core::units::unit("N")
+                                        .expect("N registrada")
+                                        .dim =>
+                                {
                                     Some(format(q))
                                 }
                                 _ => None,
                             };
-                            pair.map(|(display_value, unit)| ShownQuantityDto { value: q.value, display_value, unit })
+                            pair.map(|(display_value, unit)| ShownQuantityDto {
+                                value: q.value,
+                                display_value,
+                                unit,
+                            })
                         })
                     };
                     let end_value = if l.kind == "distributed" {
@@ -1042,10 +1191,18 @@ fn solve_free_bodies(
                     } else {
                         None
                     };
-                    FreeBodyLoadValueDto { id: l.id.clone(), value: present(&l.value_id), end_value }
+                    FreeBodyLoadValueDto {
+                        id: l.id.clone(),
+                        value: present(&l.value_id),
+                        end_value,
+                    }
                 })
                 .collect();
-            let bar = RigidBar { length: value_of(&req.length_id), loads, supports };
+            let bar = RigidBar {
+                length: value_of(&req.length_id),
+                loads,
+                supports,
+            };
             match solve_rigid_bar(&bar) {
                 Ok(sol) => FreeBodyResultDto {
                     id: req.id,
@@ -1067,7 +1224,11 @@ fn solve_free_bodies(
                         // La posición en m, sin prefijo: la misma unidad en que
                         // se escriben las posiciones ("0.5 m", no "500 mm").
                         let extreme = |e: engineering_core::statics::Extreme| DiagramExtremeDto {
-                            x: ShownQuantityDto { value: e.x, display_value: e.x, unit: "m".into() },
+                            x: ShownQuantityDto {
+                                value: e.x,
+                                display_value: e.x,
+                                unit: "m".into(),
+                            },
                             value: shown(e.value),
                         };
                         let d = sol.diagram;
@@ -1075,7 +1236,11 @@ fn solve_free_bodies(
                             points: d
                                 .points
                                 .iter()
-                                .map(|p| DiagramPointDto { x: p.x, shear: p.shear, moment: p.moment })
+                                .map(|p| DiagramPointDto {
+                                    x: p.x,
+                                    shear: p.shear,
+                                    moment: p.moment,
+                                })
                                 .collect(),
                             max_shear: extreme(d.max_shear),
                             max_moment: extreme(d.max_moment),
@@ -1320,7 +1485,10 @@ mod solve_circuits_tests {
         }
     }
     fn term(component_id: &str, terminal: &str) -> TerminalRefDto {
-        TerminalRefDto { component_id: component_id.into(), terminal: terminal.into() }
+        TerminalRefDto {
+            component_id: component_id.into(),
+            terminal: terminal.into(),
+        }
     }
     fn component(id: &str, kind: &str, value_id: &str, name: &str) -> CircuitComponentDto {
         CircuitComponentDto {
@@ -1354,10 +1522,19 @@ mod solve_circuits_tests {
             vec![block(&r, "R1 := 1 kΩ"), block(&v, "V1 := 5 V")],
             CircuitRequestDto {
                 id: circuit_id.into(),
-                components: vec![component("r1", "resistor", &r, "R1"), component("v1", "source", &v, "V1")],
+                components: vec![
+                    component("r1", "resistor", &r, "R1"),
+                    component("v1", "source", &v, "V1"),
+                ],
                 wires: vec![
-                    CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
-                    CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                    CircuitWireDto {
+                        from: term("r1", "b"),
+                        to: term("v1", "a"),
+                    },
+                    CircuitWireDto {
+                        from: term("v1", "b"),
+                        to: term("r1", "a"),
+                    },
                 ],
             },
         )
@@ -1376,14 +1553,20 @@ mod solve_circuits_tests {
 
     #[test]
     fn an_open_loop_reports_a_localized_diagnostic_not_a_number() {
-        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let blocks = vec![
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
             components: vec![
                 component("r1", "resistor", "circuit:c1:r1", "R1"),
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
-            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+            wires: vec![CircuitWireDto {
+                from: term("r1", "b"),
+                to: term("v1", "a"),
+            }],
         }];
         let got = solve_circuits(blocks, circuits, None);
         assert_eq!(got[0].current, None);
@@ -1402,7 +1585,10 @@ mod solve_circuits_tests {
         // probado aparte en circuit.spec.ts) — un confundido real que no
         // tiene nada que ver con lo que esta prueba quiere confirmar.
         let (blocks_a, circuit_a) = closed_loop_request("a");
-        let blocks_b = vec![block("circuit:b:r1", "R2 := 2 kΩ"), block("circuit:b:v1", "V2 := 8 V")];
+        let blocks_b = vec![
+            block("circuit:b:r1", "R2 := 2 kΩ"),
+            block("circuit:b:v1", "V2 := 8 V"),
+        ];
         let circuit_b = CircuitRequestDto {
             id: "b".into(),
             components: vec![
@@ -1410,8 +1596,14 @@ mod solve_circuits_tests {
                 component("v1", "source", "circuit:b:v1", "V2"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                CircuitWireDto {
+                    from: term("r1", "b"),
+                    to: term("v1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("r1", "a"),
+                },
             ],
         };
         let mut blocks = blocks_a;
@@ -1432,7 +1624,10 @@ mod solve_circuits_tests {
                 component("r1", "resistor", "circuit:c1:r1-que-no-existe", "R1"),
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
-            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+            wires: vec![CircuitWireDto {
+                from: term("r1", "b"),
+                to: term("v1", "a"),
+            }],
         }];
         // Sin bloques: ningún `value_id` resuelve — el circuito ya está
         // abierto (un solo cable), así que esto además confirma que un
@@ -1444,17 +1639,26 @@ mod solve_circuits_tests {
 
     #[test]
     fn locale_en_localizes_the_diagnostic() {
-        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let blocks = vec![
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
             components: vec![
                 component("r1", "resistor", "circuit:c1:r1", "R1"),
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
-            wires: vec![CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") }],
+            wires: vec![CircuitWireDto {
+                from: term("r1", "b"),
+                to: term("v1", "a"),
+            }],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
-        assert_eq!(got[0].error.as_deref(), Some("Open circuit: some terminal is not connected"));
+        assert_eq!(
+            got[0].error.as_deref(),
+            Some("Open circuit: some terminal is not connected")
+        );
     }
 
     #[test]
@@ -1470,7 +1674,10 @@ mod solve_circuits_tests {
         // hubiera quedado mal mapeado a `Resistor`, la dimensión en
         // faradios habría dado `IncompatibleUnit`, no esta corriente
         // nula — sigue confirmando que llega como capacitor de verdad.
-        let blocks = vec![block("circuit:c1:c1", "C1 := 10 µF"), block("circuit:c1:v1", "V1 := 5 V")];
+        let blocks = vec![
+            block("circuit:c1:c1", "C1 := 10 µF"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
             components: vec![
@@ -1478,8 +1685,14 @@ mod solve_circuits_tests {
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("c1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("c1", "a") },
+                CircuitWireDto {
+                    from: term("c1", "b"),
+                    to: term("v1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("c1", "a"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
@@ -1496,7 +1709,10 @@ mod solve_circuits_tests {
         // `kind` se hubiera quedado mal mapeado a `Resistor`, al no ser
         // su valor en henrios compatible con Ω) — sigue confirmando que
         // llega como inductor de verdad.
-        let blocks = vec![block("circuit:c1:l1", "L1 := 10 mH"), block("circuit:c1:v1", "V1 := 5 V")];
+        let blocks = vec![
+            block("circuit:c1:l1", "L1 := 10 mH"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
             components: vec![
@@ -1504,8 +1720,14 @@ mod solve_circuits_tests {
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("l1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("l1", "a") },
+                CircuitWireDto {
+                    from: term("l1", "b"),
+                    to: term("v1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("l1", "a"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
@@ -1532,9 +1754,18 @@ mod solve_circuits_tests {
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("r1", "b"), to: term("l1", "a") },
-                CircuitWireDto { from: term("l1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                CircuitWireDto {
+                    from: term("r1", "b"),
+                    to: term("l1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("l1", "b"),
+                    to: term("v1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("r1", "a"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
@@ -1564,9 +1795,18 @@ mod solve_circuits_tests {
                 component("v1", "source", "circuit:c1:v1", "V1"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("r1", "b"), to: term("c1", "a") },
-                CircuitWireDto { from: term("c1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                CircuitWireDto {
+                    from: term("r1", "b"),
+                    to: term("c1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("c1", "b"),
+                    to: term("v1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("r1", "a"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
@@ -1598,8 +1838,14 @@ mod solve_circuits_tests {
                 ac_component("v1", "circuit:c1:v1", "circuit:c1:v1-freq", "V1"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                CircuitWireDto {
+                    from: term("r1", "b"),
+                    to: term("v1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("r1", "a"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
@@ -1616,7 +1862,10 @@ mod solve_circuits_tests {
     /// diagnostica igual que cualquier otro valor no definido.
     #[test]
     fn an_ac_source_without_its_frequency_value_is_diagnosed_not_treated_as_dc() {
-        let blocks = vec![block("circuit:c1:r1", "R1 := 1 kΩ"), block("circuit:c1:v1", "V1 := 5 V")];
+        let blocks = vec![
+            block("circuit:c1:r1", "R1 := 1 kΩ"),
+            block("circuit:c1:v1", "V1 := 5 V"),
+        ];
         let circuits = vec![CircuitRequestDto {
             id: "c1".into(),
             components: vec![
@@ -1624,8 +1873,14 @@ mod solve_circuits_tests {
                 component("v1", "acSource", "circuit:c1:v1", "V1"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("r1", "b"), to: term("v1", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r1", "a") },
+                CircuitWireDto {
+                    from: term("r1", "b"),
+                    to: term("v1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("r1", "a"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
@@ -1651,10 +1906,22 @@ mod solve_circuits_tests {
                 component("r2", "resistor", "circuit:c1:r2", "R2"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("v1", "a"), to: term("r1", "a") },
-                CircuitWireDto { from: term("v1", "a"), to: term("r2", "a") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r1", "b") },
-                CircuitWireDto { from: term("v1", "b"), to: term("r2", "b") },
+                CircuitWireDto {
+                    from: term("v1", "a"),
+                    to: term("r1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "a"),
+                    to: term("r2", "a"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("r1", "b"),
+                },
+                CircuitWireDto {
+                    from: term("v1", "b"),
+                    to: term("r2", "b"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, None);
@@ -1685,9 +1952,18 @@ mod solve_circuits_tests {
                 component("r1", "resistor", "circuit:c1:r1", "R1"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("v1", "a"), to: term("v2", "b") },
-                CircuitWireDto { from: term("v2", "a"), to: term("r1", "a") },
-                CircuitWireDto { from: term("r1", "b"), to: term("v1", "b") },
+                CircuitWireDto {
+                    from: term("v1", "a"),
+                    to: term("v2", "b"),
+                },
+                CircuitWireDto {
+                    from: term("v2", "a"),
+                    to: term("r1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("r1", "b"),
+                    to: term("v1", "b"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, None);
@@ -1713,9 +1989,18 @@ mod solve_circuits_tests {
                 component("c2", "capacitor", "circuit:c1:c2", "C2"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("v1", "a"), to: term("c1", "a") },
-                CircuitWireDto { from: term("c1", "b"), to: term("c2", "a") },
-                CircuitWireDto { from: term("c2", "b"), to: term("v1", "b") },
+                CircuitWireDto {
+                    from: term("v1", "a"),
+                    to: term("c1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("c1", "b"),
+                    to: term("c2", "a"),
+                },
+                CircuitWireDto {
+                    from: term("c2", "b"),
+                    to: term("v1", "b"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
@@ -1741,9 +2026,18 @@ mod solve_circuits_tests {
                 component("r1", "resistor", "circuit:c1:r1", "R1"),
             ],
             wires: vec![
-                CircuitWireDto { from: term("v1", "a"), to: term("v2", "b") },
-                CircuitWireDto { from: term("v2", "a"), to: term("r1", "a") },
-                CircuitWireDto { from: term("r1", "b"), to: term("v1", "b") },
+                CircuitWireDto {
+                    from: term("v1", "a"),
+                    to: term("v2", "b"),
+                },
+                CircuitWireDto {
+                    from: term("v2", "a"),
+                    to: term("r1", "a"),
+                },
+                CircuitWireDto {
+                    from: term("r1", "b"),
+                    to: term("v1", "b"),
+                },
             ],
         }];
         let got = solve_circuits(blocks, circuits, Some("en".into()));
@@ -2126,6 +2420,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             file_schema_version,
             evaluate_sheet,
+            evaluate_table_formulas,
             validate_dataset,
             evaluate_plots,
             solve_circuits,
@@ -2135,4 +2430,58 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[test]
+fn table_formulas_come_back_shown_localized_and_with_their_word_code() {
+    let cell = |key: u32, text: &str| crate::TableCellDto {
+        key,
+        text: Some(text.into()),
+        formula: None,
+    };
+    let request = crate::TableRequestDto {
+        cells: vec![
+            vec![cell(1, "Masa")],
+            vec![cell(2, "0.1")],
+            vec![cell(3, "0.2")],
+            vec![crate::TableCellDto {
+                key: 4,
+                text: None,
+                formula: Some(0),
+            }],
+            vec![crate::TableCellDto {
+                key: 5,
+                text: None,
+                formula: Some(1),
+            }],
+        ],
+        formulas: vec![
+            crate::TableFormulaDto {
+                id: "f1".into(),
+                row: 3,
+                col: 0,
+                source: "=SUMA(ARRIBA)".into(),
+                decimals: Some(2),
+            },
+            crate::TableFormulaDto {
+                id: "f2".into(),
+                row: 4,
+                col: 0,
+                source: "=A1*2".into(),
+                decimals: None,
+            },
+        ],
+    };
+    let out = crate::evaluate_table_formulas(vec![request], Some("es".into()));
+    assert_eq!(out[0].id, "f1");
+    assert_eq!(out[0].shown.as_deref(), Some("0.30"));
+    assert_eq!(
+        out[0].word_code.as_deref(),
+        Some("=SUM(ABOVE) \\# \"0.00\"")
+    );
+    assert_eq!(out[1].shown, None);
+    assert_eq!(
+        out[1].error.as_deref(),
+        Some("La celda A1 no tiene un número")
+    );
 }

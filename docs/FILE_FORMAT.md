@@ -26,7 +26,24 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 47, ADR-0092)
+### Esquema actual (versión 48, ADR-0096)
+
+- Fórmula de tabla: `span[data-table-formula]`, un nodo en línea dentro
+  de una celda. Lleva:
+  - `data-table-formula`: la fórmula tal como se escribió (hasta 500
+    caracteres), en español o en inglés (`=SUMA(ARRIBA)`, `=A2*B2`).
+  - `data-formula-decimals` (opcional): decimales fijos, de 0 a 10. Si
+    falta, automático (hasta 15 cifras significativas).
+  - Datos en caché, como el resultado de un campo de Word; los escribe la
+    app de escritorio con el núcleo de Rust:
+    - `data-formula-result`: el último resultado.
+    - `data-formula-error`: su diagnóstico.
+    - `data-formula-word`: el código de campo de Word en inglés.
+  - El texto de dentro es el resultado.
+- Una versión anterior perdería la fórmula al guardar (avisa
+  `newerSchema`).
+
+### Esquema 47 (ADR-0092)
 
 - Respuestas de un comentario: `data-comment-replies` en
   `span[data-comment-id]`, JSON: lista de

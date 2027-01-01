@@ -621,6 +621,26 @@ export function registerAppCommands() {
     });
   }
 
+  // Fórmula en la celda (ADR-0096): se escribe en el Inspector.
+  commandRegistry.register({
+    id: "table.formula",
+    label: () => m.tableFormula.command,
+    description: () => m.tableFormula.description,
+    icon: "tableFormula",
+    isEnabled: () => {
+      void activeEditorState.version;
+      return !!activeEditorState.editor?.can().insertTableFormula();
+    },
+    disabledReason: () => m.tableFormula.unavailable,
+    execute: () => {
+      const editor = activeEditorState.editor;
+      if (!editor?.commands.insertTableFormula()) return;
+      requestAnimationFrame(() =>
+        (document.getElementById("inspector-table-formula") as HTMLInputElement | null)?.select(),
+      );
+    },
+  });
+
   // Alinear al punto decimal (ADR-0065): la columna de la selección.
   commandRegistry.register({
     id: "table.decimalAlign",

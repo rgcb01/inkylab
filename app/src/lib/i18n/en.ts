@@ -679,6 +679,25 @@ export const en: Messages = {
     authorLabel: "Name you sign with",
     authorNote: "Stored on this computer. Without a name, comments are signed «Author».",
   },
+  tableFormula: {
+    command: "Formula",
+    description:
+      "Formula in the cell at the cursor, as in Word: =SUM(ABOVE), =A2*B2, =AVERAGE(B2:B5). Computed in the core and updated automatically.",
+    unavailable: "Put the cursor in a table cell.",
+    section: "Table formula",
+    formula: "Formula",
+    decimals: "Decimals",
+    auto: "Automatic (up to 15 digits)",
+    result: "Result",
+    noResult: "not computed",
+    desktopOnly: "Computed in the desktop app; here you see the last saved result.",
+    hint: "Cells: A1 is column A, row 1. Directions: ABOVE, LEFT, BELOW, RIGHT (up to the first empty or text cell). Functions: SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND, ABS, INT, MOD, SIGN. Ranges: B2:C5. Separate arguments with a comma or a semicolon.",
+    errorShort: "Error!",
+    aria: (formula: string, result: string) => `Formula ${formula}: ${result}`,
+    ariaError: (formula: string, error: string) => `Formula ${formula}: error, ${error}`,
+    defaultAbove: "=SUM(ABOVE)",
+    defaultLeft: "=SUM(LEFT)",
+  },
   synonyms: {
     command: "Synonyms",
     description:

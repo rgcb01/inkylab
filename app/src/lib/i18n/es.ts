@@ -690,6 +690,26 @@ export const es = {
     authorLabel: "Nombre con el que firmas",
     authorNote: "Se guarda en este equipo. Sin nombre, los comentarios se firman «Autor».",
   },
+  tableFormula: {
+    command: "Fórmula",
+    description:
+      "Fórmula en la celda del cursor, como en Word: =SUMA(ARRIBA), =A2*B2, =PROMEDIO(B2:B5). Se calcula en el núcleo y se actualiza sola.",
+    unavailable: "Pon el cursor en una celda de una tabla.",
+    section: "Fórmula de tabla",
+    formula: "Fórmula",
+    decimals: "Decimales",
+    auto: "Automático (hasta 15 cifras)",
+    result: "Resultado",
+    noResult: "sin calcular",
+    desktopOnly:
+      "Se calcula en la aplicación de escritorio; aquí se ve el último resultado guardado.",
+    hint: "Celdas: A1 es la columna A, fila 1. Direcciones: ARRIBA, IZQUIERDA, ABAJO, DERECHA (hasta la primera celda vacía o con texto). Funciones: SUMA, PROMEDIO, MIN, MAX, CONTAR, PRODUCTO, REDONDEAR, ABS, ENTERO, RESIDUO, SIGNO. Rangos: B2:C5. Separa argumentos con coma o punto y coma.",
+    errorShort: "¡Error!",
+    aria: (formula: string, result: string) => `Fórmula ${formula}: ${result}`,
+    ariaError: (formula: string, error: string) => `Fórmula ${formula}: error, ${error}`,
+    defaultAbove: "=SUMA(ARRIBA)",
+    defaultLeft: "=SUMA(IZQUIERDA)",
+  },
   synonyms: {
     command: "Sinónimos",
     description:

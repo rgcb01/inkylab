@@ -81,6 +81,8 @@
   import { selectedMarginNote } from "./marginNote";
   import { CODE_LANGUAGES, codeBlockAt } from "./codeBlock";
   import { selectedQuantity, setQuantityAttr } from "./quantity";
+  import { selectedFormula, setFormulaAttr, MAX_DECIMALS } from "./tableFormula";
+  import { isTauri } from "@tauri-apps/api/core";
   import { problemAt, validDifficulty } from "./problems";
   import FootnoteEditor from "./FootnoteEditor.svelte";
   import {
@@ -185,6 +187,34 @@
     { value: "public", label: m.inspector.public },
     { value: "global", label: m.inspector.global },
   ]);
+
+  // Fórmula de tabla seleccionada (ADR-0096).
+  const tableFormula = $derived.by(() => {
+    void activeEditorState.version;
+    const editor = activeEditorState.editor;
+    const found = editor ? selectedFormula(editor.state) : null;
+    if (!found) return null;
+    const a = found.node.attrs;
+    return {
+      formula: String(a.formula ?? ""),
+      decimals: a.decimals === null || a.decimals === undefined ? "" : String(a.decimals),
+      result: String(a.result ?? ""),
+      error: String(a.error ?? ""),
+    };
+  });
+  const decimalOptions = $derived([
+    { value: "", label: m.tableFormula.auto },
+    ...Array.from({ length: MAX_DECIMALS + 1 }, (_, d) => ({ value: String(d), label: String(d) })),
+  ]);
+  function setFormula(key: "formula" | "decimals", value: string) {
+    const editor = activeEditorState.editor;
+    if (!editor) return;
+    setFormulaAttr(
+      editor.view,
+      key,
+      key === "decimals" ? (value === "" ? null : Number(value)) : value,
+    );
+  }
 
   // Cantidad con unidad seleccionada (ADR-0046).
   const quantity = $derived.by(() => {
@@ -1323,6 +1353,38 @@
       </InspectorSection>
     {/if}
 
+    {#if tableFormula}
+      <InspectorSection title={m.tableFormula.section}>
+        <PropertyField label={m.tableFormula.formula} for="inspector-table-formula">
+          <TextInput
+            id="inspector-table-formula"
+            compact
+            bind:value={() => tableFormula?.formula ?? "", (v) => setFormula("formula", v)}
+          />
+        </PropertyField>
+        <PropertyField label={m.tableFormula.decimals} for="inspector-table-formula-decimals">
+          <Select
+            id="inspector-table-formula-decimals"
+            compact
+            options={decimalOptions}
+            value={tableFormula.decimals}
+            onchange={(e: Event) => setFormula("decimals", (e.target as HTMLSelectElement).value)}
+          />
+        </PropertyField>
+        <PropertyField label={m.tableFormula.result} for="inspector-table-formula-result">
+          <output
+            id="inspector-table-formula-result"
+            class="formula-result"
+            class:formula-error={!!tableFormula.error}
+            aria-live="polite"
+            >{tableFormula.error || tableFormula.result || m.tableFormula.noResult}</output
+          >
+        </PropertyField>
+        {#if !isTauri()}<p class="inspector-hint">{m.tableFormula.desktopOnly}</p>{/if}
+        <p class="inspector-hint">{m.tableFormula.hint}</p>
+      </InspectorSection>
+    {/if}
+
     {#if quantity}
       <InspectorSection title={m.quantity.section}>
         <PropertyField label={m.quantity.value} for="inspector-quantity-value">
@@ -2177,6 +2239,12 @@
   .inspector-actions {
     display: flex;
     padding: var(--space-1) 0;
+  }
+  .formula-result {
+    font-variant-numeric: tabular-nums;
+  }
+  .formula-result.formula-error {
+    color: var(--error-text);
   }
   .inspector-hint {
     margin: var(--space-2) 0 0;

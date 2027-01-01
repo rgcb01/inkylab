@@ -1792,6 +1792,14 @@ function inline(node: PMNode, pos: number, ctx: Ctx): ParagraphChild[] {
       ctx.footnotes[id] = { children: [new Paragraph({ children: inlines(node, pos + 1, ctx) })] };
       return [new FootnoteReferenceRun(id)];
     }
+    case "tableFormula": {
+      // Fórmula de tabla (ADR-0096): un campo de Word con el código que dio
+      // el núcleo y el último resultado (Word lo actualiza con F9).
+      const result = node.attrs.error ? "" : String(node.attrs.result ?? "");
+      const code = String(node.attrs.wordCode ?? "");
+      if (!code) return [new TextRun({ text: result, ...style })];
+      return [new SimpleField(code, { text: result, ...style })];
+    }
     case "quantity":
       // Cantidad con unidad (ADR-0046): exponentes volados; el espacio
       // fino que no se parte va dentro del texto.

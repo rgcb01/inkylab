@@ -823,6 +823,8 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
               size: "large",
               commands: ["table.sort.asc", "table.sort.desc"],
             },
+            // Fórmula (ADR-0096), como «Datos › Fórmula» de Word.
+            { command: "table.formula", size: "large" },
           ],
         },
         {

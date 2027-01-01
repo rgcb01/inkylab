@@ -36,6 +36,18 @@ ecuaciones y diagramas, sinónimos y fórmulas en tablas.
   LGPL-2.1, 22 664 entradas), incluido en la app y cargado solo al
   usarlo. Elegir uno reemplaza la palabra con sus mayúsculas. Pruebas en
   `synonyms.spec.ts` (con axe); revisión visual.
+- **ADR-0096, fórmulas en tablas** (esquema 48): Herramientas de tabla ›
+  Datos › Fórmula pone un campo como el `=` de Word (`=SUMA(ARRIBA)`,
+  `=A2*B2`, `=PROMEDIO(B2:B5)`).
+  - Lo evalúa el núcleo (`table_formula.rs`).
+  - Se actualiza solo en la app de escritorio.
+  - Se edita en el Inspector, con decimales.
+  - Sale a Word como campo.
+  - Pruebas: 12 de Rust, 1 del comando y `table-field-formula.spec.ts`
+    (núcleo simulado); revisión visual.
+  - Pendiente: no hay WASM, así que en el navegador solo se ve el último
+    resultado; no se importan fórmulas de Word.
+  - Sigue el error previo de clippy en `units.rs:53` (`needless_range_loop`).
 
 **Porción anterior (2026-12-30): rendimiento con un libro grande,
 edición del profesor, revisar antes de publicar y equipos de

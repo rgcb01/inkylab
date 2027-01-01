@@ -273,6 +273,7 @@ export const iconRegistry = {
   commentRemove: ChatCircleSlashIcon,
   commentReply: ChatsCircleIcon,
   synonyms: SwapIcon,
+  tableFormula: FunctionIcon,
   commentPrevious: ArrowUpIcon,
   commentNext: ArrowDownIcon,
   trackChanges: PencilSimpleLineIcon,
