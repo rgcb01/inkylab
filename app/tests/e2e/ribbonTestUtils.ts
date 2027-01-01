@@ -161,6 +161,19 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Sumador: { tab: DIAGRAM_TAB, group: "Control" },
   "Punto de bifurcación": { tab: DIAGRAM_TAB, group: "Control" },
   Señal: { tab: DIAGRAM_TAB, group: "Control" },
+  // Más de control (ADR-0098).
+  "Sumador (+ +)": { tab: DIAGRAM_TAB, group: "Control" },
+  "Función de transferencia": { tab: DIAGRAM_TAB, group: "Control" },
+  Controlador: { tab: DIAGRAM_TAB, group: "Control" },
+  Planta: { tab: DIAGRAM_TAB, group: "Control" },
+  Sensor: { tab: DIAGRAM_TAB, group: "Control" },
+  "Controlador PID": { tab: DIAGRAM_TAB, group: "Control" },
+  "Derivador s": { tab: DIAGRAM_TAB, group: "Control" },
+  Retardo: { tab: DIAGRAM_TAB, group: "Control" },
+  Saturación: { tab: DIAGRAM_TAB, group: "Control" },
+  "Zona muerta": { tab: DIAGRAM_TAB, group: "Control" },
+  Muestreador: { tab: DIAGRAM_TAB, group: "Control" },
+  "Retenedor de orden cero ZOH": { tab: DIAGRAM_TAB, group: "Control" },
   // Piezas de gráficas (ADR-0016 §Curvas y gráficas): en Formas y en
   // Termodinámica.
   Curva: { tab: DIAGRAM_TAB, group: "Formas" },

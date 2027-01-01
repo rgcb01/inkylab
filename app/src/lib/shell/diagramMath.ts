@@ -79,7 +79,10 @@ export function splitMath(text: string): { math: boolean; text: string }[] {
 export function mathElement(latex: string, doc: Document = document): Element | null {
   let ml: string;
   try {
-    ml = convertLatexToMathMl(latex);
+    // MathLive pasa `\dfrac` a un `<mfrac>` sin estilo, que en una
+    // etiqueta sale chico. `\displaystyle` sí llega (como `displaystyle`):
+    // una función de transferencia se ve a tamaño completo (ADR-0098).
+    ml = convertLatexToMathMl(latex.replace(/\\dfrac(?![a-zA-Z])/g, "\\displaystyle\\frac"));
   } catch {
     return null;
   }

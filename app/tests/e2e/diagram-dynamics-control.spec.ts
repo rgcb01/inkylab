@@ -34,6 +34,18 @@ const CONTROL = [
   "Integrador 1/s",
   "Ganancia",
   "Sumador",
+  "Sumador (+ +)",
+  "Función de transferencia",
+  "Controlador",
+  "Planta",
+  "Sensor",
+  "Controlador PID",
+  "Derivador s",
+  "Retardo",
+  "Saturación",
+  "Zona muerta",
+  "Muestreador",
+  "Retenedor de orden cero ZOH",
   "Punto de bifurcación",
   "Señal",
 ];
@@ -75,10 +87,14 @@ for (const [group, names] of [
       .getByRole("region", { name: "Cinta de opciones" })
       .getByRole("group", { name: group })
       .first();
+    // Completa en la cinta o, si no cabe, compacta en "Más" (ADR-0037).
+    const more = gallery.getByRole("button", { name: `Más: ${group}` });
+    const where = (await more.isVisible()) ? page.locator(".gallery-panel") : gallery;
+    if (await more.isVisible()) await more.click();
     for (const name of names) {
-      await expect(gallery.getByRole("button", { name, exact: true })).toBeVisible();
+      await expect(where.getByRole("button", { name, exact: true })).toBeVisible();
     }
-    await expect(gallery.locator(".symbol-preview svg")).toHaveCount(names.length);
+    await expect(where.locator(".symbol-preview svg")).toHaveCount(names.length);
   });
 }
 
@@ -171,6 +187,70 @@ test("diagramas de dinámica y control sin violaciones de accesibilidad", async 
   await emptyDiagram(page);
   await clickRibbonCommand(page, "Masa", "Dinámica");
   await clickRibbonCommand(page, "Bloque G(s)", "Control");
+  const results = await new AxeBuilder({ page })
+    .include(".editor-slot.active")
+    .include('[role="region"][aria-label="Cinta de opciones"]')
+    .analyze();
+  expect(results.violations).toEqual([]);
+});
+
+// --- Más de control (ADR-0098) ---------------------------------------
+
+test("la función de transferencia se escribe como fracción dentro del bloque", async ({ page }) => {
+  await emptyDiagram(page);
+  await clickRibbonCommand(page, "Función de transferencia", "Control");
+  await expect(field(page, "text")).toHaveValue("$\\dfrac{K}{s(s+a)}$");
+  const label = blocks(page).locator(".diagram-label");
+  await expect(label.locator("math mfrac")).toHaveCount(1);
+  // \dfrac: la fracción a tamaño completo, no chica como en el texto.
+  await expect(label.locator('math [displaystyle="true"]')).toHaveCount(1);
+  expect(await labelInside(page, "control.transferFunction")).toBe(true);
+  await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(4);
+
+  // El PID en un diagrama aparte (labelInside mide la primera etiqueta).
+  await emptyDiagram(page);
+  await clickRibbonCommand(page, "Controlador PID", "Control");
+  await expect(blocks(page).locator(".diagram-label").locator("math mfrac")).toHaveCount(1);
+  expect(await labelInside(page, "control.pid")).toBe(true);
+});
+
+test("controlador, planta y sensor llevan Gc(s), Gp(s) y H(s) adentro", async ({ page }) => {
+  await emptyDiagram(page);
+  for (const name of ["Controlador", "Planta", "Sensor", "Retardo"])
+    await clickRibbonCommand(page, name, "Control");
+  const labels = blocks(page).locator(".diagram-label");
+  await expect(labels.nth(0)).toHaveText("Gc(s)");
+  await expect(labels.nth(1)).toHaveText("Gp(s)");
+  await expect(labels.nth(2)).toHaveText("H(s)");
+  await expect(labels.nth(0).locator("sub")).toHaveText("c");
+  // El retardo es fórmula: e con exponente −sT (signo menos de verdad).
+  await expect(labels.nth(3).locator("math msup")).toHaveCount(1);
+  await expect(labels.nth(3).locator("math mo").first()).toHaveText("−");
+});
+
+test("saturación, zona muerta, muestreador y sumador (+ +)", async ({ page }) => {
+  await emptyDiagram(page);
+  await clickRibbonCommand(page, "Saturación", "Control");
+  await expect(symbol(page, "control.saturation")).toHaveCount(1);
+  await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(4);
+  await clickRibbonCommand(page, "Zona muerta", "Control");
+  await clickRibbonCommand(page, "Muestreador", "Control");
+  await expect(blocks(page).locator(".diagram-label")).toHaveText("T");
+  await expect(blocks(page).locator(".diagram-connect-handle[data-connect-port]")).toHaveCount(2);
+  // El sumador (+ +) tiene dos trazos verticales más que el de − (un +).
+  await clickRibbonCommand(page, "Sumador", "Control");
+  await clickRibbonCommand(page, "Sumador (+ +)", "Control");
+  const count = (i: number) =>
+    blocks(page).locator(".diagram-symbol").nth(i).locator("line").count();
+  expect(await count(4)).toBe((await count(3)) + 1);
+});
+
+test("un lazo de control con PID y sensor no tiene violaciones de accesibilidad", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  for (const name of ["Sumador", "Controlador PID", "Planta", "Sensor", "Saturación"])
+    await clickRibbonCommand(page, name, "Control");
   const results = await new AxeBuilder({ page })
     .include(".editor-slot.active")
     .include('[role="region"][aria-label="Cinta de opciones"]')

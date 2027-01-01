@@ -4,6 +4,7 @@ Formato libre por ahora (el proyecto todavía no tiene releases). Cuando se
 publique una v1.0 se adoptará [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased] — M00–M09 cerrados; fase Word (Buscar/Reemplazar) nueva
+- Más bloques de control (ADR-0098): función de transferencia escrita como fracción, controlador PID, controlador, planta, sensor, derivador, retardo, saturación, zona muerta, muestreador, retenedor de orden cero y sumador (+ +). Una fracción `\dfrac` en una etiqueta sale a tamaño completo.
 - Más símbolos de circuitos (ADR-0097): fuentes dependientes, potenciómetro, capacitor electrolítico, fusible, lámpara, LED, Zener, transformador, motor, transistores NPN/PNP y MOSFET N/P, compuertas lógicas y flip-flop D, en la galería Eléctrica del diagrama.
 - Fórmulas en tablas (ADR-0096, esquema 48): Herramientas de tabla › Datos › Fórmula pone en la celda un campo como el de Word (`=SUMA(ARRIBA)`, `=A2*B2`, `=PROMEDIO(B2:B5)`), calculado en el núcleo y actualizado solo en la app de escritorio; el Inspector cambia la fórmula y los decimales; sale a Word como campo que F9 actualiza.
 - Sinónimos (ADR-0095): Revisar › Sinónimos o Mayús+F7 muestra los sinónimos de la palabra del cursor, de un diccionario en español incluido en la app (sin red); elegir uno la reemplaza.

@@ -19,6 +19,16 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   - compuertas AND, OR, NOT, NAND, NOR, XOR y flip-flop D.
 
   Pruebas en `diagram-electrical.spec.ts` (11, con axe); revisión visual.
+- **ADR-0098, control**: 12 piezas nuevas en la galería Control:
+  - función de transferencia como fracción y PID;
+  - controlador, planta, sensor, derivador y retardo;
+  - saturación y zona muerta;
+  - muestreador y retenedor de orden cero;
+  - sumador (+ +).
+
+  De paso, `\dfrac` en una etiqueta ahora sale a tamaño completo.
+  Pruebas en `diagram-dynamics-control.spec.ts` (14, con axe); revisión
+  visual.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de
 Word», tras «Que le falta de Word y de ingeniería»): responder
