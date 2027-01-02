@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ribbonRequest } from "./ribbonRequest.svelte";
   import { displayShortcut } from "$lib/i18n/shortcut";
   import { m } from "$lib/i18n/index.svelte";
   import CollapsibleRibbon from "$lib/ribbon/CollapsibleRibbon.svelte";
@@ -126,6 +127,14 @@
   );
   $effect(() => {
     if (!ribbonTabs.some((t) => t.id === ribbonTab)) ribbonTab = "home";
+  });
+  // Un comando que pidió su pestaña (Insertar › Molécula, ADR-0114).
+  $effect(() => {
+    const wanted = ribbonRequest.tab;
+    if (wanted && ribbonTabs.some((t) => t.id === wanted)) {
+      ribbonTab = wanted;
+      ribbonRequest.tab = null;
+    }
   });
   let paletteOpen = $state(false);
 

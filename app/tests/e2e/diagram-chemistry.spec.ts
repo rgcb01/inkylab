@@ -308,3 +308,125 @@ test("la pestaña Química pasa axe", async ({ page }) => {
     .analyze();
   expect(results.violations).toEqual([]);
 });
+
+test("cadena de un arrastre: crece hasta el puntero, muestra cuántos y es un paso", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  await pickTool(page, "Cadena");
+  const a = await client(page, { x: 60, y: 150 });
+  const b = await client(page, { x: 60 + 6 * BOND_LENGTH * Math.cos(Math.PI / 6), y: 150 });
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, a.y);
+  await page.mouse.move(b.x, b.y);
+  await expect(blocks(page).locator("text.diagram-bond-count")).toHaveText("6");
+  await page.mouse.up();
+  const bs = await bonds(page);
+  expect(bs).toHaveLength(6);
+  // Zigzag: todos del mismo largo, alternando ±30° de la horizontal.
+  for (const x of bs) expect(Math.hypot(x.x2 - x.x1, x.y2 - x.y1)).toBeCloseTo(BOND_LENGTH, 1);
+  const ys = [...new Set(bs.flatMap((x) => [Math.round(x.y1), Math.round(x.y2)]))];
+  expect(ys).toHaveLength(2);
+  await expect(blocks(page).locator("text.diagram-bond-count")).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await bonds(page)).length).toBe(0);
+});
+
+test("cargas y pares: herramienta y teclas, en el lado libre; se van con el átomo", async ({
+  page,
+}) => {
+  await emptyDiagram(page);
+  await pickTool(page, "Enlace sencillo");
+  await clickAt(page, { x: 100, y: 150 });
+  const [b] = await bonds(page);
+  const atom = { x: b.x2, y: b.y2 };
+  await pickTool(page, "Carga positiva");
+  await clickAt(page, atom);
+  await expect(blocks(page).getByText("+", { exact: true })).toBeVisible();
+  // Con el puntero encima: − la cambia; − otra vez la quita.
+  await hoverAt(page, atom);
+  await page.keyboard.press("-");
+  await expect(blocks(page).getByText("−", { exact: true })).toBeVisible();
+  await expect(blocks(page).getByText("+", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("-");
+  await expect(blocks(page).getByText("−", { exact: true })).toHaveCount(0);
+  // Par: el enlace llega desde abajo a la izquierda, así que el primero
+  // va del lado contrario (a la derecha) y el segundo, arriba.
+  await pickTool(page, "Par de electrones");
+  await clickAt(page, atom);
+  await hoverAt(page, atom);
+  await page.keyboard.press(".");
+  const pairs = blocks(page).locator("g.diagram-pair");
+  await expect(pairs).toHaveCount(2);
+  const centerOf = (g: Element) => {
+    const [a, b] = [...g.querySelectorAll("circle")].map((c) => ({
+      x: Number(c.getAttribute("cx")),
+      y: Number(c.getAttribute("cy")),
+    }));
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const first = await pairs.first().evaluate(centerOf);
+  expect(first.x).toBeGreaterThan(atom.x + 5);
+  const second = await pairs.nth(1).evaluate(centerOf);
+  expect(second.y).toBeLessThan(atom.y - 5);
+  // Suprimir el átomo se lleva sus pares.
+  await hoverAt(page, atom);
+  await page.keyboard.press("Delete");
+  await expect(pairs).toHaveCount(0);
+});
+
+test("flecha de mecanismo: del enlace al átomo, curva, y sigue al enlace", async ({ page }) => {
+  await emptyDiagram(page);
+  await pickTool(page, "Enlace sencillo");
+  await clickAt(page, { x: 100, y: 150 });
+  await clickAt(page, { x: 200, y: 150 });
+  const [b1, b2] = await bonds(page);
+  await pickTool(page, "Flecha de mecanismo");
+  const from = await client(page, mid(b1));
+  const to = await client(page, { x: b2.x2, y: b2.y2 });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
+  await page.mouse.move(to.x, to.y);
+  await page.mouse.up();
+  const curve = blocks(page).locator("path.diagram-line:not([data-shape-id^='__'])");
+  await expect(curve).toHaveCount(1);
+  const d0 = await curve.getAttribute("d");
+  expect(d0).toContain("Q");
+  // Fuera del modo, mover el enlace de la cola: la flecha lo sigue.
+  await page.keyboard.press("Escape");
+  await clickAt(page, mid(b1));
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => curve.getAttribute("d")).not.toBe(d0);
+  const start = await curve.evaluate((p) => {
+    const [x, y] = p
+      .getAttribute("d")!
+      .replace(/^M\s*/, "")
+      .split(/[\s,]+/)
+      .map(Number);
+    return { x, y };
+  });
+  const moved = (await bonds(page)).find((x) => x.id === b1.id)!;
+  expect(start.x).toBeCloseTo(mid(moved).x, 0);
+  expect(start.y).toBeCloseTo(mid(moved).y, 0);
+});
+
+test("Insertar › Molécula: un diagrama vacío en el modo, con la pestaña Química", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await newDocument(page);
+  await editor(page).click();
+  await clickRibbonCommand(page, "Molécula", "Contenido científico");
+  await expect(blocks(page)).toHaveCount(1);
+  await expect(blocks(page).locator("[data-shape-id]")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /Química$/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(blocks(page).locator("svg.diagram-canvas")).toHaveClass(/diagram-bond-mode/);
+  await clickAt(page, { x: 100, y: 150 });
+  await expect.poll(async () => (await bonds(page)).length).toBe(1);
+});

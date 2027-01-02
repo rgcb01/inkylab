@@ -35,6 +35,7 @@ const UI_CLASSES = [
   "diagram-connect-preview",
   "diagram-canvas-handle",
   "diagram-bond-hover",
+  "diagram-bond-count",
 ];
 
 /** Propiedades de presentación que se copian del estilo calculado: el

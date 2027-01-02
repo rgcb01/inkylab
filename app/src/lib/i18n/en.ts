@@ -984,6 +984,8 @@ export const en: Messages = {
     calculation: "Calculation",
     plot: "Chart",
     diagram: "Diagram",
+    molecule: "Molecule",
+    moleculeDescription: "An empty diagram ready to draw a molecule, with the Chemistry tab open.",
     circuit: "Circuit",
     freeBody: "Free body",
     pageBreak: "Page break",
@@ -1370,6 +1372,7 @@ export const en: Messages = {
     bonds: "Bonds",
     rings: "Rings",
     atoms: "Atoms",
+    electrons: "Electrons",
     mode: "Mode",
     hint: "Pick the tool and click the canvas: on an atom, on a bond or on blank space. With the pointer over an atom, its letter (C, O, N, l = Cl, b = Br) sets its symbol; over a bond, 1, 2, 3, w (wedge) or h (hashed wedge). Delete removes what is under it.",
     tools: {
@@ -1384,6 +1387,11 @@ export const en: Messages = {
       ring6: "Cyclohexane",
       ring7: "Cycloheptane",
       benzene: "Benzene",
+      chain: "Chain",
+      chargePlus: "Positive charge",
+      chargeMinus: "Negative charge",
+      pair: "Electron pair",
+      arrow: "Mechanism arrow",
       atom: "Atom",
     },
     toolDescriptions: {
@@ -1392,6 +1400,13 @@ export const en: Messages = {
         "Bond toward the reader, narrow at the first atom. Click the same wedge again: flips it.",
       ring: "Click blank space: a loose ring; an atom: with that vertex; a bond: fused to it.",
       atom: "Click an atom: gives it this symbol (C removes it).",
+      chain:
+        "Drag from an atom or the canvas: the zigzag chain grows up to the pointer and shows how many bonds it has. Click: one bond.",
+      charge:
+        "Click an atom: gives it the charge; again, removes it. With the pointer over it: + or −.",
+      pair: "Click an atom: an electron pair on its freest side. With the pointer over it: period.",
+      arrow:
+        "Drag from a pair, a bond or an atom to an atom or a bond: the curved arrow stays attached and follows the molecule when you move it.",
     },
   },
 

@@ -261,15 +261,24 @@ export function unregisterDiagramHandle(root: Element, handle: DiagramHandle): v
 }
 
 let pendingActivationId: string | null = null;
+let pendingMolecule = false;
 
-export function markPendingDiagramActivation(id: string): void {
+/** `molecule` (Insertar › Molécula, ADR-0114): el diagrama nuevo empieza
+    en el modo Molécula. */
+export function markPendingDiagramActivation(id: string, molecule = false): void {
   pendingActivationId = id;
+  pendingMolecule = molecule;
 }
 
-export function consumePendingDiagramActivation(id: string, handle: DiagramHandle): void {
-  if (pendingActivationId !== id) return;
+/** Activa el diagrama recién insertado; devuelve si pidió el modo
+    Molécula. */
+export function consumePendingDiagramActivation(id: string, handle: DiagramHandle): boolean {
+  if (pendingActivationId !== id) return false;
   pendingActivationId = null;
   active = handle;
+  const molecule = pendingMolecule;
+  pendingMolecule = false;
+  return molecule;
 }
 
 /** Ver circuitContext.svelte.ts para por qué `focusin` solo activa y

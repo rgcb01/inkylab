@@ -1,4 +1,4 @@
-import { ATOM_TOOLS, BOND_TOOLS, RING_TOOLS } from "./moleculeTool.svelte";
+import { ATOM_TOOLS, BOND_TOOLS, ELECTRON_TOOLS, RING_TOOLS } from "./moleculeTool.svelte";
 import { LINE_NUMBERING, WATERMARK_PRESETS } from "./watermark";
 import { LIST_STYLES } from "./listStyle";
 import { CELL_FILLS, TABLE_STYLES } from "./tableStyle";
@@ -106,7 +106,10 @@ const symbolMenus = (): ItemSpec[] => [
 ];
 
 /** Una galería de herramientas de Química (ADR-0113). */
-function chemGallery(id: "bonds" | "rings" | "atoms", tools: readonly string[]): ItemSpec {
+function chemGallery(
+  id: "bonds" | "rings" | "atoms" | "electrons",
+  tools: readonly string[],
+): ItemSpec {
   return {
     gallery: `chem.gallery.${id}`,
     label: m.chem[id],
@@ -403,6 +406,7 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
             { command: "insert.calculation", size: "large" },
             { command: "insert.plot", size: "large" },
             { command: "insert.diagram", size: "large" },
+            { command: "insert.molecule", size: "large" },
             { command: "insert.circuit", size: "large" },
             { command: "insert.freeBody", size: "large" },
           ],
@@ -1188,6 +1192,12 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
           label: m.chem.atoms,
           priority: 8,
           items: [chemGallery("atoms", ATOM_TOOLS)],
+        },
+        {
+          id: "chem-electrons",
+          label: m.chem.electrons,
+          priority: 8,
+          items: [chemGallery("electrons", ELECTRON_TOOLS)],
         },
         {
           id: "chem-mode",

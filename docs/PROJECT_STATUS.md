@@ -223,9 +223,28 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   pestaña, naftaleno con cuña y cuña punteada, ciclopentano, ciclobutano
   y la O con el enlace recortado.
 
+- **ADR-0114, cadenas, cargas, pares y flechas de mecanismo** («Dale»
+  a las 4 de química):
+  - Cadena: un arrastre hace una cadena en zigzag que crece hasta el
+    puntero y muestra cuántos enlaces lleva.
+  - Cargas + y − y pares de electrones: herramientas en Química ›
+    Electrones, o teclas +, − y punto sobre el átomo. Van en el lado
+    libre del átomo; el par se dibuja como dos puntos.
+  - Flecha de mecanismo: va de un par, un enlace o un átomo a otro, y
+    sigue a la molécula al moverla.
+  - Insertar › Molécula: abre un diagrama vacío en el modo, con la
+    pestaña Química.
+
+  **Esquema 52** (`"mark"`, `"mech"`). Pruebas: `diagram-chemistry.spec.ts`
+  (10) y «esquema 52» en `project.spec.ts`. Suites: 502/502 (diagramas,
+  cinta, proyecto, exportaciones). Una prueba de Word falló una vez
+  porque LibreOffice no arrancó; sola, pasa. Rust: 249. Revisión visual
+  a 1600 px: cadena en arrastre con su cuenta, carboxilato con O⁻ y
+  pares, carbocatión, flecha curva.
+
 **Próxima tarea sugerida**:
-- cadenas largas de un arrastre, cargas y pares solitarios, flechas de
-  mecanismo enganchadas a enlaces;
+- flecha de anzuelo (un electrón) enganchada; plantillas de aminoácidos
+  y azúcares;
 - el estilo raya y punto en las líneas que dibuja el usuario.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de

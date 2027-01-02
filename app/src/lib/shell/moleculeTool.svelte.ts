@@ -8,12 +8,17 @@
 export const ELEMENTS = ["C", "H", "N", "O", "S", "P", "F", "Cl", "Br", "I"] as const;
 export type Element = (typeof ELEMENTS)[number];
 
-export const BOND_TOOLS = ["bond1", "bond2", "bond3", "wedge", "hash"] as const;
+export const BOND_TOOLS = ["bond1", "bond2", "bond3", "wedge", "hash", "chain"] as const;
+/** Electrones (ADR-0114): cargas, par y flecha de mecanismo. */
+export const ELECTRON_TOOLS = ["chargePlus", "chargeMinus", "pair", "arrow"] as const;
 export const RING_TOOLS = ["ring3", "ring4", "ring5", "ring6", "ring7", "benzene"] as const;
 export const ATOM_TOOLS = ELEMENTS.map((e) => `atom${e}` as const);
 
 export type MoleculeTool =
-  (typeof BOND_TOOLS)[number] | (typeof RING_TOOLS)[number] | (typeof ATOM_TOOLS)[number];
+  | (typeof BOND_TOOLS)[number]
+  | (typeof RING_TOOLS)[number]
+  | (typeof ELECTRON_TOOLS)[number]
+  | (typeof ATOM_TOOLS)[number];
 
 export const moleculeTool = $state<{ tool: MoleculeTool }>({ tool: "bond1" });
 

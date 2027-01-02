@@ -992,6 +992,9 @@ export const es = {
     calculation: "Cálculo",
     plot: "Gráfica",
     diagram: "Diagrama",
+    molecule: "Molécula",
+    moleculeDescription:
+      "Un diagrama vacío listo para dibujar una molécula, con la pestaña Química abierta.",
     circuit: "Circuito",
     freeBody: "Cuerpo libre",
     pageBreak: "Salto de página",
@@ -1381,6 +1384,7 @@ export const es = {
     bonds: "Enlaces",
     rings: "Anillos",
     atoms: "Átomos",
+    electrons: "Electrones",
     mode: "Modo",
     hint: "Elige la herramienta y haz clic en el lienzo: en un átomo, en un enlace o en blanco. Con el puntero sobre un átomo, su letra (C, O, N, l = Cl, b = Br) le pone el símbolo; sobre un enlace, 1, 2, 3, w (cuña) o h (cuña punteada). Suprimir borra lo que está abajo.",
     tools: {
@@ -1395,6 +1399,11 @@ export const es = {
       ring6: "Ciclohexano",
       ring7: "Cicloheptano",
       benzene: "Benceno",
+      chain: "Cadena",
+      chargePlus: "Carga positiva",
+      chargeMinus: "Carga negativa",
+      pair: "Par de electrones",
+      arrow: "Flecha de mecanismo",
       atom: "Átomo",
     },
     toolDescriptions: {
@@ -1403,6 +1412,13 @@ export const es = {
         "Enlace hacia el lector, angosto en el primer átomo. Clic otra vez en la misma cuña: la voltea.",
       ring: "Clic en blanco: el anillo suelto; en un átomo: con ese vértice; en un enlace: fusionado a él.",
       atom: "Clic en un átomo: le pone este símbolo (C lo quita).",
+      chain:
+        "Arrastra desde un átomo o desde el lienzo: la cadena en zigzag crece hasta el puntero, y se ve cuántos enlaces lleva. Clic: un enlace.",
+      charge:
+        "Clic en un átomo: le pone la carga; otra vez, se la quita. Con el puntero encima: + o −.",
+      pair: "Clic en un átomo: un par de electrones en su lado más libre. Con el puntero encima: punto.",
+      arrow:
+        "Arrastra desde un par, un enlace o un átomo hasta un átomo o un enlace: la flecha curva queda pegada a ellos y los sigue si mueves la molécula.",
     },
   },
 

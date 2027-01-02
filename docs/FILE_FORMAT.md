@@ -26,7 +26,21 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 51, ADR-0113)
+### Esquema actual (versión 52, ADR-0114)
+
+- Carga y par de un átomo: un texto suelto (`"figure": "text"`) con
+  `"mark": "charge"` (texto + o −) o `"mark": "pair"` (texto «··» o «∶»,
+  que se dibuja como dos puntos). Es del átomo que tiene al lado (a 15
+  unidades o menos) y no cuenta como su símbolo.
+- Flecha de mecanismo: una línea con `"arrowEnd": true`, `"bend"` y
+  `"mech": { "from": E, "to": E }`, donde E es `{ "bond": id }` (la mitad
+  del enlace), `{ "bond": id, "end": 1 | 2 }` (un átomo) o
+  `{ "mark": id }` (un par). Sus `x1`…`y2` se rehacen de E al abrir y al
+  guardar; si E ya no está, se quedan.
+- Una versión anterior conserva los campos y los muestra como texto y
+  como una curva fija. Probado en `project.spec.ts` («esquema 52»).
+
+### Esquema 51 (ADR-0113)
 
 - Cuña de estereoquímica de un enlace: `"stereo"`: `"wedge"` (cuña llena,
   hacia el lector) o `"hash"` (cuña punteada, hacia atrás) en una línea

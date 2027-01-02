@@ -92,12 +92,20 @@ import {
   snapAngle,
   stereoShape,
   withoutAtom,
+  chainAtoms,
+  markSpot,
+  marksOf,
+  mechGeometry,
+  mechPoint,
+  type AtomMark,
+  type MechEnd,
   type BondOrder,
   type RingKind,
   type Pt,
   type Stereo,
 } from "./moleculeBonds";
 import { ELEMENT_KEYS, moleculeTool } from "./moleculeTool.svelte";
+import { ribbonRequest } from "./ribbonRequest.svelte";
 import { activeEditorState } from "./activeEditorState.svelte";
 import {
   linePreset,
@@ -169,6 +177,8 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     diagram: {
       insertDiagram: () => ReturnType;
+      /** Un diagrama vacío en el modo Molécula (ADR-0114). */
+      insertMolecule: () => ReturnType;
     };
   }
 }
@@ -273,6 +283,9 @@ export function figureOutlinePoint(
 export type RectShape = {
   id: string;
   kind: "rect";
+  /** Carga o par de electrones de un átomo (ADR-0114): un texto suelto
+      junto a él (+, −, ··). */
+  mark?: AtomMark;
   /** Una figura (`Figure`) o un símbolo de biblioteca (`statics.pin`,
       ver diagramSymbols.ts). Ausente en diagramas anteriores: "rect". */
   figure?: string;
@@ -373,6 +386,9 @@ export type LineShape = {
   /** Cuña (hacia el lector) o cuña punteada (hacia atrás), angosta en
       el extremo 1 (ADR-0113). */
   stereo?: Stereo;
+  /** Flecha de mecanismo (ADR-0114): sus extremos siguen a un enlace, a
+      un átomo o a un par; los puntos guardados se rehacen de ellos. */
+  mech?: { from: MechEnd; to: MechEnd };
 } & TextStyle &
   Grouping;
 
@@ -580,6 +596,21 @@ const MIN_RECT_SIZE = 1;
 
 /** Formas por defecto al insertar: un rectángulo visible de entrada, igual
     criterio que un cálculo o una gráfica no empiezan completamente vacíos. */
+/** Las flechas de mecanismo con sus puntos rehechos desde sus extremos
+    (ADR-0114); la curva que les dio el usuario se queda. Una flecha cuyo
+    enlace o par ya no está se queda donde estaba. */
+function withMechanisms(list: DiagramShape[]): DiagramShape[] {
+  if (!list.some((s) => s.kind === "line" && s.mech)) return list;
+  return list.map((s) => {
+    if (s.kind !== "line" || !s.mech) return s;
+    const g = mechGeometry(list, s.mech.from, s.mech.to, s.bend);
+    if (!g) return s;
+    if (g.x1 === s.x1 && g.y1 === s.y1 && g.x2 === s.x2 && g.y2 === s.y2 && g.bend === s.bend)
+      return s;
+    return { ...s, ...g };
+  });
+}
+
 function defaultShapes(): DiagramShape[] {
   return [{ id: newId(), kind: "rect", x: 40, y: 40, width: 160, height: 100 }];
 }
@@ -1075,12 +1106,12 @@ function createDiagramNodeView() {
         portsOf,
         glueOptions,
       ) as DiagramShape[];
-      shapes = next;
+      shapes = withMechanisms(next);
       const pos = getPos();
       if (typeof pos !== "number") return;
       const tr = editor.view.state.tr.setNodeMarkup(pos, undefined, {
         ...node.attrs,
-        shapes: JSON.stringify(next),
+        shapes: JSON.stringify(shapes),
       });
       editor.view.dispatch(ownStep ? closeHistory(tr) : tr);
     };
@@ -1276,6 +1307,9 @@ function createDiagramNodeView() {
 
     function renderShapes(preview: DiagramShape[] = shapes) {
       svg.replaceChildren();
+      // Flechas de mecanismo (ADR-0114): siguen a la molécula también
+      // mientras se arrastra.
+      preview = withMechanisms(preview);
       // Capas (ADR-0035): sin las ocultas y de abajo hacia arriba.
       preview = drawOrder(preview, layers);
 
@@ -1468,7 +1502,25 @@ function createDiagramNodeView() {
             // Giro libre de una figura: la figura y su texto, juntos.
             if (shape.tilt) el.setAttribute("transform", tiltTransform(shape));
             svg.appendChild(el);
-            if (shape.text && shape.id !== editingTextId) {
+            if (shape.mark === "pair") {
+              // Par de electrones (ADR-0114): dos puntos dibujados, a lo
+              // largo de su caja (el texto «··» es para versiones
+              // anteriores).
+              const g = document.createElementNS(svgNS, "g");
+              g.setAttribute("class", "diagram-pair");
+              g.setAttribute("data-shape-id", shape.id);
+              const cx = shape.x + shape.width / 2;
+              const cy = shape.y + shape.height / 2;
+              const vertical = shape.height > shape.width;
+              for (const d of [-2.4, 2.4]) {
+                const dot = document.createElementNS(svgNS, "circle");
+                dot.setAttribute("cx", String(vertical ? cx : cx + d));
+                dot.setAttribute("cy", String(vertical ? cy + d : cy));
+                dot.setAttribute("r", "1.3");
+                g.appendChild(dot);
+              }
+              svg.appendChild(g);
+            } else if (shape.text && shape.id !== editingTextId) {
               const text = rectText(shape);
               if (shape.tilt) text.setAttribute("transform", tiltTransform(shape));
               svg.appendChild(text);
@@ -3728,6 +3780,10 @@ function createDiagramNodeView() {
           clientX: number;
           clientY: number;
           bondId: string | null;
+          /** Cadena (ADR-0114): el arrastre la hace crecer. */
+          chain?: boolean;
+          /** Flecha de mecanismo (ADR-0114): de dónde sale. */
+          arrowFrom?: MechEnd;
         }
       | undefined;
     /** El enlace que agregó el último clic en un átomo: si ese clic era el
@@ -3770,7 +3826,14 @@ function createDiagramNodeView() {
     const tool = () => moleculeTool.tool;
     const bondTool = () => {
       const t = tool();
-      return t === "bond1" || t === "bond2" || t === "bond3" || t === "wedge" || t === "hash";
+      return (
+        t === "bond1" ||
+        t === "bond2" ||
+        t === "bond3" ||
+        t === "wedge" ||
+        t === "hash" ||
+        t === "chain"
+      );
     };
     const ringTool = (): RingKind | null => {
       const t = tool();
@@ -3817,6 +3880,7 @@ function createDiagramNodeView() {
       const ring = ringTool();
       if (ring) return ringShapes(ring, p, h, "__ghost");
       if (!bondTool() || (h && "bond" in h)) return [];
+      // Cadena: un clic pone un enlace, como el sencillo.
       const start = h && "atom" in h ? h.atom : { x: Math.round(p.x), y: Math.round(p.y) };
       let end = bondEnd(start, nextBondAngle(shapes, start));
       const other = atomAt(shapes, end);
@@ -3931,6 +3995,48 @@ function createDiagramNodeView() {
       refreshHover();
     }
 
+    /** Carga del átomo (ADR-0114): la pone, la cambia de signo o, si ya
+        tenía ese signo, la quita. */
+    function toggleCharge(atom: Pt, sign: "+" | "−") {
+      const old = marksOf(shapes as RectShape[], atom).find((s) => s.mark === "charge");
+      let next: DiagramShape[];
+      if (old && old.text === sign) next = shapes.filter((s) => s.id !== old.id);
+      else if (old) next = shapes.map((s) => (s.id === old.id ? { ...old, text: sign } : s));
+      else {
+        const { at } = markSpot(shapes, atom, "charge");
+        next = [...shapes, markShape(at, sign, "charge", false)];
+      }
+      commit(next, {}, true);
+      refreshHover();
+    }
+
+    /** Un par de electrones más en el átomo, en el lado más libre (hasta
+        cuatro). */
+    function addPair(atom: Pt) {
+      if (marksOf(shapes as RectShape[], atom).filter((s) => s.mark === "pair").length >= 4) return;
+      const { at, vertical } = markSpot(shapes, atom, "pair");
+      commit([...shapes, markShape(at, vertical ? "∶" : "··", "pair", vertical)], {}, true);
+      refreshHover();
+    }
+
+    function markShape(at: Pt, text: string, mark: AtomMark, vertical: boolean): RectShape {
+      // Con holgura: la caja recorta lo que no cabe en su renglón.
+      const width = mark === "charge" ? 12 : vertical ? 8 : 12;
+      const height = mark === "charge" ? 16 : vertical ? 12 : 8;
+      return {
+        id: newId(),
+        kind: "rect",
+        figure: "text",
+        x: at.x - width / 2,
+        y: at.y - height / 2,
+        width,
+        height,
+        text,
+        textSize: "small",
+        mark,
+      };
+    }
+
     /** Teclas del modo con el puntero sobre un átomo o un enlace, como en
         ChemDraw: la inicial del elemento (l: Cl, b: Br) le pone el símbolo
         al átomo; 1, 2, 3 cambian el orden del enlace y w, h lo hacen cuña;
@@ -3941,8 +4047,26 @@ function createDiagramNodeView() {
       if ("atom" in hover) {
         const atom = hover.atom;
         if (event.key === "Delete" || event.key === "Backspace") {
-          commit(withoutAtom(shapes, atom), {}, true);
+          const marks = new Set(marksOf(shapes, atom).map((s) => s.id));
+          commit(
+            withoutAtom(shapes, atom).filter((s) => !marks.has(s.id)),
+            {},
+            true,
+          );
           refreshHover();
+          return true;
+        }
+        // Cargas y par (ADR-0114): + (o =), − y punto.
+        if (event.key === "+" || event.key === "=") {
+          toggleCharge(atom, "+");
+          return true;
+        }
+        if (event.key === "-") {
+          toggleCharge(atom, "−");
+          return true;
+        }
+        if (event.key === ".") {
+          addPair(atom);
           return true;
         }
         const element = ELEMENT_KEYS[key];
@@ -4026,6 +4150,32 @@ function createDiagramNodeView() {
         refreshHover();
         return;
       }
+      // Cargas y par (ADR-0114): en un átomo.
+      const t = tool();
+      if (t === "chargePlus" || t === "chargeMinus" || t === "pair") {
+        if (h && "atom" in h) {
+          if (t === "pair") addPair(h.atom);
+          else toggleCharge(h.atom, t === "chargePlus" ? "+" : "−");
+        }
+        return;
+      }
+      // Flecha de mecanismo (ADR-0114): sale de un par, un enlace o un
+      // átomo y se suelta en un átomo o un enlace.
+      if (t === "arrow") {
+        const from = mechEndAt(p);
+        if (!from) return;
+        bondGesture = {
+          start: mechPoint(shapes, from)!,
+          fromAtom: false,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          bondId: null,
+          arrowFrom: from,
+        };
+        window.addEventListener("mousemove", onBondMove);
+        window.addEventListener("mouseup", onBondUp);
+        return;
+      }
       // Átomo: su símbolo.
       const element = atomTool();
       if (element) {
@@ -4040,14 +4190,109 @@ function createDiagramNodeView() {
         clientY: event.clientY,
         // Un clic en el medio de un enlace (no en un átomo) lo cambia.
         bondId: !atom && h && "bond" in h ? h.bond.id : null,
+        chain: tool() === "chain",
       };
       window.addEventListener("mousemove", onBondMove);
       window.addEventListener("mouseup", onBondUp);
     }
 
+    /** El extremo de flecha bajo `p`: un par, un átomo o un enlace. */
+    function mechEndAt(p: Pt): MechEnd | null {
+      const pair = shapes.find(
+        (s) =>
+          s.kind === "rect" &&
+          s.mark === "pair" &&
+          Math.hypot(s.x + s.width / 2 - p.x, s.y + s.height / 2 - p.y) <= 7,
+      );
+      if (pair) return { mark: pair.id };
+      const atom = atomAt(shapes, p);
+      if (atom) {
+        const b = shapes.find(
+          (s) =>
+            s.kind === "line" &&
+            isBond(s) &&
+            (Math.hypot(s.x1 - atom.x, s.y1 - atom.y) < 0.5 ||
+              Math.hypot(s.x2 - atom.x, s.y2 - atom.y) < 0.5),
+        ) as LineShape | undefined;
+        if (!b) return null;
+        return { bond: b.id, end: Math.hypot(b.x1 - atom.x, b.y1 - atom.y) < 0.5 ? 1 : 2 };
+      }
+      const bond = bondAt(shapes, p);
+      return bond ? { bond: bond.id } : null;
+    }
+
+    /** La flecha que dejaría soltar en (clientX, clientY), o null. */
+    function gestureArrow(clientX: number, clientY: number): LineShape | null {
+      const g = bondGesture;
+      if (!g?.arrowFrom) return null;
+      const p = clientToSvg(svg, clientX, clientY);
+      const to = mechEndAt(p);
+      const same = to && JSON.stringify(to) === JSON.stringify(g.arrowFrom);
+      if (to && !same) {
+        const geo = mechGeometry(shapes, g.arrowFrom, to);
+        if (geo)
+          return { id: "", kind: "line", ...geo, arrowEnd: true, mech: { from: g.arrowFrom, to } };
+      }
+      return null;
+    }
+
+    /** La cadena que dejaría el arrastre (ADR-0114): sus enlaces nuevos. */
+    function gestureChain(clientX: number, clientY: number): LineShape[] {
+      const g = bondGesture;
+      if (!g) return [];
+      const p = clientToSvg(svg, clientX, clientY);
+      const pts = chainAtoms(shapes, g.start, p);
+      const last = atomAt(shapes, pts[pts.length - 1]);
+      if (last) pts[pts.length - 1] = last;
+      const out: LineShape[] = [];
+      for (let k = 0; k + 1 < pts.length; k++) {
+        if (bondBetween(shapes, pts[k], pts[k + 1])) continue;
+        out.push(bondShape(pts[k], pts[k + 1], `__ghost-chain-${k}`));
+      }
+      return out;
+    }
+
     function onBondMove(event: MouseEvent) {
       const g = bondGesture;
       if (!g) return;
+      if (g.arrowFrom) {
+        const arrow = gestureArrow(event.clientX, event.clientY);
+        const p = clientToSvg(svg, event.clientX, event.clientY);
+        // Sin destino todavía: una flecha recta hasta el puntero.
+        renderShapes([
+          ...shapes,
+          arrow
+            ? { ...arrow, id: "__ghost-arrow" }
+            : {
+                id: "__ghost-arrow",
+                kind: "line",
+                x1: g.start.x,
+                y1: g.start.y,
+                x2: p.x,
+                y2: p.y,
+                arrowEnd: true,
+              },
+        ]);
+        return;
+      }
+      if (g.chain && Math.hypot(event.clientX - g.clientX, event.clientY - g.clientY) >= 6) {
+        const chain = gestureChain(event.clientX, event.clientY);
+        hover = null;
+        renderShapes([...shapes, ...chain]);
+        // Cuántos enlaces lleva, junto al puntero (no es del dibujo).
+        const last = chain[chain.length - 1];
+        if (last) {
+          const count = document.createElementNS(svgNS, "text");
+          count.setAttribute("x", String(last.x2 + 6));
+          count.setAttribute("y", String(last.y2 - 6));
+          count.setAttribute("class", "diagram-bond-count");
+          count.textContent = String(
+            chainAtoms(shapes, g.start, clientToSvg(svg, event.clientX, event.clientY)).length - 1,
+          );
+          svg.appendChild(count);
+        }
+        return;
+      }
       if (g.bondId && Math.hypot(event.clientX - g.clientX, event.clientY - g.clientY) < 6) return;
       const next = gestureBond(event.clientX, event.clientY);
       hover = null;
@@ -4076,6 +4321,21 @@ function createDiagramNodeView() {
       const g = bondGesture;
       if (!g) return;
       const moved = Math.hypot(event.clientX - g.clientX, event.clientY - g.clientY) >= 6;
+      if (g.arrowFrom) {
+        const arrow = gestureArrow(event.clientX, event.clientY);
+        bondGesture = undefined;
+        if (arrow) commit([...shapes, { ...arrow, id: newId() }], {}, true);
+        refreshHover();
+        return;
+      }
+      if (g.chain && moved && !g.bondId) {
+        const chain = gestureChain(event.clientX, event.clientY);
+        bondGesture = undefined;
+        if (chain.length)
+          commit([...shapes, ...chain.map((b) => ({ ...b, id: newId() }))], {}, true);
+        refreshHover();
+        return;
+      }
       if (g.bondId && !moved) {
         bondGesture = undefined;
         commit(
@@ -4925,7 +5185,11 @@ function createDiagramNodeView() {
       },
     };
     registerDiagramHandle(dom, handle);
-    consumePendingDiagramActivation(node.attrs.id, handle);
+    if (consumePendingDiagramActivation(node.attrs.id, handle)) {
+      // Insertar › Molécula (ADR-0114): a dibujar de una vez.
+      setBondMode(true);
+      ribbonRequest.tab = "chemistry";
+    }
 
     return {
       dom,
@@ -5067,6 +5331,11 @@ export const Diagram = Node.create({
           shapes: JSON.stringify(defaultShapes()),
           id,
         })(props);
+      },
+      insertMolecule: () => (props) => {
+        const id = newId();
+        markPendingDiagramActivation(id, true);
+        return insertBlockAtom(this.name, { shapes: "[]", id })(props);
       },
     };
   },

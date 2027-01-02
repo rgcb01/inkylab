@@ -2548,6 +2548,17 @@
     opacity: 0.45;
     pointer-events: none;
   }
+  /* Par de electrones (ADR-0114): dos puntos con la tinta. */
+  .editor-slot :global(.diagram-pair circle) {
+    fill: var(--document-text);
+    stroke: none;
+  }
+  /* Cuántos enlaces lleva la cadena que se arrastra (ADR-0114). */
+  .editor-slot :global(.diagram-bond-count) {
+    fill: var(--accent-default);
+    font: 600 11px var(--font-family-ui);
+    pointer-events: none;
+  }
   .editor-slot :global(.diagram-bond-hover) {
     fill: color-mix(in srgb, var(--accent-default) 25%, transparent);
     stroke: var(--accent-default);

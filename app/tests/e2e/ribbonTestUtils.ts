@@ -66,6 +66,7 @@ const LOCATION: Record<string, { tab: string; group: string }> = {
   Cálculo: { tab: "Insertar", group: "Contenido científico" },
   Gráfica: { tab: "Insertar", group: "Contenido científico" },
   Diagrama: { tab: "Insertar", group: "Contenido científico" },
+  Molécula: { tab: "Insertar", group: "Contenido científico" },
   Circuito: { tab: "Insertar", group: "Contenido científico" },
   "Cuerpo libre": { tab: "Insertar", group: "Contenido científico" },
   "Salto de página": { tab: "Insertar", group: "Páginas" },

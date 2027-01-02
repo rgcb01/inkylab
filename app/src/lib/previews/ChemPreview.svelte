@@ -43,6 +43,23 @@
         <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} />
       {/each}
     {/if}
+  {:else if name === "chain"}
+    <polyline points="3,17 9.5,8 16,17 22.5,8 29,17" />
+  {:else if name === "chargePlus" || name === "chargeMinus"}
+    <!-- Un átomo (el extremo de un enlace) con su carga arriba a la
+         derecha; dibujado, sin letras (el nombre accesible es el del
+         botón). -->
+    <line x1="4" y1="20" x2="14" y2="13" />
+    <circle class="ring" cx="21" cy="9" r="5" />
+    <line x1="18.5" y1="9" x2="23.5" y2="9" />
+    {#if name === "chargePlus"}<line x1="21" y1="6.5" x2="21" y2="11.5" />{/if}
+  {:else if name === "pair"}
+    <line x1="4" y1="20" x2="14" y2="13" />
+    <circle cx="19" cy="7" r="1.4" />
+    <circle cx="24" cy="7" r="1.4" />
+  {:else if name === "arrow"}
+    <path d="M5,19 Q9,2 24,9" />
+    <polygon class="filled" points="26.5,10.5 20.5,10.2 23.6,5.6" />
   {:else if name === "wedge"}
     <polygon class="filled" points="5,19 25,3 27.5,6.5" />
   {:else if name === "hash"}
@@ -66,6 +83,8 @@
     color: var(--document-text);
   }
   .chem-preview polygon,
+  .chem-preview polyline,
+  .chem-preview path,
   .chem-preview line {
     fill: none;
     stroke: currentColor;
@@ -74,6 +93,14 @@
   }
   .chem-preview polygon.filled {
     fill: currentColor;
+  }
+  .chem-preview circle {
+    fill: currentColor;
+  }
+  .chem-preview circle.ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.1;
   }
   .chem-preview text {
     fill: currentColor;

@@ -1,6 +1,7 @@
 import {
   ATOM_TOOLS,
   BOND_TOOLS,
+  ELECTRON_TOOLS,
   RING_TOOLS,
   moleculeTool,
   type MoleculeTool,
@@ -1036,6 +1037,15 @@ export function registerAppCommands() {
   });
 
   commandRegistry.register({
+    id: "insert.molecule",
+    label: () => m.cmd.molecule,
+    description: () => m.cmd.moleculeDescription,
+    icon: "drawBonds",
+    isEnabled: () => !!activeEditorState.editor,
+    execute: () => activeEditorState.editor?.chain().focus().insertMolecule().run(),
+  });
+
+  commandRegistry.register({
     id: "insert.circuit",
     label: () => m.cmd.circuit,
     icon: "circuit",
@@ -1211,7 +1221,12 @@ export function registerAppCommands() {
 
   // Herramientas de Química (ADR-0113): elegir una la pone y prende el
   // modo Molécula; la puesta se ve presionada mientras el modo dura.
-  for (const tool of [...BOND_TOOLS, ...RING_TOOLS, ...ATOM_TOOLS] as MoleculeTool[]) {
+  for (const tool of [
+    ...BOND_TOOLS,
+    ...RING_TOOLS,
+    ...ELECTRON_TOOLS,
+    ...ATOM_TOOLS,
+  ] as MoleculeTool[]) {
     const element = tool.startsWith("atom") ? tool.slice(4) : null;
     commandRegistry.register({
       id: `chem.tool.${tool}`,
@@ -1222,11 +1237,17 @@ export function registerAppCommands() {
       description: () =>
         element
           ? m.chem.toolDescriptions.atom
-          : tool === "wedge" || tool === "hash"
-            ? m.chem.toolDescriptions.wedge
-            : tool.startsWith("bond")
-              ? m.chem.toolDescriptions.bond
-              : m.chem.toolDescriptions.ring,
+          : tool === "chain"
+            ? m.chem.toolDescriptions.chain
+            : tool === "chargePlus" || tool === "chargeMinus"
+              ? m.chem.toolDescriptions.charge
+              : tool === "pair" || tool === "arrow"
+                ? m.chem.toolDescriptions[tool]
+                : tool === "wedge" || tool === "hash"
+                  ? m.chem.toolDescriptions.wedge
+                  : tool.startsWith("bond")
+                    ? m.chem.toolDescriptions.bond
+                    : m.chem.toolDescriptions.ring,
       icon: "drawBonds",
       isAvailable: () => !!diagramContext.active,
       isEnabled: () => !!diagramContext.active,

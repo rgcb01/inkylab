@@ -171,6 +171,7 @@ export function atomLabel(shapes: readonly BondLike[], p: Pt): BondLike | null {
         s.kind === "rect" &&
         s.figure === "text" &&
         !!s.text?.trim() &&
+        !(s as { mark?: string }).mark &&
         p.x >= s.x! - 0.5 &&
         p.x <= s.x! + s.width! + 0.5 &&
         Math.abs(p.y - (s.y! + s.height! / 2)) <= LETTER_HALF,
@@ -426,4 +427,167 @@ export function bondStrokes(bond: BondLike, shapes: readonly BondLike[]): Segmen
     return [seg(0, trimA, trimB), seg(all[0] * g, Math.max(cut, trimA), Math.max(cut, trimB))];
   }
   return [seg(g / 2, trimA, trimB), seg(-g / 2, trimA, trimB)];
+}
+
+/**
+ * Cadena de un arrastre (ADR-0114): los átomos de una cadena en zigzag que
+ * sale de `from` hacia `to`. La dirección va de a 30°; cada enlace se
+ * desvía ±30° de ella, así que avanza L·cos 30° por enlace, y tiene tantos
+ * enlaces como quepan hasta el puntero (al menos uno). El primer zig va
+ * del lado contrario a los enlaces que ya tiene el átomo.
+ */
+export function chainAtoms(shapes: readonly BondLike[], from: Pt, to: Pt): Pt[] {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dir = snapAngle(dx, dy);
+  const step = BOND_LENGTH * Math.cos(rad(30));
+  const along = dx * Math.cos(rad(dir)) + dy * Math.sin(rad(dir));
+  const n = Math.max(1, Math.round(along / step));
+  const near0 = neighbors(shapes, from);
+  let sign = -1;
+  if (near0.length) {
+    // Del lado contrario al vecino (visto desde la dirección de la cadena).
+    const nrm = { x: -Math.sin(rad(dir)), y: Math.cos(rad(dir)) };
+    const side = near0.reduce((s, q) => s + (q.x - from.x) * nrm.x + (q.y - from.y) * nrm.y, 0);
+    sign = side > 0 ? -1 : 1;
+  }
+  const pts: Pt[] = [from];
+  for (let k = 0; k < n; k++) {
+    const last = pts[pts.length - 1];
+    const a = dir + (k % 2 === 0 ? sign : -sign) * 30;
+    pts.push(bondEnd(last, a));
+  }
+  return pts;
+}
+
+/** Marca de un átomo (ADR-0114): su carga o un par de electrones. */
+export type AtomMark = "charge" | "pair";
+
+/** Lo que este módulo lee de una marca: un texto suelto con `mark`. */
+const isMark = (s: BondLike & { mark?: AtomMark }): boolean =>
+  s.kind === "rect" && (s.mark === "charge" || s.mark === "pair");
+
+/** Distancia del centro de una marca a su átomo. */
+const MARK_GAP = 11;
+
+const center = (s: BondLike): Pt => ({ x: s.x! + s.width! / 2, y: s.y! + s.height! / 2 });
+
+/** Las marcas del átomo `p`: las que están a su alrededor. */
+export function marksOf<T extends BondLike & { mark?: AtomMark }>(
+  shapes: readonly T[],
+  p: Pt,
+): T[] {
+  return shapes.filter((s) => {
+    if (!isMark(s)) return false;
+    const c = center(s);
+    return Math.hypot(c.x - p.x, c.y - p.y) <= MARK_GAP + 4;
+  });
+}
+
+/**
+ * Dónde va una marca nueva del átomo `p`: la carga, arriba a la derecha
+ * (como en los libros); un par, en el hueco más grande entre sus enlaces,
+ * su símbolo y las marcas que ya tiene, de a 90° (arriba, abajo, a un
+ * lado). Devuelve el centro de la marca y si el par va vertical (a un lado).
+ */
+export function markSpot(
+  shapes: readonly (BondLike & { mark?: AtomMark })[],
+  p: Pt,
+  mark: AtomMark,
+): { at: Pt; vertical: boolean } {
+  const label = atomLabel(shapes, p);
+  // Lejos de la letra: la caja del símbolo a la derecha del átomo.
+  const right = label ? Math.max(MARK_GAP, label.x! + label.width! - p.x + 3) : MARK_GAP;
+  const taken = [
+    ...neighbors(shapes, p).map((q) => deg(Math.atan2(q.y - p.y, q.x - p.x))),
+    ...marksOf(shapes, p).map((s) => {
+      const c = center(s);
+      return deg(Math.atan2(c.y - p.y, c.x - p.x));
+    }),
+  ];
+  const score = (a: number) =>
+    taken.length ? Math.min(...taken.map((t) => Math.abs(((a - t + 540) % 360) - 180))) : 180;
+  const pick = (options: number[]) =>
+    options.reduce((b, a) => (score(a) > score(b) + 1e-9 ? a : b));
+  if (mark === "charge") {
+    // En una esquina: arriba a la derecha si está libre (como en los
+    // libros); si no, la esquina más lejos de sus enlaces.
+    const corner = score(315) >= 60 ? 315 : pick([315, 225, 45, 135]);
+    const dx = corner === 315 || corner === 45 ? Math.min(right, 24) * 0.8 : -MARK_GAP * 0.8;
+    const dy = corner === 315 || corner === 225 ? -MARK_GAP * 0.8 : MARK_GAP * 0.8;
+    return { at: { x: round3(p.x + dx), y: round3(p.y + dy) }, vertical: false };
+  }
+  // Arriba, abajo, izquierda, derecha: el que más lejos queda de lo tomado.
+  const best = pick([270, 90, 180, 0]);
+  const dist = best === 0 ? right : MARK_GAP;
+  return {
+    at: {
+      x: round3(p.x + dist * Math.cos(rad(best))),
+      y: round3(p.y + dist * Math.sin(rad(best))),
+    },
+    vertical: best === 0 || best === 180,
+  };
+}
+
+/** Un extremo de una flecha de mecanismo (ADR-0114): la mitad de un
+    enlace, un átomo (un extremo de un enlace) o una marca (un par). */
+export type MechEnd = { bond: string; end?: 1 | 2 } | { mark: string };
+
+/** El punto de un extremo de flecha, o null si su forma ya no está. */
+export function mechPoint(shapes: readonly BondLike[], end: MechEnd): Pt | null {
+  if ("mark" in end) {
+    const s = shapes.find((x) => x.id === end.mark && x.kind === "rect");
+    return s ? center(s) : null;
+  }
+  const b = shapes.find((x) => x.id === end.bond);
+  if (!b || !isBond(b)) return null;
+  if (end.end === 1) return { x: b.x1, y: b.y1 };
+  if (end.end === 2) return { x: b.x2, y: b.y2 };
+  return { x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 };
+}
+
+/** Recorte de la punta de una flecha en un átomo, para no tocar su letra. */
+const MECH_HEAD_GAP = 7;
+
+/**
+ * Los puntos de una flecha de mecanismo entre sus dos extremos: la cola en
+ * el enlace o el par, la punta un poco antes del átomo (o en la mitad del
+ * enlace que forma). Curva hacia el lado de afuera de la molécula.
+ */
+export function mechGeometry(
+  shapes: readonly BondLike[],
+  from: MechEnd,
+  to: MechEnd,
+  bend?: number,
+): { x1: number; y1: number; x2: number; y2: number; bend: number } | null {
+  const a = mechPoint(shapes, from);
+  const b0 = mechPoint(shapes, to);
+  if (!a || !b0) return null;
+  const L = Math.hypot(b0.x - a.x, b0.y - a.y);
+  if (L < 1e-6) return null;
+  const gap = "bond" in to && to.end ? Math.min(MECH_HEAD_GAP, L / 3) : 0;
+  const b = { x: b0.x - ((b0.x - a.x) / L) * gap, y: b0.y - ((b0.y - a.y) / L) * gap };
+  let out = bend;
+  if (out === undefined) {
+    // Hacia afuera: del lado más lejano al centro de los átomos.
+    const all = atoms(shapes);
+    const c = all.length
+      ? {
+          x: all.reduce((s, q) => s + q.x, 0) / all.length,
+          y: all.reduce((s, q) => s + q.y, 0) / all.length,
+        }
+      : a;
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    // La normal de `curveNormal` (diagramCurves.ts): hacia ahí es `bend` > 0.
+    const nrm = { x: (b.y - a.y) / L, y: -(b.x - a.x) / L };
+    const side = (m.x - c.x) * nrm.x + (m.y - c.y) * nrm.y;
+    out = (side >= 0 ? 1 : -1) * Math.max(10, 0.4 * L);
+  }
+  return {
+    x1: round3(a.x),
+    y1: round3(a.y),
+    x2: round3(b.x),
+    y2: round3(b.y),
+    bend: round3(out),
+  };
 }
