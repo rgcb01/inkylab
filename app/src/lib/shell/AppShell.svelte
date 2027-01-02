@@ -108,6 +108,7 @@
     equation: () => inEquation,
     circuit: () => inCircuit,
     diagram: () => inDiagram,
+    chemistry: () => inDiagram,
     freeBody: () => inFreeBody,
   };
   // Solo el número: cambia rara vez, aunque `active` se lea en cada tecla.

@@ -78,16 +78,26 @@ import { idAttribute, newId, uniqueIdPlugin } from "./uniqueIds";
 import { closeHistory } from "@tiptap/pm/history";
 import {
   atomAt,
+  atomLabel,
+  bondAt,
   bondBetween,
   bondEnd,
   bondStrokes,
   isBond,
+  labelBoxFor,
   nextBondAngle,
   nextOrder,
+  ringAtoms,
+  ringBonds,
   snapAngle,
+  stereoShape,
+  withoutAtom,
   type BondOrder,
+  type RingKind,
   type Pt,
+  type Stereo,
 } from "./moleculeBonds";
+import { ELEMENT_KEYS, moleculeTool } from "./moleculeTool.svelte";
 import { activeEditorState } from "./activeEditorState.svelte";
 import {
   linePreset,
@@ -360,6 +370,9 @@ export type LineShape = {
   /** Enlace de una molécula dibujada enlace por enlace (ADR-0112):
       sencillo, doble o triple. Sus extremos son los átomos. */
   bond?: BondOrder;
+  /** Cuña (hacia el lector) o cuña punteada (hacia atrás), angosta en
+      el extremo 1 (ADR-0113). */
+  stereo?: Stereo;
 } & TextStyle &
   Grouping;
 
@@ -1486,11 +1499,23 @@ function createDiagramNodeView() {
             line.setAttribute("y2", String(shape.y2));
             return line;
           };
-          const el = stroke();
-          const lineClass = `diagram-shape diagram-line${shape.dashed ? " diagram-dashed" : ""}${paintClasses(shape)}${extraClass}`;
+          // Cuña de estereoquímica (ADR-0113): un triángulo lleno o rayas.
+          const stereo = !curved && isBond(shape) ? stereoShape(shape, preview) : null;
+          let el: SVGElement;
+          if (stereo && "polygon" in stereo) {
+            el = document.createElementNS(svgNS, "polygon");
+            el.setAttribute("points", stereo.polygon.map((q) => `${q.x},${q.y}`).join(" "));
+          } else if (stereo) {
+            el = document.createElementNS(svgNS, "path");
+            el.setAttribute(
+              "d",
+              stereo.hashes.map((h) => `M${h.x1},${h.y1}L${h.x2},${h.y2}`).join(""),
+            );
+          } else el = stroke();
+          const lineClass = `diagram-shape diagram-line${shape.dashed ? " diagram-dashed" : ""}${stereo && "polygon" in stereo ? " diagram-bond-wedge" : ""}${paintClasses(shape)}${extraClass}`;
           // Enlace de molécula (ADR-0112): sus rayas (doble, triple,
           // recortado junto al símbolo de un átomo); la primera es la línea.
-          const strokes = !curved && isBond(shape) ? bondStrokes(shape, preview) : [];
+          const strokes = !stereo && !curved && isBond(shape) ? bondStrokes(shape, preview) : [];
           const bondLine = (seg: (typeof strokes)[number], target: Element) => {
             target.setAttribute("x1", String(seg.x1));
             target.setAttribute("y1", String(seg.y1));
@@ -3306,6 +3331,13 @@ function createDiagramNodeView() {
         setBondMode(false);
         return true;
       }
+      if (bondMode && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        // Una tecla suelta en el modo es del dibujo, aunque no haya nada
+        // abajo: nunca escribe en la hoja ni reemplaza el diagrama.
+        moleculeKey(event);
+        if (event.key.length === 1 || event.key === "Delete" || event.key === "Backspace")
+          return true;
+      }
       const ids = selectedIds();
       if (event.ctrlKey || event.metaKey) {
         // Ctrl+Mayús+C / Ctrl+Mayús+V: copiar y pegar el estilo, como el
@@ -3453,11 +3485,15 @@ function createDiagramNodeView() {
       textEditor = null;
       ta.remove();
       const shape = shapes.find((s) => s.id === id);
-      const atomLabel = newAtomLabel === id;
+      const atomLabelOf = newAtomLabel?.id === id ? newAtomLabel.atom : null;
       newAtomLabel = null;
-      if (atomLabel && shape && !(save ? ta.value : "").trim()) {
+      if (atomLabelOf && shape && !(save ? ta.value : "").trim()) {
         // El símbolo de un átomo que quedó vacío no se queda (ADR-0112).
         commit(shapes.filter((s) => s.id !== id));
+      } else if (atomLabelOf && shape && save) {
+        // Con la primera letra sobre el átomo (ADR-0113).
+        const box = labelBoxFor(atomLabelOf, measureLabel(ta.value));
+        commit(shapes.map((s) => (s.id === id ? { ...shape, ...box, text: ta.value } : s)));
       } else if (save && shape && (shape.text ?? "") !== ta.value) {
         commit(shapes.map((s) => (s.id === id ? { ...shape, text: ta.value } : s)));
       }
@@ -3671,24 +3707,46 @@ function createDiagramNodeView() {
       renderShapes();
     }
 
-    // Molécula (ADR-0112): dibujar enlace por enlace, como ChemDraw. Un
-    // clic en el lienzo o en un átomo agrega un enlace (a 120° de los que
-    // ya tiene); un arrastre lo apunta, de a 30°; un clic en un enlace lo
-    // hace doble, triple y otra vez sencillo; doble clic en un átomo
-    // escribe su símbolo (O, N, OH). El final cae en un átomo cercano:
-    // así se cierran los anillos.
+    // Molécula (ADR-0112, ADR-0113): dibujar como en ChemDraw, con la
+    // herramienta de la pestaña Química (`moleculeTool`):
+    // - enlace (sencillo, doble, triple, cuña, cuña punteada): un clic en
+    //   el lienzo o en un átomo agrega uno (a 120° de los que ya tiene); un
+    //   arrastre lo apunta de a 30°; el final cae en un átomo cercano (así
+    //   se cierran los anillos); un clic en un enlace le pone el orden o la
+    //   cuña de la herramienta (con la de sencillo, lo pasa a doble, triple
+    //   y sencillo; con la misma cuña, la voltea);
+    // - anillo: en el lienzo, suelto; en un átomo, con ese vértice; en un
+    //   enlace, fusionado;
+    // - átomo (C, O, N…): un clic en un átomo le pone el símbolo.
+    // Con el puntero encima, se ve de antemano lo que hará el clic, y las
+    // teclas actúan sobre el átomo o el enlace de abajo. Doble clic en un
+    // átomo: escribir su símbolo.
     let bondGesture:
-      | { start: Pt; fromAtom: boolean; clientX: number; clientY: number; bondId: string | null }
+      | {
+          start: Pt;
+          fromAtom: boolean;
+          clientX: number;
+          clientY: number;
+          bondId: string | null;
+        }
       | undefined;
     /** El enlace que agregó el último clic en un átomo: si ese clic era el
         primero de un doble clic, el doble clic lo cambia por el símbolo. */
     let lastClickBond: { id: string; atom: Pt; before: DiagramShape[] } | null = null;
     /** El texto de un símbolo de átomo recién puesto: vacío, se quita. */
-    let newAtomLabel: string | null = null;
+    let newAtomLabel: { id: string; atom: Pt } | null = null;
+    /** Lo que está bajo el puntero en el modo: un átomo o un enlace. */
+    type Hover = { atom: Pt } | { bond: LineShape } | null;
+    let hover: Hover = null;
+    let hoverPoint: Pt | null = null;
+    let hoverKey = "";
 
     function setBondMode(active: boolean) {
       bondMode = active;
       lastClickBond = null;
+      hover = null;
+      hoverPoint = null;
+      hoverKey = "";
       if (active) {
         if (editingTextId) finishTextEdit(true);
         if (connectMode) setConnectMode(false);
@@ -3701,6 +3759,230 @@ function createDiagramNodeView() {
     function toggleBondMode() {
       setBondMode(!bondMode);
       render();
+    }
+
+    /** Prende el modo (una herramienta de la pestaña Química lo pide). */
+    function startMolecule() {
+      if (!bondMode) setBondMode(true);
+      render();
+    }
+
+    const tool = () => moleculeTool.tool;
+    const bondTool = () => {
+      const t = tool();
+      return t === "bond1" || t === "bond2" || t === "bond3" || t === "wedge" || t === "hash";
+    };
+    const ringTool = (): RingKind | null => {
+      const t = tool();
+      if (t === "benzene") return "benzene";
+      return t.startsWith("ring") ? (Number(t.slice(4)) as RingKind) : null;
+    };
+    const atomTool = () => (tool().startsWith("atom") ? tool().slice(4) : null);
+    const toolOrder = (): BondOrder => (tool() === "bond2" ? 2 : tool() === "bond3" ? 3 : 1);
+    const toolStereo = (): Stereo | undefined =>
+      tool() === "wedge" ? "wedge" : tool() === "hash" ? "hash" : undefined;
+
+    function hoverAt(p: Pt): Hover {
+      const atom = atomAt(shapes, p);
+      if (atom) return { atom };
+      const bond = bondAt(shapes, p);
+      return bond ? { bond: bond as LineShape } : null;
+    }
+
+    function bondShape(a: Pt, b: Pt, id: string, order: BondOrder = 1, stereo?: Stereo): LineShape {
+      return {
+        id,
+        kind: "line",
+        x1: a.x,
+        y1: a.y,
+        x2: b.x,
+        y2: b.y,
+        bond: order,
+        ...(stereo ? { stereo } : {}),
+      };
+    }
+
+    /** Los enlaces de un anillo de la herramienta en `p` (o su átomo o
+        enlace), con ids `prefix`-k. */
+    function ringShapes(kind: RingKind, p: Pt, h: Hover, prefix: string): LineShape[] {
+      const at = h && "atom" in h ? { atom: h.atom } : h ? { bond: h.bond } : { point: p };
+      const ring = ringAtoms(shapes, kind, at);
+      return ringBonds(shapes, ring, kind === "benzene").map((b, k) =>
+        bondShape(b.a, b.b, prefix === "__ghost" ? `__ghost-${k}` : newId(), b.bond),
+      );
+    }
+
+    /** Lo que agregaría un clic ahora: la vista previa del modo. */
+    function clickGhost(p: Pt, h: Hover): DiagramShape[] {
+      const ring = ringTool();
+      if (ring) return ringShapes(ring, p, h, "__ghost");
+      if (!bondTool() || (h && "bond" in h)) return [];
+      const start = h && "atom" in h ? h.atom : { x: Math.round(p.x), y: Math.round(p.y) };
+      let end = bondEnd(start, nextBondAngle(shapes, start));
+      const other = atomAt(shapes, end);
+      if (other) end = other;
+      return [bondShape(start, end, "__ghost-bond", toolOrder(), toolStereo())];
+    }
+
+    /** Dibuja el lienzo con la vista previa y el átomo o enlace bajo el
+        puntero resaltado. */
+    function renderMolecule(extra: DiagramShape[]) {
+      renderShapes([...shapes, ...extra]);
+      if (!hover) return;
+      if ("atom" in hover) {
+        const c = document.createElementNS(svgNS, "circle");
+        c.setAttribute("cx", String(hover.atom.x));
+        c.setAttribute("cy", String(hover.atom.y));
+        c.setAttribute("r", "6");
+        c.setAttribute("class", "diagram-bond-hover");
+        svg.appendChild(c);
+      } else {
+        const l = document.createElementNS(svgNS, "line");
+        l.setAttribute("x1", String(hover.bond.x1));
+        l.setAttribute("y1", String(hover.bond.y1));
+        l.setAttribute("x2", String(hover.bond.x2));
+        l.setAttribute("y2", String(hover.bond.y2));
+        l.setAttribute("class", "diagram-bond-hover");
+        svg.appendChild(l);
+      }
+    }
+
+    svg.addEventListener("mousemove", (event) => {
+      if (!bondMode || bondGesture || editingTextId || event.buttons) return;
+      const p = clientToSvg(svg, event.clientX, event.clientY);
+      hover = hoverAt(p);
+      hoverPoint = p;
+      const target = !hover
+        ? `p${Math.round(p.x / 2)},${Math.round(p.y / 2)}`
+        : "atom" in hover
+          ? `a${hover.atom.x},${hover.atom.y}`
+          : `b${hover.bond.id}`;
+      const key = `${tool()}|${target}`;
+      if (key === hoverKey) return;
+      hoverKey = key;
+      renderMolecule(clickGhost(p, hover));
+    });
+    svg.addEventListener("mouseleave", () => {
+      if (!bondMode || bondGesture) return;
+      hover = null;
+      hoverPoint = null;
+      hoverKey = "";
+      renderShapes();
+    });
+
+    /** Vuelve a dibujar la vista previa tras un cambio (el puntero sigue
+        ahí). */
+    function refreshHover() {
+      hoverKey = "";
+      if (!bondMode || !hoverPoint) return render();
+      hover = hoverAt(hoverPoint);
+      render();
+      renderMolecule(clickGhost(hoverPoint, hover));
+    }
+
+    /** Ancho del texto de un símbolo y de su primera letra, en unidades
+        del lienzo, medidos con la letra del diagrama. */
+    function measureLabel(text: string): { text: number; first: number } {
+      const fallback = { text: 9 * Math.max(1, text.length), first: 9 };
+      const ctm = svg.getScreenCTM();
+      if (!ctm || !text) return fallback;
+      const fo = document.createElementNS(svgNS, "foreignObject");
+      fo.setAttribute("width", "400");
+      fo.setAttribute("height", "40");
+      fo.setAttribute("class", "diagram-text-box");
+      const div = document.createElement("div");
+      div.className = "diagram-text";
+      applyTextStyle(div, {}, 13, false);
+      fillLabel(div, text);
+      fo.appendChild(div);
+      svg.appendChild(fo);
+      const span = div.querySelector("span");
+      const scale = Math.hypot(ctm.a, ctm.b) || 1;
+      const whole = span?.getBoundingClientRect().width ?? 0;
+      let first = 0;
+      const node = span?.firstChild;
+      if (node && node.nodeType === 3 && (node.textContent ?? "").length) {
+        const range = document.createRange();
+        range.setStart(node, 0);
+        range.setEnd(node, 1);
+        first = range.getBoundingClientRect().width;
+      }
+      fo.remove();
+      if (!whole) return fallback;
+      return { text: whole / scale, first: (first || whole) / scale };
+    }
+
+    /** Pone (o quita, con C) el símbolo de un átomo, en un paso. */
+    function setAtomLabel(atom: Pt, text: string) {
+      const old = atomLabel(shapes, atom);
+      const base = old ? shapes.filter((s) => s.id !== old.id) : shapes;
+      if (text === "C" && atomAt(shapes, atom)) {
+        commit(base, {}, true);
+      } else {
+        const label: RectShape = {
+          id: newId(),
+          kind: "rect",
+          figure: "text",
+          ...labelBoxFor(atom, measureLabel(text)),
+          text,
+        };
+        commit([...base, label], {}, true);
+      }
+      refreshHover();
+    }
+
+    /** Teclas del modo con el puntero sobre un átomo o un enlace, como en
+        ChemDraw: la inicial del elemento (l: Cl, b: Br) le pone el símbolo
+        al átomo; 1, 2, 3 cambian el orden del enlace y w, h lo hacen cuña;
+        Suprimir borra lo que esté abajo. */
+    function moleculeKey(event: KeyboardEvent): boolean {
+      if (!hover) return false;
+      const key = event.key.toLowerCase();
+      if ("atom" in hover) {
+        const atom = hover.atom;
+        if (event.key === "Delete" || event.key === "Backspace") {
+          commit(withoutAtom(shapes, atom), {}, true);
+          refreshHover();
+          return true;
+        }
+        const element = ELEMENT_KEYS[key];
+        if (!element) return false;
+        setAtomLabel(atom, element);
+        return true;
+      }
+      const id = hover.bond.id;
+      if (event.key === "Delete" || event.key === "Backspace") {
+        commit(
+          shapes.filter((s) => s.id !== id),
+          {},
+          true,
+        );
+        refreshHover();
+        return true;
+      }
+      const change: Partial<LineShape> | null =
+        key === "1" || key === "2" || key === "3"
+          ? { bond: Number(key) as BondOrder, stereo: undefined }
+          : key === "w"
+            ? { bond: 1, stereo: "wedge" }
+            : key === "h"
+              ? { bond: 1, stereo: "hash" }
+              : null;
+      if (!change) return false;
+      commit(
+        shapes.map((s) => (s.id === id && s.kind === "line" ? cleanBond({ ...s, ...change }) : s)),
+        {},
+        true,
+      );
+      refreshHover();
+      return true;
+    }
+
+    /** Sin `stereo: undefined` en el archivo. */
+    function cleanBond(s: LineShape): LineShape {
+      if (s.stereo) return s;
+      const { stereo: _stereo, ...rest } = s;
+      return rest;
     }
 
     /** El enlace que dejaría el gesto con el puntero en (clientX, clientY). */
@@ -3716,10 +3998,6 @@ function createDiagramNodeView() {
       const other = atomAt(shapes, end);
       if (other && Math.hypot(other.x - g.start.x, other.y - g.start.y) > 1) end = other;
       return { a: g.start, b: end };
-    }
-
-    function bondShape(a: Pt, b: Pt, id: string): LineShape {
-      return { id, kind: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, bond: 1 };
     }
 
     function startBondGesture(event: MouseEvent) {
@@ -3738,17 +4016,30 @@ function createDiagramNodeView() {
         labelAtom(atom, base);
         return;
       }
-      const hitId = (event.target as Element)
-        .closest("[data-shape-id]")
-        ?.getAttribute("data-shape-id");
-      const hit = shapes.find((s) => s.id === hitId);
+      lastClickBond = null;
+      const h = hoverAt(p);
+      // Anillo: de un clic.
+      const ring = ringTool();
+      if (ring) {
+        const added = ringShapes(ring, p, h, "");
+        if (added.length) commit([...shapes, ...added], {}, true);
+        refreshHover();
+        return;
+      }
+      // Átomo: su símbolo.
+      const element = atomTool();
+      if (element) {
+        if (h && "atom" in h) setAtomLabel(h.atom, element);
+        else if (!h) setAtomLabel({ x: Math.round(p.x), y: Math.round(p.y) }, element);
+        return;
+      }
       bondGesture = {
         start: atom ?? { x: Math.round(p.x), y: Math.round(p.y) },
         fromAtom: !!atom,
         clientX: event.clientX,
         clientY: event.clientY,
-        // Un clic en el medio de un enlace (no en un átomo) cambia su orden.
-        bondId: !atom && hit && isBond(hit) ? hit.id : null,
+        // Un clic en el medio de un enlace (no en un átomo) lo cambia.
+        bondId: !atom && h && "bond" in h ? h.bond.id : null,
       };
       window.addEventListener("mousemove", onBondMove);
       window.addEventListener("mouseup", onBondUp);
@@ -3759,7 +4050,24 @@ function createDiagramNodeView() {
       if (!g) return;
       if (g.bondId && Math.hypot(event.clientX - g.clientX, event.clientY - g.clientY) < 6) return;
       const next = gestureBond(event.clientX, event.clientY);
-      if (next) renderShapes([...shapes, bondShape(next.a, next.b, "__bond-preview")]);
+      hover = null;
+      if (next)
+        renderShapes([
+          ...shapes,
+          bondShape(next.a, next.b, "__ghost-drag", toolOrder(), toolStereo()),
+        ]);
+    }
+
+    /** Lo que le hace al enlace `s` un clic con la herramienta de enlace. */
+    function clickedBond(s: LineShape): LineShape {
+      const t = tool();
+      if (t === "bond1")
+        return cleanBond({ ...s, bond: nextOrder(s.bond ?? 1), stereo: undefined });
+      if (t === "bond2" || t === "bond3")
+        return cleanBond({ ...s, bond: toolOrder(), stereo: undefined });
+      // La misma cuña otra vez: se voltea (lo angosto al otro átomo).
+      if (s.stereo === toolStereo()) return { ...s, x1: s.x2, y1: s.y2, x2: s.x1, y2: s.y1 };
+      return { ...s, bond: 1, stereo: toolStereo() };
     }
 
     function onBondUp(event: MouseEvent) {
@@ -3770,38 +4078,34 @@ function createDiagramNodeView() {
       const moved = Math.hypot(event.clientX - g.clientX, event.clientY - g.clientY) >= 6;
       if (g.bondId && !moved) {
         bondGesture = undefined;
-        lastClickBond = null;
         commit(
-          shapes.map((s) =>
-            s.id === g.bondId && s.kind === "line" && isBond(s)
-              ? { ...s, bond: nextOrder(s.bond!) }
-              : s,
-          ),
+          shapes.map((s) => (s.id === g.bondId && s.kind === "line" ? clickedBond(s) : s)),
           {},
           true,
         );
-        render();
+        refreshHover();
         return;
       }
       const next = gestureBond(event.clientX, event.clientY);
       bondGesture = undefined;
       if (!next || bondBetween(shapes, next.a, next.b)) {
-        render();
+        refreshHover();
         return;
       }
       const before = shapes;
       const id = newId();
-      commit([...shapes, bondShape(next.a, next.b, id)], {}, true);
+      commit([...shapes, bondShape(next.a, next.b, id, toolOrder(), toolStereo())], {}, true);
       lastClickBond = !moved && g.fromAtom ? { id, atom: g.start, before } : null;
-      render();
+      refreshHover();
     }
 
-    /** Pone el símbolo de un átomo: un texto suelto centrado en él, para
-        escribirlo ya. */
+    /** Pone el símbolo de un átomo para escribirlo ya: un texto suelto
+        sobre él; al terminar, su primera letra queda sobre el átomo. */
     function labelAtom(atom: Pt, base: DiagramShape[]) {
       const id = newId();
       const width = 32;
       const height = 22;
+      const old = atomLabel(base, atom);
       const label: RectShape = {
         id,
         kind: "rect",
@@ -3812,8 +4116,8 @@ function createDiagramNodeView() {
         height,
         text: "",
       };
-      commit([...base, label]);
-      newAtomLabel = id;
+      commit([...base.filter((s) => s !== old), label]);
+      newAtomLabel = { id, atom };
       render();
       startTextEdit(id);
     }
@@ -4383,6 +4687,7 @@ function createDiagramNodeView() {
         return bondMode;
       },
       toggleBondMode,
+      startMolecule,
       get canDelete() {
         return selectedIds().length > 0;
       },

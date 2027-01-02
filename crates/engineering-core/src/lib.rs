@@ -9,7 +9,7 @@
 /// Incrementar este valor exige una ruta de migración documentada en
 /// `docs/FILE_FORMAT.md` y una prueba que abra un archivo de la versión
 /// anterior.
-pub const FILE_SCHEMA_VERSION: u32 = 50;
+pub const FILE_SCHEMA_VERSION: u32 = 51;
 
 pub mod circuit;
 pub mod contract;
@@ -160,7 +160,10 @@ mod tests {
         // 49 → 50 (ADR-0112): orden de un enlace de molécula (`"bond"`:
         // 1, 2 o 3 en una línea de `data-shapes`); una versión anterior
         // lo conserva pero lo dibuja como una línea sencilla.
-        assert_eq!(FILE_SCHEMA_VERSION, 50);
+        // 50 → 51 (ADR-0113): cuña de estereoquímica de un enlace
+        // (`"stereo"`: "wedge" o "hash"); una versión anterior la dibuja
+        // como un enlace sencillo.
+        assert_eq!(FILE_SCHEMA_VERSION, 51);
     }
 
     #[test]

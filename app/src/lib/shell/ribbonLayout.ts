@@ -1,3 +1,4 @@
+import { ATOM_TOOLS, BOND_TOOLS, RING_TOOLS } from "./moleculeTool.svelte";
 import { LINE_NUMBERING, WATERMARK_PRESETS } from "./watermark";
 import { LIST_STYLES } from "./listStyle";
 import { CELL_FILLS, TABLE_STYLES } from "./tableStyle";
@@ -48,6 +49,8 @@ type ItemSpec =
       /** Solo "panel" (ADR-0034): texto sin fichas y botones al pie. */
       emptyText?: string;
       actions?: string[];
+      /** Herramientas (ADR-0113): la ficha puesta se ve presionada. */
+      pressed?: boolean;
       items: { command: string; preview: string; section?: string }[];
     };
 
@@ -101,6 +104,19 @@ const symbolMenus = (): ItemSpec[] => [
     commands: OPERATORS.map((s) => `math.symbol.${s.id}`),
   },
 ];
+
+/** Una galería de herramientas de Química (ADR-0113). */
+function chemGallery(id: "bonds" | "rings" | "atoms", tools: readonly string[]): ItemSpec {
+  return {
+    gallery: `chem.gallery.${id}`,
+    label: m.chem[id],
+    icon: "drawBonds",
+    layout: "tile",
+    pressed: true,
+    description: m.chem.hint,
+    items: tools.map((tool) => ({ command: `chem.tool.${tool}`, preview: `chem:${tool}` })),
+  };
+}
 
 /** Galerías de notación compartidas por Matemáticas y la contextual. */
 const notationGroups = (): GroupSpec[] => [
@@ -1146,6 +1162,41 @@ export function ribbonTabs({ diagramLayers = 0 }: { diagramLayers?: number } = {
         },
       ],
     },
+    // Química (ADR-0113): las herramientas de dibujar moléculas, como la
+    // paleta de ChemDraw; está con el diagrama activo y elegir cualquiera
+    // prende el modo Molécula.
+    {
+      id: "chemistry",
+      label: m.chem.tab,
+      keytip: m.ribbon.keytips.chemistry,
+      contextLabel: m.ribbon.contexts.diagram,
+      groups: [
+        {
+          id: "chem-bonds",
+          label: m.chem.bonds,
+          priority: 10,
+          items: [chemGallery("bonds", BOND_TOOLS)],
+        },
+        {
+          id: "chem-rings",
+          label: m.chem.rings,
+          priority: 9,
+          items: [chemGallery("rings", RING_TOOLS)],
+        },
+        {
+          id: "chem-atoms",
+          label: m.chem.atoms,
+          priority: 8,
+          items: [chemGallery("atoms", ATOM_TOOLS)],
+        },
+        {
+          id: "chem-mode",
+          label: m.chem.mode,
+          priority: 10,
+          items: [{ command: "diagram.toggleBonds", size: "large" }],
+        },
+      ],
+    },
   ];
 }
 
@@ -1187,6 +1238,7 @@ export function buildRibbonGroups(
           layout: item.layout,
           description: item.description,
           emptyText: item.emptyText,
+          ...(item.pressed ? { pressed: true } : {}),
         },
         item.items.map((i) => ({
           command: need(i.command),

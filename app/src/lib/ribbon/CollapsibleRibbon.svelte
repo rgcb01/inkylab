@@ -461,7 +461,14 @@
           onkeydown={(e) => onKeydown(e, index)}
         >
           {#if tab.contextLabel}
-            <span class="ribbon-tab-context">{tab.contextLabel}</span>
+            <!-- Dos pestañas del mismo objeto (Diagrama y Química,
+                 ADR-0113) comparten el rótulo, como en Word: se ve en la
+                 primera; la otra lo conserva para el lector de pantalla. -->
+            <span
+              class="ribbon-tab-context"
+              class:repeat={tabs[index - 1]?.contextLabel === tab.contextLabel}
+              >{tab.contextLabel}</span
+            >
           {/if}
           {tab.label}
         </button>
@@ -627,6 +634,9 @@
     font-weight: var(--font-weight-regular);
     color: var(--text-secondary);
     white-space: nowrap;
+  }
+  .ribbon-tab-context.repeat {
+    visibility: hidden;
   }
   .ribbon-display-button {
     display: inline-flex;

@@ -1184,6 +1184,7 @@ export const en: Messages = {
       equation: "E",
       circuit: "C",
       diagram: "D",
+      chemistry: "Q",
       freeBody: "B",
     },
     tabs: {
@@ -1362,6 +1363,36 @@ export const en: Messages = {
     yLabel: "Y axis label",
     yLabelPlaceholder: "Y axis label",
     color: "Curve color",
+  },
+
+  chem: {
+    tab: "Chemistry",
+    bonds: "Bonds",
+    rings: "Rings",
+    atoms: "Atoms",
+    mode: "Mode",
+    hint: "Pick the tool and click the canvas: on an atom, on a bond or on blank space. With the pointer over an atom, its letter (C, O, N, l = Cl, b = Br) sets its symbol; over a bond, 1, 2, 3, w (wedge) or h (hashed wedge). Delete removes what is under it.",
+    tools: {
+      bond1: "Single bond",
+      bond2: "Double bond",
+      bond3: "Triple bond",
+      wedge: "Wedge",
+      hash: "Hashed wedge",
+      ring3: "Cyclopropane",
+      ring4: "Cyclobutane",
+      ring5: "Cyclopentane",
+      ring6: "Cyclohexane",
+      ring7: "Cycloheptane",
+      benzene: "Benzene",
+      atom: "Atom",
+    },
+    toolDescriptions: {
+      bond: "Click an atom or blank space: a bond at 120° from its bonds; drag: where you point, in 30° steps. Click a bond: gives it this type.",
+      wedge:
+        "Bond toward the reader, narrow at the first atom. Click the same wedge again: flips it.",
+      ring: "Click blank space: a loose ring; an atom: with that vertex; a bond: fused to it.",
+      atom: "Click an atom: gives it this symbol (C removes it).",
+    },
   },
 
   diagram: {

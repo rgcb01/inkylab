@@ -76,6 +76,9 @@ export type RibbonGalleryCommand = RibbonCommandBase & {
   actions?: RibbonButtonCommand[];
   /** Solo "panel": texto del panel sin fichas. */
   emptyText?: string;
+  /** Fichas que son una herramienta a elegir (Química, ADR-0113): cada
+      una dice con `aria-pressed` si es la puesta. */
+  pressed?: boolean;
 };
 
 export type RibbonCommand =

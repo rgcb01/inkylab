@@ -151,7 +151,10 @@ test("las rayas: doble de anillo por dentro y más corta; doble de cadena centra
   expect(Math.abs(d(alone[0]))).toBeCloseTo(0.09 * L, 6);
   // Triple: tres.
   expect(bondStrokes({ ...ring[1], bond: 3 }, [ring[1]])).toHaveLength(3);
-  // Un átomo con símbolo recorta el enlace 8 unidades.
+  // Un átomo con símbolo recorta el enlace en el borde de la letra
+  // (ADR-0113): la caja de 32 de ancho y la letra de ±7 de alto; el
+  // enlace sale a 210°, así que corta el borde de arriba a 7 / sin 30° =
+  // 14, y 2 más.
   const label: BondLike = {
     id: "o",
     kind: "rect",
@@ -163,7 +166,7 @@ test("las rayas: doble de anillo por dentro y más corta; doble de cadena centra
     text: "O",
   };
   const [cut] = bondStrokes(ring[0], [ring[0], label]);
-  expect(Math.hypot(cut.x2 - hex[1].x, cut.y2 - hex[1].y)).toBeCloseTo(8, 6);
+  expect(Math.hypot(cut.x2 - hex[1].x, cut.y2 - hex[1].y)).toBeCloseTo(16, 6);
 });
 
 test("clic a clic, una cadena en zigzag de enlaces iguales a 120°", async ({ page }) => {
@@ -253,7 +256,10 @@ test("doble clic en un átomo: su símbolo, y el enlace no lo tacha", async ({ p
   const line = blocks(page).locator(`line.diagram-line[data-shape-id="${b.id}"]`);
   const x2 = Number(await line.getAttribute("x2"));
   const y2 = Number(await line.getAttribute("y2"));
-  expect(Math.hypot(x2 - b.x2, y2 - b.y2)).toBeCloseTo(8, 1);
+  // Recortado en el borde de la O (ADR-0113), que queda sobre el átomo.
+  const cut = Math.hypot(x2 - b.x2, y2 - b.y2);
+  expect(cut).toBeGreaterThan(5);
+  expect(cut).toBeLessThan(12);
 });
 
 test("Escape termina el modo; Conectar también lo apaga", async ({ page }) => {

@@ -205,9 +205,27 @@ electrónica, control, fluidos y resistencia de materiales. Solo dibujo.
   proyecto, exportaciones). Revisión visual: benceno de Kekulé
   dibujado a mano, cadena con C=O y OH, triple enlace.
 
+- **ADR-0113, pestaña Química** («Tiene que ser dinámico y fácil y
+  rápido hacer química orgánica»): pestaña contextual junto a Diagrama
+  con herramientas de enlace (sencillo, doble, triple, cuña, cuña
+  punteada), anillos de un clic (sueltos, en un átomo o fusionados a un
+  enlace; benceno de Kekulé; naftaleno en dos clics) y átomos (C, H, N,
+  O, S, P, F, Cl, Br, I). Vista previa tenue de lo que hará el clic y
+  resaltado de lo que está bajo el puntero. Teclas sobre el átomo o el
+  enlace de abajo (inicial del elemento, l = Cl, b = Br; 1/2/3, w, h;
+  Suprimir). El símbolo queda con su primera letra sobre el átomo, y los
+  enlaces se recortan en la letra. Corregido: en el modo, una letra con
+  nada debajo reemplazaba el diagrama por texto. **Esquema 51**
+  (`"stereo"`). Pruebas: `diagram-chemistry.spec.ts` (6, con axe),
+  «esquema 51» en `project.spec.ts` y `diagram-molecule.spec.ts`
+  ajustada al recorte nuevo. Suites: 497/497 (diagramas, cinta,
+  proyecto, exportaciones); Rust 249. Revisión visual a 1600 px:
+  pestaña, naftaleno con cuña y cuña punteada, ciclopentano, ciclobutano
+  y la O con el enlace recortado.
+
 **Próxima tarea sugerida**:
-- enlaces en cuña desde el modo Molécula, y anillos que se pegan a un
-  enlace;
+- cadenas largas de un arrastre, cargas y pares solitarios, flechas de
+  mecanismo enganchadas a enlaces;
 - el estilo raya y punto en las líneas que dibuja el usuario.
 
 **Porción anterior (2027-01-01): las cinco de Word** («Haz las 5 de

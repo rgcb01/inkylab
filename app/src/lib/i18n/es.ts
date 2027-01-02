@@ -1195,6 +1195,7 @@ export const es = {
       equation: "E",
       circuit: "C",
       diagram: "G",
+      chemistry: "Q",
       freeBody: "B",
     },
     tabs: {
@@ -1373,6 +1374,36 @@ export const es = {
     yLabel: "Etiqueta del eje Y",
     yLabelPlaceholder: "Etiqueta del eje Y",
     color: "Color de la curva",
+  },
+
+  chem: {
+    tab: "Química",
+    bonds: "Enlaces",
+    rings: "Anillos",
+    atoms: "Átomos",
+    mode: "Modo",
+    hint: "Elige la herramienta y haz clic en el lienzo: en un átomo, en un enlace o en blanco. Con el puntero sobre un átomo, su letra (C, O, N, l = Cl, b = Br) le pone el símbolo; sobre un enlace, 1, 2, 3, w (cuña) o h (cuña punteada). Suprimir borra lo que está abajo.",
+    tools: {
+      bond1: "Enlace sencillo",
+      bond2: "Enlace doble",
+      bond3: "Enlace triple",
+      wedge: "Cuña",
+      hash: "Cuña punteada",
+      ring3: "Ciclopropano",
+      ring4: "Ciclobutano",
+      ring5: "Ciclopentano",
+      ring6: "Ciclohexano",
+      ring7: "Cicloheptano",
+      benzene: "Benceno",
+      atom: "Átomo",
+    },
+    toolDescriptions: {
+      bond: "Clic en un átomo o en blanco: un enlace a 120° de los que tiene; arrastre: hacia donde apuntes, de a 30°. Clic en un enlace: le pone este tipo.",
+      wedge:
+        "Enlace hacia el lector, angosto en el primer átomo. Clic otra vez en la misma cuña: la voltea.",
+      ring: "Clic en blanco: el anillo suelto; en un átomo: con ese vértice; en un enlace: fusionado a él.",
+      atom: "Clic en un átomo: le pone este símbolo (C lo quita).",
+    },
   },
 
   diagram: {

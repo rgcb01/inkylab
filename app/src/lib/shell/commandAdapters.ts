@@ -116,6 +116,7 @@ export function toRibbonGallery(
     layout: RibbonGalleryCommand["layout"];
     description?: string;
     emptyText?: string;
+    pressed?: boolean;
   },
   items: { command: Command; preview: string; section?: string }[],
   actions: Command[] = [],

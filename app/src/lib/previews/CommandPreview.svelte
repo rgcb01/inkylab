@@ -6,6 +6,7 @@
   import StylePreview from "./StylePreview.svelte";
   import FigureStylePreview from "./FigureStylePreview.svelte";
   import GlyphPreview from "./GlyphPreview.svelte";
+  import ChemPreview from "./ChemPreview.svelte";
 
   /**
    * Muestras visuales de comandos (sistema B, ver
@@ -30,4 +31,6 @@
   <FigureStylePreview {name} />
 {:else if family === "glyph"}
   <GlyphPreview {name} />
+{:else if family === "chem"}
+  <ChemPreview {name} />
 {/if}

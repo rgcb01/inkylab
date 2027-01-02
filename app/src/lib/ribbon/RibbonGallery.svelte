@@ -155,7 +155,7 @@
     type="button"
     class="gallery-item"
     aria-label={item.label}
-    aria-pressed={gallery.layout === "slip" ? !!item.checked : undefined}
+    aria-pressed={gallery.layout === "slip" || gallery.pressed ? !!item.checked : undefined}
     title={ribbonTooltip(item)}
     disabled={item.disabled}
     data-keytip={inPanel ? undefined : keytips?.get(item.id)}

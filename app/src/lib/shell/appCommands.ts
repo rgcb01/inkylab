@@ -1,3 +1,10 @@
+import {
+  ATOM_TOOLS,
+  BOND_TOOLS,
+  RING_TOOLS,
+  moleculeTool,
+  type MoleculeTool,
+} from "./moleculeTool.svelte";
 import { setNumberAttrs } from "./numbering";
 import { canBreakColumn } from "./columnBreak";
 import { canStepChapter, canStepSection, stepChapterTr, stepSectionTr } from "./sectionMove";
@@ -1201,6 +1208,36 @@ export function registerAppCommands() {
     checked: () => diagramContext.active?.bondMode ?? false,
     execute: () => diagramContext.active?.toggleBondMode(),
   });
+
+  // Herramientas de Química (ADR-0113): elegir una la pone y prende el
+  // modo Molécula; la puesta se ve presionada mientras el modo dura.
+  for (const tool of [...BOND_TOOLS, ...RING_TOOLS, ...ATOM_TOOLS] as MoleculeTool[]) {
+    const element = tool.startsWith("atom") ? tool.slice(4) : null;
+    commandRegistry.register({
+      id: `chem.tool.${tool}`,
+      label: () =>
+        element
+          ? `${m.chem.tools.atom} ${element}`
+          : m.chem.tools[tool as Exclude<MoleculeTool, `atom${string}`>],
+      description: () =>
+        element
+          ? m.chem.toolDescriptions.atom
+          : tool === "wedge" || tool === "hash"
+            ? m.chem.toolDescriptions.wedge
+            : tool.startsWith("bond")
+              ? m.chem.toolDescriptions.bond
+              : m.chem.toolDescriptions.ring,
+      icon: "drawBonds",
+      isAvailable: () => !!diagramContext.active,
+      isEnabled: () => !!diagramContext.active,
+      disabledReason: () => (diagramContext.active ? undefined : m.reason.notInDiagram),
+      checked: () => !!diagramContext.active?.bondMode && moleculeTool.tool === tool,
+      execute: () => {
+        moleculeTool.tool = tool;
+        diagramContext.active?.startMolecule();
+      },
+    });
+  }
 
   commandRegistry.register({
     id: "diagram.delete",

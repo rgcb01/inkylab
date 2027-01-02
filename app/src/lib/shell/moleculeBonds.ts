@@ -2,11 +2,12 @@
  * Dibujar moléculas enlace por enlace (ADR-0112), como ChemDraw: solo la
  * geometría del trazo, sin química calculada (ADR-0016).
  *
- * Un enlace es una línea del diagrama con `bond` (1, 2 o 3). Los átomos
+ * Un enlace es una línea del diagrama con `bond` (1, 2 o 3) y, si es de
+ * estereoquímica, `stereo` (cuña o cuña punteada, ADR-0113). Los átomos
  * no se guardan: son los extremos de los enlaces; dos enlaces que
  * comparten un extremo comparten el átomo. El símbolo de un átomo (O, N,
- * OH) es un texto suelto centrado en él; los enlaces se recortan para no
- * tacharlo.
+ * OH) es un texto suelto cuya caja contiene el átomo, con la primera
+ * letra sobre él; los enlaces se recortan en el borde de la letra.
  *
  * Todo en unidades del lienzo, con y hacia abajo.
  */
@@ -17,7 +18,7 @@ export const BOND_LENGTH = 30;
 const BOND_SPACING = 0.18;
 /** Recorte de la raya de adentro de un doble enlace de anillo: 15 % (ACS). */
 const INNER_CUT = 0.15;
-/** Cuánto se acorta un enlace en un átomo con símbolo. */
+/** Recorte de reserva junto a un símbolo (si no se puede medir). */
 const LABEL_GAP = 8;
 /** Radio en que un clic o el final de un enlace toman un átomo existente. */
 export const ATOM_RADIUS = 8;
@@ -43,7 +44,12 @@ export type BondLike = {
   width?: number;
   height?: number;
   text?: string;
+  stereo?: Stereo;
 };
+
+/** Enlace de estereoquímica: hacia el lector (cuña llena) o hacia atrás
+    (cuña punteada); angosto en el primer átomo. */
+export type Stereo = "wedge" | "hash";
 
 type Bond = BondLike & { x1: number; y1: number; x2: number; y2: number; bond: BondOrder };
 
@@ -153,7 +159,11 @@ export function bondEnd(from: Pt, angle: number, length = BOND_LENGTH): Pt {
   };
 }
 
-/** El símbolo del átomo `p`: un texto suelto con texto, centrado en él. */
+/** Alto de la letra de un símbolo, desde el centro de su caja. */
+const LETTER_HALF = 7;
+
+/** El símbolo del átomo `p`: un texto suelto con texto cuya caja lo
+    contiene (la primera letra va sobre el átomo; ver `labelBoxFor`). */
 export function atomLabel(shapes: readonly BondLike[], p: Pt): BondLike | null {
   return (
     shapes.find(
@@ -161,9 +171,167 @@ export function atomLabel(shapes: readonly BondLike[], p: Pt): BondLike | null {
         s.kind === "rect" &&
         s.figure === "text" &&
         !!s.text?.trim() &&
-        near({ x: s.x! + s.width! / 2, y: s.y! + s.height! / 2 }, p, 3),
+        p.x >= s.x! - 0.5 &&
+        p.x <= s.x! + s.width! + 0.5 &&
+        Math.abs(p.y - (s.y! + s.height! / 2)) <= LETTER_HALF,
     ) ?? null
   );
+}
+
+/** Cuánto recortar un enlace que sale de `p` en la dirección `u` para no
+    tocar la letra de su símbolo: hasta el borde de la letra y un poco más. */
+function labelTrim(label: BondLike, p: Pt, u: Pt): number {
+  const x0 = label.x! + 1;
+  const x1 = label.x! + label.width! - 1;
+  const cy = label.y! + label.height! / 2;
+  const t = (lo: number, hi: number, at: number, d: number) =>
+    d > 1e-9 ? (hi - at) / d : d < -1e-9 ? (lo - at) / d : Infinity;
+  const exit = Math.min(t(x0, x1, p.x, u.x), t(cy - LETTER_HALF, cy + LETTER_HALF, p.y, u.y));
+  return (Number.isFinite(exit) ? Math.max(0, exit) : LABEL_GAP) + 2;
+}
+
+/** Caja del símbolo `text` de un átomo: la primera letra centrada en él.
+    `measure` da el ancho del texto y el de su primera letra. */
+export function labelBoxFor(
+  atom: Pt,
+  measure: { text: number; first: number },
+): { x: number; y: number; width: number; height: number } {
+  const width = Math.max(measure.text, measure.first) + 4;
+  return { x: atom.x - measure.first / 2 - 2, y: atom.y - 11, width, height: 22 };
+}
+
+/** El enlace bajo `p` (cerca de su eje, lejos de sus átomos), o null. */
+export function bondAt(shapes: readonly BondLike[], p: Pt, radius = 5): BondLike | null {
+  let best: BondLike | null = null;
+  let bestD = radius;
+  for (const b of shapes.filter(isBond)) {
+    const [a, c] = ends(b);
+    const L = Math.hypot(c.x - a.x, c.y - a.y);
+    if (L < 1e-9) continue;
+    const t = ((p.x - a.x) * (c.x - a.x) + (p.y - a.y) * (c.y - a.y)) / (L * L);
+    if (t * L < ATOM_RADIUS * 0.75 || (1 - t) * L < ATOM_RADIUS * 0.75) continue;
+    const d = Math.abs(((p.x - a.x) * (c.y - a.y) - (p.y - a.y) * (c.x - a.x)) / L);
+    if (d <= bestD) {
+      best = b;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** Las formas sin el átomo `p`: sus enlaces y su símbolo. */
+export function withoutAtom<T extends BondLike>(shapes: readonly T[], p: Pt): T[] {
+  const label = atomLabel(shapes, p);
+  return shapes.filter((s) => {
+    if (s === label) return false;
+    if (!isBond(s)) return true;
+    const [a, b] = ends(s);
+    return !near(a, p) && !near(b, p);
+  });
+}
+
+/** Anillos de la herramienta Anillo (ADR-0113). */
+export type RingKind = 3 | 4 | 5 | 6 | 7 | "benzene";
+const ringSize = (kind: RingKind) => (kind === "benzene" ? 6 : kind);
+
+/** Radio del círculo que pasa por los átomos de un anillo de `n` lados `L`. */
+const circumradius = (n: number, L: number) => L / (2 * Math.sin(Math.PI / n));
+
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+const polygonAround = (center: Pt, R: number, start: number, n: number, sign = 1): Pt[] =>
+  Array.from({ length: n }, (_, k) => {
+    const a = rad(start + (sign * 360 * k) / n);
+    return { x: round3(center.x + R * Math.cos(a)), y: round3(center.y + R * Math.sin(a)) };
+  });
+
+/**
+ * Los átomos de un anillo nuevo, en orden, como en ChemDraw:
+ * - en el lienzo vacío, centrado en `p` con un átomo arriba;
+ * - en un átomo, con ese átomo como vértice y el anillo hacia el lado
+ *   libre (una cadena termina en un fenilo, un carbono queda espiro);
+ * - en un enlace, fusionado: el enlace es un lado del anillo nuevo, del
+ *   lado contrario a los vecinos (el naftaleno sale de dos clics).
+ */
+export function ringAtoms(
+  shapes: readonly BondLike[],
+  kind: RingKind,
+  at: { point: Pt } | { atom: Pt } | { bond: BondLike },
+): Pt[] {
+  const n = ringSize(kind);
+  // Un vértice arriba, salvo el cuadrado, que va de lado (no rombo).
+  if ("point" in at)
+    return polygonAround(at.point, circumradius(n, BOND_LENGTH), n === 4 ? -135 : -90, n);
+  if ("atom" in at) {
+    const a = at.atom;
+    const dir = neighbors(shapes, a).length ? nextBondAngle(shapes, a) : 90;
+    const R = circumradius(n, BOND_LENGTH);
+    const center = { x: a.x + R * Math.cos(rad(dir)), y: a.y + R * Math.sin(rad(dir)) };
+    const ring = polygonAround(center, R, dir + 180, n);
+    ring[0] = a;
+    return ring;
+  }
+  const bond = at.bond;
+  if (!isBond(bond)) return [];
+  const [a, b] = ends(bond);
+  const L = Math.hypot(b.x - a.x, b.y - a.y);
+  const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+  let nrm = { x: -u.y, y: u.x };
+  const side = (q: Pt) => (q.x - a.x) * nrm.x + (q.y - a.y) * nrm.y;
+  const around = [...neighbors(shapes, a, bond.id), ...neighbors(shapes, b, bond.id)];
+  if (around.reduce((sum, q) => sum + Math.sign(side(q)), 0) > 0) nrm = { x: -nrm.x, y: -nrm.y };
+  const apothem = L / (2 * Math.tan(Math.PI / n));
+  const center = {
+    x: (a.x + b.x) / 2 + nrm.x * apothem,
+    y: (a.y + b.y) / 2 + nrm.y * apothem,
+  };
+  const start = deg(Math.atan2(a.y - center.y, a.x - center.x));
+  const toB = norm(deg(Math.atan2(b.y - center.y, b.x - center.x)) - start);
+  const ring = polygonAround(center, circumradius(n, L), start, n, toB < 180 ? 1 : -1);
+  ring[0] = a;
+  ring[1] = b;
+  return ring;
+}
+
+/**
+ * Los enlaces que faltan para cerrar el anillo `ring` (los que ya existen,
+ * como el lado de una fusión, se quedan como están). Un átomo del anillo
+ * que cae en uno que ya existe se une a él. En el benceno, los dobles
+ * alternan (Kekulé) sin dar dos dobles a un mismo átomo.
+ */
+export function ringBonds(
+  shapes: readonly BondLike[],
+  ring: Pt[],
+  aromatic: boolean,
+): { a: Pt; b: Pt; bond: BondOrder }[] {
+  const atomsNow = ring.map((p) => atomAt(shapes, p, 2) ?? p);
+  const n = atomsNow.length;
+  const edges = atomsNow.map((a, i) => ({ a, b: atomsNow[(i + 1) % n], i }));
+  const hasDouble = (p: Pt) =>
+    shapes.filter(isBond).some((s) => s.bond >= 2 && ends(s).some((q) => near(q, p)));
+  const existing = (a: Pt, b: Pt) =>
+    shapes.filter(isBond).find((s) => {
+      const [p, q] = ends(s);
+      return (near(p, a) && near(q, b)) || (near(p, b) && near(q, a));
+    });
+  let parity = -1;
+  if (aromatic) {
+    const conflicts = (p: number) =>
+      edges
+        .filter((e) => e.i % 2 === p)
+        .reduce((sum, e) => {
+          const old = existing(e.a, e.b);
+          if (old) return sum + (old.bond === 2 ? 0 : 1);
+          return sum + (hasDouble(e.a) || hasDouble(e.b) ? 1 : 0);
+        }, 0);
+    parity = conflicts(0) <= conflicts(1) ? 0 : 1;
+  }
+  return edges
+    .filter((e) => !existing(e.a, e.b))
+    .map((e) => ({
+      a: e.a,
+      b: e.b,
+      bond: (e.i % 2 === parity && !hasDouble(e.a) && !hasDouble(e.b) ? 2 : 1) as BondOrder,
+    }));
 }
 
 /** Siguiente orden al hacer clic en un enlace: 1 → 2 → 3 → 1. */
@@ -181,6 +349,52 @@ export function nextOrder(order: BondOrder): BondOrder {
  * - otro doble (cadena, C=O): dos rayas centradas en el eje.
  * Un átomo con símbolo recorta el enlace para no tacharlo.
  */
+/** Cuña de un enlace `stereo`: los tres puntos del triángulo lleno
+    (`wedge`) o las rayas que crecen (`hash`), angosta en el primer átomo,
+    de 0.22 del largo en el ancho (ACS). */
+export function stereoShape(
+  bond: BondLike,
+  shapes: readonly BondLike[],
+): { polygon: Pt[] } | { hashes: Segment[] } | null {
+  if (!isBond(bond) || !bond.stereo) return null;
+  const [a0, b0] = ends(bond);
+  const L = Math.hypot(b0.x - a0.x, b0.y - a0.y);
+  if (L < 1e-9) return null;
+  const u = { x: (b0.x - a0.x) / L, y: (b0.y - a0.y) / L };
+  const nrm = { x: -u.y, y: u.x };
+  const la = atomLabel(shapes, a0);
+  const lb = atomLabel(shapes, b0);
+  const ta = la ? labelTrim(la, a0, u) : 0;
+  const tb = lb ? labelTrim(lb, b0, { x: -u.x, y: -u.y }) : 0;
+  const a = { x: a0.x + u.x * ta, y: a0.y + u.y * ta };
+  const b = { x: b0.x - u.x * tb, y: b0.y - u.y * tb };
+  const half = 0.11 * L;
+  if (bond.stereo === "wedge") {
+    return {
+      polygon: [
+        a,
+        { x: b.x + nrm.x * half, y: b.y + nrm.y * half },
+        { x: b.x - nrm.x * half, y: b.y - nrm.y * half },
+      ],
+    };
+  }
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const count = Math.max(3, Math.round(len / 4));
+  return {
+    hashes: Array.from({ length: count }, (_, k) => {
+      const t = (k + 1) / count;
+      const c = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      const w = Math.max(0.6, half * t);
+      return {
+        x1: c.x + nrm.x * w,
+        y1: c.y + nrm.y * w,
+        x2: c.x - nrm.x * w,
+        y2: c.y - nrm.y * w,
+      };
+    }),
+  };
+}
+
 export function bondStrokes(bond: BondLike, shapes: readonly BondLike[]): Segment[] {
   if (!isBond(bond)) return [];
   const [a, b] = ends(bond);
@@ -188,8 +402,10 @@ export function bondStrokes(bond: BondLike, shapes: readonly BondLike[]): Segmen
   if (L < 1e-9) return [];
   const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
   const n = { x: -u.y, y: u.x };
-  const trimA = atomLabel(shapes, a) ? LABEL_GAP : 0;
-  const trimB = atomLabel(shapes, b) ? LABEL_GAP : 0;
+  const la = atomLabel(shapes, a);
+  const lb = atomLabel(shapes, b);
+  const trimA = la ? labelTrim(la, a, u) : 0;
+  const trimB = lb ? labelTrim(lb, b, { x: -u.x, y: -u.y }) : 0;
   const seg = (off: number, cutA: number, cutB: number): Segment => ({
     x1: a.x + n.x * off + u.x * cutA,
     y1: a.y + n.y * off + u.y * cutA,

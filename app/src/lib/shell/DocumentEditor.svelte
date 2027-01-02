@@ -2537,6 +2537,25 @@
   /* Línea de centro del dibujo técnico (ADR-0108): raya y punto, fina,
      como pide ISO 128. */
   /* Molécula (ADR-0112): cada clic dibuja un enlace. */
+  /* Cuña llena de estereoquímica (ADR-0113): rellena con la tinta. */
+  .editor-slot :global(.diagram-line.diagram-bond-wedge) {
+    fill: var(--document-text);
+    stroke-linejoin: round;
+  }
+  /* Modo Molécula: lo que haría el clic, tenue, y el átomo o enlace bajo
+     el puntero, resaltado con el acento (ADR-0113). */
+  .editor-slot :global(.diagram-canvas [data-shape-id^="__ghost"]) {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .editor-slot :global(.diagram-bond-hover) {
+    fill: color-mix(in srgb, var(--accent-default) 25%, transparent);
+    stroke: var(--accent-default);
+    stroke-width: 6;
+    stroke-opacity: 0.35;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
   .editor-slot :global(.diagram-canvas.diagram-bond-mode) {
     cursor: crosshair;
   }

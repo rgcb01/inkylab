@@ -26,7 +26,17 @@ párrafo vacío; incluir contenido copia el HTML completo. No conserva
 la ruta ni la identidad del documento origen. No se sincroniza ni se
 exporta la biblioteca todavía. No cambia el esquema del documento.
 
-### Esquema actual (versión 50, ADR-0112)
+### Esquema actual (versión 51, ADR-0113)
+
+- Cuña de estereoquímica de un enlace: `"stereo"`: `"wedge"` (cuña llena,
+  hacia el lector) o `"hash"` (cuña punteada, hacia atrás) en una línea
+  con `"bond": 1`. Es angosta en el extremo 1.
+- El símbolo de un átomo es un texto suelto cuya caja contiene el átomo,
+  con la primera letra sobre él (antes, centrado en él; los dos se leen).
+- Una versión anterior conserva el campo al guardar, pero dibuja un
+  enlace sencillo. Probado en `project.spec.ts` («esquema 51»).
+
+### Esquema 50 (ADR-0112)
 
 - Enlace de una molécula: una línea de `data-shapes` con `"bond"`: 1
   (sencillo), 2 (doble) o 3 (triple). Sus extremos son los átomos; el

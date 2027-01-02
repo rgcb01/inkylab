@@ -179,6 +179,8 @@ export type DiagramHandle = {
   /** Molécula (ADR-0112): cada clic o arrastre dibuja un enlace. */
   readonly bondMode: boolean;
   toggleBondMode(): void;
+  /** Prende el modo Molécula (al elegir una herramienta de Química). */
+  startMolecule(): void;
   readonly canDelete: boolean;
   deleteSelected(): void;
   /** Hay figuras, símbolos o líneas seleccionados (se pueden duplicar). */
